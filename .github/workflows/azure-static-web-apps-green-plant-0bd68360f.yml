@@ -15,11 +15,14 @@ on:
       - master
     types: [opened, synchronize, reopened, closed]
   # GitHub cron is UTC. scripts/plan-run.ts decides whether each run deploys
-  # (UK match days, GMT/BST); test/schedule.test.ts keeps these in sync with
-  # SCHEDULES in src/lib/fpl/schedule.ts. Schedules only run on master.
+  # from the age of the previous snapshot's data (20 minutes on UK match days,
+  # 110 minutes otherwise; GMT/BST for the price-change slots), not from which
+  # cron fired, so a delayed or dropped run is caught up by the next one that
+  # arrives. test/schedule.test.ts keeps these in sync with SCHEDULES in
+  # src/lib/fpl/schedule.ts. Schedules only run on master.
   schedule:
-    - cron: "5,35 * * * *" # every 30 minutes, on days with Premier League matches
-    - cron: "20 */2 * * *" # every 2 hours, on days without matches
+    - cron: "5,35 * * * *" # every 30 minutes: builds if the data is stale for the day
+    - cron: "20 */2 * * *" # every 2 hours: same rule
     - cron: "40 0 * * *" # 01:40 UK during BST, after the nightly price change
     - cron: "40 1 * * *" # 01:40 UK during GMT
   workflow_dispatch:
@@ -69,8 +72,8 @@ jobs:
         run: npm ci
 
       # The previous snapshot lets match-day runs refetch only the players
-      # whose teams have played, and tells the scheduler whether today is a
-      # match day.
+      # whose teams have played, and tells the next step how old the data is
+      # and whether today is a match day. It must stay before that step.
       - name: ♻️ Restore previous FPL snapshot
         uses: actions/cache/restore@v6
         with:
