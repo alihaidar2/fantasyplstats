@@ -92,9 +92,9 @@ export function teamsThatPlayed(
  * (GitHub cron is UTC). A test checks the workflow uses exactly these.
  */
 export const SCHEDULES = {
-  /** Every 30 minutes; runs only on match days. */
+  /** Every 30 minutes; builds when the data is stale for a match day. */
   "5,35 * * * *": "match-day",
-  /** Every 2 hours; runs only on days without matches. */
+  /** Every 2 hours; builds when the data is stale for a day without matches. */
   "20 */2 * * *": "two-hourly",
   /** 01:40 UK during BST, shortly after the nightly price change. */
   "40 0 * * *": "price-change-bst",
@@ -110,13 +110,48 @@ export interface RunDecision {
 }
 
 /**
- * Whether a scheduled run should go ahead. `fixtures` comes from the previous
- * snapshot, or is null when there is none.
+ * Longest the data may be before a scheduled run rebuilds, by kind of day. A
+ * run that arrives while the data is younger than the limit skips.
+ *
+ * The match-day limit sits below the 30-minute cadence (a run's own setup
+ * time makes the data a few minutes younger than the gap between runs), so a
+ * run that arrives on time always builds. The other-day limit sits just below
+ * the two-hourly cadence for the same reason.
+ */
+export const MAX_DATA_AGE_MINUTES = {
+  matchDay: 20,
+  otherDay: 110,
+} as const;
+
+/** What the decision needs from the previous snapshot. */
+export interface PreviousSnapshot {
+  /** When the previous snapshot was generated (ISO 8601). */
+  generatedAt: string;
+  fixtures: readonly ScheduleFixture[];
+}
+
+function formatAge(minutes: number): string {
+  return minutes < 90 ? `${Math.max(0, Math.round(minutes))} min` : `${(minutes / 60).toFixed(1)} h`;
+}
+
+function formatLimit(minutes: number): string {
+  return minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`;
+}
+
+/**
+ * Whether a scheduled run should go ahead. `previous` is the previous
+ * snapshot, or null when there is none (or it can't be read).
+ *
+ * The time-based crons all ask the same question: is the data older than the
+ * limit for today (see MAX_DATA_AGE_MINUTES)? It doesn't matter which cron
+ * fired, so when GitHub drops or delays runs, any run that does arrive
+ * catches the site up. The price-change crons build whenever their slot
+ * matches the UK clock.
  */
 export function planScheduledRun(
   cron: string,
   now: Date,
-  fixtures: readonly ScheduleFixture[] | null,
+  previous: PreviousSnapshot | null,
 ): RunDecision {
   const role = (SCHEDULES as Record<string, ScheduleRole>)[cron];
   if (!role) return { run: true, reason: `unknown schedule "${cron}", running to be safe` };
@@ -132,14 +167,17 @@ export function planScheduledRun(
         ? { run: false, reason: "GMT price-change slot, but the UK is on BST" }
         : { run: true, reason: "price-change run (GMT)" };
     case "match-day":
-      if (fixtures === null) return { run: true, reason: "no previous snapshot to check for matches" };
-      return isMatchDay(fixtures, now)
-        ? { run: true, reason: "match day: 30-minute refresh" }
-        : { run: false, reason: "no matches today: the two-hourly schedule covers this" };
-    case "two-hourly":
-      if (fixtures === null) return { run: false, reason: "no previous snapshot: the 30-minute schedule covers this" };
-      return isMatchDay(fixtures, now)
-        ? { run: false, reason: "match day: the 30-minute schedule covers this" }
-        : { run: true, reason: "no matches today: two-hourly refresh" };
+    case "two-hourly": {
+      if (previous === null) return { run: true, reason: "no previous snapshot to check the data's age" };
+      const generated = new Date(previous.generatedAt).getTime();
+      if (Number.isNaN(generated)) return { run: true, reason: "previous snapshot has no usable timestamp" };
+      const age = Math.max(0, (now.getTime() - generated) / 60_000);
+      const matchDay = isMatchDay(previous.fixtures, now);
+      const limit = matchDay ? MAX_DATA_AGE_MINUTES.matchDay : MAX_DATA_AGE_MINUTES.otherDay;
+      const kind = matchDay ? "match days" : "non-match days";
+      return age > limit
+        ? { run: true, reason: `data is ${formatAge(age)} old, limit ${formatLimit(limit)} on ${kind}` }
+        : { run: false, reason: `data is ${formatAge(age)} old, within the ${formatLimit(limit)} limit on ${kind}` };
+    }
   }
 }

@@ -1,7 +1,10 @@
 // Decide whether this workflow run should fetch, build and deploy.
-// Scheduled runs are gated by match days (see SCHEDULES); every other trigger
-// runs. Reads the previous snapshot (restored from the Actions cache) for the
-// fixture list, so the decision itself makes no FPL requests.
+// A scheduled run builds only when the previous snapshot's data is older than
+// the limit for the day (MAX_DATA_AGE_MINUTES in src/lib/fpl/schedule.ts), so
+// it doesn't matter which cron fired and a late or dropped run is caught up by
+// the next one. Every other trigger builds. Reads the previous snapshot
+// (restored from the Actions cache, so the restore step must come first) for
+// its generatedAt and fixture list; the decision makes no FPL requests.
 //
 // Env: EVENT_NAME (github.event_name), SCHEDULE (github.event.schedule),
 // GITHUB_OUTPUT (receives run=true|false). Options: --snapshot <file>.
@@ -14,18 +17,18 @@ import {
   fixtureSchema,
   planScheduledRun,
   type RunDecision,
-  type ScheduleFixture,
+  type PreviousSnapshot,
 } from "../src/lib/fpl";
 
 // Only the fields the schedule needs, so a previous snapshot of an older
 // version (such as one cached before a SNAPSHOT_VERSION bump) still counts.
 const scheduleFixtures = z.array(fixtureSchema.pick({ kickoff_time: true, team_h: true, team_a: true }));
 
-function readFixtures(file: string): ScheduleFixture[] | null {
+function readPrevious(file: string): PreviousSnapshot | null {
   if (!existsSync(file)) return null;
   try {
     const json = JSON.parse(readFileSync(file, "utf8"));
-    return z.object({ fixtures: scheduleFixtures }).parse(json).fixtures;
+    return z.object({ generatedAt: z.iso.datetime(), fixtures: scheduleFixtures }).parse(json);
   } catch {
     return null;
   }
@@ -37,7 +40,7 @@ const { values } = parseArgs({
 const event = process.env.EVENT_NAME ?? "manual";
 const decision: RunDecision =
   event === "schedule"
-    ? planScheduledRun(process.env.SCHEDULE ?? "", new Date(), readFixtures(values.snapshot!))
+    ? planScheduledRun(process.env.SCHEDULE ?? "", new Date(), readPrevious(values.snapshot!))
     : { run: true, reason: `triggered by ${event}` };
 
 console.log(`${decision.run ? "Running" : "Skipping"}: ${decision.reason}`);

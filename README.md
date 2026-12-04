@@ -92,7 +92,7 @@ The site is hosted on Azure Static Web Apps. Every push to `master` goes live, s
 - **Deploy** (`.github/workflows/azure-static-web-apps-green-plant-0bd68360f.yml`):
   - A push to `master` runs lint, typecheck and tests, fetches FPL data, builds `out/` and deploys it to production as plain static files.
   - A pull request to `master` fetches live data and deploys a preview environment, which is deleted when the pull request closes. Dependabot PRs skip the preview.
-  - Scheduled runs refresh the data: every 30 minutes on days with Premier League matches (UK time), every 2 hours on other days, and at 01:40 UK time after the nightly price changes. A manual run from the Actions tab only deploys from `master`.
+  - Scheduled runs refresh the data: at 05 and 35 minutes past the hour and every 2 hours (GitHub may delay or drop runs), each building only when the data is older than 20 minutes on days with Premier League matches (UK time) or 110 minutes on other days, so a late run catches up; plus 01:40 UK time after the nightly price changes. A manual run from the Actions tab only deploys from `master`.
   - If FPL is down or its data fails validation, the run fails before deploying and the live site keeps the last good data.
   - Production builds include the Cloudflare Web Analytics beacon when the `CF_ANALYTICS_TOKEN` secret is set.
 - **CI** (`ci.yml`): on every pull request, lint, typecheck, tests and a build from the recorded snapshot (`npm run fetch:fixtures`), so it never calls FPL. This is the required check on `master`.

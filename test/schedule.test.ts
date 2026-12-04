@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  MAX_DATA_AGE_MINUTES,
   SCHEDULES,
   isMatchDay,
   planScheduledRun,
@@ -10,6 +11,7 @@ import {
   ukDateKey,
   ukOffsetMinutes,
   type Fixture,
+  type PreviousSnapshot,
 } from "../src/lib/fpl";
 
 const fixture = (id: number, kickoff: string | null, team_h = 1, team_a = 2): Fixture => ({
@@ -79,36 +81,90 @@ describe("match days", () => {
 });
 
 describe("planScheduledRun", () => {
-  const matchDay = [fixture(1, "2026-11-21T15:00:00Z")];
-  const saturday = new Date("2026-11-21T10:05:00Z");
-  const monday = new Date("2026-11-23T10:05:00Z");
-
-  it("runs every 30 minutes only on match days", () => {
-    expect(planScheduledRun("5,35 * * * *", saturday, matchDay).run).toBe(true);
-    expect(planScheduledRun("5,35 * * * *", monday, matchDay).run).toBe(false);
+  const MATCH = "5,35 * * * *";
+  const TWO_HOURLY = "20 */2 * * *";
+  const fixtures = [fixture(1, "2026-11-21T15:00:00Z")];
+  const saturday = new Date("2026-11-21T10:05:00Z"); // a match day
+  const monday = new Date("2026-11-23T10:05:00Z"); // no matches
+  const minutesBefore = (now: Date, minutes: number): PreviousSnapshot => ({
+    generatedAt: new Date(now.getTime() - minutes * 60_000).toISOString(),
+    fixtures,
   });
 
-  it("runs every 2 hours only on days without matches", () => {
-    expect(planScheduledRun("20 */2 * * *", saturday, matchDay).run).toBe(false);
-    expect(planScheduledRun("20 */2 * * *", monday, matchDay).run).toBe(true);
+  describe("on a match day", () => {
+    it("builds when the data is older than the limit, whichever cron fired", () => {
+      for (const cron of [MATCH, TWO_HOURLY]) {
+        expect(planScheduledRun(cron, saturday, minutesBefore(saturday, 25)).run).toBe(true);
+      }
+    });
+
+    it("builds on time: a 30-minute-old snapshot minus its own setup time still counts as stale", () => {
+      expect(planScheduledRun(MATCH, saturday, minutesBefore(saturday, 26)).run).toBe(true);
+    });
+
+    it("skips when the data is fresh, such as a delayed run right behind another", () => {
+      const d = planScheduledRun(MATCH, saturday, minutesBefore(saturday, 12));
+      expect(d.run).toBe(false);
+      expect(d.reason).toContain("12 min old");
+    });
+
+    it("uses the match-day limit at its edge", () => {
+      const limit = MAX_DATA_AGE_MINUTES.matchDay;
+      expect(planScheduledRun(MATCH, saturday, minutesBefore(saturday, limit)).run).toBe(false);
+      expect(planScheduledRun(MATCH, saturday, minutesBefore(saturday, limit + 1)).run).toBe(true);
+    });
   });
 
-  it("runs once after the price change, at 01:40 UK time in GMT and BST", () => {
+  describe("on a day without matches", () => {
+    it("catches up when two-hourly runs were dropped: a match-day cron arriving with 3 h old data builds", () => {
+      const d = planScheduledRun(MATCH, monday, minutesBefore(monday, 180));
+      expect(d.run).toBe(true);
+      expect(d.reason).toBe("data is 3.0 h old, limit 110 min on non-match days");
+    });
+
+    it("skips match-day crons while the data is within the limit", () => {
+      expect(planScheduledRun(MATCH, monday, minutesBefore(monday, 30)).run).toBe(false);
+      expect(planScheduledRun(MATCH, monday, minutesBefore(monday, 109)).run).toBe(false);
+    });
+
+    it("builds on the two-hourly cron once the data is older than the limit", () => {
+      expect(planScheduledRun(TWO_HOURLY, monday, minutesBefore(monday, 115)).run).toBe(true);
+      expect(planScheduledRun(TWO_HOURLY, monday, minutesBefore(monday, 111)).run).toBe(true);
+      expect(planScheduledRun(TWO_HOURLY, monday, minutesBefore(monday, 110)).run).toBe(false);
+    });
+
+    it("skips two-hourly runs with fresh data", () => {
+      const d = planScheduledRun(TWO_HOURLY, monday, minutesBefore(monday, 12));
+      expect(d.run).toBe(false);
+      expect(d.reason).toContain("12 min old");
+    });
+  });
+
+  it("builds without a previous snapshot, whichever cron fired", () => {
+    expect(planScheduledRun(MATCH, monday, null).run).toBe(true);
+    expect(planScheduledRun(TWO_HOURLY, monday, null).run).toBe(true);
+  });
+
+  it("builds when the previous snapshot's timestamp is unreadable", () => {
+    expect(planScheduledRun(MATCH, monday, { generatedAt: "nonsense", fixtures }).run).toBe(true);
+  });
+
+  it("treats a timestamp in the future as fresh", () => {
+    expect(planScheduledRun(MATCH, monday, minutesBefore(monday, -5)).run).toBe(false);
+  });
+
+  it("runs once after the price change, at 01:40 UK time in GMT and BST, however fresh the data", () => {
     const winter = new Date("2026-11-24T01:40:00Z");
     const summer = new Date("2026-08-25T00:40:00Z");
-    expect(planScheduledRun("40 1 * * *", winter, matchDay).run).toBe(true);
-    expect(planScheduledRun("40 0 * * *", winter, matchDay).run).toBe(false);
-    expect(planScheduledRun("40 0 * * *", summer, matchDay).run).toBe(true);
-    expect(planScheduledRun("40 1 * * *", summer, matchDay).run).toBe(false);
-  });
-
-  it("falls back to the 30-minute schedule when there is no previous snapshot", () => {
-    expect(planScheduledRun("5,35 * * * *", monday, null).run).toBe(true);
-    expect(planScheduledRun("20 */2 * * *", monday, null).run).toBe(false);
+    expect(planScheduledRun("40 1 * * *", winter, minutesBefore(winter, 5)).run).toBe(true);
+    expect(planScheduledRun("40 0 * * *", winter, minutesBefore(winter, 600)).run).toBe(false);
+    expect(planScheduledRun("40 0 * * *", summer, minutesBefore(summer, 5)).run).toBe(true);
+    expect(planScheduledRun("40 1 * * *", summer, minutesBefore(summer, 600)).run).toBe(false);
+    expect(planScheduledRun("40 1 * * *", winter, null).run).toBe(true);
   });
 
   it("runs on an unknown schedule rather than silently stopping", () => {
-    expect(planScheduledRun("0 * * * *", monday, matchDay).run).toBe(true);
+    expect(planScheduledRun("0 * * * *", monday, minutesBefore(monday, 1)).run).toBe(true);
   });
 });
 
