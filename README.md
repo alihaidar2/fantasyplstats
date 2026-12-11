@@ -81,7 +81,8 @@ scripts/
 ├── fixture-snapshot.ts  # npm run fetch:fixtures
 ├── plan-run.ts          # Decides whether a scheduled deploy run deploys
 ├── prune-export.ts      # After next build: drops unused payload copies, reports out/'s size
-└── check-freshness.ts   # The freshness workflow's check and alert issue
+├── check-freshness.ts   # The freshness workflow's check, rebuild and alert issue
+└── check-domain.ts      # Daily domain-expiry warning issue
 test/                    # Vitest tests and recorded FPL responses
 ```
 
@@ -96,7 +97,7 @@ The site is hosted on Azure Static Web Apps. Every push to `master` goes live, s
   - If FPL is down or its data fails validation, the run fails before deploying and the live site keeps the last good data.
   - Production builds include the Cloudflare Web Analytics beacon when the `CF_ANALYTICS_TOKEN` secret is set.
 - **CI** (`ci.yml`): on every pull request, lint, typecheck, tests and a build from the recorded snapshot (`npm run fetch:fixtures`), so it never calls FPL. This is the required check on `master`.
-- **Site freshness** (`freshness.yml`): every hour, checks that `https://fantasyplstats.com/health.json` is under 6 hours old. A failure opens (or comments on) a "Site data is stale" issue, and the next passing run closes it. A daily job re-enables both scheduled workflows through the GitHub API, so GitHub doesn't disable them after 60 days without activity.
+- **Site freshness** (`freshness.yml`): every hour, checks that `https://fantasyplstats.com/health.json` is under 6 hours old. Stale data first triggers a rebuild (the deploy workflow, dispatched on master), and the alert opens only if the data is still stale 90 minutes later; an unreachable site alerts at once, since a rebuild cannot fix it. A stale or unreachable site does not fail the run. The alert opens a "Site data is stale" issue when the problem starts, edits the issue body quietly while it continues (a comment only if the reason changes, and a reminder at most once a day), and comments and closes the issue when the site recovers. The run fails only if the check itself breaks. A daily job also opens a "Domain expires soon" issue when the domain is within 30 days of expiring (read through RDAP). A daily job re-enables both scheduled workflows through the GitHub API, so GitHub doesn't disable them after 60 days without activity.
 - **Dependabot** (`.github/dependabot.yml`, `dependabot-auto-merge.yml`): npm updates weekly (minor and patch grouped) and GitHub Actions monthly. Minor and patch PRs merge themselves once CI passes and go live with the next scheduled deploy; major updates need a person.
 
 ## Data source
