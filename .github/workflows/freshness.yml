@@ -3,11 +3,18 @@ name: Site freshness
 # Checks that the live site's data is recent, and keeps this repo's scheduled
 # workflows from being disabled.
 #
-# The alert is a GitHub issue titled "Site data is stale": a failing check
-# opens it (or comments on the open one), and a passing check comments and
-# closes it. Watchers of the repo get notified. GitHub's failed-run email isn't
-# relied on, because it goes to whoever last re-enabled the workflow, and the
-# keep-alive below re-enables it every day.
+# The alert is a GitHub issue titled "Site data is stale". A stale or
+# unreachable site does not fail the run (that would email on every run): the
+# check opens the issue when a problem starts (one notification), edits its
+# body quietly while it continues, comments when the reason changes and at most
+# once a day as a reminder, and comments and closes it when the site recovers.
+# The run fails only if the check itself breaks, such as the issue API call.
+#
+# Stale data (the site answers, its data is old) first triggers a rebuild: the
+# deploy workflow is dispatched on master, and the issue is opened only if the
+# data is still stale 90 minutes later. An unreachable site opens the issue at
+# once, since a rebuild can't fix it. A daily job also opens a "Domain expires
+# soon" issue when the domain is within 30 days of expiring.
 
 on:
   # GitHub cron is UTC. Schedules only run on the default branch, and runs can
@@ -27,7 +34,45 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      # Open, comment on and close the "Site data is stale" alert issue.
+      # Open, edit, comment on and close the "Site data is stale" alert issue.
+      issues: write
+      # Dispatch the deploy workflow to rebuild stale data, and list its runs.
+      actions: write
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v7
+
+      - name: 🟢 Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: 📦 Install dependencies
+        run: npm ci
+
+      # Opens, updates or closes the alert issue if /health.json can't be
+      # fetched, is invalid, or its generatedAt is more than MAX_AGE_HOURS old.
+      # Exits non-zero only when the check itself fails.
+      - name: 🩺 Check health.json is fresh
+        run: npx tsx scripts/check-freshness.ts
+        env:
+          HEALTH_URL: https://fantasyplstats.com/health.json
+          MAX_AGE_HOURS: "6"
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_WORKFLOW: azure-static-web-apps-green-plant-0bd68360f.yml
+          DEPLOY_REF: ${{ github.event.repository.default_branch }}
+
+  # Once a day, warns when the domain is within 30 days of expiring. The domain
+  # once lapsed unnoticed and took the site down for four days.
+  domain:
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.schedule == '50 3 * * *'
+    runs-on: ubuntu-latest
+    name: Check domain expiry
+    timeout-minutes: 5
+    permissions:
+      contents: read
       issues: write
     steps:
       - name: 📥 Checkout code
@@ -42,14 +87,9 @@ jobs:
       - name: 📦 Install dependencies
         run: npm ci
 
-      # Fails if /health.json can't be fetched, is invalid, or its generatedAt
-      # is more than MAX_AGE_HOURS old, and opens, updates or closes the alert
-      # issue to match.
-      - name: 🩺 Check health.json is fresh
-        run: npx tsx scripts/check-freshness.ts
+      - name: 🌐 Check the domain's expiry date
+        run: npx tsx scripts/check-domain.ts
         env:
-          HEALTH_URL: https://fantasyplstats.com/health.json
-          MAX_AGE_HOURS: "6"
           GITHUB_TOKEN: ${{ github.token }}
 
   # GitHub disables scheduled workflows in public repos after 60 days without

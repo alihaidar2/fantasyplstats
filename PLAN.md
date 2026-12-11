@@ -105,7 +105,7 @@ Done when `npm run build` produces `out/` with every page prerendered, pages sho
 - Deploying `out/`, the schedule, `workflow_dispatch` and the `concurrency` group moved to step 2.
 - PR workflow: lint, typecheck, tests, and a build against a small recorded snapshot so PRs don't depend on FPL.
 - Keep-alive: GitHub disables scheduled workflows in public repos after 60 days without repository activity. Add a keep-alive step so the schedule survives the off-season.
-- Freshness check: a scheduled job reads `https://fantasyplstats.com/health.json` and fails if `generatedAt` is more than 6 hours old, so GitHub emails a failure.
+- Freshness check: a scheduled job reads `https://fantasyplstats.com/health.json` and, if `generatedAt` is more than 6 hours old, first requests a rebuild and, if the data is still stale 90 minutes later, alerts through the "Site data is stale" issue (opened once, edited quietly, commented on only when the reason changes or once a day, closed on recovery) without failing the run; an unreachable site alerts at once, and a daily job opens a "Domain expires soon" issue 30 days before the domain expires.
 - Dependabot: npm weekly with minor and patch updates grouped, GitHub Actions monthly.
 - `staticwebapp.config.json`: 404 page, cache headers for static assets, basic security headers.
 
@@ -228,7 +228,7 @@ Not in step 6: price-change predictions (FPL's projection fields are undocumente
 
 Deferred from steps 1–4:
 
-- Make the freshness check off-season-aware, so it doesn't alert hourly through the summer while FPL's API is down.
+- Make the freshness check off-season-aware, so it doesn't keep an alert open through the summer while FPL's API is down.
 - Per-player sitemap `lastmod`: change a player's date only when that player's data changes, instead of every entry using the snapshot's `generatedAt`.
 - Migrate to TanStack Table v9 (Dependabot's v9 PR broke the build; major updates are ignored for now).
 - TypeScript 7: wait until typescript-eslint and Next.js support it (its Dependabot PR failed lint; majors are ignored for now).
@@ -255,4 +255,4 @@ Deferred from step 6:
 - Request volume: about 700 `element-summary` calls per full build (about 15 seconds at 5 at once). Match-day runs refetch only players whose teams have played.
 - Players FPL adds mid-season appear after the next scheduled rebuild.
 - Output size: `out/` was about 118 MB at GW11 before step 6, mostly the RSC payload files Next.js writes next to each of the ~670 player pages. Step 6 adds a page per match, gameweek and club; with the duplicate payloads pruned, the estimate for GW38 is about 150 MB. The SWA Free plan allows 250 MB per app, and the build warns from 200 MB.
-- Off-season: the freshness check will alert hourly during the summer off-season when FPL's API is down. Pause it or make it off-season-aware before then.
+- Off-season: the freshness check will keep the issue open during the summer off-season when FPL's API is down (quietly: one daily reminder). Pause it or make it off-season-aware before then.
