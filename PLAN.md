@@ -224,6 +224,13 @@ Goal: a complete free FPL stats site built only from the FPL data the site alrea
 
 Not in step 6: price-change predictions (FPL's projection fields are undocumented), and anything needing a manager's team ID or league (step 8, which needs a backend).
 
+## Redesign: dashboard look (light and dark)
+
+The owner chose the "dark data dashboard" direction from the mockups, with a light mode. Several PRs, one area each.
+
+1. **Shell, home and player pages** (redesign-dashboard PR). Design tokens as CSS variables wired into Tailwind (`bg-panel`, `text-subtle`, `text-brand`, `text-gold` ...), with shadcn's variables and Tailwind's gray and emerald scales pointed at them so the other pages inherit the palette. Light and dark follow the system setting with no JavaScript (a media query), and the toggle overrides it (an inline script applies a stored choice before the first paint). Space Grotesk and JetBrains Mono, self-hosted from `@fontsource-variable` with `next/font/local` (no Google Fonts at build time). A sidebar from `md` up; on phones a top bar (logo, deadline, menu) and a tab bar (Home, Fixtures, Players, Live, More). The home page: gameweek header and KPI tiles, the recap as a headline and a line per story card, chips played, easiest fixtures, price moves and transfers in; the tool cards are gone (the tools are in the navigation). The player page: breadcrumb, chips, Compare and "Add to planner" (a new `?add=` planner link that adds to the saved squad), KPI tiles, the charts on the tokens, and the stats as labelled lists. `out/` went from 69.6 MB to 49.2 MB on the CI snapshot, mostly from leaner player pages.
+2. **Later PRs**: the players table and hub, fixtures and the double and blank planner, teams and clubs, gameweeks and matches, live and points, the tools, and the recap pages and archive. Each moves from gray and emerald classes to the tokens and shared classes, and onto the design's layout (the fixture matrix's own difficulty colours still differ from the home page's).
+
 ## Later
 
 Deferred from steps 1–4:

@@ -6,14 +6,14 @@ Fantasy Premier League stats site at [fantasyplstats.com](https://fantasyplstats
 
 - **Fixture difficulty matrix**: every team's opponents over a gameweek range you pick with a slider, coloured by FPL's difficulty rating, with a sortable average difficulty column.
 - **Players table**: every player, with sorting, a name filter, a position filter and pagination.
-- **Player pages**: season, attacking, defensive and discipline stats, plus a points-per-gameweek chart.
+- **Player pages**: key figures, set-piece duties, charts of points, xG, price, ownership and bonus by gameweek, and attacking, defensive, bonus and discipline stats, with links to compare the player or add him to the planner.
 - **Players hub**: injuries and availability, price changes, value per £m, set-piece takers and the template team.
 - **Teams**: the Premier League table from results, and a page per club with results, form, xGC, fixtures and top FPL players.
 - **Gameweeks and matches**: a season dashboard, a page per gameweek with its results and team of the week, a page per match with scorers, BPS and bonus, and a double and blank gameweek planner.
 - **Live**: the current gameweek's points with provisional bonus from BPS, and how FPL points work, worked out from the points FPL awarded.
 - **Tools**: a squad and transfer planner and a player comparison, running in the browser from a small static data file.
 - **Recaps**: AI-written gameweek recaps, checked against the data before they're published.
-- **Themes**: light, dark or follow the system setting.
+- **Design**: a data dashboard in Space Grotesk and JetBrains Mono, with a sidebar on desktop and a top bar, menu and tab bar on phones. Light and dark themes follow the system setting, and a toggle overrides it. The colours are CSS variables (`src/app/globals.css`).
 
 ## Tech stack
 
@@ -72,7 +72,8 @@ src/
     ├── site.ts          # Site URL, name, description and paths
     ├── metadata.ts      # Titles, descriptions, canonicals and Open Graph tags
     ├── sitemap.ts       # Sitemap and robots.txt entries
-    ├── nav.ts           # The header's menus and active section
+    ├── nav.ts           # The sidebar's groups, the phone tab bar and the active page
+    ├── theme.ts         # Theme choice and the inline script that applies it before paint
     ├── stats/           # Framework-free calculations for the step 6 pages
     └── fpl/             # Framework-free: zod schemas, throttled client, transforms, snapshot building
 public/staticwebapp.config.json  # Azure: 404 page, cache and security headers
