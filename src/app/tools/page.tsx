@@ -26,18 +26,18 @@ const TOOLS = [
 
 export default function ToolsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col p-4 sm:p-6">
+    <div className="flex flex-col">
       <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">FPL tools</h1>
-      <p className="mt-2 text-gray-600 dark:text-gray-400">
+      <p className="mt-2 max-w-prose text-gray-600 dark:text-gray-400">
         Interactive tools that run in your browser on the same FPL data as the rest of the site. They check the rules
         and do the sums; the decisions are yours.
       </p>
-      <ul className="mt-6 space-y-3">
+      <ul className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {TOOLS.map((tool) => (
           <li key={tool.href}>
             <Link
               href={tool.href}
-              className="group flex items-center gap-3 rounded-xl border border-green-200 bg-white/90 p-4 shadow-sm transition-colors hover:border-emerald-400 dark:border-green-900 dark:bg-gray-800/80 dark:hover:border-emerald-600"
+              className="group flex h-full items-center gap-3 rounded-xl border border-line bg-panel p-4 shadow-sm transition-colors hover:border-emerald-400 dark:hover:border-emerald-600"
             >
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-gray-900 group-hover:underline dark:text-white">

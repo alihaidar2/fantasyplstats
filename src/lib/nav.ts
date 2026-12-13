@@ -1,6 +1,7 @@
-// The site's main navigation: which pages sit under which header menu, and
-// which section a URL belongs to (for the active state). Pure data and
-// functions; relative imports, not `@/`, so the Vitest tests can import it.
+// The site's main navigation: the sidebar's groups (and the phone menu's),
+// which section a URL belongs to (for the active state), and the phone's tab
+// bar. Pure data and functions; relative imports, not `@/`, so the Vitest
+// tests can import it.
 
 import { gameweekPath, PATHS } from "./site";
 
@@ -30,7 +31,7 @@ export interface NavGameweeks {
 }
 
 /**
- * The header's sections, in order. The gameweek links depend on the snapshot,
+ * The navigation's sections, in order (the sidebar's groups). The gameweek links depend on the snapshot,
  * so they are passed in (and left out before the season starts).
  */
 export function buildNav({ latest, teamOfTheWeek, recaps }: NavGameweeks): NavSection[] {
@@ -57,7 +58,7 @@ export function buildNav({ latest, teamOfTheWeek, recaps }: NavGameweeks): NavSe
         { label: "Template team", href: PATHS.template },
       ],
     },
-    { id: "teams", label: "Teams", href: PATHS.teams, links: [{ label: "Premier League table", href: PATHS.teams }] },
+    { id: "teams", label: "Teams", href: PATHS.teams, links: [{ label: "Table and clubs", href: PATHS.teams }] },
     {
       id: "gameweeks",
       label: "Gameweeks",
@@ -83,7 +84,7 @@ export function buildNav({ latest, teamOfTheWeek, recaps }: NavGameweeks): NavSe
       ],
     },
     ...(recaps
-      ? [{ id: "recap" as const, label: "Recap", href: PATHS.recaps, links: [{ label: "Gameweek recaps", href: PATHS.recaps }] }]
+      ? [{ id: "recap" as const, label: "Recaps", href: PATHS.recaps, links: [{ label: "Gameweek recaps", href: PATHS.recaps }] }]
       : []),
   ];
 }
@@ -137,4 +138,28 @@ export function navState(
 ): { active: NavSectionId | null; current: string | null } {
   if (segment === NOT_FOUND_SEGMENT) return { active: null, current: null };
   return { active: sectionOf(pathname), current: currentHref(sections, pathname) };
+}
+
+/** The phone's bottom tab bar; "More" (not listed) opens the full menu. */
+export const TAB_BAR = [
+  { id: "home", label: "Home", href: PATHS.home },
+  { id: "fixtures", label: "Fixtures", href: PATHS.fixtures },
+  { id: "players", label: "Players", href: PATHS.players },
+  { id: "live", label: "Live", href: PATHS.live },
+] as const;
+
+export type TabId = (typeof TAB_BAR)[number]["id"] | "more";
+
+/**
+ * The tab to highlight: Home on the home page, Fixtures and Players for their
+ * sections, Live on the live page, and More for every other page (its links
+ * are in the menu). Null on the not-found page, like navState.
+ */
+export function activeTab(pathname: string, segment: string | null): TabId | null {
+  if (segment === NOT_FOUND_SEGMENT) return null;
+  const path = normalisePath(pathname);
+  if (path === PATHS.home) return "home";
+  if (path === PATHS.live) return "live";
+  const section = sectionOf(path);
+  return section === "fixtures" || section === "players" ? section : "more";
 }

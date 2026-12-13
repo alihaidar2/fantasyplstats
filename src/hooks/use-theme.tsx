@@ -6,8 +6,7 @@ import {
   useEffect,
   useSyncExternalStore,
 } from "react";
-
-type Theme = "dark" | "light" | "system";
+import { THEME_STORAGE_KEY, type Theme } from "@/lib/theme";
 
 type ThemeProviderState = {
   theme: Theme;
@@ -47,7 +46,7 @@ function readStoredTheme(storageKey: string): Theme | null {
 export function ThemeProvider({
   children,
   defaultTheme = "system",
-  storageKey = "ui-theme",
+  storageKey = THEME_STORAGE_KEY,
 }: {
   children: React.ReactNode;
   defaultTheme?: Theme;
@@ -62,22 +61,14 @@ export function ThemeProvider({
   );
   const theme = storedTheme ?? defaultTheme;
 
+  // With "system", <html> gets neither class and the CSS follows the
+  // operating system through prefers-color-scheme, live. An explicit choice
+  // puts "light" or "dark" on <html>; THEME_SCRIPT (layout.tsx) does the same
+  // before the first paint, so the page doesn't flash the other theme.
   useEffect(() => {
     const root = window.document.documentElement;
-
     root.classList.remove("light", "dark");
-
-    if (theme === "system") {
-      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
-        .matches
-        ? "dark"
-        : "light";
-
-      root.classList.add(systemTheme);
-      return;
-    }
-
-    root.classList.add(theme);
+    if (theme !== "system") root.classList.add(theme);
   }, [theme]);
 
   const value = {

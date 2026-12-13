@@ -31,7 +31,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export default function GameweekStatsBox({ stats, className }: { stats: GameweekStats; className?: string }) {
   return (
     <Card
-      className={`gap-3 rounded-xl border border-green-200 bg-white/90 py-4 shadow-sm dark:border-green-900 dark:bg-gray-800/80 ${className ?? ""}`}
+      className={`gap-3 rounded-xl border border-line bg-panel py-4 shadow-sm ${className ?? ""}`}
     >
       <CardHeader className="px-4">
         <CardTitle className="flex items-center gap-2 text-base font-bold text-gray-900 dark:text-white">

@@ -18,10 +18,10 @@ export default function PlannerPage() {
   const { generatedAt } = getSnapshot();
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4">
+    <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Squad and transfer planner</h1>
-        <p className="mt-1 max-w-3xl text-sm text-gray-600 dark:text-gray-400">
+        <p className="mt-1 max-w-prose text-sm text-gray-600 dark:text-gray-400">
           Build a 15-player squad within FPL&apos;s rules, pick your starting XI and captain, and plan transfers against
           the fixtures ahead. It checks the rules and adds up the money and points hits; it doesn&apos;t predict points.
           Your squad is saved in this browser and in the page link, so you can share it.{" "}

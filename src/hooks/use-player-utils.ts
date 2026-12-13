@@ -1,21 +1,23 @@
+/** A position chip's colours, by FPL's element_type (1 GK, 2 DEF, 3 MID, 4 FWD); theme tokens from globals.css. */
 export function getPositionColor(elementTypeId: number): string {
   switch (elementTypeId) {
     case 1:
-      return "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300";
+      return "bg-gk text-gk-fg";
     case 2:
-      return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300";
+      return "bg-def text-def-fg";
     case 3:
-      return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300";
+      return "bg-mid text-mid-fg";
     case 4:
-      return "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300";
+      return "bg-fwd text-fwd-fg";
     default:
-      return "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300";
+      return "bg-nav-active text-fg2";
   }
 }
 
+/** Good form in the accent colour, middling in amber, poor in red (each 4.5:1 or more in both themes). */
 export function getFormColor(form: number | string): string {
   const formValue = Number(form);
-  if (formValue >= 7) return "text-green-600 dark:text-green-400";
-  if (formValue >= 5) return "text-yellow-600 dark:text-yellow-400";
-  return "text-red-600 dark:text-red-400";
+  if (formValue >= 7) return "text-brand";
+  if (formValue >= 5) return "text-gold";
+  return "text-danger";
 }

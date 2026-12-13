@@ -1,27 +1,29 @@
-// View model for the home page: the latest recap with its gameweek stats, then
-// a "this week" strip (next deadline, easiest upcoming fixtures, price changes,
-// most transferred in). Pure functions of the snapshot and the published
-// recaps; relative imports, not `@/`, so the Vitest tests can import this file.
+// View model for the home page: the gameweek it is about (its state and key
+// numbers, as KPI tiles, and its chips), the latest recap as a headline and a
+// few short lines, then "this week" (next deadline, easiest upcoming fixtures,
+// price changes, most transferred in). Pure functions of the snapshot and the
+// published recaps; relative imports, not `@/`, so the Vitest tests can import
+// this file.
 
 import {
   averageDifficulty,
   buildFixtureMatrix,
   currentGameweek,
-  UK_TIME_ZONE,
   type MatrixFixture,
   type Snapshot,
 } from "./fpl";
-import {
-  buildGameweekStats,
-  buildRecapEntities,
-  playerRefs,
-  type GameweekStats,
-  type PlayerRef,
-  type RecapEntities,
-} from "./recap-pages";
-import { formatSeason, latestRecap, type PublishedRecap } from "./recaps";
+import { formatDeadline, formatShortDeadline } from "./deadline";
+import { cardTitle, formatNumbersInText } from "./recap/cards";
+import { cardToText } from "./recap/text";
+import { playerRefs, type PlayerRef } from "./recap-pages";
+import { seasonOf } from "./recap/context";
+import { formatSeason, latestRecap, type PublishedCard, type PublishedRecap } from "./recaps";
+import { buildGameweekSummaries, GAMEWEEK_STATE_LABELS, type GameweekState, type GameweekSummary } from "./stats/matches";
+import { gameweekPath } from "./site";
 
-type SnapshotParts = Pick<Snapshot, "bootstrap" | "fixtures" | "generatedAt">;
+export { formatDeadline, formatShortDeadline };
+
+type SnapshotParts = Pick<Snapshot, "bootstrap" | "fixtures" | "generatedAt"> & Partial<Pick<Snapshot, "summaries">>;
 
 /** How many teams and players each list on the home page shows. */
 export const HOME_LIST_LENGTH = 5;
@@ -32,6 +34,8 @@ export interface Deadline {
   time: string;
   /** "Sat 12 Sep, 11:30 UK time" */
   label: string;
+  /** "Sat 11:30" (UK time), for the phone's top bar. */
+  short: string;
 }
 
 export interface EasyRun {
@@ -69,51 +73,158 @@ export interface ThisWeek {
   mostTransferredIn: TransferTarget[];
 }
 
+/** One KPI tile: a label, a big figure and a small note (a player's name links to their page). */
+export interface HomeKpi {
+  label: string;
+  value: string;
+  note?: string;
+  player?: PlayerRef;
+}
+
+/** The gameweek the home page is about: the latest recap's, or the latest that has started. */
+export interface HomeGameweek {
+  gameweek: number;
+  state: GameweekState;
+  /** "settled", "in progress" ... */
+  stateLabel: string;
+  path: string;
+  kpis: HomeKpi[];
+  /** Most played first; empty when none were played. */
+  chips: GameweekSummary["chips"];
+}
+
+/** A short line of the recap: what it is about, and the line. */
+export interface HomeRecapLine {
+  label: string;
+  text: string;
+}
+
 export interface HomeRecap {
   recap: PublishedRecap;
   seasonLabel: string;
-  /** What the home page shows of it: the numbers strip and the first story card, or the first paragraph. */
-  preview: PublishedRecap["body"];
-  entities: RecapEntities;
-  stats: GameweekStats | null;
+  /** The recap's own key figures (its numbers card), as "48 average score". */
+  figures: string[];
+  /** One line per story card, in the recap's order; a version 1 recap gives its first paragraph, unlabelled. */
+  lines: HomeRecapLine[];
 }
 
-/** How many story cards the home page shows after the numbers strip. */
-export const HOME_RECAP_STORY_CARDS = 1;
+/** How many story cards the home page gives a line. */
+export const HOME_RECAP_LINES = 3;
 
-/** The start of a recap for the home page. */
-export function recapPreview(recap: PublishedRecap): PublishedRecap["body"] {
-  if (recap.body.kind === "paragraphs") return { kind: "paragraphs", paragraphs: recap.body.paragraphs.slice(0, 1) };
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/**
+ * A story card's line for the home page: the sentence or two the card says
+ * itself, or, for a card without one, the card as text (cardToText) without
+ * its title. Either way, only what the checker passed.
+ */
+export function recapLine(card: PublishedCard): HomeRecapLine {
+  const title = cardTitle(card);
+  const own = "text" in card && card.text?.trim();
+  const text = own ? formatNumbersInText(own) : cardToText({ ...card, evidence: [] } as Parameters<typeof cardToText>[0]).slice(title.length + 2);
+  return { label: lowerFirst(title), text };
+}
+
+/** The recap as the home page shows it: its figures and a line for each of the first few story cards. */
+export function recapPreview(recap: PublishedRecap): Pick<HomeRecap, "figures" | "lines"> {
+  if (recap.body.kind === "paragraphs") {
+    return { figures: [], lines: recap.body.paragraphs.slice(0, 1).map((p) => ({ label: "", text: formatNumbersInText(p) })) };
+  }
   const numbers = recap.body.cards.find((c) => c.type === "numbers");
-  const stories = recap.body.cards.filter((c) => c.type !== "numbers").slice(0, HOME_RECAP_STORY_CARDS);
-  return { kind: "cards", cards: numbers ? [numbers, ...stories] : stories };
+  return {
+    figures: numbers ? numbers.items.map((i) => `${formatNumbersInText(i.value)} ${i.label.trim()}`) : [],
+    lines: recap.body.cards
+      .filter((c) => c.type !== "numbers")
+      .slice(0, HOME_RECAP_LINES)
+      .map(recapLine),
+  };
 }
 
 export interface HomePage {
-  /** Null until the first recap is published: the page then opens on the "this week" strip. */
+  /** Null until the first recap is published. */
   latest: HomeRecap | null;
+  /** Null before the season's first gameweek starts: the page then opens on "this week". */
+  gameweek: HomeGameweek | null;
   thisWeek: ThisWeek;
 }
 
-const deadlineFormat = new Intl.DateTimeFormat("en-GB", {
-  timeZone: UK_TIME_ZONE,
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
+const COUNT = new Intl.NumberFormat("en-GB");
+const COMPACT = new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 });
+/** 11,300,000 -> "11.3m" */
+const compact = (n: number) => COMPACT.format(n).toLowerCase();
 
-/** "Sat 12 Sep, 11:30 UK time". Fixed to UK time so the static page is the same wherever it's built. */
-export function formatDeadline(iso: string): string {
-  return `${deadlineFormat.format(new Date(iso))} UK time`;
+/** The points a player scored in a gameweek (both matches of a double), or null without their history. */
+function gameweekPoints(snapshot: SnapshotParts, playerId: number, gameweek: number): number | null {
+  const history = snapshot.summaries?.[playerId]?.history;
+  if (!history) return null;
+  const rows = history.filter((h) => h.round === gameweek);
+  return rows.length ? rows.reduce((sum, h) => sum + h.total_points, 0) : null;
+}
+
+/** The KPI tiles: FPL's numbers for the gameweek, with goals from the results and the captain's points from the history. */
+export function gameweekKpis(snapshot: SnapshotParts, summary: GameweekSummary): HomeKpi[] {
+  const event = snapshot.bootstrap.events.find((e) => e.id === summary.gameweek);
+  const fixtures = snapshot.fixtures.filter((f) => f.event === summary.gameweek && f.team_h_score != null && f.team_a_score != null);
+  const goals = fixtures.reduce((n, f) => n + (f.team_h_score ?? 0) + (f.team_a_score ?? 0), 0);
+  const kpis: HomeKpi[] = [];
+  if (summary.averageScore != null) kpis.push({ label: "Average", value: COUNT.format(summary.averageScore), note: "points" });
+  if (summary.highestScore != null) kpis.push({ label: "Highest", value: COUNT.format(summary.highestScore), note: "points" });
+  if (fixtures.length) {
+    kpis.push({ label: "Goals", value: COUNT.format(goals), note: `in ${fixtures.length} ${fixtures.length === 1 ? "match" : "matches"}` });
+  }
+  if (summary.topScorer) {
+    kpis.push({ label: "Top scorer", value: COUNT.format(summary.topScorer.points), note: summary.topScorer.name, player: summary.topScorer });
+  }
+  if (summary.mostCaptained) {
+    const points = gameweekPoints(snapshot, summary.mostCaptained.id, summary.gameweek);
+    kpis.push(
+      points == null
+        ? { label: "Most captained", value: summary.mostCaptained.name, player: summary.mostCaptained }
+        : { label: "Captain", value: COUNT.format(points), note: summary.mostCaptained.name, player: summary.mostCaptained },
+    );
+  }
+  if (event && event.ranked_count > 0) kpis.push({ label: "Managers", value: compact(event.ranked_count), note: "ranked this week" });
+  return kpis;
+}
+
+/**
+ * The gameweek the page is about: the latest recap's when it is from this
+ * snapshot's season and has started, otherwise FPL's current gameweek, or the
+ * latest that has started. Null before the season starts.
+ */
+export function homeGameweek(snapshot: SnapshotParts, recap: PublishedRecap | null): HomeGameweek | null {
+  const summaries = buildGameweekSummaries(snapshot);
+  let season: string | null = null;
+  try {
+    season = seasonOf(snapshot);
+  } catch {
+    season = null;
+  }
+  const current = snapshot.bootstrap.events.find((e) => e.is_current)?.id;
+  const summary =
+    (recap && recap.season === season ? summaries.find((s) => s.gameweek === recap.gameweek) : undefined) ??
+    summaries.find((s) => s.gameweek === current) ??
+    summaries[0];
+  if (!summary) return null;
+  return {
+    gameweek: summary.gameweek,
+    state: summary.state,
+    stateLabel: summary.state === "settled" ? "settled" : GAMEWEEK_STATE_LABELS[summary.state].toLowerCase(),
+    path: gameweekPath(summary.gameweek),
+    kpis: gameweekKpis(snapshot, summary),
+    chips: summary.chips,
+  };
 }
 
 export function nextDeadline(events: SnapshotParts["bootstrap"]["events"]): Deadline | null {
   const next = events.find((e) => e.is_next);
   if (!next?.deadline_time) return null;
-  return { gameweek: next.id, time: next.deadline_time, label: formatDeadline(next.deadline_time) };
+  return {
+    gameweek: next.id,
+    time: next.deadline_time,
+    label: formatDeadline(next.deadline_time),
+    short: formatShortDeadline(next.deadline_time),
+  };
 }
 
 /**
@@ -202,15 +313,8 @@ export function buildThisWeek(snapshot: SnapshotParts): ThisWeek {
 export function buildHomePage(snapshot: SnapshotParts, recaps: readonly PublishedRecap[]): HomePage {
   const recap = latestRecap(recaps);
   return {
-    latest: recap
-      ? {
-          recap,
-          seasonLabel: formatSeason(recap.season),
-          preview: recapPreview(recap),
-          entities: buildRecapEntities(snapshot, recap),
-          stats: buildGameweekStats(snapshot, recap.season, recap.gameweek),
-        }
-      : null,
+    latest: recap ? { recap, seasonLabel: formatSeason(recap.season), ...recapPreview(recap) } : null,
+    gameweek: homeGameweek(snapshot, recap),
     thisWeek: buildThisWeek(snapshot),
   };
 }
