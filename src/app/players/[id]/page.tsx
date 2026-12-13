@@ -169,7 +169,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
   ];
 
   return (
-    <div className="flex w-full max-w-[1400px] flex-col gap-3 p-4 md:gap-4 md:px-6 md:pt-5 md:pb-10">
+    <div className="flex flex-col gap-3 md:gap-4">
       <nav aria-label="Breadcrumb" className="flex items-center gap-2.5 font-mono text-xs text-subtle lowercase">
         <Link href={PATHS.players} aria-label="Back to all players" className="icon-btn md:hidden">
           <ArrowLeft className="size-[18px]" aria-hidden />

@@ -427,3 +427,20 @@
     font-family: var(--font-mono);
   }
 }
+
+/* The page's side padding: 16 px on phones, 24 px from md, 32 px from 2xl. */
+@utility gutter {
+  @apply px-4 md:px-6 2xl:px-8;
+}
+
+@layer components {
+  /*
+   * The page container: the layout's <main>, so every page has the same
+   * left edge, padding and width. Left-aligned next to the sidebar, never
+   * centred. Pages set no padding or max-width of their own; long paragraphs
+   * stop at max-w-prose.
+   */
+  .page {
+    @apply gutter flex w-full max-w-[1600px] flex-1 flex-col pt-4 pb-8 md:pt-5 md:pb-10;
+  }
+}

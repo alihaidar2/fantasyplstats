@@ -22,7 +22,7 @@ export default function Home() {
   const { latest, gameweek, thisWeek } = buildHomePage(getSnapshot(), getRecaps());
 
   return (
-    <div className="flex w-full max-w-[1400px] flex-col gap-3 p-4 md:gap-4 md:px-6 md:pt-5 md:pb-10">
+    <div className="flex flex-col gap-3 md:gap-4">
       <HomeHeader gameweek={gameweek} deadline={thisWeek.deadline} />
       {gameweek && <KpiTiles gameweek={gameweek} />}
       {(latest || gameweek) && (

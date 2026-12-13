@@ -128,8 +128,8 @@ export default function PointsPageRoute() {
   ].filter(Boolean);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
-      <header>
+    <div className="flex flex-col gap-6">
+      <header className="max-w-prose">
         <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">How FPL points work</h1>
         <p className="mt-2 text-gray-600 dark:text-gray-400">
           What each action is worth in Fantasy Premier League, by position. Nothing here is copied from a rule book:
@@ -154,7 +154,7 @@ export default function PointsPageRoute() {
           <section aria-labelledby="rules">
             <SectionHeading id="rules">Points by action and position</SectionHeading>
             <PointsTable rows={page.rows} />
-            <ul className="mt-3 space-y-1 text-sm text-gray-600 dark:text-gray-400">
+            <ul className="mt-3 max-w-prose space-y-1 text-sm text-gray-600 dark:text-gray-400">
               <li>
                 <strong className="text-gray-800 dark:text-gray-200">+1 per 3</strong> means 1 point for every 3 (so 7
                 saves earn 2); <strong className="text-gray-800 dark:text-gray-200">+2 from 10</strong> means 2 points
@@ -234,7 +234,7 @@ export default function PointsPageRoute() {
         </>
       )}
 
-      <p className="flex gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
+      <p className="flex max-w-prose gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>
           FPL can change its scoring between seasons. This page follows whatever the current season&apos;s data shows,

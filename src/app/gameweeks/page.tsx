@@ -52,12 +52,12 @@ export default function GameweeksPage() {
   const season = seasonLabel(snapshot);
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
+    <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">
           Gameweeks{season ? ` ${season}` : ""}
         </h1>
-        <p className="mt-2 max-w-3xl text-gray-600 dark:text-gray-400">
+        <p className="mt-2 max-w-prose text-gray-600 dark:text-gray-400">
           Every Fantasy Premier League gameweek so far, from FPL&apos;s own figures: average and highest scores, the
           most captained, selected and transferred-in players, and how many managers played each chip. Planning ahead?
           See the{" "}

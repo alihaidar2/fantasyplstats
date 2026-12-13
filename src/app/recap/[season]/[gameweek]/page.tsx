@@ -61,7 +61,7 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
   const { body } = recap;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col p-4 sm:p-6">
+    <div className="flex flex-col">
       <Link
         href={PATHS.recaps}
         className="mb-4 inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300"
@@ -80,9 +80,9 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
           </h1>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,42rem)_18rem]">
           {body.kind === "cards" ? (
-            <RecapCards cards={body.cards} entities={entities} footer={note} className="min-w-0 max-w-2xl" />
+            <RecapCards cards={body.cards} entities={entities} footer={note} className="min-w-0" />
           ) : (
             <div className="min-w-0 space-y-4 text-base leading-relaxed text-gray-800 sm:text-lg dark:text-gray-200">
               {body.paragraphs.map((paragraph, i) => (
@@ -98,7 +98,7 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
         </div>
 
         {body.kind === "paragraphs" && (
-          <p className="mt-8 flex gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
+          <p className="mt-8 flex max-w-prose gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
             <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span>{note}</span>
           </p>
@@ -106,7 +106,7 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
       </article>
 
       {(previous || next) && (
-        <nav aria-label="More recaps" className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <nav aria-label="More recaps" className="mt-8 flex flex-col gap-3 sm:flex-row lg:max-w-[61.5rem]">
           {previous ? <NeighbourLink link={previous} direction="previous" /> : <div className="hidden flex-1 sm:block" />}
           {next ? <NeighbourLink link={next} direction="next" /> : <div className="hidden flex-1 sm:block" />}
         </nav>

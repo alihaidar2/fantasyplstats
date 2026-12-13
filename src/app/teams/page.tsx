@@ -36,9 +36,9 @@ export default function TeamsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col p-4">
+    <div className="flex flex-col">
       <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Premier League table</h1>
-      <p className="mt-1 mb-4 max-w-3xl text-sm text-gray-600 dark:text-gray-400">
+      <p className="mt-1 mb-4 max-w-prose text-sm text-gray-600 dark:text-gray-400">
         Built from every Premier League result in FPL&apos;s data, with clean sheets and expected goals conceded (xGC)
         alongside. Click a club for its results, fixtures and top FPL players.
       </p>
@@ -56,7 +56,7 @@ export default function TeamsPage() {
             </p>
           )}
 
-          <section aria-labelledby="how-it-works" className="mt-6 max-w-3xl space-y-2 text-sm text-gray-600 dark:text-gray-400">
+          <section aria-labelledby="how-it-works" className="mt-6 max-w-prose space-y-2 text-sm text-gray-600 dark:text-gray-400">
             <h2 id="how-it-works" className="text-base font-semibold text-gray-900 dark:text-white">
               How the table works
             </h2>

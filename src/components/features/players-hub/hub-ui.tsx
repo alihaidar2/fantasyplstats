@@ -25,31 +25,28 @@ const HUB_LINKS = [
   { href: PLAYERS_HUB_PATHS.template, label: "Template team" },
 ] as const;
 
-/** Links between the hub's pages, with the current one marked. */
+/**
+ * Links between the hub's pages, with the current one marked: underlined tabs
+ * with no padding before the first, so they start at the heading's left edge.
+ * The rule under them is an inset shadow, so the current tab's underline can
+ * cover it inside the scrolling list.
+ */
 export function HubNav({ current }: Readonly<{ current: string }>) {
   return (
-    <nav aria-label="Player tools" className="mb-4 -mx-1 overflow-x-auto">
-      <ul className="flex gap-1 px-1 text-sm whitespace-nowrap">
-        {HUB_LINKS.map((l) => {
-          const active = l.href === current;
-          return (
-            <li key={l.href}>
-              <Link
-                href={l.href}
-                prefetch={false}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "inline-block rounded-md px-2.5 py-1 font-medium transition-colors",
-                  active
-                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200"
-                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white",
-                )}
-              >
-                {l.label}
-              </Link>
-            </li>
-          );
-        })}
+    <nav aria-label="Player tools" className="mb-4 overflow-x-auto">
+      <ul className="flex w-max min-w-full gap-5 text-sm whitespace-nowrap shadow-[inset_0_-1px_0_var(--line)]">
+        {HUB_LINKS.map((l) => (
+          <li key={l.href}>
+            <Link
+              href={l.href}
+              prefetch={false}
+              aria-current={l.href === current ? "page" : undefined}
+              className="inline-flex min-h-11 items-center border-b-2 border-transparent text-nav-fg hover:text-fg aria-[current=page]:border-brand aria-[current=page]:font-medium aria-[current=page]:text-fg"
+            >
+              {l.label}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   );
@@ -63,10 +60,10 @@ export function HubPage({
   children,
 }: Readonly<{ path: string; title: string; intro: React.ReactNode; children: React.ReactNode }>) {
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col p-4">
+    <div className="flex flex-col">
       <HubNav current={path} />
       <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{title}</h1>
-      <div className={cn("mt-2 max-w-3xl space-y-2 text-sm sm:text-base", MUTED)}>{intro}</div>
+      <div className={cn("mt-2 max-w-prose space-y-2 text-sm sm:text-base", MUTED)}>{intro}</div>
       <div className="mt-6 flex flex-col gap-8">{children}</div>
     </div>
   );
@@ -92,7 +89,7 @@ export function Section({
       <h2 id={id} className={cn("text-lg font-bold tracking-wide", STRONG)}>
         {title}
       </h2>
-      {description && <p className={cn("mt-1 mb-3 max-w-3xl text-sm", MUTED)}>{description}</p>}
+      {description && <p className={cn("mt-1 mb-3 max-w-prose text-sm", MUTED)}>{description}</p>}
       <div className={description ? "" : "mt-3"}>{children}</div>
     </section>
   );

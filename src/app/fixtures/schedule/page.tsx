@@ -13,10 +13,10 @@ export default function SchedulePage() {
   const { gameweeks, postponed, hasDoublesOrBlanks } = planner;
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
+    <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">Double and blank gameweek planner</h1>
-        <p className="mt-2 max-w-3xl text-gray-600 dark:text-gray-400">
+        <p className="mt-2 max-w-prose text-gray-600 dark:text-gray-400">
           In a double gameweek a club plays twice, so its players can score twice; in a blank it doesn&apos;t play at
           all. This page lists both for every gameweek still to come, from FPL&apos;s current fixture list. For how hard
           each match is, see the{" "}

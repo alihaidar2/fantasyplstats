@@ -13,7 +13,7 @@ export default function FixturesPage() {
   const matrix = buildFixtureMatrix(bootstrap, fixtures);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 p-4 max-w-7xl mx-auto w-full">
+    <div className="flex min-h-0 flex-1 flex-col">
       <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
         Fixture difficulty matrix
       </h1>

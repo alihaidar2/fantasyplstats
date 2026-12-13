@@ -61,7 +61,7 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw
   const season = seasonLabel(getSnapshot());
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
+    <div className="flex flex-col gap-6">
       <Link href={MATCHES_PATHS.gameweeks} className={`inline-flex w-fit items-center gap-1 text-sm ${linkClass}`}>
         <ArrowLeft className="h-4 w-4" aria-hidden />
         All gameweeks

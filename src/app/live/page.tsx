@@ -142,7 +142,7 @@ export default function LivePointsPage() {
   const check = bonusCheck(snapshot.fixtures);
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
+    <div className="flex flex-col gap-6">
       <header>
         {page && (
           <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
@@ -156,7 +156,7 @@ export default function LivePointsPage() {
           </p>
         )}
         <h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">Live gameweek points</h1>
-        <p className="mt-2 max-w-3xl text-gray-600 dark:text-gray-400">
+        <p className="mt-2 max-w-prose text-gray-600 dark:text-gray-400">
           Every player&apos;s points so far, with provisional bonus worked out from each match&apos;s BPS until FPL
           adds the real thing. New to the scoring?{" "}
           <Link href={LIVE_PATHS.points} className={linkClass}>

@@ -283,7 +283,7 @@ export default async function ClubPageView({ params }: PageProps<"/teams/[slug]"
   const played = row.played > 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col p-4">
+    <div className="flex flex-col">
       <Link
         href={TEAMS_PATH}
         className="mb-4 inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300"

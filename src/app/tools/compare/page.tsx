@@ -17,10 +17,10 @@ export default function ComparePage() {
   const { generatedAt } = getSnapshot();
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4">
+    <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Compare players</h1>
-        <p className="mt-1 max-w-3xl text-sm text-gray-600 dark:text-gray-400">
+        <p className="mt-1 max-w-prose text-sm text-gray-600 dark:text-gray-400">
           Put two to four players side by side, with the better number in each row highlighted. The page link keeps your
           selection, so you can share it. Ready to choose?{" "}
           <Link
