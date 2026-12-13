@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildNav, currentHref, navState, normalisePath, NOT_FOUND_SEGMENT, sectionOf } from "../src/lib/nav";
+import { activeTab, buildNav, currentHref, navState, normalisePath, NOT_FOUND_SEGMENT, sectionOf, TAB_BAR } from "../src/lib/nav";
 
 const APP = join(__dirname, "..", "src", "app");
 
@@ -18,7 +18,7 @@ describe("main navigation", () => {
   const nav = buildNav({ latest: 11, teamOfTheWeek: 10, recaps: true });
 
   it("has six sections, with every link pointing at a page that exists", () => {
-    expect(nav.map((s) => s.label)).toEqual(["Fixtures", "Players", "Teams", "Gameweeks", "Tools", "Recap"]);
+    expect(nav.map((s) => s.label)).toEqual(["Fixtures", "Players", "Teams", "Gameweeks", "Tools", "Recaps"]);
     for (const link of nav.flatMap((s) => s.links)) {
       const path = link.href.split("#")[0];
       if (path.startsWith("/gameweeks/1")) {
@@ -92,5 +92,29 @@ describe("section links and the not-found page", () => {
     expect(navState(nav, "/players/", "players")).toEqual({ active: "players", current: "/players/" });
     expect(navState(nav, "/players/", NOT_FOUND_SEGMENT)).toEqual({ active: null, current: null });
     expect(navState(nav, "/tools/compare/", NOT_FOUND_SEGMENT)).toEqual({ active: null, current: null });
+  });
+});
+
+describe("the phone's tab bar", () => {
+  it("links Home, Fixtures, Players and Live to pages that exist", () => {
+    expect(TAB_BAR.map((t) => t.label)).toEqual(["Home", "Fixtures", "Players", "Live"]);
+    for (const tab of TAB_BAR) {
+      expect(tab.href === "/" || hasPage(tab.href), tab.href).toBe(true);
+    }
+  });
+
+  it("highlights the tab for the page's section, and More for the rest", () => {
+    expect(activeTab("/", null)).toBe("home");
+    expect(activeTab("/fixtures/schedule", "fixtures")).toBe("fixtures");
+    expect(activeTab("/players/123/", "players")).toBe("players");
+    expect(activeTab("/players/value/", "players")).toBe("players");
+    expect(activeTab("/live", "live")).toBe("live");
+    expect(activeTab("/points/", "points")).toBe("more");
+    expect(activeTab("/teams/arsenal/", "teams")).toBe("more");
+    expect(activeTab("/recap/2026-27/gw4/", "recap")).toBe("more");
+  });
+
+  it("highlights nothing on the not-found page", () => {
+    expect(activeTab("/players/", NOT_FOUND_SEGMENT)).toBeNull();
   });
 });

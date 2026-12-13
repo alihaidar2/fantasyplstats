@@ -21,7 +21,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
 import {
   unpackPlayerGameweeks,
   type PackedPlayerGameweek,
@@ -34,29 +33,24 @@ import {
   formatSigned,
 } from "./player-format";
 
-// Series colours, set per theme on the wrapper below. Each card uses the
-// slots in the same order (validated for colour-blind separation as a set).
+// Series colours: the --viz-s* tokens in globals.css (the accent, amber and
+// blue, validated as a set for colour-blind separation in both themes). Each
+// card uses the slots in the same order. Grid, axes and text use the theme's
+// tokens, so the charts follow light and dark with no JavaScript.
 const S1 = "var(--viz-s1)";
 const S2 = "var(--viz-s2)";
 const S3 = "var(--viz-s3)";
+const SURFACE = "var(--panel)";
+const GRID = "var(--row-line)";
+const AXIS = "var(--line)";
+const INK = "var(--subtle)";
 
-const THEME_VARS = [
-  "[--viz-s1:#2a78d6] [--viz-s2:#eb6834] [--viz-s3:#1baf7a]",
-  "dark:[--viz-s1:#3987e5] dark:[--viz-s2:#d95926] dark:[--viz-s3:#199e70]",
-  "[--viz-surface:#ffffff] dark:[--viz-surface:#1f2937]",
-  "[--viz-grid:#e5e7eb] dark:[--viz-grid:#374151]",
-  "[--viz-axis:#d1d5db] dark:[--viz-axis:#4b5563]",
-  "[--viz-ink:#6b7280] dark:[--viz-ink:#9ca3af]",
-  "[--viz-cursor:#9ca3af] dark:[--viz-cursor:#6b7280]",
-].join(" ");
-
-const CARD_CLASS =
-  "rounded-xl border border-green-200 dark:border-green-900 bg-white/90 shadow-2xl dark:bg-gray-800/80 pt-5 pb-4 px-3";
+const CARD_CLASS = "panel px-3 pt-4 pb-3 md:px-4 md:pt-5";
 
 // Fits "£10.0m" and "15.0m" with the tick gap.
 const Y_AXIS_WIDTH = 54;
 const X_AXIS_HEIGHT = 36;
-const TICK = { fill: "var(--viz-ink)", fontSize: 12 };
+const TICK = { fill: INK, fontSize: 11 };
 
 type Mark = "bar" | "line" | "step" | "area";
 
@@ -101,7 +95,7 @@ const priceDomain: AxisDomain = ([min, max]) => [
 const CHARTS: ChartSpec[] = [
   {
     id: "points",
-    title: "Points per Gameweek",
+    title: "Points per gameweek",
     wide: true,
     panels: [
       {
@@ -129,7 +123,7 @@ const CHARTS: ChartSpec[] = [
   },
   {
     id: "price",
-    title: "Price and Ownership",
+    title: "Price and ownership",
     panels: [
       {
         series: [{ key: "price", label: "Price", color: S1, mark: "step" }],
@@ -154,7 +148,7 @@ const CHARTS: ChartSpec[] = [
   },
   {
     id: "bonus",
-    title: "Bonus, BPS and Defensive Contribution",
+    title: "Bonus, BPS and defensive contribution",
     panels: [
       {
         series: [{ key: "bps", label: "Bonus points system (BPS)", color: S1, mark: "bar" }],
@@ -195,7 +189,7 @@ function Swatch({ color, mark }: Readonly<{ color: string; mark: Mark }>) {
 
 function TooltipBox({ gameweek, lines }: Readonly<{ gameweek: number; lines: TooltipLine[] }>) {
   return (
-    <div className="min-w-44 rounded-md border border-gray-200 bg-white/95 px-3 py-2 text-sm text-gray-900 shadow dark:border-gray-700 dark:bg-gray-800/95 dark:text-white">
+    <div className="min-w-44 rounded-md border border-line bg-panel px-3 py-2 text-sm text-fg shadow">
       <div className="mb-1 font-semibold">Gameweek {gameweek}</div>
       {lines.map((line) => (
         <div key={line.label} className="flex items-center gap-2">
@@ -208,8 +202,8 @@ function TooltipBox({ gameweek, lines }: Readonly<{ gameweek: number; lines: Too
           ) : (
             <span aria-hidden className="inline-block size-2" />
           )}
-          <span className="text-gray-600 dark:text-gray-300">{line.label}</span>
-          <span className="ml-auto pl-3 font-semibold tabular-nums">{line.value}</span>
+          <span className="text-subtle">{line.label}</span>
+          <span className="ml-auto pl-3 font-mono font-semibold tabular-nums">{line.value}</span>
         </div>
       ))}
     </div>
@@ -260,7 +254,7 @@ function renderSeries(s: Series) {
           fill={s.color}
           fillOpacity={0.1}
           dot={false}
-          activeDot={{ r: 4, fill: s.color, stroke: "var(--viz-surface)", strokeWidth: 2 }}
+          activeDot={{ r: 4, fill: s.color, stroke: SURFACE, strokeWidth: 2 }}
           isAnimationActive={false}
         />
       );
@@ -276,7 +270,7 @@ function renderSeries(s: Series) {
           strokeLinecap="round"
           strokeLinejoin="round"
           dot={false}
-          activeDot={{ r: 4, fill: s.color, stroke: "var(--viz-surface)", strokeWidth: 2 }}
+          activeDot={{ r: 4, fill: s.color, stroke: SURFACE, strokeWidth: 2 }}
           isAnimationActive={false}
         />
       );
@@ -297,7 +291,7 @@ function ChartCard({ spec, history }: Readonly<{ spec: ChartSpec; history: Playe
       aria-labelledby={`chart-${spec.id}`}
       className={`${CARD_CLASS} ${spec.wide ? "lg:col-span-2" : ""}`}
     >
-      <h2 id={`chart-${spec.id}`} className="mb-3 px-2 text-lg font-bold tracking-wide text-gray-900 dark:text-white">
+      <h2 id={`chart-${spec.id}`} className="kicker mb-3 px-1">
         {spec.title}
       </h2>
       <div className="space-y-2">
@@ -310,7 +304,7 @@ function ChartCard({ spec, history }: Readonly<{ spec: ChartSpec; history: Playe
               onTouchStart={() => setActivePanel(i)}
               onFocus={() => setActivePanel(i)}
             >
-              <ul className="mb-1 flex flex-wrap gap-x-4 gap-y-1 pl-11 text-xs text-gray-600 dark:text-gray-300">
+              <ul className="mb-1 flex flex-wrap gap-x-4 gap-y-1 pl-11 text-xs text-subtle">
                 {panel.series.map((s) => (
                   <li key={s.key} className="flex items-center gap-1.5">
                     <Swatch color={s.color} mark={s.mark} />
@@ -327,7 +321,7 @@ function ChartCard({ spec, history }: Readonly<{ spec: ChartSpec; history: Playe
                 margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
                 barCategoryGap="20%"
               >
-                <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
+                <CartesianGrid vertical={false} stroke={GRID} />
                 <XAxis
                   dataKey="gameweek"
                   scale="band"
@@ -335,14 +329,14 @@ function ChartCard({ spec, history }: Readonly<{ spec: ChartSpec; history: Playe
                   height={X_AXIS_HEIGHT}
                   tick={TICK}
                   tickLine={false}
-                  axisLine={{ stroke: "var(--viz-axis)" }}
+                  axisLine={{ stroke: AXIS }}
                   interval="preserveStartEnd"
                   minTickGap={6}
                   label={{
                     value: "Gameweek",
                     position: "insideBottom",
                     offset: 0,
-                    fill: "var(--viz-ink)",
+                    fill: INK,
                     fontSize: 12,
                   }}
                 />
@@ -358,7 +352,7 @@ function ChartCard({ spec, history }: Readonly<{ spec: ChartSpec; history: Playe
                 />
                 <Tooltip
                   content={<PanelTooltip show={i === activePanel} lines={spec.tooltip} />}
-                  cursor={{ stroke: "var(--viz-cursor)", strokeWidth: 1 }}
+                  cursor={{ stroke: INK, strokeWidth: 1 }}
                   isAnimationActive={false}
                   allowEscapeViewBox={{ x: false, y: true }}
                   wrapperStyle={{ zIndex: 10 }}
@@ -391,11 +385,11 @@ function GameweekTable({ history }: Readonly<{ history: PlayerGameweek[] }>) {
     { label: "Net transfers", value: (r) => formatSigned(r.transfersBalance) },
   ];
   return (
-    <Table className="tabular-nums">
+    <Table className="font-mono text-xs tabular-nums">
       <TableHeader>
         <TableRow>
           {columns.map((c) => (
-            <TableHead key={c.label} className="text-right text-gray-600 first:text-left dark:text-gray-300">
+            <TableHead key={c.label} className="text-right text-subtle first:text-left">
               {c.label}
             </TableHead>
           ))}
@@ -405,7 +399,7 @@ function GameweekTable({ history }: Readonly<{ history: PlayerGameweek[] }>) {
         {history.map((r) => (
           <TableRow key={r.gameweek}>
             {columns.map((c) => (
-              <TableCell key={c.label} className="text-right text-gray-900 first:text-left dark:text-white">
+              <TableCell key={c.label} className="text-right first:text-left">
                 {c.value(r)}
               </TableCell>
             ))}
@@ -425,24 +419,16 @@ export default function PlayerCharts({ packed }: Readonly<{ packed: PackedPlayer
   const [showTable, setShowTable] = useState(false);
 
   return (
-    <div className={`grid grid-cols-1 gap-8 lg:grid-cols-2 ${THEME_VARS}`}>
+    <div className="viz grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2">
       {CHARTS.map((spec) => (
         <ChartCard key={spec.id} spec={spec} history={history} />
       ))}
       <section aria-label="Gameweek table" className={`${CARD_CLASS} lg:col-span-2`}>
-        <div className="flex items-center justify-between gap-4 px-2">
-          <h2 className="text-lg font-bold tracking-wide text-gray-900 dark:text-white">
-            Gameweek by Gameweek
-          </h2>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-expanded={showTable}
-            onClick={() => setShowTable((v) => !v)}
-            className="text-gray-900 dark:text-white"
-          >
+        <div className="flex items-center justify-between gap-4 px-1">
+          <h2 className="kicker">Gameweek by gameweek</h2>
+          <button type="button" aria-expanded={showTable} onClick={() => setShowTable((v) => !v)} className="btn">
             {showTable ? "Hide table" : "Show table"}
-          </Button>
+          </button>
         </div>
         {showTable && (
           <div className="mt-4">

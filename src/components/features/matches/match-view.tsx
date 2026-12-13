@@ -74,7 +74,7 @@ export function Scoreboard({ match, updated }: { match: MatchPageData; updated: 
   return (
     <section
       aria-label="Score"
-      className={`rounded-xl border border-green-200 bg-white/90 p-4 text-gray-900 shadow-sm sm:p-6 dark:border-green-900 dark:bg-gray-800/80 dark:text-white ${LINKS}`}
+      className={`rounded-xl border border-line bg-panel p-4 text-gray-900 shadow-sm sm:p-6 dark:text-white ${LINKS}`}
     >
       <div className="flex items-start gap-3 sm:gap-6">
         <TeamName side={home} align="right" />

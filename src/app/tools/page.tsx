@@ -37,7 +37,7 @@ export default function ToolsPage() {
           <li key={tool.href}>
             <Link
               href={tool.href}
-              className="group flex items-center gap-3 rounded-xl border border-green-200 bg-white/90 p-4 shadow-sm transition-colors hover:border-emerald-400 dark:border-green-900 dark:bg-gray-800/80 dark:hover:border-emerald-600"
+              className="group flex items-center gap-3 rounded-xl border border-line bg-panel p-4 shadow-sm transition-colors hover:border-emerald-400 dark:hover:border-emerald-600"
             >
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-gray-900 group-hover:underline dark:text-white">

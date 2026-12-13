@@ -45,7 +45,7 @@ export default function TeamsPage() {
 
       {started ? (
         <>
-          <div className="rounded-xl border border-green-200 bg-white py-1 shadow-sm dark:border-green-900 dark:bg-gray-900">
+          <div className="rounded-xl border border-line bg-white py-1 shadow-sm dark:bg-gray-900">
             <LeagueTable rows={table.rows} />
           </div>
 

@@ -947,6 +947,38 @@ export function encodePlannerState(state: PlannerState, season?: string): string
   return params.toString();
 }
 
+/**
+ * A link that adds one player to the visitor's own planner squad (the player
+ * page's "Add to planner"): ?add=123&s=2026-27. Unlike a ?squad= link it
+ * starts from the saved squad rather than replacing it.
+ */
+export const encodeAddLink = (id: number, season?: string): string =>
+  new URLSearchParams({ add: String(id), ...(season ? { s: season } : {}) }).toString();
+
+export interface AddFromLink {
+  /** The player the link names (null when it names none). */
+  id: number | null;
+  state: PlannerState;
+  /** Why the player wasn't added (addBlockReason), or null when he was. */
+  blocked: string | null;
+}
+
+/**
+ * Applies an ?add= link to `state` (the visitor's saved squad): adds the
+ * player when FPL's rules allow it (in transfers mode, as the replacement for
+ * an open transfer of his position), otherwise leaves the squad as it was
+ * and says why. Null when the link has no add parameter, or a squad (a ?squad=
+ * link wins).
+ */
+export function applyAddLink(search: string, state: PlannerState, players: PlayerLookup): AddFromLink | null {
+  const params = new URLSearchParams(search);
+  if (!params.has("add") || params.has("squad")) return null;
+  const [id] = splitIds(params.get("add"));
+  if (id === undefined) return { id: null, state, blocked: "Unknown player" };
+  const blocked = addBlockReason(state, id, players);
+  return { id, state: blocked === null ? addPlayer(state, id, players) : state, blocked };
+}
+
 export interface DecodedPlannerState {
   state: PlannerState;
   /** Ids in the link that aren't in this season's data (or broke a rule) and were left out. */

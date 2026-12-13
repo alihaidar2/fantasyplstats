@@ -39,7 +39,7 @@ function NeighbourLink({ link, direction }: { link: RecapLink; direction: "previ
     <Link
       href={link.path}
       rel={previous ? "prev" : "next"}
-      className={`group flex min-w-0 flex-1 flex-col gap-1 rounded-xl border border-green-200 bg-white/90 p-4 shadow-sm transition-colors hover:border-emerald-400 dark:border-green-900 dark:bg-gray-800/80 dark:hover:border-emerald-600 ${
+      className={`group flex min-w-0 flex-1 flex-col gap-1 rounded-xl border border-line bg-panel p-4 shadow-sm transition-colors hover:border-emerald-400 dark:hover:border-emerald-600 ${
         previous ? "items-start text-left" : "items-end text-right"
       }`}
     >

@@ -29,7 +29,7 @@ interface CardProps<T extends PublishedCard["type"]> {
 }
 
 const kicker = "text-xs font-semibold uppercase tracking-wider";
-const panel = "flex flex-col gap-3 rounded-2xl border border-green-200 bg-white/90 p-4 shadow-sm sm:p-5 dark:border-green-900 dark:bg-gray-800/80";
+const panel = "flex flex-col gap-3 rounded-2xl border border-line bg-panel p-4 shadow-sm sm:p-5";
 const lineText = "text-sm leading-relaxed text-gray-700 dark:text-gray-300";
 const muted = "text-xs text-gray-600 dark:text-gray-400";
 
@@ -84,7 +84,7 @@ function NumbersCard({ card, id, heading: H }: CardProps<"numbers">) {
         {card.items.map((item, i) => (
           <div
             key={i}
-            className="flex flex-col-reverse items-center rounded-xl border border-green-200 bg-white/90 px-2 py-2.5 text-center shadow-sm dark:border-green-900 dark:bg-gray-800/80"
+            className="flex flex-col-reverse items-center rounded-xl border border-line bg-panel px-2 py-2.5 text-center shadow-sm"
           >
             <dt className={muted}>{item.label}</dt>
             <dd className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{formatNumbersInText(item.value)}</dd>

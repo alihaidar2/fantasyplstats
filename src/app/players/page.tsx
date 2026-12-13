@@ -18,7 +18,7 @@ export default function PlayersPage() {
       <h1 className="mb-4 text-2xl font-semibold text-gray-900 dark:text-white">
         Player statistics
       </h1>
-      <Card className="rounded-xl border border-green-200 dark:border-green-900">
+      <Card className="rounded-xl border border-line">
         <PlayersDataTable players={players} />
       </Card>
     </div>

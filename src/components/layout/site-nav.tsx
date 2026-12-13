@@ -4,241 +4,263 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { Menu, X } from "lucide-react";
-import { buildNav, navState, type NavGameweeks, type NavSection } from "@/lib/nav";
+import { ThemeToggle } from "@/components/common/theme-toggle";
+import { activeTab, buildNav, navState, normalisePath, TAB_BAR, type NavGameweeks, type NavSection } from "@/lib/nav";
+import { PATHS, SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-// The header's navigation. From `md` up it's a row of sections, each a link
-// to its main page, with a separate button that opens its menu when it has
-// several pages (the WAI-ARIA "disclosure navigation" pattern, not an ARIA
-// menu: these are ordinary links, and the section links work without
-// JavaScript). Below `md` one Menu button opens every
-// section's links as a list under the header. Escape closes either and puts
-// focus back on its button; clicking outside or following a link closes it.
-// The current section is highlighted and the current page's link gets
-// aria-current="page".
+// The site's navigation, on every page.
+//
+// From `md` up: a sidebar with the logo, the overview link and a group of
+// links per section (src/lib/nav.ts), and the theme toggle at the bottom.
+//
+// Below `md`: a top bar (logo, next deadline, Menu button) and a bottom tab
+// bar (Home, Fixtures, Players, Live, More). Menu and More open the same
+// panel with every section's links (the disclosure pattern: ordinary links,
+// with aria-expanded on the buttons). Escape closes it and puts focus back on
+// the button that opened it; clicking outside it, moving focus out of it or
+// following a link closes it too. It is only in the DOM while open, so it
+// adds nothing to each page's HTML.
+//
+// The current page's link gets aria-current="page". A page with no link of
+// its own (a player, a match) highlights its section's main link instead.
+// Styles are the nav-* and tab classes in globals.css.
 
-// Styles are the nav-* classes in globals.css (every page carries this markup).
+export interface NavDeadline {
+  gameweek: number;
+  /** ISO timestamp. */
+  time: string;
+  /** "Sat 19 Dec, 11:00 UK time" */
+  label: string;
+  /** "Sat 11:00" */
+  short: string;
+}
 
 function useNav(gameweeks: NavGameweeks) {
   const pathname = usePathname() ?? "/";
   const segment = useSelectedLayoutSegment();
   const sections = React.useMemo(() => buildNav(gameweeks), [gameweeks]);
-  return { sections, ...navState(sections, pathname, segment) };
+  const tab = activeTab(pathname, segment);
+  return { sections, ...navState(sections, pathname, segment), home: tab === "home", tab, path: normalisePath(pathname) };
 }
 
-/** Moves focus between a menu's links with the arrow keys, Home and End. */
-function focusLink(list: HTMLElement | null, move: "first" | "last" | "next" | "previous") {
-  const links = Array.from(list?.querySelectorAll<HTMLAnchorElement>("a") ?? []);
-  if (!links.length) return;
-  const at = links.indexOf(document.activeElement as HTMLAnchorElement);
-  const index =
-    move === "first"
-      ? 0
-      : move === "last"
-        ? links.length - 1
-        : move === "next"
-          ? (at + 1) % links.length
-          : (at - 1 + links.length) % links.length;
-  links[index].focus();
-}
-
-function NavLinks({
-  section,
-  current,
-  onNavigate,
-}: Readonly<{ section: NavSection; current: string | null; onNavigate: () => void }>) {
-  return section.links.map((link) => (
-    <li key={link.href}>
-      <Link href={link.href} aria-current={link.href === current ? "page" : undefined} onClick={onNavigate}>
-        {link.label}
-      </Link>
-    </li>
-  ));
-}
-
-function DesktopNav({ gameweeks }: Readonly<{ gameweeks: NavGameweeks }>) {
-  const { sections, active, current } = useNav(gameweeks);
-  const [open, setOpen] = React.useState<string | null>(null);
-  const navRef = React.useRef<HTMLElement>(null);
-  const id = "nav"; // one header per page, so fixed ids are unique (and short)
-
-  React.useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!navRef.current?.contains(event.target as Node)) setOpen(null);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
-
-  const button = (sectionId: string) => document.getElementById(`${id}-${sectionId}-button`);
-  const list = (sectionId: string) => document.getElementById(`${id}-${sectionId}`);
-  const close = () => setOpen(null);
-
+function Logo({ small = false }: { small?: boolean }) {
   return (
-    <nav ref={navRef} aria-label="Main" className="hidden md:block">
-      <ul className="flex items-center gap-1 lg:gap-2">
-        {sections.map((section) => {
-          const isActive = section.id === active;
-          const sectionLink = (
-            <Link
-              href={section.href}
-              aria-current={section.href === current ? "page" : undefined}
-              data-active={isActive || undefined}
-              className="nav-item"
-            >
-              {section.label}
-              {isActive && <span className="sr-only"> (current section)</span>}
-            </Link>
-          );
-          if (section.links.length === 1) return <li key={section.id}>{sectionLink}</li>;
-          const isOpen = open === section.id;
-          return (
-            <li
-              key={section.id}
-              className="relative"
-              onBlur={(event) => {
-                if (isOpen && !event.currentTarget.contains(event.relatedTarget as Node | null)) close();
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && isOpen) {
-                  event.preventDefault();
-                  close();
-                  button(section.id)?.focus();
-                } else if (isOpen && (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End")) {
-                  event.preventDefault();
-                  const inList = list(section.id)?.contains(document.activeElement);
-                  const move =
-                    event.key === "Home"
-                      ? "first"
-                      : event.key === "End"
-                        ? "last"
-                        : !inList
-                          ? event.key === "ArrowDown"
-                            ? "first"
-                            : "last"
-                          : event.key === "ArrowDown"
-                            ? "next"
-                            : "previous";
-                  focusLink(list(section.id), move);
-                }
-              }}
-            >
-              <div className="flex items-center">
-                {sectionLink}
-                <button
-                  type="button"
-                  id={`${id}-${section.id}-button`}
-                  aria-label={`${section.label} menu`}
-                  aria-expanded={isOpen}
-                  aria-controls={`${id}-${section.id}`}
-                  onClick={() => setOpen(isOpen ? null : section.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === "ArrowDown" && !isOpen) {
-                      event.preventDefault();
-                      setOpen(section.id);
-                      requestAnimationFrame(() => focusLink(list(section.id), "first"));
-                    }
-                  }}
-                  data-active={isActive || undefined}
-                  className="nav-item -ml-1 px-1.5"
-                >
-                  <span className="nav-chevron" aria-hidden />
-                </button>
-              </div>
-              <ul
-                id={`${id}-${section.id}`}
-                hidden={!isOpen}
-                className={cn("nav-panel nav-list", section.id === "tools" ? "right-0" : "left-0")}
-              >
-                <NavLinks section={section} current={current} onNavigate={close} />
-              </ul>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <Link href={PATHS.home} className={cn("flex items-center gap-2.5 font-bold text-fg", small ? "text-base" : "px-2 text-[17px]")}>
+      <span
+        aria-hidden
+        className={cn(
+          "inline-flex items-center justify-center rounded-md border-[1.5px] border-brand font-mono text-brand",
+          small ? "size-6 text-[10px]" : "size-[26px] text-[11px]",
+        )}
+      >
+        fs
+      </span>
+      {SITE_NAME}
+    </Link>
   );
 }
 
-function MobileNav({ gameweeks }: Readonly<{ gameweeks: NavGameweeks }>) {
-  const { sections, active, current } = useNav(gameweeks);
+function Groups({
+  sections,
+  active,
+  current,
+  home,
+  idPrefix,
+  onNavigate,
+  className,
+}: Readonly<{
+  sections: NavSection[];
+  active: string | null;
+  current: string | null;
+  home: boolean;
+  idPrefix: string;
+  onNavigate?: () => void;
+  className?: string;
+}>) {
+  return (
+    <div className={className}>
+      <ul className="nav-list">
+        <li>
+          <Link href={PATHS.home} aria-current={home ? "page" : undefined} onClick={onNavigate}>
+            Overview
+          </Link>
+        </li>
+      </ul>
+      {sections.map((section) => {
+        const isActive = section.id === active;
+        return (
+          <div key={section.id}>
+            <p id={`${idPrefix}-${section.id}`} className="nav-group">
+              {section.label}
+              {isActive && <span className="sr-only"> (current section)</span>}
+            </p>
+            <ul aria-labelledby={`${idPrefix}-${section.id}`} className="nav-list">
+              {section.links.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    aria-current={link.href === current ? "page" : undefined}
+                    data-active={(isActive && current === null && link.href === section.href) || undefined}
+                    onClick={onNavigate}
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Sidebar({ gameweeks }: Readonly<{ gameweeks: NavGameweeks }>) {
+  const { sections, active, current, home } = useNav(gameweeks);
+  return (
+    <aside className="sticky top-0 hidden h-dvh w-[220px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-line px-3.5 py-5 md:flex">
+      <Logo />
+      <nav aria-label="Main">
+        <Groups sections={sections} active={active} current={current} home={home} idPrefix="nav" className="flex flex-col gap-3" />
+      </nav>
+      <ThemeToggle className="mt-auto" />
+    </aside>
+  );
+}
+
+function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; deadline: NavDeadline | null }>) {
+  const { sections, active, current, home, tab, path } = useNav(gameweeks);
   const [open, setOpen] = React.useState(false);
-  const buttonRef = React.useRef<HTMLButtonElement>(null);
-  const panelRef = React.useRef<HTMLElement>(null);
+  const menuButton = React.useRef<HTMLButtonElement>(null);
+  const moreButton = React.useRef<HTMLButtonElement>(null);
+  const opener = React.useRef<HTMLButtonElement | null>(null);
+  const panel = React.useRef<HTMLElement>(null);
   const id = "mnav";
+
+  const toggle = (button: HTMLButtonElement | null) => {
+    opener.current = button;
+    setOpen((o) => !o);
+  };
 
   React.useEffect(() => {
     if (!open) return;
+    const inside = (target: EventTarget | null) =>
+      target instanceof Node &&
+      [panel.current, menuButton.current, moreButton.current].some((el) => el?.contains(target));
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!panelRef.current?.contains(target) && !buttonRef.current?.contains(target)) setOpen(false);
+      if (!inside(event.target)) setOpen(false);
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (!inside(event.target)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
-        buttonRef.current?.focus();
+        opener.current?.focus();
       }
     };
     document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("focusin", onFocusIn);
     document.addEventListener("keydown", onKeyDown);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = overflow;
     };
   }, [open]);
 
+  const close = () => setOpen(false);
+
   return (
     <>
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-expanded={open}
-        aria-controls={`${id}-menu`}
-        onClick={() => setOpen((o) => !o)}
-        className="nav-item md:hidden"
+      <div className="sticky top-0 z-40 border-b border-line bg-canvas md:hidden">
+        <div className="flex items-center gap-2.5 px-4 py-2.5">
+          <Logo small />
+          {deadline && (
+            <p className="ml-auto font-mono text-[11px] font-bold text-gold">
+              <span className="sr-only">Next deadline: </span>
+              <time dateTime={deadline.time} title={`Gameweek ${deadline.gameweek} deadline: ${deadline.label}`}>
+                GW{deadline.gameweek} · {deadline.short}
+              </time>
+            </p>
+          )}
+          <button
+            ref={menuButton}
+            type="button"
+            aria-label="Menu"
+            aria-expanded={open}
+            aria-controls={`${id}-menu`}
+            onClick={() => toggle(menuButton.current)}
+            className={cn("icon-btn", !deadline && "ml-auto")}
+          >
+            {open ? <X className="size-[18px]" aria-hidden /> : <Menu className="size-[18px]" aria-hidden />}
+          </button>
+        </div>
+        {open && (
+          <nav
+            ref={panel}
+            id={`${id}-menu`}
+            aria-label="Main"
+            className="absolute inset-x-0 top-full h-[calc(100dvh-65px)] overflow-y-auto bg-canvas px-4 pt-3 pb-28"
+          >
+            <Groups
+              sections={sections}
+              active={active}
+              current={current}
+              home={home}
+              idPrefix={id}
+              onNavigate={close}
+              className="nav-list-lg mx-auto grid max-w-2xl gap-x-6 gap-y-4 sm:grid-cols-2"
+            />
+            <ThemeToggle large className="mx-auto mt-6 max-w-2xl" />
+          </nav>
+        )}
+      </div>
+
+      <nav
+        aria-label="Shortcuts"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-panel px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden"
       >
-        {open ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
-        Menu
-      </button>
-      {/* Only in the DOM while open, so it adds nothing to each page's HTML. */}
-      {open && (
-        <nav
-          ref={panelRef}
-          id={`${id}-menu`}
-          aria-label="Main"
-          className="absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-gray-200 bg-white px-4 pb-4 shadow-lg md:hidden dark:border-gray-700 dark:bg-gray-900"
+        {TAB_BAR.map((t) => (
+          <Link
+            key={t.id}
+            href={t.href}
+            className="tab"
+            aria-current={tab !== null && path === t.href ? "page" : undefined}
+            data-active={(!open && tab === t.id) || undefined}
+            onClick={close}
+          >
+            {t.label}
+          </Link>
+        ))}
+        <button
+          ref={moreButton}
+          type="button"
+          aria-expanded={open}
+          aria-controls={`${id}-menu`}
+          onClick={() => toggle(moreButton.current)}
+          className="tab"
+          data-active={open || tab === "more" || undefined}
         >
-          <div className="mx-auto grid max-w-2xl gap-x-6 gap-y-3 pt-3 sm:grid-cols-2">
-            {sections.map((section) => (
-              <div key={section.id}>
-                <p
-                  id={`${id}-${section.id}`}
-                  className={cn(
-                    "px-3 pb-1 text-xs font-semibold uppercase tracking-wide",
-                    section.id === active ? "text-emerald-700 dark:text-emerald-400" : "text-gray-500 dark:text-gray-400",
-                  )}
-                >
-                  {section.label}
-                  {section.id === active && <span className="sr-only"> (current section)</span>}
-                </p>
-                <ul aria-labelledby={`${id}-${section.id}`} className="nav-list">
-                  <NavLinks section={section} current={current} onNavigate={() => setOpen(false)} />
-                </ul>
-              </div>
-            ))}
-          </div>
-        </nav>
-      )}
+          More
+        </button>
+      </nav>
     </>
   );
 }
 
-export default function SiteNav({ gameweeks }: Readonly<{ gameweeks: NavGameweeks }>) {
+export default function SiteNav({
+  gameweeks,
+  deadline,
+}: Readonly<{ gameweeks: NavGameweeks; deadline: NavDeadline | null }>) {
   return (
     <>
-      <DesktopNav gameweeks={gameweeks} />
-      <MobileNav gameweeks={gameweeks} />
+      <Sidebar gameweeks={gameweeks} />
+      <PhoneNav gameweeks={gameweeks} deadline={deadline} />
     </>
   );
 }

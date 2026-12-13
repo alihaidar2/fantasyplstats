@@ -14,6 +14,7 @@ import {
   checkSquad,
   clearReplacement,
   DEFAULT_FILTER,
+  applyAddLink,
   decodePlannerState,
   EMPTY_STATE,
   encodePlannerState,
@@ -89,14 +90,19 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
   // Mounted only in the browser, once the data has loaded, so reading the URL
   // and storage while initialising can't cause a hydration mismatch.
   const [initial] = React.useState(() => {
-    const fromLink = new URLSearchParams(window.location.search).has("squad");
+    const params = new URLSearchParams(window.location.search);
+    const fromLink = params.has("squad");
+    // An ?add= link (a player page's "Add to planner") adds to the saved squad.
+    const addLink = !fromLink && params.has("add");
     // A link from another season names other players' ids: don't load it.
-    const otherSeason = fromLink && isOtherSeason(window.location.search, data.season);
+    const otherSeason = (fromLink || addLink) && isOtherSeason(window.location.search, data.season);
     const fromUrl = fromLink && !otherSeason;
     const saved = readSaved(data.season);
     const search = fromUrl ? window.location.search : saved;
     // Opening a link must not replace the visitor's own saved squad until they edit it.
-    return { ...decodePlannerState(search, data.byId), fromUrl, otherSeason, saved: fromUrl ? saved : "" };
+    const decoded = decodePlannerState(search, data.byId);
+    const add = addLink && !otherSeason ? applyAddLink(window.location.search, decoded.state, data.byId) : null;
+    return { ...decoded, state: add?.state ?? decoded.state, add, fromUrl, otherSeason, saved: fromUrl ? saved : "" };
   });
   const [plan, setPlan] = React.useState<PlannerState>(initial.state);
   const [filter, setFilter] = React.useState<PlayerFilter>(DEFAULT_FILTER);
@@ -398,10 +404,21 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
         </p>
       )}
 
+      {initial.add && (
+        <p
+          role="status"
+          className="rounded-lg border border-line bg-panel p-3 text-sm text-fg2"
+        >
+          {initial.add.blocked === null
+            ? `Added ${data.byId.get(initial.add.id!)?.name ?? "the player"} to your squad.`
+            : `${(initial.add.id !== null && data.byId.get(initial.add.id)?.name) || "That player"} wasn't added: ${initial.add.blocked.charAt(0).toLowerCase()}${initial.add.blocked.slice(1)}.`}
+        </p>
+      )}
+
       {initial.fromUrl && initial.saved !== "" && plan === initial.state && (
         <p
           role="status"
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white/90 p-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-panel p-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300"
         >
           This squad is from a link. Your own saved squad is untouched until you change this one.
           <button
@@ -429,7 +446,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       )}
 
       {data.gameweeks.length === 0 && (
-        <p className="rounded-lg border border-gray-200 bg-white/90 p-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300">
+        <p className="rounded-lg border border-gray-200 bg-panel p-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300">
           The season is over, so there are no fixtures left to plan for. The planner still checks squads against
           FPL&apos;s rules at this season&apos;s final prices.
         </p>
@@ -662,7 +679,7 @@ function Stat({
   children,
 }: Readonly<{ label: string; value?: React.ReactNode; tone?: "bad" | "good"; children?: React.ReactNode }>) {
   return (
-    <div className="flex flex-col rounded-lg border border-green-200 bg-white/90 px-3 py-2 dark:border-green-900 dark:bg-gray-800/80">
+    <div className="flex flex-col rounded-lg border border-line bg-panel px-3 py-2">
       <dt className="text-xs text-gray-500 dark:text-gray-400">{label}</dt>
       <dd
         className={cn(
@@ -801,7 +818,7 @@ function Issues({ issues, complete }: Readonly<{ issues: SquadIssue[]; complete:
   return (
     <section
       aria-labelledby="issues-heading"
-      className="rounded-lg border border-gray-200 bg-white/90 p-3 dark:border-gray-700 dark:bg-gray-800/60"
+      className="rounded-lg border border-gray-200 bg-panel p-3 dark:border-gray-700 dark:bg-gray-800/60"
     >
       <h2 id="issues-heading" className="sr-only">
         Squad rules

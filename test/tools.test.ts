@@ -4,6 +4,7 @@ import {
   activeStarters,
   addBlockReason,
   addPlayer,
+  applyAddLink,
   benchPlayer,
   BUDGET,
   bestIndexes,
@@ -21,6 +22,7 @@ import {
   defaultStarters,
   DEFAULT_FILTER,
   EMPTY_STATE,
+  encodeAddLink,
   encodeCompareIds,
   encodePlannerState,
   filterPlayers,
@@ -578,6 +580,26 @@ describe("planner links", () => {
     expect(dropped).toBe(3);
     expect(state.freeTransfers).toBe(1);
     expect(state.bank).toBe(0);
+  });
+
+  it("adds one player to the saved squad from an add link, or says why not", () => {
+    expect(encodeAddLink(301, "2026-27")).toBe("add=301&s=2026-27");
+    const partial = decodePlannerState("squad=101.201.301", BY_ID).state;
+    const added = applyAddLink(encodeAddLink(302), partial, BY_ID)!;
+    expect(added).toMatchObject({ id: 302, blocked: null });
+    expect(added.state.squad).toEqual([101, 201, 301, 302]);
+
+    const again = applyAddLink("add=301", partial, BY_ID)!;
+    expect(again).toMatchObject({ id: 301, blocked: "In your squad" });
+    expect(again.state).toBe(partial);
+
+    expect(applyAddLink("add=999", partial, BY_ID)).toMatchObject({ id: 999, blocked: "Unknown player", state: partial });
+    expect(applyAddLink("add=x", partial, BY_ID)).toMatchObject({ id: null, blocked: "Unknown player" });
+    // A full squad has no room in squad mode.
+    expect(applyAddLink("add=306", ready(), BY_ID)?.blocked).toMatch(/^You have 5 /);
+    // Not an add link, or a squad link that wins over it.
+    expect(applyAddLink("", partial, BY_ID)).toBeNull();
+    expect(applyAddLink("squad=101&add=302", partial, BY_ID)).toBeNull();
   });
 
   it("ignores transfer parameters in squad mode", () => {

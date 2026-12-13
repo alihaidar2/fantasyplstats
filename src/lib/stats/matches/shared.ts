@@ -4,7 +4,7 @@
 // and a future Azure Function can use them. No Next.js or React here.
 
 import type { Bootstrap, Fixture, FplEvent } from "../../fpl";
-import { formatDeadline } from "../../home";
+import { formatDeadline } from "../../deadline";
 import { playerRefs, type PlayerRef } from "../../recap-pages";
 import { badgeUrl, gameweekPath, matchPath, PATHS } from "../../site";
 import { buildClubs } from "../teams";

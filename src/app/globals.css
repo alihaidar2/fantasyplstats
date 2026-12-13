@@ -1,49 +1,257 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * Theme. The site follows the operating system's light or dark setting; the
+ * theme toggle can override it by putting "light" or "dark" on <html> (an
+ * inline script in layout.tsx does that before the first paint, from
+ * localStorage). With neither class, the media query decides, so a visitor
+ * who never touched the toggle gets their system's theme with no flash and
+ * no JavaScript.
+ *
+ * `dark:` utilities follow the same rule, so the older pages' dark: classes
+ * keep working.
+ */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light):not(.dark) *) {
+      @slot;
+    }
+  }
+}
+
+/*
+ * Design tokens (the dashboard design's DARK and LIGHT objects). Components use
+ * them through the Tailwind colours below (bg-panel, text-subtle, border-line
+ * ...), so switching themes swaps variables, not class lists.
+ */
+:root {
+  --bg: #f6f8fa;
+  --panel: #ffffff;
+  --line: #d8dee4;
+  --row-line: #eef1f4;
+  --fg: #1f2328;
+  --fg2: #31373d;
+  --subtle: #59636e;
+  --nav-fg: #59636e;
+  --nav-active: #e6ebf0;
+  --brand: #0b7a64;
+  --on-brand: #ffffff;
+  --gold: #a15f00;
+  --danger: #c4352c;
+  --badge-bg: #e3f6f1;
+  --badge-line: #a6e1d3;
+  /* Fixture difficulty: 1-2 easy, 3 medium, 4-5 hard. */
+  --d2-bg: #cdefe3;
+  --d2-fg: #0b4a3c;
+  --d3-bg: #e6ebf0;
+  --d3-fg: #31373d;
+  --d4-bg: #f9d5d2;
+  --d4-fg: #8a1c1c;
+  /* Position chips (MID from the design; the others in the same style). */
+  --gk-bg: #ddebff;
+  --gk-fg: #0a4a8f;
+  --def-bg: #dcf3e0;
+  --def-fg: #1a5e2a;
+  --mid-bg: #fff0cc;
+  --mid-fg: #704300;
+  --fwd-bg: #fde2e0;
+  --fwd-fg: #8a1c1c;
+  /* Chart series, validated as a set for colour-blind separation. */
+  --viz-s1: #008a6c;
+  --viz-s2: #b86a00;
+  --viz-s3: #2f6fd0;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0d1117;
+  --panel: #151b23;
+  --line: #262e38;
+  --row-line: #1e252e;
+  --fg: #e6edf3;
+  --fg2: #c9d1d9;
+  --subtle: #8d96a0;
+  --nav-fg: #a3acb6;
+  --nav-active: #1c2530;
+  --brand: #3dd6b5;
+  --on-brand: #06201a;
+  --gold: #f5a524;
+  --danger: #f47067;
+  --badge-bg: #0f2a25;
+  --badge-line: #1f5c50;
+  --d2-bg: #1e6b57;
+  --d2-fg: #e6fff7;
+  --d3-bg: #2d3641;
+  --d3-fg: #c9d1d9;
+  --d4-bg: #8e3b36;
+  --d4-fg: #ffe9e7;
+  --gk-bg: #132a45;
+  --gk-fg: #8cc4ff;
+  --def-bg: #15301c;
+  --def-fg: #8edb9c;
+  --mid-bg: #3a2e12;
+  --mid-fg: #f5c76a;
+  --fwd-bg: #3d1a1a;
+  --fwd-fg: #ff9f97;
+  --viz-s1: #1fa888;
+  --viz-s2: #d18a12;
+  --viz-s3: #3d8fe0;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --bg: #0d1117;
+    --panel: #151b23;
+    --line: #262e38;
+    --row-line: #1e252e;
+    --fg: #e6edf3;
+    --fg2: #c9d1d9;
+    --subtle: #8d96a0;
+    --nav-fg: #a3acb6;
+    --nav-active: #1c2530;
+    --brand: #3dd6b5;
+    --on-brand: #06201a;
+    --gold: #f5a524;
+    --danger: #f47067;
+    --badge-bg: #0f2a25;
+    --badge-line: #1f5c50;
+    --d2-bg: #1e6b57;
+    --d2-fg: #e6fff7;
+    --d3-bg: #2d3641;
+    --d3-fg: #c9d1d9;
+    --d4-bg: #8e3b36;
+    --d4-fg: #ffe9e7;
+    --gk-bg: #132a45;
+    --gk-fg: #8cc4ff;
+    --def-bg: #15301c;
+    --def-fg: #8edb9c;
+    --mid-bg: #3a2e12;
+    --mid-fg: #f5c76a;
+    --fwd-bg: #3d1a1a;
+    --fwd-fg: #ff9f97;
+    --viz-s1: #1fa888;
+    --viz-s2: #d18a12;
+    --viz-s3: #3d8fe0;
+    color-scheme: dark;
+  }
+}
+
+/* shadcn/ui's variables (src/components/ui), pointed at the tokens. */
+:root {
+  --radius: 0.625rem;
+  --background: var(--bg);
+  --foreground: var(--fg);
+  --card: var(--panel);
+  --card-foreground: var(--fg);
+  --popover: var(--panel);
+  --popover-foreground: var(--fg);
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: var(--nav-active);
+  --secondary-foreground: var(--fg);
+  --muted: var(--nav-active);
+  --muted-foreground: var(--subtle);
+  --accent: var(--nav-active);
+  --accent-foreground: var(--fg);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--brand);
+}
 
 @theme inline {
+  --font-sans: var(--font-grotesk), var(--font-grotesk-ext), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), var(--font-jetbrains-ext), ui-monospace, monospace;
+
+  --color-canvas: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-row-line: var(--row-line);
+  --color-fg: var(--fg);
+  --color-fg2: var(--fg2);
+  --color-subtle: var(--subtle);
+  --color-nav-fg: var(--nav-fg);
+  --color-nav-active: var(--nav-active);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-gold: var(--gold);
+  --color-danger: var(--danger);
+  --color-badge-bg: var(--badge-bg);
+  --color-badge-line: var(--badge-line);
+  /* Position chips: bg-gk text-gk-fg ... */
+  --color-gk: var(--gk-bg);
+  --color-gk-fg: var(--gk-fg);
+  --color-def: var(--def-bg);
+  --color-def-fg: var(--def-fg);
+  --color-mid: var(--mid-bg);
+  --color-mid-fg: var(--mid-fg);
+  --color-fwd: var(--fwd-bg);
+  --color-fwd-fg: var(--fwd-fg);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* radix slider – basic look */
+/*
+ * Tailwind's gray and emerald scales, moved onto the design's cool neutrals
+ * and teal. Pages not yet redesigned use gray-* and emerald-* classes; with
+ * these they pick up the new palette without a rewrite. Each step keeps
+ * roughly Tailwind's lightness, so text contrast is unchanged or better
+ * (gray-500 on white 5.3:1, white on emerald-600 4.3:1, up from 3.8:1).
+ */
+@theme {
+  --color-gray-50: #f6f8fa;
+  --color-gray-100: #eef1f4;
+  --color-gray-200: #d8dee4;
+  --color-gray-300: #c9d1d9;
+  --color-gray-400: #8d96a0;
+  --color-gray-500: #656d76;
+  --color-gray-600: #59636e;
+  --color-gray-700: #30363d;
+  --color-gray-800: #1c2530;
+  --color-gray-900: #151b23;
+  --color-gray-950: #0d1117;
+
+  --color-emerald-50: #e3f6f1;
+  --color-emerald-100: #cdefe3;
+  --color-emerald-200: #a6e1d3;
+  --color-emerald-300: #7ee6ce;
+  --color-emerald-400: #3dd6b5;
+  --color-emerald-500: #22b99a;
+  --color-emerald-600: #0e8a71;
+  --color-emerald-700: #0b7a64;
+  --color-emerald-800: #0a5c4c;
+  --color-emerald-900: #0f3d33;
+  --color-emerald-950: #0f2a25;
+}
+
+/* radix slider (the fixture matrix's gameweek range) */
 .radix-slider {
   position: relative;
   display: flex;
@@ -55,7 +263,7 @@
 }
 
 .radix-slider-track {
-  background: #e5e7eb;               /* gray-200 */
+  background: var(--line);
   position: relative;
   flex-grow: 1;
   border-radius: 9999px;
@@ -64,7 +272,7 @@
 
 .radix-slider-range {
   position: absolute;
-  background: #10b981;               /* emerald-500 - subtle green */
+  background: var(--brand);
   border-radius: 9999px;
   height: 100%;
 }
@@ -74,79 +282,10 @@
   display: block;
   width: 14px;
   height: 14px;
-  background: white;
-  border: 2px solid #10b981;
+  background: var(--panel);
+  border: 2px solid var(--brand);
   border-radius: 9999px;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05);
-}
-
-:root {
-  --radius: 0.625rem;
-  --background: 0 0% 98%;
-  --foreground: 222.2 84% 4.9%;
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.4 0.01 285.823);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.4 0.01 285.823);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.4 0.01 285.823);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.4 0.01 285.823);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.4 0.01 285.823);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.4 0.01 285.823);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.4 0.01 285.823);
-}
-
-.dark {
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.7 0.01 285.823);
-  --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.7 0.01 285.823);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.7 0.01 285.823);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.7 0.01 285.823);
 }
 
 @layer base {
@@ -154,33 +293,137 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-gray-100 text-foreground dark:bg-black;
+    @apply bg-canvas font-sans text-fg;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
   }
 }
 
-/* The header's navigation (src/components/layout/site-nav.tsx). These are
-   classes rather than utilities in the markup because every page carries the
-   header: written once here, they keep each page's HTML a few KB smaller. */
+/*
+ * Shared pieces of the dashboard design. They are classes rather than
+ * utilities in the markup because the shell is on every page and the player
+ * pages are written ~700 times: written once here, they keep each page's
+ * HTML smaller.
+ */
 @layer components {
-  .nav-item {
-    @apply inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-emerald-600 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-emerald-400;
+  /* A content panel. */
+  .panel {
+    @apply rounded-[10px] border border-line bg-panel;
   }
-  .nav-item[data-active] {
-    @apply bg-emerald-50 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200;
+  /* The small uppercase label over a panel or a tile. */
+  .kicker {
+    @apply font-mono text-[11px] leading-snug tracking-[0.08em] text-subtle uppercase;
   }
-  .nav-chevron {
-    @apply inline-block size-1.5 -translate-y-0.5 rotate-45 border-r-2 border-b-2 border-current transition-transform;
+  /* A link in a panel's corner: "Matrix →". */
+  .more {
+    @apply text-[13px] text-brand hover:underline;
   }
-  [aria-expanded="true"] > .nav-chevron {
-    @apply translate-y-0.5 -rotate-135;
+  /* A KPI tile: label, big mono number, small note. */
+  .kpi {
+    @apply min-w-0 rounded-[10px] border border-line bg-panel px-3.5 py-3 md:px-4 md:py-3.5;
   }
-  .nav-panel {
-    @apply absolute top-full z-50 mt-2 w-56 rounded-lg border border-gray-200 bg-white p-1.5 shadow-lg dark:border-gray-700 dark:bg-gray-900;
+  .kpi dt {
+    @apply font-mono text-[10px] tracking-[0.06em] text-subtle uppercase md:text-[11px];
+  }
+  .kpi dd {
+    @apply mt-1 font-mono text-[22px] leading-tight font-bold tabular-nums md:mt-1.5 md:text-[26px];
+  }
+  .kpi dd + dd {
+    @apply mt-0 truncate font-sans text-xs leading-normal font-normal text-subtle md:text-xs;
+  }
+  /* A small mono chip (position, club, set pieces). */
+  .chip {
+    @apply inline-block rounded px-2 py-[3px] font-mono text-[11px] md:text-xs;
+  }
+  .chip-brand {
+    @apply bg-badge-bg text-brand;
+  }
+  .chip-plain {
+    @apply bg-nav-active text-fg2;
+  }
+  /* The "settled" pill. */
+  .pill {
+    @apply inline-block rounded-full border border-badge-line bg-badge-bg px-2 py-0.5 align-middle font-mono text-[11px] font-medium text-brand md:text-xs;
+  }
+  /* Buttons that are links. */
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-panel px-3.5 text-[15px] text-fg hover:bg-nav-active md:min-h-10 md:text-sm;
+  }
+  .btn-brand {
+    @apply border-brand bg-brand font-semibold text-on-brand hover:bg-brand hover:opacity-90;
+  }
+  /* A labelled list of figures: <dl class="stats"><div><dt/><dd/></div>... */
+  .stats > div {
+    @apply flex items-baseline justify-between gap-3 border-t border-row-line py-1.5 text-[13px];
+  }
+  .stats dt {
+    @apply text-nav-fg;
+  }
+  .stats dd {
+    @apply text-right font-mono tabular-nums;
+  }
+  /* A horizontal bar: <span class="bar"><span style="width: 40%"></span></span>. */
+  .bar {
+    @apply block h-1.5 rounded-full bg-line;
+  }
+  .bar > span {
+    @apply block h-full rounded-full bg-brand;
+  }
+  /* Fixture difficulty cells. */
+  .fdr-2 {
+    background: var(--d2-bg);
+    color: var(--d2-fg);
+  }
+  .fdr-3 {
+    background: var(--d3-bg);
+    color: var(--d3-fg);
+  }
+  .fdr-4 {
+    background: var(--d4-bg);
+    color: var(--d4-fg);
+  }
+  /* The sidebar and the phone menu (src/components/layout/site-nav.tsx). */
+  .nav-group {
+    @apply px-2 pb-1 font-mono text-[11px] tracking-[0.08em] text-subtle uppercase;
   }
   .nav-list a {
-    @apply block rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-emerald-600 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-emerald-400;
+    @apply block rounded-md px-2 py-[5px] text-sm text-nav-fg hover:bg-nav-active hover:text-fg;
   }
   .nav-list a[aria-current] {
-    @apply bg-emerald-50 font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200;
+    @apply bg-nav-active font-medium text-fg;
+  }
+  .icon-btn {
+    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-line bg-panel text-fg;
+  }
+}
+
+@layer components {
+  /* The phone menu: 44 px rows. */
+  .nav-list-lg .nav-list a {
+    @apply py-3 text-base;
+  }
+  .nav-list a[data-active] {
+    @apply bg-nav-active font-medium text-fg;
+  }
+  /* The phone's bottom tab bar: a bar over the label marks the current tab. */
+  .tab {
+    @apply flex min-h-12 flex-col items-center justify-center gap-1 text-[11px] text-subtle before:h-[3px] before:w-5 before:rounded-full before:content-[''];
+  }
+  .tab[data-active] {
+    @apply font-medium text-brand before:bg-brand;
+  }
+}
+
+@layer components {
+  .bar-gold > span {
+    @apply bg-gold;
+  }
+}
+
+@layer components {
+  /* Chart text (axis ticks and labels) in the mono face. */
+  .viz text {
+    font-family: var(--font-mono);
   }
 }

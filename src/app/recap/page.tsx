@@ -22,7 +22,7 @@ export default function RecapArchivePage() {
       </p>
 
       {seasons.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-green-200 bg-white/90 p-6 text-center shadow-sm dark:border-green-900 dark:bg-gray-800/80">
+        <div className="mt-8 rounded-xl border border-line bg-panel p-6 text-center shadow-sm">
           <p className="font-medium text-gray-900 dark:text-white">No recaps yet.</p>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
             The first one will appear here once a gameweek has finished and its recap has been reviewed.
@@ -50,7 +50,7 @@ export default function RecapArchivePage() {
                 <li key={r.path}>
                   <Link
                     href={r.path}
-                    className="group flex items-center gap-3 rounded-xl border border-green-200 bg-white/90 p-4 shadow-sm transition-colors hover:border-emerald-400 dark:border-green-900 dark:bg-gray-800/80 dark:hover:border-emerald-600"
+                    className="group flex items-center gap-3 rounded-xl border border-line bg-panel p-4 shadow-sm transition-colors hover:border-emerald-400 dark:hover:border-emerald-600"
                   >
                     <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-1 text-sm font-bold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
                       GW{r.gameweek}
