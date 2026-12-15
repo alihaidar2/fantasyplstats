@@ -1,0 +1,2767 @@
+{
+  "version": 2,
+  "season": "2026-27",
+  "gameweek": 15,
+  "headline": "Sold-off N.Jackson hits a hat-trick as Aston Villa run riot at Coventry City",
+  "evidence": [
+    {
+      "id": "r1",
+      "tool": "gameweek_summary",
+      "input": {},
+      "ok": true,
+      "result": {
+        "gameweek": 15,
+        "season": "2026-27",
+        "status": {
+          "pointsFinal": true
+        },
+        "managers": {
+          "averageScore": 55,
+          "highestScore": 145,
+          "ranked": 11352450
+        },
+        "matches": [
+          {
+            "home": "Fulham",
+            "away": "Brentford",
+            "score": "0-2",
+            "day": "Saturday",
+            "scorers": [
+              {
+                "player": "Lewis-Potter",
+                "ref": "p86",
+                "team": "Brentford",
+                "position": "MID",
+                "goals": 1
+              },
+              {
+                "player": "Anthony",
+                "ref": "p105",
+                "team": "Brentford",
+                "position": "MID",
+                "goals": 1
+              }
+            ]
+          },
+          {
+            "home": "Ipswich Town",
+            "away": "Newcastle",
+            "score": "0-3",
+            "day": "Saturday",
+            "scorers": [
+              {
+                "player": "Fernandez-Pardo",
+                "ref": "p634",
+                "team": "Newcastle",
+                "position": "FWD",
+                "goals": 2
+              }
+            ],
+            "ownGoals": [
+              {
+                "player": "O'Shea",
+                "ref": "p304",
+                "team": "Ipswich Town",
+                "position": "DEF",
+                "ownGoals": 1
+              }
+            ]
+          },
+          {
+            "home": "Liverpool",
+            "away": "Leeds",
+            "score": "0-0",
+            "day": "Saturday"
+          },
+          {
+            "home": "Man City",
+            "away": "Chelsea",
+            "score": "3-3",
+            "day": "Saturday",
+            "scorers": [
+              {
+                "player": "Ndiaye",
+                "ref": "p237",
+                "team": "Man City",
+                "position": "MID",
+                "goals": 1
+              },
+              {
+                "player": "Haaland",
+                "ref": "p411",
+                "team": "Man City",
+                "position": "FWD",
+                "goals": 1
+              },
+              {
+                "player": "Rogers",
+                "ref": "p40",
+                "team": "Chelsea",
+                "position": "MID",
+                "goals": 1
+              },
+              {
+                "player": "Colwill",
+                "ref": "p149",
+                "team": "Chelsea",
+                "position": "DEF",
+                "goals": 1
+              },
+              {
+                "player": "Palmer",
+                "ref": "p154",
+                "team": "Chelsea",
+                "position": "MID",
+                "goals": 1
+              }
+            ],
+            "ownGoals": [
+              {
+                "player": "Colwill",
+                "ref": "p149",
+                "team": "Chelsea",
+                "position": "DEF",
+                "ownGoals": 1
+              }
+            ]
+          },
+          {
+            "home": "Arsenal",
+            "away": "Bournemouth",
+            "score": "4-1",
+            "day": "Sunday",
+            "scorers": [
+              {
+                "player": "Ødegaard",
+                "ref": "p15",
+                "team": "Arsenal",
+                "position": "MID",
+                "goals": 2
+              },
+              {
+                "player": "Havertz",
+                "ref": "p26",
+                "team": "Arsenal",
+                "position": "FWD",
+                "goals": 1
+              },
+              {
+                "player": "Bruno G.",
+                "ref": "p452",
+                "team": "Arsenal",
+                "position": "MID",
+                "goals": 1
+              },
+              {
+                "player": "Hill",
+                "ref": "p60",
+                "team": "Bournemouth",
+                "position": "DEF",
+                "goals": 1
+              }
+            ]
+          },
+          {
+            "home": "Brighton",
+            "away": "Everton",
+            "score": "2-1",
+            "day": "Sunday",
+            "scorers": [
+              {
+                "player": "Groß",
+                "ref": "p124",
+                "team": "Brighton",
+                "position": "MID",
+                "goals": 1
+              },
+              {
+                "player": "Kostoulas",
+                "ref": "p138",
+                "team": "Brighton",
+                "position": "FWD",
+                "goals": 1
+              },
+              {
+                "player": "Dibling",
+                "ref": "p245",
+                "team": "Everton",
+                "position": "MID",
+                "goals": 1
+              }
+            ]
+          },
+          {
+            "home": "Sunderland",
+            "away": "Nott'm Forest",
+            "score": "2-2",
+            "day": "Sunday",
+            "scorers": [
+              {
+                "player": "O'Nien",
+                "ref": "p539",
+                "team": "Sunderland",
+                "position": "DEF",
+                "goals": 1
+              },
+              {
+                "player": "Isidor",
+                "ref": "p553",
+                "team": "Sunderland",
+                "position": "FWD",
+                "goals": 1
+              },
+              {
+                "player": "Delap",
+                "ref": "p167",
+                "team": "Nott'm Forest",
+                "position": "FWD",
+                "goals": 1
+              },
+              {
+                "player": "Ndoye",
+                "ref": "p483",
+                "team": "Nott'm Forest",
+                "position": "MID",
+                "goals": 1
+              }
+            ]
+          },
+          {
+            "home": "Coventry City",
+            "away": "Aston Villa",
+            "score": "0-6",
+            "day": "Sunday",
+            "scorers": [
+              {
+                "player": "N.Jackson",
+                "ref": "p166",
+                "team": "Aston Villa",
+                "position": "FWD",
+                "goals": 3
+              },
+              {
+                "player": "Alysson",
+                "ref": "p52",
+                "team": "Aston Villa",
+                "position": "MID",
+                "goals": 2
+              },
+              {
+                "player": "Manzambi",
+                "ref": "p53",
+                "team": "Aston Villa",
+                "position": "MID",
+                "goals": 1
+              }
+            ]
+          },
+          {
+            "home": "Crystal Palace",
+            "away": "Man Utd",
+            "score": "2-1",
+            "day": "Sunday",
+            "scorers": [
+              {
+                "player": "Mateta",
+                "ref": "p223",
+                "team": "Crystal Palace",
+                "position": "FWD",
+                "goals": 2
+              },
+              {
+                "player": "Mbeumo",
+                "ref": "p427",
+                "team": "Man Utd",
+                "position": "MID",
+                "goals": 1
+              }
+            ]
+          },
+          {
+            "home": "Hull City",
+            "away": "Spurs",
+            "score": "2-0",
+            "day": "Monday",
+            "scorers": [
+              {
+                "player": "McBurnie",
+                "ref": "p295",
+                "team": "Hull City",
+                "position": "FWD",
+                "goals": 1
+              }
+            ],
+            "ownGoals": [
+              {
+                "player": "Kinsky",
+                "ref": "p496",
+                "team": "Spurs",
+                "position": "GKP",
+                "ownGoals": 1
+              }
+            ]
+          }
+        ],
+        "matchCount": 10,
+        "goals": 34,
+        "topScorer": {
+          "player": "N.Jackson",
+          "ref": "p166",
+          "team": "Aston Villa",
+          "position": "FWD",
+          "points": 20,
+          "ownedBy": 3576178,
+          "ownership": "31.5%"
+        },
+        "mostCaptained": {
+          "player": "Haaland",
+          "ref": "p411",
+          "team": "Man City",
+          "position": "FWD",
+          "points": 6,
+          "ownedBy": 8841191,
+          "ownership": "77.9%"
+        },
+        "mostTransferredIn": {
+          "player": "Barnes",
+          "ref": "p453",
+          "team": "Newcastle",
+          "position": "MID",
+          "points": 3,
+          "ownedBy": 2883981,
+          "ownership": "25.4%"
+        },
+        "chips": [
+          {
+            "chip": "Bench Boost",
+            "played": 228505
+          },
+          {
+            "chip": "Free Hit",
+            "played": 203952
+          },
+          {
+            "chip": "Wildcard",
+            "played": 91642
+          },
+          {
+            "chip": "Triple Captain",
+            "played": 100004
+          }
+        ],
+        "dreamTeam": [
+          {
+            "player": "Trafford",
+            "ref": "p385",
+            "team": "Leeds",
+            "position": "GKP",
+            "points": 11
+          },
+          {
+            "player": "Giles",
+            "ref": "p282",
+            "team": "Hull City",
+            "position": "DEF",
+            "points": 10
+          },
+          {
+            "player": "Hall",
+            "ref": "p449",
+            "team": "Newcastle",
+            "position": "DEF",
+            "points": 9
+          },
+          {
+            "player": "Ajayi",
+            "ref": "p279",
+            "team": "Hull City",
+            "position": "DEF",
+            "points": 9
+          },
+          {
+            "player": "Ødegaard",
+            "ref": "p15",
+            "team": "Arsenal",
+            "position": "MID",
+            "points": 15
+          },
+          {
+            "player": "Ndoye",
+            "ref": "p483",
+            "team": "Nott'm Forest",
+            "position": "MID",
+            "points": 13
+          },
+          {
+            "player": "Alysson",
+            "ref": "p52",
+            "team": "Aston Villa",
+            "position": "MID",
+            "points": 13
+          },
+          {
+            "player": "Manzambi",
+            "ref": "p53",
+            "team": "Aston Villa",
+            "position": "MID",
+            "points": 11
+          },
+          {
+            "player": "N.Jackson",
+            "ref": "p166",
+            "team": "Aston Villa",
+            "position": "FWD",
+            "points": 20
+          },
+          {
+            "player": "Fernandez-Pardo",
+            "ref": "p634",
+            "team": "Newcastle",
+            "position": "FWD",
+            "points": 13
+          },
+          {
+            "player": "Mateta",
+            "ref": "p223",
+            "team": "Crystal Palace",
+            "position": "FWD",
+            "points": 13
+          }
+        ]
+      }
+    },
+    {
+      "id": "r2",
+      "tool": "story_candidates",
+      "input": {},
+      "ok": true,
+      "result": {
+        "gameweek": 15,
+        "note": "Ranked by managers affected and surprise, biggest first. A guide, not the recap: confirm each story with the tool that owns it before writing.",
+        "candidates": [
+          {
+            "story": "a standout match",
+            "home": "Coventry City",
+            "away": "Aston Villa",
+            "score": "0-6",
+            "goals": 6,
+            "hauls": [
+              {
+                "player": "N.Jackson",
+                "ref": "p166",
+                "team": "Aston Villa",
+                "position": "FWD",
+                "points": 20,
+                "ownedBy": 3576178,
+                "ownership": "31.5%"
+              },
+              {
+                "player": "Alysson",
+                "ref": "p52",
+                "team": "Aston Villa",
+                "position": "MID",
+                "points": 13,
+                "ownedBy": 205689,
+                "ownership": "1.8%"
+              },
+              {
+                "player": "Manzambi",
+                "ref": "p53",
+                "team": "Aston Villa",
+                "position": "MID",
+                "points": 11,
+                "ownedBy": 1000023,
+                "ownership": "8.8%"
+              }
+            ]
+          },
+          {
+            "story": "a standout match",
+            "home": "Man City",
+            "away": "Chelsea",
+            "score": "3-3",
+            "goals": 6,
+            "hauls": [
+              {
+                "player": "Rogers",
+                "ref": "p40",
+                "team": "Chelsea",
+                "position": "MID",
+                "points": 10,
+                "ownedBy": 4504361,
+                "ownership": "39.7%"
+              }
+            ]
+          },
+          {
+            "story": "a hat-trick",
+            "also": [
+              "the top score of the gameweek",
+              "a widely owned player hauled"
+            ],
+            "player": "N.Jackson",
+            "ref": "p166",
+            "team": "Aston Villa",
+            "position": "FWD",
+            "points": 20,
+            "minutes": 90,
+            "goals": 3,
+            "assists": 1,
+            "outcome": "double-figure haul",
+            "ownedBy": 3576178,
+            "ownership": "31.5%"
+          },
+          {
+            "story": "a scoring run",
+            "also": [
+              "the most-captained player's modest return"
+            ],
+            "player": "Haaland",
+            "ref": "p411",
+            "team": "Man City",
+            "position": "FWD",
+            "points": 6,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "outcome": "returned",
+            "ownedBy": 8841191,
+            "ownership": "77.9%",
+            "captainPoints": 12,
+            "tripleCaptainPoints": 18,
+            "gameweeksInARowWithAGoal": 4
+          },
+          {
+            "story": "a widely owned player hauled",
+            "player": "Groß",
+            "ref": "p124",
+            "team": "Brighton",
+            "position": "MID",
+            "points": 10,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "outcome": "double-figure haul",
+            "ownedBy": 5398273,
+            "ownership": "47.6%"
+          },
+          {
+            "story": "a widely owned player blanked",
+            "player": "De Cuyper",
+            "ref": "p115",
+            "team": "Brighton",
+            "position": "DEF",
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "blanked",
+            "ownedBy": 6066513,
+            "ownership": "53.4%"
+          },
+          {
+            "story": "a widely owned player hauled",
+            "also": [
+              "the most-sold player hauled"
+            ],
+            "player": "Rogers",
+            "ref": "p40",
+            "team": "Chelsea",
+            "position": "MID",
+            "points": 10,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "outcome": "double-figure haul",
+            "ownedBy": 4504361,
+            "ownership": "39.7%",
+            "netTransfersOut": 535333
+          },
+          {
+            "story": "the most-bought player's return",
+            "player": "Barnes",
+            "ref": "p453",
+            "team": "Newcastle",
+            "position": "MID",
+            "points": 3,
+            "minutes": 75,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "no goal or assist",
+            "ownedBy": 2883981,
+            "ownership": "25.4%",
+            "netTransfersIn": 556308
+          }
+        ],
+        "highsNote": "No season high was set this gameweek."
+      }
+    },
+    {
+      "id": "r3",
+      "tool": "captaincy",
+      "input": {},
+      "ok": true,
+      "result": {
+        "gameweek": 15,
+        "mostCaptained": {
+          "player": "Haaland",
+          "ref": "p411",
+          "team": "Man City",
+          "position": "FWD",
+          "points": 6,
+          "minutes": 90,
+          "goals": 1,
+          "assists": 0,
+          "outcome": "returned",
+          "ownedBy": 8841191,
+          "ownership": "77.9%",
+          "captainPoints": 12,
+          "tripleCaptainPoints": 18,
+          "gameweeksInARowAsMostCaptained": 15,
+          "wasTheGameweekTopScorer": false
+        },
+        "mostViceCaptained": {
+          "player": "Raya",
+          "ref": "p1",
+          "team": "Arsenal",
+          "position": "GKP",
+          "points": 2,
+          "minutes": 90,
+          "goals": 0,
+          "assists": 0,
+          "outcome": "blanked",
+          "ownedBy": 4848202,
+          "ownership": "42.7%"
+        },
+        "tripleCaptain": {
+          "chip": "Triple Captain",
+          "played": 100004,
+          "shareOfManagers": "0.9%",
+          "mostPlayedInAGameweekSoFar": false,
+          "previousHigh": {
+            "chip": "Triple Captain",
+            "gameweek": 3,
+            "played": 1787071
+          },
+          "note": "FPL does not say which players the Triple Captains were on. Most go on the most-captained player, so report their tripled score as what a Triple Captain on them earned, not as what every chip user got."
+        },
+        "mostOwnedPlayers": [
+          {
+            "player": "Haaland",
+            "ref": "p411",
+            "team": "Man City",
+            "position": "FWD",
+            "points": 6,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "outcome": "returned",
+            "ownedBy": 8841191,
+            "ownership": "77.9%"
+          },
+          {
+            "player": "De Cuyper",
+            "ref": "p115",
+            "team": "Brighton",
+            "position": "DEF",
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "blanked",
+            "ownedBy": 6066513,
+            "ownership": "53.4%"
+          },
+          {
+            "player": "Groß",
+            "ref": "p124",
+            "team": "Brighton",
+            "position": "MID",
+            "points": 10,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "outcome": "double-figure haul",
+            "ownedBy": 5398273,
+            "ownership": "47.6%"
+          },
+          {
+            "player": "Raya",
+            "ref": "p1",
+            "team": "Arsenal",
+            "position": "GKP",
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "blanked",
+            "ownedBy": 4848202,
+            "ownership": "42.7%"
+          },
+          {
+            "player": "Calafiori",
+            "ref": "p8",
+            "team": "Arsenal",
+            "position": "DEF",
+            "points": 5,
+            "minutes": 70,
+            "goals": 0,
+            "assists": 1,
+            "outcome": "returned",
+            "ownedBy": 4588691,
+            "ownership": "40.4%"
+          }
+        ],
+        "bestScoreAmongTheMostOwned": {
+          "player": "Groß",
+          "ref": "p124",
+          "team": "Brighton",
+          "position": "MID",
+          "points": 10,
+          "captainPoints": 20
+        },
+        "chips": [
+          {
+            "chip": "Bench Boost",
+            "played": 228505,
+            "shareOfManagers": "2.0%",
+            "mostPlayedInAGameweekSoFar": false,
+            "previousHigh": {
+              "chip": "Bench Boost",
+              "gameweek": 1,
+              "played": 814606
+            }
+          },
+          {
+            "chip": "Free Hit",
+            "played": 203952,
+            "shareOfManagers": "1.8%",
+            "mostPlayedInAGameweekSoFar": false,
+            "previousHigh": {
+              "chip": "Free Hit",
+              "gameweek": 3,
+              "played": 421239
+            }
+          },
+          {
+            "chip": "Wildcard",
+            "played": 91642,
+            "shareOfManagers": "0.8%",
+            "mostPlayedInAGameweekSoFar": false,
+            "previousHigh": {
+              "chip": "Wildcard",
+              "gameweek": 6,
+              "played": 762489
+            }
+          },
+          {
+            "chip": "Triple Captain",
+            "played": 100004,
+            "shareOfManagers": "0.9%",
+            "mostPlayedInAGameweekSoFar": false,
+            "previousHigh": {
+              "chip": "Triple Captain",
+              "gameweek": 3,
+              "played": 1787071
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "r4",
+      "tool": "transfer_story",
+      "input": {},
+      "ok": true,
+      "result": {
+        "gameweek": 15,
+        "allManagers": {
+          "transfersMade": 9217495,
+          "mostTransfersInAGameweekSoFar": false,
+          "previousHigh": {
+            "gameweek": 3,
+            "transfersMade": 27412065
+          }
+        },
+        "mostTransferredIn": {
+          "player": "Barnes",
+          "ref": "p453",
+          "team": "Newcastle",
+          "position": "MID",
+          "points": 3,
+          "minutes": 75,
+          "goals": 0,
+          "assists": 0,
+          "outcome": "no goal or assist",
+          "ownedBy": 2883981,
+          "ownership": "25.4%",
+          "netTransfersIn": 556308,
+          "ownershipBefore": "21.2%",
+          "price": "£6.4m",
+          "priceChange": "+£0.1m",
+          "biggestNetTransfersInOfTheSeasonSoFar": false
+        },
+        "biggestNetTransfersIn": [
+          {
+            "player": "Barnes",
+            "ref": "p453",
+            "team": "Newcastle",
+            "position": "MID",
+            "points": 3,
+            "minutes": 75,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "no goal or assist",
+            "ownedBy": 2883981,
+            "ownership": "25.4%",
+            "netTransfersIn": 556308,
+            "ownershipBefore": "21.2%",
+            "price": "£6.4m",
+            "priceChange": "+£0.1m",
+            "biggestNetTransfersInOfTheSeasonSoFar": false
+          },
+          {
+            "player": "Wirtz",
+            "ref": "p366",
+            "team": "Liverpool",
+            "position": "MID",
+            "points": 3,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "no goal or assist",
+            "ownedBy": 4131826,
+            "ownership": "36.4%",
+            "netTransfersIn": 461559,
+            "ownershipBefore": "32.2%",
+            "price": "£8.0m",
+            "priceChange": "+£0.1m",
+            "biggestNetTransfersInOfTheSeasonSoFar": false
+          },
+          {
+            "player": "Gibbs-White",
+            "ref": "p480",
+            "team": "Nott'm Forest",
+            "position": "MID",
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "blanked",
+            "ownedBy": 1939195,
+            "ownership": "17.1%",
+            "netTransfersIn": 347945,
+            "ownershipBefore": "13.6%",
+            "price": "£8.0m",
+            "priceChange": "+£0.1m",
+            "biggestNetTransfersInOfTheSeasonSoFar": false
+          },
+          {
+            "player": "Calvert-Lewin",
+            "ref": "p346",
+            "team": "Leeds",
+            "position": "FWD",
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "blanked",
+            "ownedBy": 2864661,
+            "ownership": "25.2%",
+            "netTransfersIn": 298309,
+            "ownershipBefore": "24.0%",
+            "price": "£6.3m",
+            "priceChange": "+£0.1m",
+            "biggestNetTransfersInOfTheSeasonSoFar": false
+          },
+          {
+            "player": "B.Fernandes",
+            "ref": "p426",
+            "team": "Man Utd",
+            "position": "MID",
+            "points": 3,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "no goal or assist",
+            "ownedBy": 2570880,
+            "ownership": "22.6%",
+            "netTransfersIn": 222172,
+            "ownershipBefore": "20.8%",
+            "price": "£11.6m",
+            "priceChange": "£0.0m",
+            "biggestNetTransfersInOfTheSeasonSoFar": false
+          }
+        ],
+        "biggestNetTransfersOut": [
+          {
+            "player": "Rogers",
+            "ref": "p40",
+            "team": "Chelsea",
+            "position": "MID",
+            "points": 10,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "outcome": "double-figure haul",
+            "ownedBy": 4504361,
+            "ownership": "39.7%",
+            "netTransfersOut": 535333,
+            "ownershipBefore": "43.8%",
+            "price": "£8.0m",
+            "priceChange": "-£0.1m",
+            "biggestNetTransfersOutOfTheSeasonSoFar": false
+          },
+          {
+            "player": "N.Jackson",
+            "ref": "p166",
+            "team": "Aston Villa",
+            "position": "FWD",
+            "points": 20,
+            "minutes": 90,
+            "goals": 3,
+            "assists": 1,
+            "outcome": "double-figure haul",
+            "ownedBy": 3576178,
+            "ownership": "31.5%",
+            "netTransfersOut": 351183,
+            "ownershipBefore": "34.5%",
+            "price": "£7.1m",
+            "priceChange": "-£0.1m",
+            "biggestNetTransfersOutOfTheSeasonSoFar": false
+          },
+          {
+            "player": "Cherki",
+            "ref": "p399",
+            "team": "Man City",
+            "position": "MID",
+            "points": 1,
+            "minutes": 8,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "blanked",
+            "ownedBy": 2280520,
+            "ownership": "20.1%",
+            "netTransfersOut": 260385,
+            "ownershipBefore": "22.3%",
+            "price": "£7.5m",
+            "priceChange": "-£0.1m",
+            "biggestNetTransfersOutOfTheSeasonSoFar": false
+          },
+          {
+            "player": "Tavernier",
+            "ref": "p68",
+            "team": "Bournemouth",
+            "position": "MID",
+            "points": 2,
+            "minutes": 71,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "blanked",
+            "ownedBy": 4033387,
+            "ownership": "35.5%",
+            "netTransfersOut": 239765,
+            "ownershipBefore": "39.4%",
+            "price": "£7.0m",
+            "priceChange": "£0.0m",
+            "biggestNetTransfersOutOfTheSeasonSoFar": false
+          },
+          {
+            "player": "Evanilson",
+            "ref": "p79",
+            "team": "Bournemouth",
+            "position": "FWD",
+            "points": 2,
+            "minutes": 71,
+            "goals": 0,
+            "assists": 0,
+            "outcome": "blanked",
+            "ownedBy": 3371002,
+            "ownership": "29.7%",
+            "netTransfersOut": 214082,
+            "ownershipBefore": "32.6%",
+            "price": "£6.8m",
+            "priceChange": "£0.0m",
+            "biggestNetTransfersOutOfTheSeasonSoFar": false
+          }
+        ],
+        "previousHighs": {
+          "biggestNetTransfersIn": {
+            "player": "N.Jackson",
+            "ref": "p166",
+            "team": "Aston Villa",
+            "position": "FWD",
+            "gameweek": 9,
+            "netTransfersIn": 2121998
+          },
+          "biggestNetTransfersOut": {
+            "player": "João Pedro",
+            "ref": "p165",
+            "team": "Chelsea",
+            "position": "FWD",
+            "gameweek": 9,
+            "netTransfersOut": 3058650
+          }
+        }
+      }
+    },
+    {
+      "id": "r5",
+      "tool": "player_story",
+      "input": {
+        "player": "p166"
+      },
+      "ok": true,
+      "result": {
+        "player": "N.Jackson",
+        "ref": "p166",
+        "team": "Aston Villa",
+        "position": "FWD",
+        "fullName": "Nicolas Jackson",
+        "thisGameweek": {
+          "points": 20,
+          "minutes": 90,
+          "goals": 3,
+          "assists": 1,
+          "bonus": 3,
+          "bps": 94,
+          "cleanSheets": 1,
+          "defensiveContribution": 1,
+          "xG": 2.24,
+          "xA": 0.03,
+          "inDreamTeam": true,
+          "matches": [
+            {
+              "home": "Coventry City",
+              "away": "Aston Villa",
+              "score": "0-6",
+              "pointsFrom": [
+                {
+                  "stat": "minutes",
+                  "value": 90,
+                  "points": 2
+                },
+                {
+                  "stat": "goals_scored",
+                  "value": 3,
+                  "points": 12
+                },
+                {
+                  "stat": "assists",
+                  "value": 1,
+                  "points": 3
+                },
+                {
+                  "stat": "bonus",
+                  "value": 3,
+                  "points": 3
+                }
+              ]
+            }
+          ]
+        },
+        "price": "£7.1m",
+        "priceChangeSinceLastGameweek": "-£0.1m",
+        "priceChangeSinceFirstGameweek": "+£0.6m",
+        "ownedBy": 3576178,
+        "ownership": "31.5%",
+        "netTransfersIn": -351183,
+        "season": {
+          "points": 81,
+          "rankInPosition": 2,
+          "gameweeksPlayed": 14,
+          "minutes": 1098,
+          "goals": 9,
+          "assists": 2,
+          "bonus": 15,
+          "defensiveContribution": 35,
+          "xG": 6.46,
+          "xA": 1.22,
+          "bestScore": 20,
+          "bestScoreGameweek": 15,
+          "thisIsTheirBestScore": true
+        },
+        "lastFive": [
+          {
+            "gameweek": 11,
+            "points": 2,
+            "minutes": 72,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 4054526,
+            "ownership": "36.0%",
+            "netTransfersIn": 811937
+          },
+          {
+            "gameweek": 12,
+            "points": 2,
+            "minutes": 82,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 4267950,
+            "ownership": "37.8%",
+            "netTransfersIn": 187943
+          },
+          {
+            "gameweek": 13,
+            "points": 2,
+            "minutes": 73,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 4049787,
+            "ownership": "35.8%",
+            "netTransfersOut": 147764
+          },
+          {
+            "gameweek": 14,
+            "points": 1,
+            "minutes": 59,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 3907688,
+            "ownership": "34.5%",
+            "netTransfersOut": 137413
+          },
+          {
+            "gameweek": 15,
+            "points": 20,
+            "minutes": 90,
+            "goals": 3,
+            "assists": 1,
+            "ownedBy": 3576178,
+            "ownership": "31.5%",
+            "netTransfersOut": 351183
+          }
+        ],
+        "streaks": {
+          "gameweeksInARowWithAGoal": 1,
+          "gameweeksInARowWithAGoalOrAssist": 1,
+          "gameweeksInARowWithoutAGoalOrAssist": 0,
+          "gameweeksInARowBlanking": 0,
+          "gameweeksInARowWithMinutes": 14,
+          "gameweeksInARowWithoutMinutes": 0,
+          "runEndedThisGameweek": {
+            "gameweeksInARowBlankingBeforeThisOne": 4
+          }
+        },
+        "trend": {
+          "sinceGameweek": 11,
+          "ownershipThen": "36.0%",
+          "ownershipNow": "31.5%",
+          "netTransfersInOverTheseGameweeks": 363520
+        }
+      }
+    },
+    {
+      "id": "r6",
+      "tool": "player_story",
+      "input": {
+        "player": "p411"
+      },
+      "ok": true,
+      "result": {
+        "player": "Haaland",
+        "ref": "p411",
+        "team": "Man City",
+        "position": "FWD",
+        "fullName": "Erling Haaland",
+        "thisGameweek": {
+          "points": 6,
+          "minutes": 90,
+          "goals": 1,
+          "assists": 0,
+          "bonus": 0,
+          "bps": 26,
+          "defensiveContribution": 3,
+          "xG": 1.69,
+          "xA": 0.02,
+          "inDreamTeam": false,
+          "matches": [
+            {
+              "home": "Man City",
+              "away": "Chelsea",
+              "score": "3-3",
+              "pointsFrom": [
+                {
+                  "stat": "minutes",
+                  "value": 90,
+                  "points": 2
+                },
+                {
+                  "stat": "goals_scored",
+                  "value": 1,
+                  "points": 4
+                }
+              ]
+            }
+          ]
+        },
+        "price": "£15.8m",
+        "priceChangeSinceLastGameweek": "+£0.1m",
+        "priceChangeSinceFirstGameweek": "+£0.3m",
+        "ownedBy": 8841191,
+        "ownership": "77.9%",
+        "netTransfersIn": 96826,
+        "season": {
+          "points": 101,
+          "rankInPosition": 1,
+          "gameweeksPlayed": 15,
+          "minutes": 1339,
+          "goals": 13,
+          "assists": 0,
+          "bonus": 19,
+          "defensiveContribution": 57,
+          "xG": 11.51,
+          "xA": 1.03,
+          "bestScore": 13,
+          "bestScoreGameweek": 2,
+          "thisIsTheirBestScore": false
+        },
+        "lastFive": [
+          {
+            "gameweek": 11,
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 8920783,
+            "ownership": "79.2%",
+            "netTransfersOut": 19917
+          },
+          {
+            "gameweek": 12,
+            "points": 9,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 8403383,
+            "ownership": "74.5%",
+            "netTransfersOut": 379325
+          },
+          {
+            "gameweek": 13,
+            "points": 8,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 8635814,
+            "ownership": "76.4%",
+            "netTransfersIn": 63346
+          },
+          {
+            "gameweek": 14,
+            "points": 6,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 8718986,
+            "ownership": "77.0%",
+            "netTransfersIn": 87484
+          },
+          {
+            "gameweek": 15,
+            "points": 6,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 8841191,
+            "ownership": "77.9%",
+            "netTransfersIn": 96826
+          }
+        ],
+        "streaks": {
+          "gameweeksInARowWithAGoal": 4,
+          "gameweeksInARowWithAGoalOrAssist": 4,
+          "gameweeksInARowWithoutAGoalOrAssist": 0,
+          "gameweeksInARowBlanking": 0,
+          "gameweeksInARowWithMinutes": 15,
+          "gameweeksInARowWithoutMinutes": 0
+        },
+        "trend": {
+          "sinceGameweek": 11,
+          "ownershipThen": "79.2%",
+          "ownershipNow": "77.9%",
+          "netTransfersOutOverTheseGameweeks": 151586
+        }
+      }
+    },
+    {
+      "id": "r7",
+      "tool": "player_story",
+      "input": {
+        "player": "p40"
+      },
+      "ok": true,
+      "result": {
+        "player": "Rogers",
+        "ref": "p40",
+        "team": "Chelsea",
+        "position": "MID",
+        "fullName": "Morgan Rogers",
+        "thisGameweek": {
+          "points": 10,
+          "minutes": 90,
+          "goals": 1,
+          "assists": 0,
+          "bonus": 3,
+          "bps": 32,
+          "defensiveContribution": 10,
+          "xG": 0.13,
+          "xA": 0.01,
+          "inDreamTeam": false,
+          "matches": [
+            {
+              "home": "Man City",
+              "away": "Chelsea",
+              "score": "3-3",
+              "pointsFrom": [
+                {
+                  "stat": "minutes",
+                  "value": 90,
+                  "points": 2
+                },
+                {
+                  "stat": "goals_scored",
+                  "value": 1,
+                  "points": 5
+                },
+                {
+                  "stat": "bonus",
+                  "value": 3,
+                  "points": 3
+                }
+              ]
+            }
+          ]
+        },
+        "price": "£8.0m",
+        "priceChangeSinceLastGameweek": "-£0.1m",
+        "priceChangeSinceFirstGameweek": "+£0.5m",
+        "ownedBy": 4504361,
+        "ownership": "39.7%",
+        "netTransfersIn": -535333,
+        "season": {
+          "points": 74,
+          "rankInPosition": 6,
+          "gameweeksPlayed": 15,
+          "minutes": 1330,
+          "goals": 6,
+          "assists": 2,
+          "bonus": 6,
+          "defensiveContribution": 102,
+          "xG": 3.92,
+          "xA": 2.16,
+          "bestScore": 10,
+          "bestScoreGameweek": 15,
+          "thisIsTheirBestScore": true
+        },
+        "lastFive": [
+          {
+            "gameweek": 11,
+            "points": 5,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 1,
+            "ownedBy": 6171517,
+            "ownership": "54.8%",
+            "netTransfersIn": 109150
+          },
+          {
+            "gameweek": 12,
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 6173325,
+            "ownership": "54.7%",
+            "netTransfersIn": 24910
+          },
+          {
+            "gameweek": 13,
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 5985119,
+            "ownership": "52.9%",
+            "netTransfersOut": 215412
+          },
+          {
+            "gameweek": 14,
+            "points": 3,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 4964303,
+            "ownership": "43.8%",
+            "netTransfersOut": 873645
+          },
+          {
+            "gameweek": 15,
+            "points": 10,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 4504361,
+            "ownership": "39.7%",
+            "netTransfersOut": 535333
+          }
+        ],
+        "streaks": {
+          "gameweeksInARowWithAGoal": 1,
+          "gameweeksInARowWithAGoalOrAssist": 1,
+          "gameweeksInARowWithoutAGoalOrAssist": 0,
+          "gameweeksInARowBlanking": 0,
+          "gameweeksInARowWithMinutes": 15,
+          "gameweeksInARowWithoutMinutes": 0
+        },
+        "trend": {
+          "sinceGameweek": 11,
+          "ownershipThen": "54.8%",
+          "ownershipNow": "39.7%",
+          "netTransfersOutOverTheseGameweeks": 1490330
+        }
+      }
+    },
+    {
+      "id": "r8",
+      "tool": "player_story",
+      "input": {
+        "player": "p453"
+      },
+      "ok": true,
+      "result": {
+        "player": "Barnes",
+        "ref": "p453",
+        "team": "Newcastle",
+        "position": "MID",
+        "fullName": "Harvey Barnes",
+        "thisGameweek": {
+          "points": 3,
+          "minutes": 75,
+          "goals": 0,
+          "assists": 0,
+          "bonus": 0,
+          "bps": 9,
+          "cleanSheets": 1,
+          "defensiveContribution": 6,
+          "xG": 0.02,
+          "xA": 0.16,
+          "inDreamTeam": false,
+          "matches": [
+            {
+              "home": "Ipswich Town",
+              "away": "Newcastle",
+              "score": "0-3",
+              "pointsFrom": [
+                {
+                  "stat": "minutes",
+                  "value": 75,
+                  "points": 2
+                },
+                {
+                  "stat": "clean_sheets",
+                  "value": 1,
+                  "points": 1
+                }
+              ]
+            }
+          ]
+        },
+        "price": "£6.4m",
+        "priceChangeSinceLastGameweek": "+£0.1m",
+        "priceChangeSinceFirstGameweek": "+£0.4m",
+        "ownedBy": 2883981,
+        "ownership": "25.4%",
+        "netTransfersIn": 556308,
+        "season": {
+          "points": 80,
+          "rankInPosition": 4,
+          "gameweeksPlayed": 15,
+          "minutes": 1321,
+          "goals": 6,
+          "assists": 3,
+          "bonus": 8,
+          "defensiveContribution": 84,
+          "xG": 4.73,
+          "xA": 1.69,
+          "bestScore": 15,
+          "bestScoreGameweek": 13,
+          "thisIsTheirBestScore": false
+        },
+        "lastFive": [
+          {
+            "gameweek": 11,
+            "points": 7,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 627994,
+            "ownership": "5.6%",
+            "netTransfersOut": 154811
+          },
+          {
+            "gameweek": 12,
+            "points": 9,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 602098,
+            "ownership": "5.3%",
+            "netTransfersOut": 17070
+          },
+          {
+            "gameweek": 13,
+            "points": 15,
+            "minutes": 90,
+            "goals": 2,
+            "assists": 0,
+            "ownedBy": 1048119,
+            "ownership": "9.3%",
+            "netTransfersIn": 383768
+          },
+          {
+            "gameweek": 14,
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 2398491,
+            "ownership": "21.2%",
+            "netTransfersIn": 1227291
+          },
+          {
+            "gameweek": 15,
+            "points": 3,
+            "minutes": 75,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 2883981,
+            "ownership": "25.4%",
+            "netTransfersIn": 556308
+          }
+        ],
+        "streaks": {
+          "gameweeksInARowWithAGoal": 0,
+          "gameweeksInARowWithAGoalOrAssist": 0,
+          "gameweeksInARowWithoutAGoalOrAssist": 2,
+          "gameweeksInARowBlanking": 0,
+          "gameweeksInARowWithMinutes": 15,
+          "gameweeksInARowWithoutMinutes": 0
+        },
+        "trend": {
+          "sinceGameweek": 11,
+          "ownershipThen": "5.6%",
+          "ownershipNow": "25.4%",
+          "netTransfersInOverTheseGameweeks": 1995486
+        }
+      }
+    },
+    {
+      "id": "r9",
+      "tool": "player_story",
+      "input": {
+        "player": "p124"
+      },
+      "ok": true,
+      "result": {
+        "player": "Groß",
+        "ref": "p124",
+        "team": "Brighton",
+        "position": "MID",
+        "fullName": "Pascal Groß",
+        "thisGameweek": {
+          "points": 10,
+          "minutes": 90,
+          "goals": 1,
+          "assists": 0,
+          "bonus": 3,
+          "bps": 38,
+          "defensiveContribution": 6,
+          "xG": 0.81,
+          "xA": 0.07,
+          "inDreamTeam": false,
+          "matches": [
+            {
+              "home": "Brighton",
+              "away": "Everton",
+              "score": "2-1",
+              "pointsFrom": [
+                {
+                  "stat": "minutes",
+                  "value": 90,
+                  "points": 2
+                },
+                {
+                  "stat": "goals_scored",
+                  "value": 1,
+                  "points": 5
+                },
+                {
+                  "stat": "bonus",
+                  "value": 3,
+                  "points": 3
+                }
+              ]
+            }
+          ]
+        },
+        "price": "£6.3m",
+        "priceChangeSinceLastGameweek": "-£0.1m",
+        "priceChangeSinceFirstGameweek": "+£0.8m",
+        "ownedBy": 5398273,
+        "ownership": "47.6%",
+        "netTransfersIn": -56573,
+        "season": {
+          "points": 92,
+          "rankInPosition": 1,
+          "gameweeksPlayed": 15,
+          "minutes": 1330,
+          "goals": 5,
+          "assists": 6,
+          "bonus": 14,
+          "defensiveContribution": 98,
+          "xG": 4.51,
+          "xA": 3.64,
+          "bestScore": 17,
+          "bestScoreGameweek": 4,
+          "thisIsTheirBestScore": false
+        },
+        "lastFive": [
+          {
+            "gameweek": 11,
+            "points": 4,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 5586991,
+            "ownership": "49.6%",
+            "netTransfersIn": 242517
+          },
+          {
+            "gameweek": 12,
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 5671539,
+            "ownership": "50.3%",
+            "netTransfersIn": 79417
+          },
+          {
+            "gameweek": 13,
+            "points": 3,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 5508948,
+            "ownership": "48.7%",
+            "netTransfersOut": 107987
+          },
+          {
+            "gameweek": 14,
+            "points": 3,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 5386689,
+            "ownership": "47.6%",
+            "netTransfersOut": 65767
+          },
+          {
+            "gameweek": 15,
+            "points": 10,
+            "minutes": 90,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 5398273,
+            "ownership": "47.6%",
+            "netTransfersOut": 56573
+          }
+        ],
+        "streaks": {
+          "gameweeksInARowWithAGoal": 1,
+          "gameweeksInARowWithAGoalOrAssist": 1,
+          "gameweeksInARowWithoutAGoalOrAssist": 0,
+          "gameweeksInARowBlanking": 0,
+          "gameweeksInARowWithMinutes": 15,
+          "gameweeksInARowWithoutMinutes": 0
+        },
+        "trend": {
+          "sinceGameweek": 11,
+          "ownershipThen": "49.6%",
+          "ownershipNow": "47.6%",
+          "netTransfersInOverTheseGameweeks": 91607
+        }
+      }
+    },
+    {
+      "id": "r10",
+      "tool": "player_story",
+      "input": {
+        "player": "p115"
+      },
+      "ok": true,
+      "result": {
+        "player": "De Cuyper",
+        "ref": "p115",
+        "team": "Brighton",
+        "position": "DEF",
+        "fullName": "Maxim De Cuyper",
+        "thisGameweek": {
+          "points": 2,
+          "minutes": 90,
+          "goals": 0,
+          "assists": 0,
+          "bonus": 0,
+          "bps": 11,
+          "defensiveContribution": 4,
+          "xG": 0.23,
+          "xA": 0.13,
+          "inDreamTeam": false,
+          "matches": [
+            {
+              "home": "Brighton",
+              "away": "Everton",
+              "score": "2-1",
+              "pointsFrom": [
+                {
+                  "stat": "minutes",
+                  "value": 90,
+                  "points": 2
+                }
+              ]
+            }
+          ]
+        },
+        "price": "£5.7m",
+        "priceChangeSinceLastGameweek": "+£0.1m",
+        "priceChangeSinceFirstGameweek": "+£1.2m",
+        "ownedBy": 6066513,
+        "ownership": "53.4%",
+        "netTransfersIn": 116449,
+        "season": {
+          "points": 91,
+          "rankInPosition": 1,
+          "gameweeksPlayed": 15,
+          "minutes": 1228,
+          "goals": 2,
+          "assists": 4,
+          "bonus": 9,
+          "defensiveContribution": 47,
+          "xG": 3.49,
+          "xA": 2.87,
+          "bestScore": 17,
+          "bestScoreGameweek": 1,
+          "thisIsTheirBestScore": false
+        },
+        "lastFive": [
+          {
+            "gameweek": 11,
+            "points": 1,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 5637263,
+            "ownership": "50.1%",
+            "netTransfersIn": 369623
+          },
+          {
+            "gameweek": 12,
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 5820164,
+            "ownership": "51.6%",
+            "netTransfersIn": 154862
+          },
+          {
+            "gameweek": 13,
+            "points": 5,
+            "minutes": 69,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 5786662,
+            "ownership": "51.2%",
+            "netTransfersIn": 32249
+          },
+          {
+            "gameweek": 14,
+            "points": 6,
+            "minutes": 67,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 5845965,
+            "ownership": "51.6%",
+            "netTransfersIn": 85589
+          },
+          {
+            "gameweek": 15,
+            "points": 2,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 6066513,
+            "ownership": "53.4%",
+            "netTransfersIn": 116449
+          }
+        ],
+        "streaks": {
+          "gameweeksInARowWithAGoal": 0,
+          "gameweeksInARowWithAGoalOrAssist": 0,
+          "gameweeksInARowWithoutAGoalOrAssist": 6,
+          "gameweeksInARowBlanking": 1,
+          "gameweeksInARowWithMinutes": 15,
+          "gameweeksInARowWithoutMinutes": 0
+        },
+        "trend": {
+          "sinceGameweek": 11,
+          "ownershipThen": "50.1%",
+          "ownershipNow": "53.4%",
+          "netTransfersInOverTheseGameweeks": 758772
+        }
+      }
+    },
+    {
+      "id": "r11",
+      "tool": "player_story",
+      "input": {
+        "player": "p52"
+      },
+      "ok": true,
+      "result": {
+        "player": "Alysson",
+        "ref": "p52",
+        "team": "Aston Villa",
+        "position": "MID",
+        "fullName": "Alysson",
+        "thisGameweek": {
+          "points": 13,
+          "minutes": 15,
+          "goals": 2,
+          "assists": 0,
+          "bonus": 2,
+          "bps": 40,
+          "defensiveContribution": 0,
+          "xG": 0.49,
+          "xA": 0,
+          "inDreamTeam": true,
+          "matches": [
+            {
+              "home": "Coventry City",
+              "away": "Aston Villa",
+              "score": "0-6",
+              "pointsFrom": [
+                {
+                  "stat": "minutes",
+                  "value": 15,
+                  "points": 1
+                },
+                {
+                  "stat": "goals_scored",
+                  "value": 2,
+                  "points": 10
+                },
+                {
+                  "stat": "bonus",
+                  "value": 2,
+                  "points": 2
+                }
+              ]
+            }
+          ]
+        },
+        "price": "£5.0m",
+        "priceChangeSinceLastGameweek": "£0.0m",
+        "priceChangeSinceFirstGameweek": "£0.0m",
+        "ownedBy": 205689,
+        "ownership": "1.8%",
+        "netTransfersIn": 24731,
+        "season": {
+          "points": 58,
+          "rankInPosition": 21,
+          "gameweeksPlayed": 14,
+          "minutes": 591,
+          "goals": 6,
+          "assists": 2,
+          "bonus": 6,
+          "defensiveContribution": 44,
+          "xG": 1.69,
+          "xA": 0.21,
+          "bestScore": 16,
+          "bestScoreGameweek": 10,
+          "thisIsTheirBestScore": false
+        },
+        "lastFive": [
+          {
+            "gameweek": 11,
+            "points": 3,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 63586,
+            "ownership": "0.6%",
+            "netTransfersIn": 51494
+          },
+          {
+            "gameweek": 12,
+            "points": 7,
+            "minutes": 67,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 92851,
+            "ownership": "0.8%",
+            "netTransfersIn": 21224
+          },
+          {
+            "gameweek": 13,
+            "points": 1,
+            "minutes": 45,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 151644,
+            "ownership": "1.3%",
+            "netTransfersIn": 53940
+          },
+          {
+            "gameweek": 14,
+            "points": 6,
+            "minutes": 45,
+            "goals": 1,
+            "assists": 0,
+            "ownedBy": 180391,
+            "ownership": "1.6%",
+            "netTransfersIn": 21316
+          },
+          {
+            "gameweek": 15,
+            "points": 13,
+            "minutes": 15,
+            "goals": 2,
+            "assists": 0,
+            "ownedBy": 205689,
+            "ownership": "1.8%",
+            "netTransfersIn": 24731
+          }
+        ],
+        "streaks": {
+          "gameweeksInARowWithAGoal": 2,
+          "gameweeksInARowWithAGoalOrAssist": 2,
+          "gameweeksInARowWithoutAGoalOrAssist": 0,
+          "gameweeksInARowBlanking": 0,
+          "gameweeksInARowWithMinutes": 10,
+          "gameweeksInARowWithoutMinutes": 0
+        },
+        "trend": {
+          "sinceGameweek": 11,
+          "ownershipThen": "0.6%",
+          "ownershipNow": "1.8%",
+          "netTransfersInOverTheseGameweeks": 172705
+        }
+      }
+    },
+    {
+      "id": "r12",
+      "tool": "player_story",
+      "input": {
+        "player": "p53"
+      },
+      "ok": true,
+      "result": {
+        "player": "Manzambi",
+        "ref": "p53",
+        "team": "Aston Villa",
+        "position": "MID",
+        "fullName": "Johan Manzambi",
+        "thisGameweek": {
+          "points": 11,
+          "minutes": 55,
+          "goals": 1,
+          "assists": 1,
+          "bonus": 1,
+          "bps": 39,
+          "yellowCards": 1,
+          "defensiveContribution": 12,
+          "xG": 0.27,
+          "xA": 0.64,
+          "inDreamTeam": true,
+          "matches": [
+            {
+              "home": "Coventry City",
+              "away": "Aston Villa",
+              "score": "0-6",
+              "pointsFrom": [
+                {
+                  "stat": "minutes",
+                  "value": 55,
+                  "points": 1
+                },
+                {
+                  "stat": "goals_scored",
+                  "value": 1,
+                  "points": 5
+                },
+                {
+                  "stat": "assists",
+                  "value": 1,
+                  "points": 3
+                },
+                {
+                  "stat": "yellow_cards",
+                  "value": 1,
+                  "points": -1
+                },
+                {
+                  "stat": "bonus",
+                  "value": 1,
+                  "points": 1
+                },
+                {
+                  "stat": "defensive_contribution",
+                  "value": 12,
+                  "points": 2
+                }
+              ]
+            }
+          ]
+        },
+        "price": "£6.3m",
+        "priceChangeSinceLastGameweek": "£0.0m",
+        "priceChangeSinceFirstGameweek": "+£0.3m",
+        "ownedBy": 1000023,
+        "ownership": "8.8%",
+        "netTransfersIn": -67188,
+        "season": {
+          "points": 64,
+          "rankInPosition": 16,
+          "gameweeksPlayed": 12,
+          "minutes": 794,
+          "goals": 3,
+          "assists": 5,
+          "bonus": 10,
+          "defensiveContribution": 74,
+          "xG": 2.67,
+          "xA": 1.98,
+          "bestScore": 13,
+          "bestScoreGameweek": 5,
+          "thisIsTheirBestScore": false
+        },
+        "lastFive": [
+          {
+            "gameweek": 11,
+            "points": 1,
+            "minutes": 59,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 988131,
+            "ownership": "8.8%",
+            "netTransfersIn": 74421
+          },
+          {
+            "gameweek": 12,
+            "points": 9,
+            "minutes": 90,
+            "goals": 0,
+            "assists": 1,
+            "ownedBy": 984992,
+            "ownership": "8.7%",
+            "netTransfersOut": 2854
+          },
+          {
+            "gameweek": 13,
+            "points": 2,
+            "minutes": 84,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 1025151,
+            "ownership": "9.1%",
+            "netTransfersIn": 43502
+          },
+          {
+            "gameweek": 14,
+            "points": 1,
+            "minutes": 45,
+            "goals": 0,
+            "assists": 0,
+            "ownedBy": 1096456,
+            "ownership": "9.7%",
+            "netTransfersIn": 47956
+          },
+          {
+            "gameweek": 15,
+            "points": 11,
+            "minutes": 55,
+            "goals": 1,
+            "assists": 1,
+            "ownedBy": 1000023,
+            "ownership": "8.8%",
+            "netTransfersOut": 67188
+          }
+        ],
+        "streaks": {
+          "gameweeksInARowWithAGoal": 1,
+          "gameweeksInARowWithAGoalOrAssist": 1,
+          "gameweeksInARowWithoutAGoalOrAssist": 0,
+          "gameweeksInARowBlanking": 0,
+          "gameweeksInARowWithMinutes": 12,
+          "gameweeksInARowWithoutMinutes": 0,
+          "runEndedThisGameweek": {
+            "gameweeksInARowBlankingBeforeThisOne": 2
+          }
+        },
+        "trend": {
+          "sinceGameweek": 11,
+          "ownershipThen": "8.8%",
+          "ownershipNow": "8.8%",
+          "netTransfersInOverTheseGameweeks": 95837
+        }
+      }
+    },
+    {
+      "id": "r13",
+      "tool": "submit_recap",
+      "input": {
+        "headline": "Sold-off N.Jackson hits a hat-trick as Aston Villa run riot at Coventry City",
+        "cards": [
+          {
+            "type": "numbers",
+            "items": [
+              {
+                "value": "55",
+                "label": "average score"
+              },
+              {
+                "value": "145",
+                "label": "highest score"
+              },
+              {
+                "value": "34",
+                "label": "goals"
+              },
+              {
+                "value": "20",
+                "label": "top score"
+              }
+            ],
+            "evidence": [
+              "r1"
+            ]
+          },
+          {
+            "type": "players",
+            "title": "Aston Villa's six-goal rout",
+            "players": [
+              {
+                "player": "N.Jackson",
+                "ref": "p166",
+                "points": 20,
+                "detail": "3 goals, 1 assist, 3 bonus",
+                "ownership": 31.5
+              },
+              {
+                "player": "Alysson",
+                "ref": "p52",
+                "points": 13,
+                "detail": "2 goals in 15 minutes",
+                "ownership": 1.8
+              },
+              {
+                "player": "Manzambi",
+                "ref": "p53",
+                "points": 11,
+                "detail": "1 goal, 1 assist",
+                "ownership": 8.8
+              }
+            ],
+            "text": "N.Jackson ended a run of 4 blanks in a row with his best score of the season. Alysson barely needed a quarter of an hour.",
+            "evidence": [
+              "r1",
+              "r2",
+              "r5",
+              "r11",
+              "r12"
+            ]
+          },
+          {
+            "type": "captaincy",
+            "player": "Haaland",
+            "ref": "p411",
+            "points": 6,
+            "ownership": 77.9,
+            "badge": "Scored in 4 in a row",
+            "tiles": [
+              {
+                "value": "12",
+                "label": "as captain"
+              },
+              {
+                "value": "18",
+                "label": "as Triple Captain"
+              },
+              {
+                "player": "Groß",
+                "ref": "p124",
+                "value": "20",
+                "label": "as captain"
+              }
+            ],
+            "text": "Haaland has been the most-captained player for 15 gameweeks in a row, and his goal again came without a single bonus point.",
+            "evidence": [
+              "r3",
+              "r6"
+            ]
+          },
+          {
+            "type": "transfers",
+            "title": "The sellers got it wrong",
+            "moves": [
+              {
+                "player": "Barnes",
+                "ref": "p453",
+                "direction": "in",
+                "netTransfers": 556308,
+                "points": 3,
+                "minutes": 75,
+                "detail": "now 25.4% owned"
+              },
+              {
+                "player": "Rogers",
+                "ref": "p40",
+                "direction": "out",
+                "netTransfers": 535333,
+                "points": 10,
+                "minutes": 90,
+                "detail": "best score of the season"
+              },
+              {
+                "player": "N.Jackson",
+                "ref": "p166",
+                "direction": "out",
+                "netTransfers": 351183,
+                "points": 20,
+                "minutes": 90,
+                "detail": "still 31.5% owned"
+              }
+            ],
+            "text": "Barnes added only a clean-sheet point to his appearance. Rogers punished his sellers in the six-goal draw with Chelsea.",
+            "evidence": [
+              "r4",
+              "r7",
+              "r8",
+              "r5"
+            ]
+          },
+          {
+            "type": "players",
+            "title": "Popular picks, mixed returns",
+            "players": [
+              {
+                "player": "Groß",
+                "ref": "p124",
+                "points": 10,
+                "detail": "1 goal, 3 bonus",
+                "ownership": 47.6
+              },
+              {
+                "player": "De Cuyper",
+                "ref": "p115",
+                "points": 2,
+                "detail": "no goal or assist",
+                "ownership": 53.4
+              },
+              {
+                "player": "Raya",
+                "ref": "p1",
+                "points": 2,
+                "detail": "most vice-captained, blanked",
+                "ownership": 42.7
+              }
+            ],
+            "text": "Groß rewarded nearly half of all managers. De Cuyper has now gone 6 gameweeks in a row without a goal or assist.",
+            "evidence": [
+              "r3",
+              "r9",
+              "r10"
+            ]
+          },
+          {
+            "type": "notes",
+            "items": [
+              {
+                "player": "Ødegaard",
+                "ref": "p15",
+                "points": 15,
+                "text": "scored twice for Arsenal against Bournemouth"
+              },
+              {
+                "player": "Fernandez-Pardo",
+                "ref": "p634",
+                "points": 13,
+                "text": "scored twice for Newcastle at Ipswich Town"
+              },
+              {
+                "player": "Mateta",
+                "ref": "p223",
+                "points": 13,
+                "text": "scored twice as Crystal Palace beat Man Utd"
+              }
+            ],
+            "evidence": [
+              "r1"
+            ]
+          }
+        ]
+      },
+      "ok": true,
+      "result": {
+        "accepted": false,
+        "problems": [
+          "card 4 (transfers), text: \"six goals\" in \"Rogers punished his sellers in the six-goal draw with Chelsea.\": in the results this card cites (r4, r7, r8, r5) 6 is Rogers's goals for the season so far, not this gameweek's. The evidence has 1 for Rogers's goals this gameweek. If you mean the season or an earlier gameweek, say so in the sentence (\"this season\", \"in Gameweek 2\")."
+        ]
+      }
+    },
+    {
+      "id": "r14",
+      "tool": "submit_recap",
+      "input": {
+        "headline": "Sold-off N.Jackson hits a hat-trick as Aston Villa run riot at Coventry City",
+        "cards": [
+          {
+            "type": "numbers",
+            "items": [
+              {
+                "value": "55",
+                "label": "average score"
+              },
+              {
+                "value": "145",
+                "label": "highest score"
+              },
+              {
+                "value": "34",
+                "label": "goals"
+              },
+              {
+                "value": "20",
+                "label": "top score"
+              }
+            ],
+            "evidence": [
+              "r1"
+            ]
+          },
+          {
+            "type": "players",
+            "title": "Aston Villa's six-goal rout",
+            "players": [
+              {
+                "player": "N.Jackson",
+                "ref": "p166",
+                "points": 20,
+                "detail": "3 goals, 1 assist, 3 bonus",
+                "ownership": 31.5
+              },
+              {
+                "player": "Alysson",
+                "ref": "p52",
+                "points": 13,
+                "detail": "2 goals in 15 minutes",
+                "ownership": 1.8
+              },
+              {
+                "player": "Manzambi",
+                "ref": "p53",
+                "points": 11,
+                "detail": "1 goal, 1 assist",
+                "ownership": 8.8
+              }
+            ],
+            "text": "N.Jackson ended a run of 4 blanks in a row with his best score of the season. Alysson barely needed a quarter of an hour.",
+            "evidence": [
+              "r1",
+              "r2",
+              "r5",
+              "r11",
+              "r12"
+            ]
+          },
+          {
+            "type": "captaincy",
+            "player": "Haaland",
+            "ref": "p411",
+            "points": 6,
+            "ownership": 77.9,
+            "badge": "Scored in 4 in a row",
+            "tiles": [
+              {
+                "value": "12",
+                "label": "as captain"
+              },
+              {
+                "value": "18",
+                "label": "as Triple Captain"
+              },
+              {
+                "player": "Groß",
+                "ref": "p124",
+                "value": "20",
+                "label": "as captain"
+              }
+            ],
+            "text": "Haaland has been the most-captained player for 15 gameweeks in a row, and his goal again came without a single bonus point.",
+            "evidence": [
+              "r3",
+              "r6"
+            ]
+          },
+          {
+            "type": "transfers",
+            "title": "The sellers got it wrong",
+            "moves": [
+              {
+                "player": "Barnes",
+                "ref": "p453",
+                "direction": "in",
+                "netTransfers": 556308,
+                "points": 3,
+                "minutes": 75,
+                "detail": "now 25.4% owned"
+              },
+              {
+                "player": "Rogers",
+                "ref": "p40",
+                "direction": "out",
+                "netTransfers": 535333,
+                "points": 10,
+                "minutes": 90,
+                "detail": "best score of the season"
+              },
+              {
+                "player": "N.Jackson",
+                "ref": "p166",
+                "direction": "out",
+                "netTransfers": 351183,
+                "points": 20,
+                "minutes": 90,
+                "detail": "still 31.5% owned"
+              }
+            ],
+            "text": "Barnes added only a clean-sheet point to his appearance. Rogers punished his sellers with a goal and maximum bonus against Man City.",
+            "evidence": [
+              "r4",
+              "r7",
+              "r8",
+              "r5"
+            ]
+          },
+          {
+            "type": "players",
+            "title": "Popular picks, mixed returns",
+            "players": [
+              {
+                "player": "Groß",
+                "ref": "p124",
+                "points": 10,
+                "detail": "1 goal, 3 bonus",
+                "ownership": 47.6
+              },
+              {
+                "player": "De Cuyper",
+                "ref": "p115",
+                "points": 2,
+                "detail": "no goal or assist",
+                "ownership": 53.4
+              },
+              {
+                "player": "Raya",
+                "ref": "p1",
+                "points": 2,
+                "detail": "most vice-captained, blanked",
+                "ownership": 42.7
+              }
+            ],
+            "text": "Groß rewarded nearly half of all managers. De Cuyper has now gone 6 gameweeks in a row without a goal or assist.",
+            "evidence": [
+              "r3",
+              "r9",
+              "r10"
+            ]
+          },
+          {
+            "type": "notes",
+            "items": [
+              {
+                "player": "Ødegaard",
+                "ref": "p15",
+                "points": 15,
+                "text": "scored twice for Arsenal against Bournemouth"
+              },
+              {
+                "player": "Fernandez-Pardo",
+                "ref": "p634",
+                "points": 13,
+                "text": "scored twice for Newcastle at Ipswich Town"
+              },
+              {
+                "player": "Mateta",
+                "ref": "p223",
+                "points": 13,
+                "text": "scored twice as Crystal Palace beat Man Utd"
+              }
+            ],
+            "evidence": [
+              "r1"
+            ]
+          }
+        ]
+      },
+      "ok": true,
+      "result": {
+        "accepted": true,
+        "numbersChecked": 53,
+        "namesChecked": 60
+      }
+    }
+  ],
+  "checks": {
+    "passed": true,
+    "issues": [],
+    "numbersChecked": 53,
+    "namesChecked": 60
+  },
+  "model": "claude-opus-5-5",
+  "usage": {
+    "inputTokens": 114542,
+    "outputTokens": 4488,
+    "toolCalls": 14,
+    "cacheReadInputTokens": 85048,
+    "cacheCreationInputTokens": 29480
+  },
+  "costUsd": 0.2542256,
+  "timing": {
+    "startedAt": "2026-12-15T14:48:02.463Z",
+    "durationMs": 40534
+  },
+  "generatedAt": "2026-12-15T14:48:42.997Z",
+  "run": {
+    "outcome": "after-retry",
+    "fallback": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "outcome": "failed",
+        "toolCalls": 12,
+        "issues": [
+          {
+            "code": "wrong-period",
+            "where": "card 4 (transfers), text",
+            "message": "\"six goals\" in \"Rogers punished his sellers in the six-goal draw with Chelsea.\": in the results this card cites (r4, r7, r8, r5) 6 is Rogers's goals for the season so far, not this gameweek's. The evidence has 1 for Rogers's goals this gameweek. If you mean the season or an earlier gameweek, say so in the sentence (\"this season\", \"in Gameweek 2\")."
+          }
+        ]
+      },
+      {
+        "attempt": 2,
+        "outcome": "passed",
+        "toolCalls": 0,
+        "issues": []
+      }
+    ],
+    "modelCalls": 5,
+    "priced": true,
+    "limits": {
+      "maxToolCallsPerAttempt": 15,
+      "maxOutputTokens": 4000,
+      "timeoutMs": 180000
+    }
+  },
+  "cards": [
+    {
+      "type": "numbers",
+      "items": [
+        {
+          "value": "55",
+          "label": "average score"
+        },
+        {
+          "value": "145",
+          "label": "highest score"
+        },
+        {
+          "value": "34",
+          "label": "goals"
+        },
+        {
+          "value": "20",
+          "label": "top score"
+        }
+      ],
+      "evidence": [
+        "r1"
+      ]
+    },
+    {
+      "type": "players",
+      "title": "Aston Villa's six-goal rout",
+      "players": [
+        {
+          "player": "N.Jackson",
+          "ref": "p166",
+          "points": 20,
+          "detail": "3 goals, 1 assist, 3 bonus",
+          "ownership": 31.5
+        },
+        {
+          "player": "Alysson",
+          "ref": "p52",
+          "points": 13,
+          "detail": "2 goals in 15 minutes",
+          "ownership": 1.8
+        },
+        {
+          "player": "Manzambi",
+          "ref": "p53",
+          "points": 11,
+          "detail": "1 goal, 1 assist",
+          "ownership": 8.8
+        }
+      ],
+      "text": "N.Jackson ended a run of 4 blanks in a row with his best score of the season. Alysson barely needed a quarter of an hour.",
+      "evidence": [
+        "r1",
+        "r2",
+        "r5",
+        "r11",
+        "r12"
+      ]
+    },
+    {
+      "type": "captaincy",
+      "player": "Haaland",
+      "ref": "p411",
+      "points": 6,
+      "ownership": 77.9,
+      "tiles": [
+        {
+          "value": "12",
+          "label": "as captain"
+        },
+        {
+          "value": "18",
+          "label": "as Triple Captain"
+        },
+        {
+          "value": "20",
+          "label": "as captain",
+          "player": "Groß",
+          "ref": "p124"
+        }
+      ],
+      "badge": "Scored in 4 in a row",
+      "text": "Haaland has been the most-captained player for 15 gameweeks in a row, and his goal again came without a single bonus point.",
+      "evidence": [
+        "r3",
+        "r6"
+      ]
+    },
+    {
+      "type": "transfers",
+      "title": "The sellers got it wrong",
+      "moves": [
+        {
+          "player": "Barnes",
+          "ref": "p453",
+          "direction": "in",
+          "netTransfers": 556308,
+          "points": 3,
+          "minutes": 75,
+          "detail": "now 25.4% owned"
+        },
+        {
+          "player": "Rogers",
+          "ref": "p40",
+          "direction": "out",
+          "netTransfers": 535333,
+          "points": 10,
+          "minutes": 90,
+          "detail": "best score of the season"
+        },
+        {
+          "player": "N.Jackson",
+          "ref": "p166",
+          "direction": "out",
+          "netTransfers": 351183,
+          "points": 20,
+          "minutes": 90,
+          "detail": "still 31.5% owned"
+        }
+      ],
+      "text": "Barnes added only a clean-sheet point to his appearance. Rogers punished his sellers with a goal and maximum bonus against Man City.",
+      "evidence": [
+        "r4",
+        "r7",
+        "r8",
+        "r5"
+      ]
+    },
+    {
+      "type": "players",
+      "title": "Popular picks, mixed returns",
+      "players": [
+        {
+          "player": "Groß",
+          "ref": "p124",
+          "points": 10,
+          "detail": "1 goal, 3 bonus",
+          "ownership": 47.6
+        },
+        {
+          "player": "De Cuyper",
+          "ref": "p115",
+          "points": 2,
+          "detail": "no goal or assist",
+          "ownership": 53.4
+        },
+        {
+          "player": "Raya",
+          "ref": "p1",
+          "points": 2,
+          "detail": "most vice-captained, blanked",
+          "ownership": 42.7
+        }
+      ],
+      "text": "Groß rewarded nearly half of all managers. De Cuyper has now gone 6 gameweeks in a row without a goal or assist.",
+      "evidence": [
+        "r3",
+        "r9",
+        "r10"
+      ]
+    },
+    {
+      "type": "notes",
+      "items": [
+        {
+          "player": "Ødegaard",
+          "ref": "p15",
+          "text": "scored twice for Arsenal against Bournemouth",
+          "points": 15
+        },
+        {
+          "player": "Fernandez-Pardo",
+          "ref": "p634",
+          "text": "scored twice for Newcastle at Ipswich Town",
+          "points": 13
+        },
+        {
+          "player": "Mateta",
+          "ref": "p223",
+          "text": "scored twice as Crystal Palace beat Man Utd",
+          "points": 13
+        }
+      ],
+      "evidence": [
+        "r1"
+      ]
+    }
+  ]
+}
