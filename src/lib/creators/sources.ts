@@ -64,7 +64,7 @@ export const CREATORS: readonly CreatorFeed[] = [
     name: "FPL Harry",
     spokenAs: ["Harry", "FPL Harry"],
     feedUrl: FFS_FEED,
-    titlePatterns: [{ text: "GW{gw}: FPL Watchlist", kind: "provisional" }],
+    titlePatterns: [{ text: "GW{gw}: The FPL Watchlist", kind: "provisional" }],
     fplEntryId: 3054,
   },
   {
@@ -87,7 +87,10 @@ export const CREATORS: readonly CreatorFeed[] = [
     name: "Zophar",
     spokenAs: ["Zophar"],
     feedUrl: FPL_WIRE_FEED,
-    titlePatterns: [{ text: "Zophar's Gameweek {gw} Team Selection", kind: "final" }],
+    titlePatterns: [
+      { text: "Zophar Gameweek {gw} Team Selection", kind: "final" },
+      { text: "Zophar's Gameweek {gw} Team Selection", kind: "final" },
+    ],
     fplEntryId: 2177,
   },
   {
@@ -126,20 +129,12 @@ export const CREATORS: readonly CreatorFeed[] = [
 
 /** The pattern an episode title matches for `gameweek`, if any ("GW1" never matches "GW15"). */
 export function matchTitle(creator: CreatorFeed, title: string, gameweek: number): TitlePattern | null {
-  const t = title.toLowerCase();
   for (const pattern of creator.titlePatterns) {
-    const wanted = pattern.text.replaceAll("{gw}", String(gameweek)).toLowerCase();
-    let from = 0;
-    for (;;) {
-      const at = t.indexOf(wanted, from);
-      if (at < 0) break;
-      // The gameweek number must not run on into another digit: "gw1 team" vs "gw15 team".
-      const gwAt = pattern.text.toLowerCase().indexOf("{gw}");
-      const after = at + gwAt + String(gameweek).length;
-      const runsOn = gwAt >= 0 && /\d/.test(t.charAt(after)) && !/\d/.test(wanted.charAt(gwAt + String(gameweek).length));
-      if (!runsOn) return pattern;
-      from = at + 1;
-    }
+    const source = pattern.text
+      .split("{gw}")
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join(`${gameweek}(?!\\d)`);
+    if (new RegExp(source, "i").test(title)) return pattern;
   }
   return null;
 }

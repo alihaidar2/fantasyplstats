@@ -37,6 +37,7 @@ describe("matchTitle", () => {
     expect(matchTitle(creator, "My FPL Team for GW15", 1)).toBeNull();
     expect(matchTitle(creator, "My FPL Team for GW15", 15)).not.toBeNull();
     expect(matchTitle(creator, "GW15 TRANSFER PLANS", 1)).toBeNull();
+    expect(matchTitle(creator, "My FPL Team for GW1!", 1)).not.toBeNull();
   });
 });
 
@@ -138,7 +139,7 @@ const pick = (player: string, quote: string, club?: string) => ({ player, at: "0
 const submission = (over: Partial<SubmittedCalls> = {}): SubmittedCalls => ({
   mentioned: true,
   status: "final",
-  transfersOut: [pick("Jackson", "sell Jackson")],
+  transfersOut: [pick("Jackson", "is to sell Jackson")],
   transfersIn: [pick("Calvert-Lewin", "buy either Calvalloon or Evan Ilson")],
   captain: pick("Haaland", "Harland is the captain"),
   viceCaptain: null,
@@ -164,6 +165,11 @@ describe("checkSubmission", () => {
     expect(errors.join(" ")).toMatch(/not in the transcript/);
   });
 
+  it("rejects a quote too short to prove anything", () => {
+    const { errors } = checkSubmission(submission({ captain: pick("Haaland", "the captain") }), ctx);
+    expect(errors.join(" ")).toMatch(/too short/);
+  });
+
   it("asks for a club when a name is shared, and accepts it", () => {
     const shared = submission({ transfersIn: [pick("Palmer", "bringing in Palmer from Chelsea")] });
     expect(checkSubmission(shared, ctx).errors.join(" ")).toMatch(/could be 2 players/);
@@ -172,8 +178,8 @@ describe("checkSubmission", () => {
   });
 
   it("rejects unknown players, a player bought and sold, and a sold captain", () => {
-    expect(checkSubmission(submission({ transfersIn: [pick("Nobody", "Right, my plans")] }), ctx).errors.join(" ")).toMatch(/not an FPL player/);
-    const both = submission({ transfersIn: [pick("Jackson", "sell Jackson")], captain: pick("Jackson", "sell Jackson") });
+    expect(checkSubmission(submission({ transfersIn: [pick("Nobody", "Right, my plans for this week")] }), ctx).errors.join(" ")).toMatch(/not an FPL player/);
+    const both = submission({ transfersIn: [pick("Jackson", "is to sell Jackson")], captain: pick("Jackson", "is to sell Jackson") });
     const errors = checkSubmission(both, ctx).errors.join(" ");
     expect(errors).toMatch(/both bought and sold/);
     expect(errors).toMatch(/captain N.Jackson is being sold/);
@@ -209,7 +215,7 @@ describe("extractCall", () => {
     const early = await extractCall({ model: ok, creator, episode: { ...episode, kind: "provisional" }, episodeUrl: "https://a.b/x.mp3", gameweek: 16, check: ctx });
     expect(early.call?.status).toBe("provisional");
 
-    const bad = scriptedModel("test", [{ calls: [{ name: SUBMIT_TOOL, input: submission({ transfersIn: [pick("Nobody", "Right")] }) }] }]);
+    const bad = scriptedModel("test", [{ calls: [{ name: SUBMIT_TOOL, input: submission({ transfersIn: [pick("Nobody", "my plans for this week")] }) }] }]);
     const failed = await extractCall({ model: bad, creator, episode, episodeUrl: "https://a.b/x.mp3", gameweek: 16, check: ctx });
     expect(failed.call).toBeNull();
     expect(failed.reason).toMatch(/^check failed/);

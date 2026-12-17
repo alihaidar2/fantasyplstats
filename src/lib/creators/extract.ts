@@ -66,6 +66,9 @@ export function normaliseForQuote(text: string): string {
   return fold(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+/** The fewest words a quote may have to count as evidence. */
+export const MIN_QUOTE_WORDS = 3;
+
 export interface PlayerInfo {
   id: number;
   webName: string;
@@ -100,7 +103,10 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
 
   const resolve = (pick: z.infer<typeof pickSchema>, role: string): PlayerRef | null => {
     const quote = normaliseForQuote(pick.quote);
-    if (!quote || !transcript.includes(quote)) {
+    if (quote.split(" ").length < MIN_QUOTE_WORDS) {
+      // A word or two is in any transcript: it proves nothing.
+      errors.push(`${role} ${pick.player}: the quote "${pick.quote}" is too short. Quote at least ${MIN_QUOTE_WORDS} words.`);
+    } else if (!transcript.includes(quote)) {
       errors.push(`${role} ${pick.player}: the quote "${pick.quote}" is not in the transcript. Copy it exactly.`);
     } else {
       // The timestamp comes from the transcript line the quote starts on, not from the model.
@@ -122,7 +128,11 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
       return null;
     }
     const player = ctx.players.get(ids[0]);
-    return player ? { id: player.id, name: player.webName } : null;
+    if (!player) {
+      errors.push(`${role} "${pick.player}" has no FPL record.`);
+      return null;
+    }
+    return { id: player.id, name: player.webName };
   };
 
   if (!submitted.mentioned) return { errors: [], call: null };
@@ -192,7 +202,8 @@ export async function extractCall(args: {
     const use = response.content.find((b) => b.type === "tool_use" && b.name === SUBMIT_TOOL);
     if (!use || use.type !== "tool_use") {
       lastErrors = [`The model replied without calling ${SUBMIT_TOOL}.`];
-      messages.push({ role: "assistant", content: response.content });
+      // The API refuses an empty assistant turn.
+      messages.push({ role: "assistant", content: response.content.length ? response.content : [{ type: "text", text: "(no reply)" }] });
       messages.push({ role: "user", content: [{ type: "text", text: `Call ${SUBMIT_TOOL}.` }] });
       continue;
     }
