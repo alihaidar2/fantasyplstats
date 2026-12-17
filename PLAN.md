@@ -224,6 +224,17 @@ Goal: a complete free FPL stats site built only from the FPL data the site alrea
 
 Not in step 6: price-change predictions (FPL's projection fields are undocumented), and anything needing a manager's team ID or league (step 8, which needs a backend).
 
+## Step 7: Creator calls (what the experts say they're doing)
+
+Goal: something no other FPL site has: a record of what well-known FPL creators say they're doing before each deadline, then (later) which of them are actually right. Sources are free podcast RSS feeds only, which are published to be downloaded. Paid sites' team reveals (Fantasy Football Hub, Scout's written reveals, Fix's Elite XI) and YouTube are out: their terms forbid scraping or downloading. Several PRs, in this order.
+
+- 7a. **Capture** (creator-calls-capture PR). `src/lib/creators/` (framework-free, under the same lint rule as `src/lib/fpl/`): the creators and how to spot their team episodes (`sources.ts`), a small RSS reader that also unwraps analytics redirects to the audio file (`feed.ts`), the capture window (from the previous deadline to the next, `window.ts`), the saved file's schema (`calls.ts`) and the extraction (`extract.ts`). A model reads one creator's moves from the transcript and calls `submit_calls`; the checker then requires every player to resolve to exactly one FPL player (a club settles a shared surname) and every pick to quote words that are really in the transcript, rejects a player both bought and sold or a sold captain, and dates each quote from its transcript line. One retry with the errors, then the call is dropped. `npm run creators:capture` (`scripts/capture-creator-calls.ts`) picks each creator's newest team episode since the previous deadline (a final episode over an early-week one), downloads it, transcribes it with `scripts/transcribe.py` (faster-whisper `base.en`, about 16x real time on two CPU cores) and writes `content/creator-calls/<season>/gw<NN>.json`. A call from an early-week episode stays provisional. Tested with synthetic feeds and transcripts (no real transcripts are committed: they're the creators' content). The site doesn't read the files yet.
+- 7b. **Workflow**: `creator-calls.yml`, Thursday and Friday before each deadline, signed in with Workload Identity Federation like the recap, opens a PR with the calls as text. Needs Python, ffmpeg and faster-whisper on the runner (cache the model).
+- 7c. **Scoring**: after a gameweek settles, grade every call from FPL's points (each transfer's gain over 1, 3 and 6 gameweeks, captain points against the best realistic alternative, hits) and keep a running record per creator, with uncertainty shown (10 to 20 creators is a small sample).
+- 7d. **Site**: `/creators/`: this gameweek's calls, the consensus (most bought and sold, captaincy split), each creator's record and an accuracy-weighted consensus once 7c has a few gameweeks. Link creators' episodes; never republish transcripts or audio.
+
+Rules: only creators who publish under their own name; FPL entry ids change every season, so refresh `fplEntryId` each August (Scout's "Great and the Good" articles link the current ones).
+
 ## Redesign: dashboard look (light and dark)
 
 The owner chose the "dark data dashboard" direction from the mockups, with a light mode. Several PRs, one area each.
