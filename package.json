@@ -28,7 +28,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "recap:eval": "tsx scripts/eval-recaps.ts",
-    "recap:publish": "tsx scripts/publish-recap.ts"
+    "recap:publish": "tsx scripts/publish-recap.ts",
+    "creators:capture": "tsx scripts/capture-creator-calls.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
