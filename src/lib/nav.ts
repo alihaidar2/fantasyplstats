@@ -10,7 +10,7 @@ export interface NavLink {
   href: string;
 }
 
-export type NavSectionId = "fixtures" | "players" | "teams" | "gameweeks" | "tools" | "recap";
+export type NavSectionId = "fixtures" | "players" | "teams" | "gameweeks" | "tools" | "recap" | "creators";
 
 export interface NavSection {
   id: NavSectionId;
@@ -28,13 +28,15 @@ export interface NavGameweeks {
   teamOfTheWeek: number | null;
   /** Whether any recap is published; the Recap item is left out until one is. */
   recaps: boolean;
+  /** Whether any creator calls are captured; the Creator calls item is left out until some are. */
+  creators: boolean;
 }
 
 /**
  * The navigation's sections, in order (the sidebar's groups). The gameweek links depend on the snapshot,
  * so they are passed in (and left out before the season starts).
  */
-export function buildNav({ latest, teamOfTheWeek, recaps }: NavGameweeks): NavSection[] {
+export function buildNav({ latest, teamOfTheWeek, recaps, creators }: NavGameweeks): NavSection[] {
   return [
     {
       id: "fixtures",
@@ -86,6 +88,9 @@ export function buildNav({ latest, teamOfTheWeek, recaps }: NavGameweeks): NavSe
     ...(recaps
       ? [{ id: "recap" as const, label: "Recaps", href: PATHS.recaps, links: [{ label: "Gameweek recaps", href: PATHS.recaps }] }]
       : []),
+    ...(creators
+      ? [{ id: "creators" as const, label: "Creators", href: PATHS.creators, links: [{ label: "Creator calls", href: PATHS.creators }] }]
+      : []),
   ];
 }
 
@@ -104,6 +109,7 @@ const SECTION_PREFIXES: readonly [string, NavSectionId][] = [
   [PATHS.points, "gameweeks"],
   [PATHS.tools, "tools"],
   [PATHS.recaps, "recap"],
+  [PATHS.creators, "creators"],
 ];
 
 /** The header section a page belongs to (player pages are under Players, match pages under Gameweeks). */

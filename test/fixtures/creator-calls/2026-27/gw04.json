@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "season": "2026-27",
+  "gameweek": 4,
+  "deadline": "2026-09-12T12:30:00Z",
+  "updatedAt": "2026-09-11T20:00:00Z",
+  "model": "hand-written",
+  "calls": [
+    {
+      "creatorId": "fpl-general",
+      "status": "final",
+      "episode": {
+        "title": "GW4 Team Selection (sample)",
+        "url": "https://example.com/fpl-general.mp3",
+        "published": "2026-09-11T08:00:00Z"
+      },
+      "transfersOut": [
+        {
+          "id": 430,
+          "name": "Mount"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 12,
+          "name": "Saka"
+        }
+      ],
+      "captain": {
+        "id": 12,
+        "name": "Saka"
+      },
+      "viceCaptain": {
+        "id": 4,
+        "name": "Gabriel"
+      },
+      "chip": "none",
+      "notes": "Sample call: selling Mount for Saka and giving him the armband.",
+      "evidence": [
+        {
+          "at": "12:34",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-harry",
+      "status": "final",
+      "episode": {
+        "title": "GW4: The FPL Watchlist (sample)",
+        "url": "https://example.com/fpl-harry.mp3",
+        "published": "2026-09-11T10:00:00Z"
+      },
+      "transfersOut": [
+        {
+          "id": 430,
+          "name": "Mount"
+        },
+        {
+          "id": 5,
+          "name": "J.Timber"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 12,
+          "name": "Saka"
+        },
+        {
+          "id": 7,
+          "name": "Lewis-Skelly"
+        }
+      ],
+      "captain": {
+        "id": 12,
+        "name": "Saka"
+      },
+      "viceCaptain": {
+        "id": 1,
+        "name": "Raya"
+      },
+      "chip": "wildcard",
+      "notes": "Sample call: wildcard, with Saka as captain.",
+      "evidence": [
+        {
+          "at": "12:34",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    },
+    {
+      "creatorId": "pras",
+      "status": "final",
+      "episode": {
+        "title": "GW4 Final Teams (sample)",
+        "url": "https://example.com/pras.mp3",
+        "published": "2026-09-11T12:00:00Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 4,
+        "name": "Gabriel"
+      },
+      "viceCaptain": {
+        "id": 12,
+        "name": "Saka"
+      },
+      "chip": "none",
+      "notes": "Sample call: rolling the transfer, Gabriel captain.",
+      "evidence": [
+        {
+          "at": "12:34",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-focal",
+      "status": "provisional",
+      "episode": {
+        "title": "GW4 Early Thoughts (sample)",
+        "url": "https://example.com/fpl-focal.mp3",
+        "published": "2026-09-08T09:00:00Z"
+      },
+      "transfersOut": [
+        {
+          "id": 5,
+          "name": "J.Timber"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 7,
+          "name": "Lewis-Skelly"
+        }
+      ],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": null,
+      "notes": "Sample call: leaning towards Lewis-Skelly, captain undecided.",
+      "evidence": [
+        {
+          "at": "12:34",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 // A gameweek's creator calls as Markdown, for the pull request that proposes them
 // (PLAN.md step 7b) and for anyone reading the file.
 
-import type { CreatorCall, CreatorCallsFile } from "./calls";
+import type { CreatorCallsFile } from "./calls";
+import { consensusOf, type PlayerCount } from "./consensus";
 import { CREATORS } from "./sources";
 
 const names = (players: readonly { name: string }[]) => players.map((p) => p.name).join(", ") || "none";
@@ -20,19 +21,11 @@ function creatorName(id: string): string {
   return CREATORS.find((c) => c.id === id)?.name ?? id;
 }
 
-/** The most-mentioned players among the calls, most first, ties by name. */
-function tally(calls: readonly CreatorCall[], pick: (c: CreatorCall) => readonly { id: number; name: string }[]): string {
-  const counts = new Map<number, { name: string; n: number }>();
-  for (const call of calls) {
-    for (const p of pick(call)) {
-      const entry = counts.get(p.id) ?? { name: p.name, n: 0 };
-      entry.n += 1;
-      counts.set(p.id, entry);
-    }
-  }
-  const top = [...counts.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 5);
-  return top.map((e) => `${e.name} (${e.n})`).join(", ") || "none";
-}
+const top = (players: readonly PlayerCount[]) =>
+  players
+    .slice(0, 5)
+    .map((p) => `${p.name} (${p.count})`)
+    .join(", ") || "none";
 
 /**
  * The calls as a summary, a table and the quotes behind them. `missing`
@@ -41,13 +34,14 @@ function tally(calls: readonly CreatorCall[], pick: (c: CreatorCall) => readonly
 export function callsToText(file: CreatorCallsFile, missing: readonly string[] = []): string {
   const lines: string[] = [];
   const final = file.calls.filter((c) => c.status === "final").length;
+  const consensus = consensusOf(file.calls);
   lines.push(
     `Creator calls for Gameweek ${file.gameweek} (${file.season}), deadline ${file.deadline.replace("T", " ").slice(0, 16)} UTC.`,
     `${file.calls.length} creator${file.calls.length === 1 ? "" : "s"} (${final} final, ${file.calls.length - final} provisional), read by ${file.model}.`,
     "",
-    `- Most bought: ${tally(file.calls, (c) => c.transfersIn)}`,
-    `- Most sold: ${tally(file.calls, (c) => c.transfersOut)}`,
-    `- Captains: ${tally(file.calls, (c) => (c.captain ? [c.captain] : []))}`,
+    `- Most bought: ${top(consensus.bought)}`,
+    `- Most sold: ${top(consensus.sold)}`,
+    `- Captains: ${top(consensus.captains)}`,
     "",
     "| Creator | Status | Out | In | Captain | Chip | Notes |",
     "|---|---|---|---|---|---|---|",

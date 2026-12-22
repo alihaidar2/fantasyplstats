@@ -1,17 +1,18 @@
 import SiteNav, { type NavDeadline } from "@/components/layout/site-nav";
-import { getRecaps, getSnapshot } from "@/lib/data";
+import { getCreatorCalls, getRecaps, getSnapshot } from "@/lib/data";
 import { teamsOfTheWeek } from "@/lib/fpl";
 import { nextDeadline } from "@/lib/home";
 import type { NavGameweeks } from "@/lib/nav";
 import { startedGameweeks } from "@/lib/stats/matches";
 
-/** The two gameweek pages the menu links to, and whether there are recaps; only these go to the client. */
+/** The two gameweek pages the menu links to, and whether there are recaps and creator calls; only these go to the client. */
 function navGameweeks(): NavGameweeks {
   const snapshot = getSnapshot();
   return {
     latest: startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures).at(-1) ?? null,
     teamOfTheWeek: teamsOfTheWeek(snapshot).at(-1)?.gameweek ?? null,
     recaps: getRecaps().length > 0,
+    creators: getCreatorCalls().length > 0,
   };
 }
 
