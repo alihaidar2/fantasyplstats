@@ -5,6 +5,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { DEFAULT_SNAPSHOT_FILE, parseSnapshot, type Snapshot } from "@/lib/fpl";
+import { creatorCallsContentDir, loadCreatorCalls } from "@/lib/creator-calls";
+import type { CreatorCallsFile } from "@/lib/creators/calls";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
 
 let cached: Snapshot | undefined;
@@ -33,4 +35,16 @@ let cachedRecaps: PublishedRecap[] | undefined;
 export function getRecaps(): PublishedRecap[] {
   cachedRecaps ??= loadRecaps(recapContentDir());
   return cachedRecaps;
+}
+
+let cachedCreatorCalls: CreatorCallsFile[] | undefined;
+
+/**
+ * Every gameweek's captured creator calls, newest first, read once per process
+ * from content/creator-calls/ (or $CREATOR_CALLS_CONTENT_DIR). An invalid file
+ * throws, which fails the build.
+ */
+export function getCreatorCalls(): CreatorCallsFile[] {
+  cachedCreatorCalls ??= loadCreatorCalls(creatorCallsContentDir());
+  return cachedCreatorCalls;
 }

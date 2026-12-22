@@ -18,7 +18,7 @@ describe("sitemap", () => {
     expect(players.length).toBeGreaterThan(loadBootstrap().elements.length);
 
     expect(urls.slice(0, 4)).toEqual([`${SITE}/`, `${SITE}/fixtures/`, `${SITE}/players/`, `${SITE}/teams/`]);
-    for (const path of Object.values(PATHS).filter((p) => p !== PATHS.recaps)) {
+    for (const path of Object.values(PATHS).filter((p) => p !== PATHS.recaps && p !== PATHS.creators)) {
       expect(urls, path).toContain(`${SITE}${path}`);
     }
     const clubs = buildClubs(snapshot.bootstrap.teams);
@@ -32,7 +32,7 @@ describe("sitemap", () => {
     for (const id of matches) expect(urls).toContain(`${SITE}/matches/${id}/`);
     expect(urls).not.toContain(`${SITE}/tools/data.json`);
 
-    const fixed = Object.keys(PATHS).length - 1; // the recap archive is listed only once there is a recap
+    const fixed = Object.keys(PATHS).length - 2; // the recap archive and Creator calls are listed only once they have content
     expect(urls).toHaveLength(fixed + clubs.length + gameweeks.length + matches.length + players.length);
     for (const p of players) {
       expect(urls.filter((u) => u === `${SITE}/players/${p.id}/`), `player ${p.id}`).toHaveLength(1);

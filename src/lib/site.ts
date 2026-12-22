@@ -30,6 +30,7 @@ export const PATHS = {
   planner: "/tools/planner/",
   compare: "/tools/compare/",
   recaps: "/recap/",
+  creators: "/creators/",
 } as const;
 
 /**

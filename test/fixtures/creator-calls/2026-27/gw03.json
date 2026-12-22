@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "season": "2026-27",
+  "gameweek": 3,
+  "deadline": "2026-09-04T17:30:00Z",
+  "updatedAt": "2026-09-04T12:00:00Z",
+  "model": "hand-written",
+  "calls": [
+    {
+      "creatorId": "fpl-general",
+      "status": "final",
+      "episode": {
+        "title": "GW3 Team Selection (sample)",
+        "url": "https://example.com/fpl-general.mp3",
+        "published": "2026-09-03T08:00:00Z"
+      },
+      "transfersOut": [
+        {
+          "id": 7,
+          "name": "Lewis-Skelly"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 430,
+          "name": "Mount"
+        }
+      ],
+      "captain": {
+        "id": 4,
+        "name": "Gabriel"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Sample call.",
+      "evidence": [
+        {
+          "at": "12:34",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    },
+    {
+      "creatorId": "pras",
+      "status": "final",
+      "episode": {
+        "title": "GW3 Final Teams (sample)",
+        "url": "https://example.com/pras.mp3",
+        "published": "2026-09-03T12:00:00Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [
+        {
+          "id": 430,
+          "name": "Mount"
+        }
+      ],
+      "captain": {
+        "id": 4,
+        "name": "Gabriel"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Sample call.",
+      "evidence": [
+        {
+          "at": "12:34",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    }
+  ]
+}

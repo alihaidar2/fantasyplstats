@@ -166,6 +166,17 @@ export function recapArchiveMetadata(recapCount: number): Metadata {
   return recapCount > 0 ? metadata : { ...metadata, robots: { index: false } };
 }
 
+/** The Creator calls page. Until the first calls are captured it is an empty page, so keep it out of search results. */
+export function creatorsMetadata(gameweeks: number): Metadata {
+  const metadata = pageMetadata({
+    title: "FPL creator calls: what the experts are doing this gameweek",
+    description:
+      "The transfers, captains and chips well-known Fantasy Premier League creators say they're going with before each deadline, taken from their free podcasts, with the consensus across them.",
+    path: PATHS.creators,
+  });
+  return gameweeks > 0 ? metadata : { ...metadata, robots: { index: false } };
+}
+
 /** The 404 page: no canonical. Next adds <meta name="robots" content="noindex"> to not-found pages itself. */
 export const notFoundMetadata: Metadata = {
   title: { absolute: `Page not found | ${SITE_NAME}` },

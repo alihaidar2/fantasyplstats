@@ -63,15 +63,18 @@ function gameweekDates(snapshot: Pick<Snapshot, "generatedAt" | "bootstrap">) {
  * Pages built from the snapshot share its timestamp, except gameweek and match
  * pages of settled gameweeks (see gameweekDates). Recap pages don't change
  * once published, so each is dated from its recap; the archive is listed only
- * once there is a recap (until then it is an empty, noindex page).
+ * once there is a recap (until then it is an empty, noindex page). The same
+ * goes for the Creator calls page, dated from its newest calls file.
  */
 export function buildSitemap(
   snapshot: Pick<Snapshot, "generatedAt" | "bootstrap" | "fixtures">,
   recaps: readonly Pick<PublishedRecap, "path" | "generatedAt">[] = [],
+  creatorCalls: readonly { updatedAt: string }[] = [],
 ): MetadataRoute.Sitemap {
   const lastModified = snapshot.generatedAt;
   const ids = [...new Set(snapshot.bootstrap.elements.map((e) => e.id))].sort((a, b) => a - b);
   const newestRecap = recaps.map((r) => r.generatedAt).sort().at(-1);
+  const newestCalls = creatorCalls.map((c) => c.updatedAt).sort().at(-1);
   const settledDates = gameweekDates(snapshot);
   const gameweekEntry = (gameweek: number | null, url: string, priority: number): Entry => {
     const settled = gameweek !== null ? settledDates.get(gameweek) : undefined;
@@ -96,6 +99,9 @@ export function buildSitemap(
       changeFrequency: "yearly" as const,
       priority: 0.7,
     })),
+    ...(newestCalls
+      ? [{ url: absoluteUrl(PATHS.creators), lastModified: newestCalls, changeFrequency: "daily" as const, priority: 0.8 }]
+      : []),
     ...buildClubs(snapshot.bootstrap.teams).map((club) => ({
       url: absoluteUrl(club.path),
       lastModified,
