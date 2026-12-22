@@ -37,6 +37,10 @@ on:
         description: Reader model
         type: string
         default: claude-sonnet-5-5
+      force:
+        description: Read episodes again even if already captured (after a prompt or checker change)
+        type: boolean
+        default: false
       fake:
         description: "Plumbing check (scripted model, writes nothing, no token, no PR)"
         type: boolean
@@ -149,6 +153,9 @@ jobs:
               mode=update
               git fetch --depth=1 origin "$branch"
               git switch -c "$branch" FETCH_HEAD
+              # Run master's code, not the branch's older copy: only the calls
+              # file is taken from the branch (and only it is committed below).
+              git restore --source="$GITHUB_SHA" --worktree -- . ':(exclude)content/creator-calls'
               echo "Updating the open PR's branch $branch."
             else
               echo "::notice::Deleting $branch, left from a merged or closed pull request."
@@ -225,6 +232,7 @@ jobs:
         env:
           GAMEWEEK: ${{ steps.select.outputs.gameweek }}
           CREATORS: ${{ inputs.creators }}
+          FORCE: ${{ inputs.force == true }}
           MODEL: ${{ inputs.model || 'claude-sonnet-5-5' }}
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-oidc/token
           PR_BODY: ${{ runner.temp }}/creator-calls-pr-body.md
@@ -233,6 +241,7 @@ jobs:
           args=(--gameweek "$GAMEWEEK" --model "$MODEL" --whisper-model "$WHISPER_MODEL" --pr-body "$PR_BODY")
           CREATORS="${CREATORS// /}"
           [ -n "$CREATORS" ] && args+=(--creator "$CREATORS")
+          [ "$FORCE" = "true" ] && args+=(--force)
           if [ "$FAKE" = "true" ]; then
             npm run -s creators:capture -- "${args[@]}" --fake --dry-run
             exit 0

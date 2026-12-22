@@ -53,6 +53,8 @@ export function systemPrompt(creator: CreatorFeed, gameweek: number): string {
     "the players they're selling and buying, their captain and vice-captain, and any chip.",
     `${creator.name} is referred to as ${creator.spokenAs.map((s) => `"${s}"`).join(", ")}. Other hosts and guests may talk about their own teams: ignore them.`,
     "Only record moves they say they're making or leaning towards for this gameweek. Don't record players they merely discuss, recommend to others, or plan for later gameweeks; put those in notes.",
+    "When they're choosing between alternatives (this move or that one), record only the one they say they favour. If they don't favour one, record none of them as transfers and describe the options in notes: the lists must be a set of moves they could make together, never both sides of an either/or.",
+    "Each quote must be the words where they name that player or that move, not a nearby sentence.",
     "The transcript is machine-made and misspells names: write each player's correct name, and copy the quote exactly as it appears in the transcript.",
     "Each pick needs a quote and its mm:ss timestamp from the transcript line it's on.",
     "Mark the call provisional when they're still deciding, or a move depends on news.",
@@ -112,7 +114,9 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
       // The timestamp comes from the transcript line the quote starts on, not from the model.
       const head = quote.split(" ").slice(0, 3).join(" ");
       const line = lines.find((l) => l.text.includes(quote)) ?? lines.find((l) => l.text && l.text.includes(head));
-      evidence.push({ at: line?.at ?? "0:00", text: pick.quote.slice(0, 400) });
+      const entry = { at: line?.at ?? "0:00", text: pick.quote.slice(0, 400) };
+      // One quote often covers both sides of a move ("Jackson to Calvert-Lewin").
+      if (!evidence.some((e) => e.at === entry.at && e.text === entry.text)) evidence.push(entry);
     }
     let ids = index.lookupPlayer(pick.player);
     if (pick.club) {
