@@ -159,6 +159,10 @@ describe("checkSubmission", () => {
     expect(call?.captain).toEqual({ id: 411, name: "Haaland" });
     // A quote that runs across two lines is found, and dated by the line it starts on.
     expect(call?.evidence.map((e) => e.at)).toEqual(["13:00", "13:00", "14:02"]);
+    // The same quote cited for both sides of a move is kept once.
+    const shared = pick("Jackson", "is to sell Jackson and buy either Calvalloon");
+    const one = checkSubmission(submission({ transfersOut: [shared], transfersIn: [{ ...shared, player: "Calvert-Lewin" }], captain: null }), ctx);
+    expect(one.call?.evidence).toHaveLength(1);
   });
 
   it("rejects a quote that isn't in the transcript", () => {
