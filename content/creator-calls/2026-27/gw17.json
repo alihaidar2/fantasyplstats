@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "season": "2026-27",
+  "gameweek": 17,
+  "deadline": "2026-12-26T11:00:00.000Z",
+  "updatedAt": "2026-12-22T23:34:07.186Z",
+  "model": "claude-sonnet-5-5",
+  "calls": [
+    {
+      "creatorId": "fpl-general",
+      "status": "provisional",
+      "episode": {
+        "title": "GW17: FPL General's Team Reveal | Best Chelsea & Brentford Players to Target 🎯",
+        "url": "https://traffic.megaphone.fm/COMG1318211107.mp3",
+        "published": "2026-12-22T09:10:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 480,
+          "name": "Gibbs-White"
+        },
+        {
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 40,
+          "name": "Rogers"
+        },
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "2 FTs, 3.3m ITB; likely uses both. Chelsea midfielder (Rogers over Palmer) plus Thiago or Joao Pedro. Leans Thiago. Could keep Jackson and make one move. Depends on Pedro minutes vs Villa and yellow-card risks. Captain still being thought over; Haaland likely.",
+      "evidence": [
+        {
+          "at": "05:49",
+          "text": "gives wise maybe keeping that spot warm for a Chelsea midfielder, most likely."
+        },
+        {
+          "at": "12:32",
+          "text": "And then Jackson, I'm open to selling Jackson,"
+        },
+        {
+          "at": "37:25",
+          "text": "much more likely to go Rogers than than call Palmer this week"
+        },
+        {
+          "at": "26:04",
+          "text": "leaning towards TIAGO for minutes"
+        },
+        {
+          "at": "40:23",
+          "text": "the boring one in the room here and stick with Harlan for Newcastle."
+        }
+      ]
+    },
+    {
+      "creatorId": "tom-freeman",
+      "status": "provisional",
+      "episode": {
+        "title": "GW17: FPL Expert Team Reveal | Best Midfielders 🎯",
+        "url": "https://traffic.megaphone.fm/COMG1952737800.mp3",
+        "published": "2026-12-22T17:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Tom has 2 free transfers and £1.5m in the bank. He is weighing Jackson out for Igor Thiago or João Pedro but says he doesn't mind keeping Jackson, so no firm move. Haaland captaincy is a worry at Newcastle, and Thiago would make it a closer call. Bench: he may start Rodoni over Sabo­szlai. No chip mentioned.",
+      "evidence": [
+        {
+          "at": "10:33",
+          "text": "I think I put it on Harlan because I don't like my other options at the moment."
+        }
+      ]
+    },
+    {
+      "creatorId": "joe-lepper",
+      "status": "provisional",
+      "episode": {
+        "title": "GW17: FPL Expert Team Reveal | Best Midfielders 🎯",
+        "url": "https://traffic.megaphone.fm/COMG1952737800.mp3",
+        "published": "2026-12-22T17:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [
+        {
+          "id": 156,
+          "name": "Neto"
+        },
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Joe has five free transfers and says he'll make his moves \"tonight\" because of price changes. The transcript is unclear about who he sells and whether he brings in Pedro, Thiago or both. He says he owns a double Arsenal defence, Ezac and Chelsea players. He may also keep his powder dry on a midfielder and favours Dango Ouattara as a differential. No captain was stated for him.",
+      "evidence": [
+        {
+          "at": "03:12",
+          "text": "I've got personally five free transfers. I'm getting him in."
+        },
+        {
+          "at": "14:56",
+          "text": "he's got at least if you get him in now he's"
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-focal",
+      "status": "provisional",
+      "episode": {
+        "title": "FPL GW17 TRANSFER PLANS ✅ MY GAMEWEEK 17 TEAM 🎯 BIG ANNOUNCEMENT 📢",
+        "url": "https://traffic.megaphone.fm/COMG5821161487.mp3",
+        "published": "2026-12-20T19:49:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 368,
+          "name": "Szoboszlai"
+        },
+        {
+          "id": 504,
+          "name": "Vuskovic"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 154,
+          "name": "Palmer"
+        },
+        {
+          "id": 4,
+          "name": "Gabriel"
+        }
+      ],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": null,
+      "notes": "He has 1 free transfer and is torn between two mutually exclusive options: Szoboszlai to Palmer (double Chelsea attack) or Vuskovic to Gabriel (double Arsenal defence, keeping Szoboszlai). A third option he doesn't expect to make. He will confirm in the team selection video. Captain not stated.",
+      "evidence": [
+        {
+          "at": "16:06",
+          "text": "Option 1 is the Vozlei to Palmer."
+        },
+        {
+          "at": "16:31",
+          "text": "Option 2 is Vuskovic de Gabriel."
+        },
+        {
+          "at": "16:06",
+          "text": "Option 1 is the Vozlei to Palmer."
+        },
+        {
+          "at": "16:31",
+          "text": "Option 2 is Vuskovic de Gabriel."
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-raptor",
+      "status": "provisional",
+      "episode": {
+        "title": "BUY ROGERS & THIAGO? 🚀 | MY FPL GW17 TRANSFER PLANS 🚨 | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG3014810005.mp3",
+        "published": "2026-12-20T19:45:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 68,
+          "name": "Tavernier"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 40,
+          "name": "Rogers"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Still undecided on 3 free transfers. Likeliest is Tavernier to Rogers. Alternatives: also sell Jackson (Tiago or Palmer/Barry), or a triple move that also sells Ødegaard. No Free Hit in GW17; more likely GW18 or 19.",
+      "evidence": [
+        {
+          "at": "18:44",
+          "text": "is to just do Tavenir to Rogers."
+        },
+        {
+          "at": "18:44",
+          "text": "is to just do Tavenir to Rogers."
+        },
+        {
+          "at": "13:23",
+          "text": "Harland will probably be my captain again because I just don't think there is a standout alternative."
+        }
+      ]
+    }
+  ]
+}
