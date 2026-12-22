@@ -148,7 +148,7 @@ jobs:
             elif grep -qx OPEN <<< "$states"; then
               mode=update
               git fetch --depth=1 origin "$branch"
-              git switch -c "$branch" "origin/$branch"
+              git switch -c "$branch" FETCH_HEAD
               echo "Updating the open PR's branch $branch."
             else
               echo "::notice::Deleting $branch, left from a merged or closed pull request."
