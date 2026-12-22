@@ -1,0 +1,313 @@
+name: Creator calls
+
+# Captures what FPL creators say they're doing before the next deadline, from
+# their free podcast feeds, and proposes them in a pull request
+# (npm run creators:capture, PLAN.md step 7b). Merging the PR keeps the calls;
+# these PRs never merge themselves.
+#
+# Runs every 6 hours and does nothing until the next deadline is within
+# DUE_WITHIN_HOURS. Each run only reads episodes it hasn't captured yet, so the
+# gameweek's PR grows as creators publish: the first run opens
+# "Creator calls: Gameweek N" on creator-calls/<season>-gw<NN>, and later runs
+# push to that branch while its PR is open. A branch left by a merged or closed
+# PR is deleted, and the next run starts again from master (which keeps the
+# merged calls). Run it by hand from master to pick the gameweek, the creators
+# or the reader model, or tick `fake` for a free plumbing check that writes
+# nothing and asks for no token.
+#
+# No API key is stored: it signs in to the Claude API with Workload Identity
+# Federation like recap.yml (see recap-eval.yml for the notes), and the
+# federation rule only trusts master.
+#
+# Needs ffmpeg and faster-whisper (scripts/transcribe.py). The whisper model
+# (about 150 MB) and pip's downloads are cached between runs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      gameweek:
+        description: Gameweek (empty = the next deadline)
+        type: string
+        default: ""
+      creators:
+        description: Only these creator ids, comma-separated (empty = all; see src/lib/creators/sources.ts)
+        type: string
+        default: ""
+      model:
+        description: Reader model
+        type: string
+        default: claude-sonnet-5-5
+      fake:
+        description: "Plumbing check (scripted model, writes nothing, no token, no PR)"
+        type: boolean
+        default: false
+  # UTC, master only. Deadlines can fall on any day (midweek rounds), so it
+  # runs every day and the due window decides.
+  schedule:
+    - cron: "23 2,8,14,20 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: creator-calls
+  cancel-in-progress: false
+
+env:
+  # Team episodes come out from about three days before a deadline.
+  DUE_WITHIN_HOURS: "96"
+  WHISPER_MODEL: base.en
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    name: Capture creator calls
+    timeout-minutes: 120
+    permissions:
+      # Push the calls branch.
+      contents: write
+      # Open the calls PR.
+      pull-requests: write
+      # Lets the job request a GitHub OIDC token for the Anthropic exchange.
+      id-token: write
+      # Start ci.yml on the calls branch.
+      actions: write
+    env:
+      FAKE: ${{ inputs.fake == true }}
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+      ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+      ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+      ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+      OIDC_AUDIENCE: ${{ vars.ANTHROPIC_OIDC_AUDIENCE || 'https://api.anthropic.com' }}
+    steps:
+      - name: 🛑 Check the branch
+        if: ${{ env.FAKE != 'true' }}
+        env:
+          RUN_REF: ${{ github.ref }}
+        run: |
+          if [ "$RUN_REF" != "refs/heads/master" ]; then
+            echo "::error::Run this workflow from master (this one is $RUN_REF): the federation rule only trusts master. Tick fake for a plumbing check from another branch."
+            exit 1
+          fi
+
+      - name: 📥 Checkout code
+        uses: actions/checkout@v7
+
+      - name: 🟢 Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: 📦 Install dependencies
+        run: npm ci
+
+      # One FPL request, no feeds and no model: which gameweek, if any, is due.
+      - name: 🗓️ Choose the gameweek
+        id: select
+        env:
+          GAMEWEEK: ${{ inputs.gameweek }}
+        run: |
+          set -euo pipefail
+          args=(--select-only)
+          GAMEWEEK="${GAMEWEEK// /}"
+          if [ -n "$GAMEWEEK" ]; then
+            if [[ ! "$GAMEWEEK" =~ ^[0-9]+$ ]]; then
+              echo "::error::gameweek must be a number, like 17 (got \"$GAMEWEEK\")."
+              exit 1
+            fi
+            args+=(--gameweek "$GAMEWEEK")
+          else
+            args+=(--due-within-hours "$DUE_WITHIN_HOURS")
+          fi
+          npm run -s creators:capture -- "${args[@]}"
+
+      # An open PR for this gameweek: capture onto its branch, so earlier calls
+      # are kept and the PR is updated. A branch left by a merged or closed PR
+      # is deleted and the run starts from master. A branch with no PR is left
+      # for a person.
+      - name: 🔎 Look for this gameweek's branch
+        id: existing
+        if: ${{ steps.select.outputs.status == 'due' && env.FAKE != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SEASON: ${{ steps.select.outputs.season }}
+          GAMEWEEK: ${{ steps.select.outputs.gameweek }}
+        run: |
+          set -euo pipefail
+          branch="creator-calls/${SEASON}-gw$(printf '%02d' "$GAMEWEEK")"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          mode=new
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            states="$(gh pr list --state all --head "$branch" --json state --jq '.[].state')"
+            if [ -z "$states" ]; then
+              echo "::notice::The branch $branch exists with no pull request. Open one from it, or delete the branch, to continue."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            elif grep -qx OPEN <<< "$states"; then
+              mode=update
+              git fetch --depth=1 origin "$branch"
+              git switch -c "$branch" "origin/$branch"
+              echo "Updating the open PR's branch $branch."
+            else
+              echo "::notice::Deleting $branch, left from a merged or closed pull request."
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$branch"
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: 🧰 Set up the transcriber
+        id: tools
+        if: ${{ steps.select.outputs.status == 'due' && steps.existing.outputs.skip != 'true' }}
+        run: |
+          set -euo pipefail
+          command -v ffmpeg > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          python3 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: 💾 Cache pip and the whisper model
+        if: ${{ steps.tools.outcome == 'success' }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/huggingface
+          key: transcriber-${{ runner.os }}-${{ env.WHISPER_MODEL }}-v1
+
+      - name: 📦 Install faster-whisper
+        if: ${{ steps.tools.outcome == 'success' }}
+        run: pip install -q faster-whisper
+
+      # As in recap.yml: checks the repository variables, fetches the first
+      # token and saves the fetch function for the capture step.
+      - name: 🔑 Get GitHub OIDC token
+        if: ${{ steps.tools.outcome == 'success' && env.FAKE != 'true' }}
+        env:
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-oidc/token
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in ANTHROPIC_FEDERATION_RULE_ID ANTHROPIC_ORGANIZATION_ID ANTHROPIC_SERVICE_ACCOUNT_ID; do
+            [ -n "${!name:-}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing repository variables: ${missing[*]}. Add them under Settings → Secrets and variables → Actions → Variables."
+            exit 1
+          fi
+          token_dir="$(dirname "$ANTHROPIC_IDENTITY_TOKEN_FILE")"
+          mkdir -p "$token_dir"
+          chmod 700 "$token_dir"
+          cat > "$token_dir/fetch-token.sh" <<'EOF'
+          fetch_token() {
+            local token
+            token="$(curl -sSf --retry 3 -G \
+              -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              --data-urlencode "audience=$OIDC_AUDIENCE" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r '.value // empty')" || return 1
+            [ -n "$token" ] || return 1
+            echo "::add-mask::$token"
+            (umask 077 && printf '%s' "$token" > "$ANTHROPIC_IDENTITY_TOKEN_FILE.tmp")
+            mv -f "$ANTHROPIC_IDENTITY_TOKEN_FILE.tmp" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+          }
+          EOF
+          source "$token_dir/fetch-token.sh"
+          fetch_token || { echo "::error::Could not get a GitHub OIDC token."; exit 1; }
+          echo "Got a GitHub OIDC token for audience $OIDC_AUDIENCE."
+
+      # Reads each creator's feed, downloads and transcribes new team episodes,
+      # has the model read each creator's moves and writes
+      # content/creator-calls/<season>/gw<NN>.json with the checker's passes.
+      - name: 🎧 Capture the calls
+        id: capture
+        if: ${{ steps.tools.outcome == 'success' }}
+        env:
+          GAMEWEEK: ${{ steps.select.outputs.gameweek }}
+          CREATORS: ${{ inputs.creators }}
+          MODEL: ${{ inputs.model || 'claude-sonnet-5-5' }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-oidc/token
+          PR_BODY: ${{ runner.temp }}/creator-calls-pr-body.md
+        run: |
+          set -euo pipefail
+          args=(--gameweek "$GAMEWEEK" --model "$MODEL" --whisper-model "$WHISPER_MODEL" --pr-body "$PR_BODY")
+          CREATORS="${CREATORS// /}"
+          [ -n "$CREATORS" ] && args+=(--creator "$CREATORS")
+          if [ "$FAKE" = "true" ]; then
+            npm run -s creators:capture -- "${args[@]}" --fake --dry-run
+            exit 0
+          fi
+          source "$(dirname "$ANTHROPIC_IDENTITY_TOKEN_FILE")/fetch-token.sh"
+          ( while sleep 120; do fetch_token || echo "::warning::Could not refresh the GitHub OIDC token."; done ) &
+          refresher=$!
+          trap 'kill "$refresher" 2>/dev/null || true' EXIT
+          npm run -s creators:capture -- "${args[@]}"
+
+      - name: 🧹 Delete OIDC token
+        if: ${{ always() }}
+        run: rm -rf "$RUNNER_TEMP/anthropic-oidc"
+
+      # Committed as the site's owner, with no AI attribution. Never to master,
+      # never forced.
+      - name: 📬 Open or update the PR
+        id: pr
+        if: ${{ steps.capture.outputs.status == 'captured' && env.FAKE != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.existing.outputs.branch }}
+          MODE: ${{ steps.existing.outputs.mode }}
+          FILE: ${{ steps.capture.outputs.file }}
+          GAMEWEEK: ${{ steps.capture.outputs.gameweek }}
+          PR_BODY: ${{ runner.temp }}/creator-calls-pr-body.md
+        run: |
+          set -euo pipefail
+          title="Creator calls: Gameweek $GAMEWEEK"
+          [ "$MODE" = "new" ] && git switch -c "$BRANCH"
+          git add -- "$FILE"
+          git -c user.name="Ali Haidar" -c user.email="ahaidar97@outlook.com" commit -m "$title"
+          git push origin "$BRANCH"
+          if [ "$MODE" = "update" ]; then
+            number="$(gh pr list --state open --head "$BRANCH" --json number --jq '.[0].number')"
+            gh pr edit "$number" --body-file "$PR_BODY"
+            url="$(gh pr view "$number" --json url --jq .url)"
+          elif ! url="$(gh pr create --base master --head "$BRANCH" --title "$title" --body-file "$PR_BODY")"; then
+            echo "::error::Pushed $BRANCH but couldn't open the PR. Check Settings → Actions → General → \"Allow GitHub Actions to create and approve pull requests\", then open it by hand: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/master...${BRANCH}"
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Opened or updated $url"
+
+      # The required "Lint, Test and Build" check on the branch's new head.
+      - name: ✅ Start CI on the calls branch
+        if: ${{ steps.pr.outputs.url != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.existing.outputs.branch }}
+        run: gh workflow run ci.yml --ref "$BRANCH"
+
+      - name: 📝 Write job summary
+        if: ${{ always() }}
+        env:
+          SELECTED: ${{ steps.select.outputs.status }}
+          SKIP: ${{ steps.existing.outputs.skip }}
+          CAPTURED: ${{ steps.capture.outputs.status }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+          PR_BODY: ${{ runner.temp }}/creator-calls-pr-body.md
+        run: |
+          {
+            if [ "$SELECTED" = "not-due" ] || [ "$SELECTED" = "nothing-new" ]; then
+              echo "No deadline due yet. See the **Choose the gameweek** step."
+            elif [ "$SKIP" = "true" ]; then
+              echo "This gameweek's branch needs a person. See the **Look for this gameweek's branch** step."
+            elif [ "$CAPTURED" = "nothing-new" ]; then
+              echo "No new team episodes since the last run."
+            elif [ -n "$PR_URL" ]; then
+              echo "Opened or updated $PR_URL"
+              echo
+              cat "$PR_BODY"
+            elif [ "$FAKE" = "true" ]; then
+              echo "Plumbing check done (fake model, nothing written)."
+            else
+              echo "No PR was opened or updated. See the failed step's log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

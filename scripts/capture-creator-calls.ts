@@ -24,10 +24,13 @@
 //   --dry-run             print the file and write nothing
 //   --force               re-read episodes already captured
 //   --fake                scripted model that finds no calls (needs --dry-run or another --content-dir)
+//   --due-within-hours <n> do nothing (status not-due) unless the deadline is within n hours
+//   --pr-body <file>      also write the gameweek's calls as Markdown, for a pull request
+//   --select-only         just say which gameweek is due (status due, season, gameweek): no feeds, no model
 //
 // Exit codes: 0 when it ran (calls the checker rejected are listed but don't
 // fail the run); 1 when something failed (FPL, a feed, a download, the transcriber).
-// Under GitHub Actions it sets the outputs `status` (captured or nothing-new),
+// Under GitHub Actions it sets the outputs `status` (captured, nothing-new, not-due or due),
 // `season`, `gameweek` and `file`.
 //
 // Credentials for the model are whatever the Anthropic SDK resolves (see
@@ -52,6 +55,7 @@ import {
   mergeCall,
   parseFeed,
   teamEpisodes,
+  callsToText,
   type CreatorCall,
   type CreatorCallsFile,
   type FeedItem,
@@ -72,6 +76,9 @@ const { values } = parseArgs({
     "dry-run": { type: "boolean", default: false },
     force: { type: "boolean", default: false },
     fake: { type: "boolean", default: false },
+    "due-within-hours": { type: "string" },
+    "pr-body": { type: "string" },
+    "select-only": { type: "boolean", default: false },
   },
 });
 
@@ -132,7 +139,23 @@ async function main(): Promise<number> {
     setOutputs({ status: "nothing-new" });
     return 0;
   }
+  const dueWithin = values["due-within-hours"]?.trim();
+  if (dueWithin) {
+    const hours = Number(dueWithin);
+    if (!Number.isFinite(hours) || hours <= 0) throw new CaptureError("--due-within-hours must be a positive number.");
+    const left = (window.to.getTime() - now.getTime()) / 3_600_000;
+    if (left > hours) {
+      console.log(`Gameweek ${window.gameweek}'s deadline is ${Math.round(left)} hours away, more than ${hours}: nothing to do yet.`);
+      setOutputs({ status: "not-due", gameweek: window.gameweek });
+      return 0;
+    }
+  }
   const season = seasonOf({ bootstrap, generatedAt: now.toISOString() });
+  if (values["select-only"]) {
+    console.log(`Gameweek ${window.gameweek} (${season}) is due: deadline ${window.to.toISOString()}.`);
+    setOutputs({ status: "due", season, gameweek: window.gameweek });
+    return 0;
+  }
   const file = creatorCallsPath(contentDir, season, window.gameweek);
   const rel = path.relative(process.cwd(), file);
   log(`Gameweek ${window.gameweek} (${season}): episodes from ${window.from.toISOString()} to ${window.to.toISOString()}.`);
@@ -160,12 +183,14 @@ async function main(): Promise<number> {
 
   const feeds = new Map<string, FeedItem[]>();
   const captured: string[] = [];
+  const missing: string[] = [];
   const rejected: string[] = [];
   for (const creator of creators) {
     if (!feeds.has(creator.feedUrl)) feeds.set(creator.feedUrl, parseFeed(await fetchText(creator.feedUrl)));
     const episode = bestEpisode(teamEpisodes(creator, feeds.get(creator.feedUrl)!, window.gameweek, window));
     if (!episode) {
       log(`${creator.name}: no team episode yet.`);
+      if (!calls.some((c) => c.creatorId === creator.id)) missing.push(creator.id);
       continue;
     }
     if (!episode.item.audioUrl) {
@@ -222,6 +247,7 @@ async function main(): Promise<number> {
     calls: [...calls].sort((a, b) => (order.get(a.creatorId) ?? 99) - (order.get(b.creatorId) ?? 99)),
   });
   const json = `${JSON.stringify(out, null, 2)}\n`;
+  if (values["pr-body"]) writeFileSync(values["pr-body"], callsToText(out, missing));
   if (values["dry-run"]) {
     console.log(json);
     console.log(`Dry run: nothing written (it would go to ${rel}).`);

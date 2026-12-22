@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bestEpisode,
+  callsToText,
   captureWindow,
   creatorCallsFileSchema,
   creatorCallsPath,
@@ -260,5 +261,40 @@ describe("creator calls file", () => {
 
   it("names files by season and two-digit gameweek", () => {
     expect(creatorCallsPath("content/creator-calls", "2026-27", 7)).toBe("content/creator-calls/2026-27/gw07.json");
+  });
+});
+
+describe("callsToText", () => {
+  const base = {
+    status: "final" as const,
+    episode: { title: "GW16 | Team", url: "https://traffic.megaphone.fm/a.mp3", published: "2026-12-18T20:00:00.000Z" },
+    viceCaptain: null,
+    chip: "none" as const,
+    notes: "Rolling\nthe other",
+    evidence: [{ at: "13:00", text: "is to sell Jackson" }],
+  };
+  const file = {
+    version: 1 as const,
+    season: "2026-27",
+    gameweek: 16,
+    deadline: "2026-12-19T11:00:00.000Z",
+    updatedAt: "2026-12-18T21:00:00.000Z",
+    model: "claude-sonnet-5-5",
+    calls: [
+      { ...base, creatorId: "fpl-focal", transfersOut: [{ id: 166, name: "N.Jackson" }], transfersIn: [{ id: 346, name: "Calvert-Lewin" }], captain: { id: 411, name: "Haaland" } },
+      { ...base, creatorId: "pras", status: "provisional" as const, transfersOut: [{ id: 166, name: "N.Jackson" }], transfersIn: [], captain: { id: 411, name: "Haaland" }, chip: null },
+    ],
+  };
+
+  it("summarises the consensus, tables the calls and lists who hasn't posted", () => {
+    const text = callsToText(file, ["zophar"]);
+    expect(text).toContain("2 creators (1 final, 1 provisional)");
+    expect(text).toContain("- Most sold: N.Jackson (2)");
+    expect(text).toContain("- Captains: Haaland (2)");
+    expect(text).toContain("| FPL Focal | final | N.Jackson | Calvert-Lewin | Haaland | none | Rolling the other |");
+    expect(text).toContain("| Pras | provisional | N.Jackson | none | Haaland | not stated |");
+    expect(text).toContain("No team episode yet: Zophar.");
+    expect(text).toContain("[GW16 \\| Team](https://traffic.megaphone.fm/a.mp3)");
+    expect(text).toContain('- 13:00: "is to sell Jackson"');
   });
 });

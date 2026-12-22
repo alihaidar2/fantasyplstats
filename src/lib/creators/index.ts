@@ -6,3 +6,4 @@ export * from "./calls";
 export * from "./feed";
 export * from "./sources";
 export * from "./window";
+export * from "./text";
