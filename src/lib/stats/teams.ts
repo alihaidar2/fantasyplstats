@@ -5,16 +5,10 @@
 // FPL's own `teams[].played/win/draw/loss/points` read 0 all season
 // (docs/fpl-api.md), so everything here is rebuilt from `fixtures`.
 
-import {
-  buildPlayerRows,
-  UK_TIME_ZONE,
-  type Bootstrap,
-  type Element,
-  type Fixture,
-  type PlayerRow,
-  type Snapshot,
-  type Team,
-} from "../fpl";
+import type { Bootstrap, Element, Fixture, PlayerRow, Snapshot, Team } from "../fpl";
+// Not from "../fpl": pages that update in the browser use this file, and the index brings the zod schemas with it.
+import { UK_TIME_ZONE } from "../fpl/schedule";
+import { buildPlayerRows } from "../fpl/transforms";
 import { PATHS, teamPath } from "../site";
 
 type SnapshotParts = Pick<Snapshot, "bootstrap" | "fixtures">;

@@ -219,4 +219,5 @@ export type Bootstrap = z.infer<typeof bootstrapSchema>;
 export type Fixture = z.infer<typeof fixtureSchema>;
 export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 export type ElementSummary = z.infer<typeof elementSummarySchema>;
+export type FixtureStat = z.infer<typeof fixtureStatSchema>;
 export type FixtureStatValue = z.infer<typeof fixtureStatValueSchema>;

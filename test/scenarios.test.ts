@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { gameweekAt } from "../api/src/live";
 import { buildBriefing } from "../src/lib/briefing";
 import { buildFixtureMatrix, buildHealth, isSeasonFinished, type Snapshot } from "../src/lib/fpl";
 import { buildHomePage } from "../src/lib/home";
@@ -12,10 +13,13 @@ import { buildOpinionsPage } from "../src/lib/opinion-pages";
 import { nextProjections, playerExpected, projectionRows } from "../src/lib/projection-pages";
 import { buildFixtureSwings } from "../src/lib/stats/fixture-swings";
 import { buildLivePage, provisionalBonus } from "../src/lib/stats/live";
+import { livePhase, openKickoffs, packLiveFeed, unpackLiveFeed } from "../src/lib/stats/live-feed";
 import { buildPointsPage } from "../src/lib/stats/live-points";
 import { buildGameweekPage, buildMatchPage, buildSchedulePlanner, matchPageIds } from "../src/lib/stats/matches";
 import { buildSuspensionWatch } from "../src/lib/stats/players-hub";
+
 import { compareRivals, type RivalPick, type RivalTeam } from "../src/lib/stats/rivals";
+import { scoresGameweek, scoreTiles } from "../src/lib/stats/score-tiles";
 import { buildClubPage, buildLeagueTable } from "../src/lib/stats/teams";
 import { decodeToolsData, EMPTY_STATE, expectedTotal, fixtureOutlook, type PlannerState, type PositionId, type ToolPlayer, type ToolsData } from "../src/lib/stats/tools";
 import { buildToolsData } from "../src/lib/stats/tools-data";
@@ -277,6 +281,48 @@ describe("the end of the season", () => {
     const over = await buildScenario("season-over");
     expect(buildHealth(over).seasonFinished).toBe(true);
     expect(buildGameweekPage(over, 6)).toMatchObject({ summary: { state: "settled" }, next: null, teamOfTheWeek: { formation: "3-5-2" } });
+  });
+});
+
+// The feed's own rules (doubles, a match postponed after the build, bonus) are in live-feed.test.ts.
+describe("the live feed and the build", () => {
+  it.each(SCENARIO_NAMES)("agree on the gameweek and every figure of the live page: %s", async (name) => {
+    const s = await buildScenario(name);
+    const live = s.live!;
+    const now = Date.parse(s.generatedAt);
+    expect(gameweekAt(s.fixtures, now)).toBe(live.gameweek);
+    const feed = { ...packLiveFeed({ gameweek: live.gameweek, fixtures: s.fixtures.filter((f) => f.event === live.gameweek), live, status: live.status, fetchedAt: now }), sentAt: now };
+    expect(buildLivePage({ bootstrap: s.bootstrap, ...unpackLiveFeed(feed) })).toEqual(buildLivePage(s));
+  });
+
+  it("know when there is something to follow", async () => {
+    const at = async (name: (typeof SCENARIO_NAMES)[number]) => {
+      const s = await buildScenario(name);
+      const { gameweek } = s.live!;
+      const now = Date.parse(s.generatedAt);
+      return {
+        phase: livePhase(s.fixtures.filter((f) => f.event === gameweek), now),
+        kickoffs: openKickoffs(s.fixtures, [gameweek, gameweek + 1]).map((k) => new Date(k).toISOString()),
+        scores: scoresGameweek(s.bootstrap.events, s.fixtures, now),
+      };
+    };
+    // Nothing is on yet, and the first kickoff to wake up for is the new gameweek's.
+    const passed = await at("after-deadline");
+    expect(passed).toMatchObject({ phase: "idle", scores: 4 });
+    expect(passed.kickoffs[0]).toBe("2026-09-12T14:00:00.000Z");
+    // With no next gameweek the last one is still followed to its end, and then nothing is.
+    expect(await at("last-gameweek")).toEqual({ phase: "live", kickoffs: ["2026-10-11T15:30:00.000Z", "2026-10-12T19:00:00.000Z"], scores: 6 });
+    expect(await at("season-over")).toEqual({ phase: "idle", kickoffs: [], scores: null });
+  });
+
+  it("give a club in a double two score tiles, and a postponed match none", async () => {
+    const s = await buildScenario("busy-week");
+    const clubs = Object.fromEntries(s.bootstrap.teams.map((t) => [t.id, t.short_name]));
+    const tiles = (gameweek: number) => scoreTiles(s.fixtures, gameweek, clubs, matchPageIds(s));
+    const playing = (club: string, gameweek: number) => tiles(gameweek).filter((t) => t.home === club || t.away === club);
+    expect(playing("ARS", 3).map((t) => [t.when, t.score])).toEqual([["Confirmed", [2, 1]], [`${LIVE_MINUTE}′`, [0, 2]]]);
+    expect(playing("CHE", 4)).toHaveLength(2);
+    expect(playing("LEE", 4)).toEqual([]);
   });
 });
 

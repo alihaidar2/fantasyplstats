@@ -56,6 +56,8 @@ export interface RivalTeam {
   rank: number;
   total: number;
   chip: string | null;
+  /** Points the gameweek's extra transfers cost. Missing from an answer cached before the API sent it. */
+  cost?: number;
   picks: RivalPick[];
 }
 
@@ -79,6 +81,7 @@ const isTeam = (v: unknown): v is RivalTeam =>
   isInt(v.rank) &&
   isInt(v.total) &&
   (v.chip === null || typeof v.chip === "string") &&
+  (v.cost === undefined || isInt(v.cost)) &&
   Array.isArray(v.picks) &&
   v.picks.every((p) => Array.isArray(p) && isInt(p[0]) && isInt(p[1]));
 
@@ -220,6 +223,47 @@ export function compareRivals({ you, rivals }: Pick<RivalsAnswer, "you" | "rival
       };
     }),
   };
+}
+
+// ─── Live points ────────────────────────────────────────────────────────────
+
+export interface LiveTeam {
+  entry: number;
+  team: string;
+  /** Place among the teams compared, by this gameweek's points; level teams share it. */
+  place: number;
+  points: number;
+  /** Taken off `points` already. */
+  cost: number;
+  /** Who has the armband, and what he has scored so far, before it is doubled. */
+  captain: { id: number; points: number } | null;
+  yours: boolean;
+}
+
+/**
+ * This gameweek's points so far for the teams compared, most first. `points`
+ * is each player's projected points (projectedPoints in live.ts). A team's
+ * multipliers are FPL's: they have a captain, a Triple Captain and a Bench
+ * Boost in them from the deadline, but automatic substitutions and an armband
+ * passed to the vice-captain only once FPL makes them, after the gameweek.
+ * Until then neither is guessed at, and the page says so.
+ */
+export function liveTeams({ you, rivals }: Pick<RivalsAnswer, "you" | "rivals">, points: ReadonlyMap<number, number>): LiveTeam[] {
+  const of = (id: number) => points.get(id) ?? 0;
+  const rows = [you, ...rivals].map((t) => {
+    const captain = armband(t);
+    return {
+      entry: t.entry,
+      team: t.team,
+      points: t.picks.reduce((sum, [id, multiplier]) => sum + of(id) * multiplier, 0) - (t.cost ?? 0),
+      cost: t.cost ?? 0,
+      captain: captain === null ? null : { id: captain, points: of(captain) },
+      yours: t === you,
+    };
+  });
+  return rows
+    .map((r) => ({ ...r, place: 1 + rows.filter((other) => other.points > r.points).length }))
+    .sort((a, b) => a.place - b.place || Number(b.yours) - Number(a.yours) || a.entry - b.entry);
 }
 
 export interface EliteGap {

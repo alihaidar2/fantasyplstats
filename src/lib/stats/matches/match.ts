@@ -2,7 +2,8 @@
 // side's goals, assists, cards, saves, bonus and defensive contributions, and
 // every player's BPS and defensive contributions, from the fixture's per-player `stats` (snapshot v4).
 
-import { matchStat, matchStatRows, type Fixture, type Snapshot, type StatIdentifier } from "../../fpl";
+import type { Fixture, Snapshot, StatIdentifier } from "../../fpl";
+import { matchStat, matchStatRows } from "../../fpl/accessors";
 import {
   formatKickoff,
   hasMatchPage,
@@ -13,7 +14,7 @@ import {
   type PlayerRef,
   type TeamRef,
 } from "./shared";
-import { bonusFromBps } from "../live";
+import { bonusFromBps, type LiveFixture, type LiveNames } from "../live";
 
 /** A player and a count, e.g. two goals or 41 BPS. */
 export interface MatchPlayer {
@@ -117,7 +118,7 @@ export function buildMatchPage(snapshot: Pick<Snapshot, "bootstrap" | "fixtures"
   return buildMatch(snapshot, fixture);
 }
 
-export function buildMatch(snapshot: Pick<Snapshot, "bootstrap">, fixture: Fixture): MatchPageData {
+export function buildMatch(snapshot: { bootstrap: Pick<LiveNames, "elements" | "teams"> }, fixture: LiveFixture): MatchPageData {
   const team = teamRefs(snapshot.bootstrap);
   const player = playerLookup(snapshot.bootstrap);
   const line = (r: { element: number; value: number }): MatchPlayer => {
@@ -209,4 +210,31 @@ export function buildMatch(snapshot: Pick<Snapshot, "bootstrap">, fixture: Fixtu
 /** Ids of every fixture with a match page, in id order. */
 export function matchPageIds(snapshot: Pick<Snapshot, "fixtures">): number[] {
   return snapshot.fixtures.filter(hasMatchPage).map((f) => f.id).sort((a, b) => a - b);
+}
+
+/** A match gets its page this long before kick-off: longer than the gap between two builds, so the page is there to follow it live. */
+export const SOON_MS = 36 * 60 * 60_000;
+
+/** Whether the build writes a page for a match that hasn't kicked off, because it is about to. */
+export function kicksOffSoon(fixture: Pick<Fixture, "event" | "kickoff_time" | "started" | "finished" | "finished_provisional">, now: number): boolean {
+  return matchState(fixture) === "upcoming" && fixture.kickoff_time !== null && Date.parse(fixture.kickoff_time) - now < SOON_MS;
+}
+
+/**
+ * Ids of every match the build writes a page for, in id order: those that have
+ * kicked off and those about to. `gameweeks` keeps only theirs.
+ */
+export function builtMatchIds(snapshot: Pick<Snapshot, "fixtures" | "generatedAt">, gameweeks?: readonly number[]): number[] {
+  const now = Date.parse(snapshot.generatedAt);
+  return snapshot.fixtures
+    .filter((f) => (hasMatchPage(f) || kicksOffSoon(f, now)) && (!gameweeks || gameweeks.includes(f.event ?? 0)))
+    .map((f) => f.id)
+    .sort((a, b) => a - b);
+}
+
+/** What a match's page shows, for any match the build writes one for (builtMatchIds). */
+export function buildMatchPageOrSoon(snapshot: Pick<Snapshot, "bootstrap" | "fixtures" | "generatedAt">, fixtureId: number): MatchPageData | null {
+  const fixture = snapshot.fixtures.find((f) => f.id === fixtureId);
+  if (fixture && kicksOffSoon(fixture, Date.parse(snapshot.generatedAt))) return buildMatch(snapshot, fixture);
+  return buildMatchPage(snapshot, fixtureId);
 }

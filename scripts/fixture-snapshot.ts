@@ -18,6 +18,21 @@ import { DEFAULT_SNAPSHOT_FILE, snapshotSizes } from "../src/lib/fpl";
 import { buildFixtureSnapshot } from "../test/fixture-client";
 import { buildScenario, SCENARIO_NAMES, SCENARIOS, type ScenarioName } from "../test/scenarios";
 
+/** The recorded gameweek, with nobody having kicked off in the next one. */
+async function ordinaryWeek() {
+  const { snapshot } = await buildFixtureSnapshot();
+  // The recordings have the next gameweek played already, which can't be while
+  // this one is current. Not started, it is what the live pages wait for
+  // (smoke/live.spec.ts), and what a real build has in it.
+  const next = snapshot.bootstrap.events.find((e) => e.is_next)?.id;
+  snapshot.fixtures = snapshot.fixtures.map((f) =>
+    f.event === next
+      ? { ...f, started: false, finished: false, finished_provisional: false, minutes: 0, team_h_score: null, team_a_score: null, stats: [] }
+      : f,
+  );
+  return snapshot;
+}
+
 async function main() {
   const { values } = parseArgs({
     options: { out: { type: "string", default: DEFAULT_SNAPSHOT_FILE }, scenario: { type: "string" } },
@@ -28,7 +43,7 @@ async function main() {
   }
   const out = resolve(values.out!);
 
-  const snapshot = scenario ? await buildScenario(scenario) : (await buildFixtureSnapshot()).snapshot;
+  const snapshot = scenario ? await buildScenario(scenario) : await ordinaryWeek();
 
   mkdirSync(dirname(out), { recursive: true });
   const tmp = `${out}.tmp`;
