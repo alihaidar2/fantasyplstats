@@ -1,0 +1,83 @@
+/* Pieces of the rival analysis (rival-results.tsx) the shared classes don't cover. Colours are the tokens in globals.css. */
+
+/* The key figures as one divided strip: two across on phones, four from 700 px. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: 14px;
+}
+.figures > * {
+  min-width: 0;
+  padding: 0 14px;
+  border-left: 1px solid var(--row-line);
+}
+.figures > :nth-child(odd) {
+  border-left: 0;
+  padding-left: 0;
+}
+@media (width >= 43.75rem) {
+  .figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .figures > * {
+    padding: 0 22px;
+  }
+  .figures > :nth-child(odd) {
+    border-left: 1px solid var(--row-line);
+    padding-left: 22px;
+  }
+  .figures > :first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+/*
+ * A table of players with two or three figures: the player's cell takes the
+ * room that is left and shortens a long name, so the table never scrolls
+ * sideways, on a phone either.
+ */
+.table {
+  table-layout: auto;
+}
+.table td:first-child {
+  width: 100%;
+  max-width: 0;
+}
+.table :is(th, td) {
+  padding-right: 10px;
+}
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
+.table td {
+  height: 52px;
+  padding-block: 6px;
+}
+@media (width >= 43.75rem) {
+  .table :is(th, td) {
+    padding-right: 20px;
+  }
+}
+
+/* The two shares as bars: beside the figures on wide screens only. */
+.bars {
+  display: none;
+}
+@media (width >= 30rem) {
+  .table .bars {
+    display: table-cell;
+    width: 120px;
+    min-width: 120px;
+    padding-right: 0;
+    vertical-align: middle;
+  }
+}
+
+/* A rival's row opens: no marker, the chip's arrow shows it. */
+.summary {
+  list-style: none;
+}
+.summary::-webkit-details-marker {
+  display: none;
+}

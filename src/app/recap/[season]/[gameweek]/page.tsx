@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Info } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { JsonLd } from "@/components/common/json-ld";
 import GameweekStatsBox from "@/components/features/recap/gameweek-stats-box";
 import RecapCards from "@/components/features/recap/recap-cards";
@@ -42,16 +42,16 @@ function NeighbourLink({ link, direction }: { link: RecapLink; direction: "previ
     <Link
       href={link.path}
       rel={previous ? "prev" : "next"}
-      className={`group flex min-w-0 flex-1 flex-col gap-1 rounded-xl border border-line bg-panel p-4 shadow-sm transition-colors hover:border-emerald-400 dark:hover:border-emerald-600 ${
-        previous ? "items-start text-left" : "items-end text-right"
-      }`}
+      className={`panel group flex min-w-0 flex-1 flex-col gap-1.5 p-[18px] md:p-6 ${previous ? "items-start text-left" : "items-end text-right"}`}
     >
-      <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-        {previous && <ArrowLeft className="h-3.5 w-3.5" aria-hidden />}
+      <span className="flex items-center gap-1.5 text-[15px] font-[650] text-brand">
+        {previous && <ArrowLeft className="h-4 w-4" aria-hidden />}
         {previous ? "Previous" : "Next"}: {link.label}
-        {!previous && <ArrowRight className="h-3.5 w-3.5" aria-hidden />}
+        {!previous && <ArrowRight className="h-4 w-4" aria-hidden />}
       </span>
-      <span className="text-sm font-medium text-gray-900 group-hover:underline dark:text-white">{link.headline}</span>
+      <span className="text-[19px] leading-tight font-[750] tracking-[-0.02em] text-balance underline-offset-[3px] group-hover:underline">
+        {link.headline}
+      </span>
     </Link>
   );
 }
@@ -62,6 +62,11 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
   if (!page) notFound();
   const { recap, writtenLabel, stats, entities, note, previous, next, seasonLabel } = page;
   const { body } = recap;
+  const statsBox = stats && (
+    <aside aria-label={`Gameweek ${recap.gameweek} stats`} className="min-w-0 lg:sticky lg:top-4">
+      <GameweekStatsBox stats={stats} />
+    </aside>
+  );
 
   return (
     <div className="flex flex-col">
@@ -70,7 +75,7 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
         title={recap.headline}
         long
         crumb={
-          <Link href={PATHS.recaps} className="inline-flex items-center gap-1">
+          <Link href={PATHS.recaps} className="inline-flex min-h-6 items-center gap-1">
             <ArrowLeft className="h-4 w-4" aria-hidden />
             All recaps
           </Link>
@@ -80,37 +85,54 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
             {seasonLabel} · Gameweek {recap.gameweek} recap · <time dateTime={recap.generatedAt}>{writtenLabel}</time>
           </>
         }
-      />
+        actions={
+          (previous || next) && (
+            <>
+              {previous && (
+                <Link href={previous.path} className="btn">
+                  <ArrowLeft className="h-4 w-4" aria-hidden />
+                  {previous.label}
+                </Link>
+              )}
+              {next && (
+                <Link href={next.path} className="btn">
+                  {next.label}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              )}
+            </>
+          )
+        }
+      >
+        <p className="mt-4 mb-2">
+          <span className="pill">
+            {recap.model === "hand-written" ? "Written by hand" : "Written by AI"}, every number checked against FPL data
+          </span>
+        </p>
+      </Band>
 
       <article>
-
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,42rem)_18rem]">
-          {body.kind === "cards" ? (
-            <RecapCards cards={body.cards} entities={entities} footer={note} className="min-w-0" />
-          ) : (
-            <div className="min-w-0 space-y-4 text-base leading-relaxed text-gray-800 sm:text-lg dark:text-gray-200">
-              {body.paragraphs.map((paragraph, i) => (
-                <p key={i}>{paragraph}</p>
-              ))}
+        {body.kind === "cards" ? (
+          <RecapCards cards={body.cards} entities={entities} footer={note} overlap aside={statsBox} />
+        ) : (
+          <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="flex min-w-0 flex-col gap-3 md:gap-[18px]">
+              <div className="panel flex flex-col gap-4 p-[18px] text-[17px] leading-relaxed text-fg2 md:p-7 md:text-lg">
+                {body.paragraphs.map((paragraph, i) => (
+                  <p key={i} className="max-w-prose">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+              <p className="px-1 text-sm leading-normal text-subtle md:px-2">{note}</p>
             </div>
-          )}
-          {stats && (
-            <aside aria-label={`Gameweek ${recap.gameweek} stats`}>
-              <GameweekStatsBox stats={stats} />
-            </aside>
-          )}
-        </div>
-
-        {body.kind === "paragraphs" && (
-          <p className="mt-8 flex max-w-prose gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <span>{note}</span>
-          </p>
+            {statsBox}
+          </div>
         )}
       </article>
 
       {(previous || next) && (
-        <nav aria-label="More recaps" className="mt-8 flex flex-col gap-3 sm:flex-row lg:max-w-[61.5rem]">
+        <nav aria-label="More recaps" className="mt-10 flex flex-col gap-3 sm:flex-row md:mt-[52px] md:gap-[18px]">
           {previous ? <NeighbourLink link={previous} direction="previous" /> : <div className="hidden flex-1 sm:block" />}
           {next ? <NeighbourLink link={next} direction="next" /> : <div className="hidden flex-1 sm:block" />}
         </nav>

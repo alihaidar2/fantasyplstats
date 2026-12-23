@@ -1,0 +1,27 @@
+/* The tools index's small pictures (src/app/tools/page.tsx). Colours are the tokens in globals.css. */
+
+/* A strip of the planner's pitch: mown grass with the halfway line and half of the centre circle. */
+.pitch {
+  position: relative;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, var(--grass-stripe) 0 56px, transparent 56px 112px),
+    var(--grass);
+}
+.pitch::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -64px;
+  width: 128px;
+  height: 128px;
+  transform: translateX(-50%);
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-radius: 999px;
+}
+.pitch::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 2px solid rgb(255 255 255 / 0.35);
+}

@@ -105,7 +105,14 @@ export interface RecapPlayer {
   team: string;
   /** The club's code, for its badge. */
   badge: number;
+  /** For the tint behind the player's shirt and the bar's colour. */
+  position?: RecapPosition;
 }
+
+/** A position as the `pos-*` classes name it ("pos-mid"). */
+export type RecapPosition = "gk" | "def" | "mid" | "fwd";
+
+const POSITIONS: Record<number, RecapPosition> = { 1: "gk", 2: "def", 3: "mid", 4: "fwd" };
 
 /** A club on a recap card. */
 export interface RecapClub {
@@ -174,7 +181,10 @@ export function buildRecapEntities(snapshot: SnapshotParts, recap: PublishedReca
   for (const ref of named.refs) {
     const element = elements.get(Number(ref.slice(1)));
     const team = element ? teams.get(element.team) : undefined;
-    if (element && team) entities.players[ref] = { path: playerPath(element.id), team: team.short_name, badge: team.code };
+    if (element && team) {
+      const position = POSITIONS[element.element_type];
+      entities.players[ref] = { path: playerPath(element.id), team: team.short_name, badge: team.code, ...(position && { position }) };
+    }
   }
   for (const name of named.clubs) {
     const team = bootstrap.teams.find((t) => t.name === name);
@@ -252,6 +262,37 @@ export interface ArchiveRecap {
   writtenAt: string;
   /** That day in UK time: "22 Dec 2026". */
   writtenLabel: string;
+  /** The first two figures of the recap's numbers card ("68", "average score"); none for a recap without one. */
+  figures: { value: string; label: string }[];
+  /** The most-captained player and their score, from the captaincy card. */
+  captain: ArchiveCaptain | null;
+}
+
+export interface ArchiveCaptain {
+  player: string;
+  points: number;
+  /** The club's short name and the position, when the snapshot given is of the recap's season and knows the player. */
+  team?: string;
+  position?: RecapPosition;
+}
+
+/** The archive card's key figures, from the recap's own cards. */
+function archiveFigures(recap: PublishedRecap, snapshot?: SnapshotParts): Pick<ArchiveRecap, "figures" | "captain"> {
+  if (recap.body.kind !== "cards") return { figures: [], captain: null };
+  const numbers = recap.body.cards.find((c) => c.type === "numbers");
+  const captaincy = recap.body.cards.find((c) => c.type === "captaincy");
+  const known = captaincy && snapshot ? buildRecapEntities(snapshot, recap).players[captaincy.ref] : undefined;
+  return {
+    figures: (numbers?.items ?? []).slice(0, 2).map(({ value, label }) => ({ value, label })),
+    captain: captaincy
+      ? {
+          player: captaincy.player,
+          points: captaincy.points,
+          ...(known && { team: known.team }),
+          ...(known?.position && { position: known.position }),
+        }
+      : null,
+  };
 }
 
 export interface ArchiveSeason {
@@ -267,8 +308,12 @@ const writtenFormat = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-/** The archive, grouped by season, newest first. Expects newest-first recaps. */
-export function buildRecapArchive(recaps: readonly PublishedRecap[]): ArchiveSeason[] {
+/**
+ * The archive, grouped by season, newest first. Expects newest-first recaps.
+ * With a snapshot, the captains of its season get their club and position
+ * (for a shirt on the card).
+ */
+export function buildRecapArchive(recaps: readonly PublishedRecap[], snapshot?: SnapshotParts): ArchiveSeason[] {
   const seasons: ArchiveSeason[] = [];
   for (const r of recaps) {
     let group = seasons.at(-1);
@@ -283,6 +328,7 @@ export function buildRecapArchive(recaps: readonly PublishedRecap[]): ArchiveSea
       summary: r.summary,
       writtenAt: r.generatedAt,
       writtenLabel: writtenFormat.format(new Date(r.generatedAt)),
+      ...archiveFigures(r, snapshot),
     });
   }
   return seasons;
