@@ -51,7 +51,7 @@ function Side({ player, coming, onList }: Readonly<{ player: ToolPlayer; coming:
           <span className="sr-only">:</span>
         </div>
         <Link
-          href={playerPath(player.id)}
+          href={playerPath(player)}
           prefetch={false}
           className="block truncate text-base leading-snug font-[650] text-fg hover:underline"
           title={player.fullName}

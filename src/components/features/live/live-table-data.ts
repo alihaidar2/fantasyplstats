@@ -4,7 +4,7 @@
 
 import type { LivePlayerRow } from "@/lib/stats/live";
 
-/** [id, name, fullName, team, positionId, points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps, matches] */
+/** [id, name, fullName, team, positionId, points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps, matches, code] */
 export type PackedLiveRow = [
   number,
   string,
@@ -20,6 +20,7 @@ export type PackedLiveRow = [
   number,
   number,
   number[],
+  number,
 ];
 
 export interface LiveTableRow {
@@ -38,6 +39,7 @@ export interface LiveTableRow {
   cleanSheets: number;
   bps: number;
   matches: number[];
+  code: number;
 }
 
 export function packLiveRows(rows: readonly LivePlayerRow[]): PackedLiveRow[] {
@@ -57,11 +59,12 @@ export function packLiveRows(rows: readonly LivePlayerRow[]): PackedLiveRow[] {
     r.cleanSheets,
     r.bps,
     r.matches,
+    r.code,
   ]);
 }
 
 export function unpackLiveRows(rows: readonly PackedLiveRow[]): LiveTableRow[] {
-  return rows.map(([id, name, fullName, team, positionId, points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps, matches]) => ({
+  return rows.map(([id, name, fullName, team, positionId, points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps, matches, code]) => ({
     id,
     name,
     fullName: fullName || name,
@@ -77,6 +80,7 @@ export function unpackLiveRows(rows: readonly PackedLiveRow[]): LiveTableRow[] {
     cleanSheets,
     bps,
     matches,
+    code,
   }));
 }
 

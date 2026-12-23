@@ -8,7 +8,7 @@ import { PATHS, matchPath } from "../src/lib/site";
 import { projectedPoints } from "../src/lib/stats/live";
 import { packLiveFeed, unpackLiveFeed, type LiveFeed } from "../src/lib/stats/live-feed";
 import { sampleGameweek } from "../test/live-sample";
-import { gameweek } from "./site";
+import { gameweek, season } from "./site";
 import { expect, test } from "./test";
 
 const MINUTE = 60_000;
@@ -16,7 +16,7 @@ const GW = gameweek + 1;
 const recorded = sampleGameweek(GW, ["live", "full-time", ...Array(8).fill("upcoming")]);
 const [playing] = recorded.fixtures;
 
-/** The answer at `now`, as if the first match had kicked off 67 minutes ago. `more` goals have gone in for the home side since. */
+/** The sample season's answer at `now`, as if the first match had kicked off 67 minutes ago. `more` goals have gone in for the home side since. */
 function feedAt(now: number, more = 0): LiveFeed {
   const starts = [-67, -130, ...Array(8).fill(24 * 60)] as number[];
   const fixtures = recorded.fixtures.map((f, i) => ({
@@ -24,7 +24,7 @@ function feedAt(now: number, more = 0): LiveFeed {
     kickoff_time: new Date(Math.floor((now + starts[i] * MINUTE) / 1000) * 1000).toISOString(),
     team_h_score: i === 0 ? f.team_h_score! + more : f.team_h_score,
   }));
-  return { ...packLiveFeed({ ...recorded, fixtures, fetchedAt: now - 20_000 }), sentAt: now };
+  return { ...packLiveFeed({ ...recorded, fixtures, fetchedAt: now - 20_000 }), season, sentAt: now };
 }
 
 /** Answers /api/live with a match in play; the first match has one more goal from the second answer on. */
@@ -49,7 +49,7 @@ test("the live page follows a match in play without a reload", async ({ page }) 
   const card = page.getByRole("article").filter({ hasText: "Live · 67′" });
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("Provisional bonus (from BPS so far)");
-  await expect(card.getByRole("link", { name: /Match stats/ })).toHaveAttribute("href", matchPath(playing.id));
+  await expect(card.getByRole("link", { name: /Match stats/ })).toHaveAttribute("href", matchPath(season, playing.id));
   await expect(card.getByRole("heading", { level: 4 })).toContainText(`${goals}– to ${away}`);
   const table = page.getByRole("table", { name: "Players this gameweek" });
   await expect(table.getByRole("columnheader", { name: "Proj." })).toHaveAttribute("aria-sort", "descending");
@@ -81,9 +81,20 @@ test("the home page's scores go live in place", async ({ page }) => {
   expect(await height()).toBe(before);
 });
 
+test("an answer from another season never reaches the pages", async ({ page }) => {
+  // A tab left open over the summer: the same ids are other players and matches now.
+  await page.route("**/api/live", (route) => route.fulfill({ json: { ...feedAt(Date.now()), season: "2031-32" } }));
+  await page.goto(PATHS.live);
+  await expect(page.getByText(/Live updates aren't getting through right now/)).toBeVisible();
+  await expect(page.getByLabel(`Gameweek ${gameweek} so far`)).toBeVisible();
+  await page.goto(matchPath(season, playing.id));
+  await expect(page.getByText(/Live updates aren't getting through/)).toBeVisible();
+  await expect(page.getByText("Live, 67'")).toHaveCount(0);
+});
+
 test("a match's page follows it", async ({ page }) => {
   await serveLive(page);
-  await page.goto(matchPath(playing.id));
+  await page.goto(matchPath(season, playing.id));
   // Its gameweek has no page yet, so the way back is the list of them.
   await expect(page.getByRole("main").getByRole("link", { name: `Gameweek ${GW}` })).toHaveAttribute("href", PATHS.gameweeks);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(String(goals));

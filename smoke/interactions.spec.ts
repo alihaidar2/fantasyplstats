@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { matchesPlayerSearch } from "../src/lib/fpl/transforms";
-import { FEED_PATH, gameweekPath, PATHS, playerPath } from "../src/lib/site";
+import { FEED_PATH, gameweekPath, matchPath, PATHS, playerPath } from "../src/lib/site";
 import {
   addBlockReason,
   addPlayer,
@@ -18,7 +18,7 @@ import {
 import { DEFAULT_PLAN_OPTIONS, planInput } from "../src/lib/stats/best-plan";
 import { solvePlans } from "../src/lib/stats/transfer-solver";
 import { applyViews, canHaveView } from "../src/lib/stats/your-view";
-import { gameweek, loadTools, player } from "./site";
+import { gameweek, loadTools, matchId, player, season } from "./site";
 import { expect, test } from "./test";
 
 /** The player data the planner and the comparison load. */
@@ -82,7 +82,7 @@ test("a link to a player page works without a full reload", async ({ page }) => 
   await markWindow(page);
   await page.getByLabel("Search players by name").fill(player.web_name);
   await page.getByRole("table").getByRole("link", { name: player.web_name }).first().click();
-  await expect(page).toHaveURL(playerPath(player.id));
+  await expect(page).toHaveURL(playerPath(player));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(player.web_name);
   expect(await sameWindow(page), "the page was reloaded").toBe(true);
 });
@@ -378,7 +378,7 @@ test("a visitor's own figures replace the site's in the planner, and can be take
   await form.getByRole("button", { name: "Use my figures" }).click();
   await expect(form.getByLabel("Start chance, %")).toBeFocused();
   await form.getByLabel("Start chance, %").fill("10");
-  const mine = applyViews(tools, new Map([[starter.id, { start: 0.1, all: false }]]));
+  const mine = applyViews(tools, new Map([[starter.code!, { start: 0.1, all: false }]]));
   await expect(form.getByLabel("Expected points", { exact: true })).toHaveValue(mine.byId.get(starter.id)!.xp!.toFixed(1));
   await form.getByRole("button", { name: "Use my figures" }).click();
   await expect(form).toBeHidden();
@@ -440,7 +440,7 @@ test("the squad planner acts on the player selected on the pitch", async ({ page
   await expect(squad(page).getByRole("status")).toContainText(first.name);
   await expect(actions(page, first).getByRole("link", { name: first.name, exact: true })).toHaveAttribute(
     "href",
-    playerPath(first.id),
+    playerPath(first),
   );
   await actions(page, first).getByRole("button", { name: "Captain", exact: true }).click();
   await expect(onPitch(page, first)).toHaveAccessibleName(/, captain/);
@@ -603,10 +603,42 @@ test("Elite teams compares the squad saved by the planner", async ({ page }) => 
   await expect(section).toContainText("of your 2 players are in most of these teams");
 });
 
+// ─── Seasons ────────────────────────────────────────────────────────────────
+
+test("the addresses pages had before the season was in them lead to the same page", async ({ page }) => {
+  for (const [old, now] of [
+    [`/players/${player.id}/`, playerPath(player)],
+    [`/matches/${matchId}/`, matchPath(season, matchId)],
+    [`/gameweeks/${gameweek}/#results`, `${gameweekPath(season, gameweek)}#results`],
+  ]) {
+    await page.goto(old);
+    await expect(page).toHaveURL(now);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  }
+});
+
+test("a squad or link from another season is explained, not loaded", async ({ page }) => {
+  const squadLink = encodePlannerState(addPlayer(EMPTY_STATE, tools.players[0].id, tools.byId), "2025-26");
+  await page.goto(`${PATHS.planner}?${squadLink}`);
+  await expect(page.getByText("That link is from another season")).toBeVisible();
+
+  await page.evaluate((saved) => localStorage.setItem("fplstats-planner", saved), JSON.stringify({ season: "2025-26", search: squadLink }));
+  await page.goto(PATHS.planner);
+  await expect(page.getByText("The squad saved in this browser is from the 2025/26 season")).toBeVisible();
+  await expect(squad(page)).toContainText("0 of 11 starting");
+  // Looking doesn't wipe it.
+  expect(await page.evaluate(() => localStorage.getItem("fplstats-planner"))).toContain("2025-26");
+
+  // An id kept from last season would be a stranger's team.
+  await page.evaluate(() => localStorage.setItem("fplstats-team-id", "123@2025-26"));
+  await page.goto(PATHS.rivals);
+  await expect(page.getByLabel("FPL team id")).toHaveValue("");
+});
+
 // ─── Charts, 404 and XML ────────────────────────────────────────────────────
 
 test("a player's chart shows a gameweek's figures on hover and by keyboard", async ({ page }) => {
-  await page.goto(playerPath(player.id));
+  await page.goto(playerPath(player));
   const chart = page.getByRole("slider", { name: /^points/i }).first();
   await chart.scrollIntoViewIfNeeded();
   const first = Number(await chart.getAttribute("aria-valuemin"));
@@ -634,8 +666,8 @@ test("a player's chart shows a gameweek's figures on hover and by keyboard", asy
 test("the figure strip straddles the band's lower edge, on a phone too", async ({ page }) => {
   const pages: [string, RegExp][] = [
     [PATHS.home, /^Average$/],
-    [gameweekPath(gameweek), /^Average$/],
-    [playerPath(player.id), /^Per game$/],
+    [gameweekPath(season, gameweek), /^Average$/],
+    [playerPath(player), /^Per game$/],
   ];
   for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);

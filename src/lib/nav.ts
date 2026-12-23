@@ -22,6 +22,8 @@ export interface NavSection {
 }
 
 export interface NavGameweeks {
+  /** "2026-27": part of a gameweek page's address. */
+  season: string;
   /** The newest gameweek with a page (the current one once it has started); null pre-season. */
   latest: number | null;
   /** The newest gameweek FPL has published a team of the week for; null before any is settled. */
@@ -42,7 +44,7 @@ export interface NavGameweeks {
  * The navigation's sections, in order (the top bar's items). The gameweek links depend on the snapshot,
  * so they are passed in (and left out before the season starts).
  */
-export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams, opinions, topManagers = false }: NavGameweeks): NavSection[] {
+export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, teams, opinions, topManagers = false }: NavGameweeks): NavSection[] {
   return [
     {
       id: "fixtures",
@@ -77,9 +79,9 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams, opini
       href: PATHS.gameweeks,
       links: [
         { label: "Live points", href: PATHS.live },
-        ...(latest ? [{ label: `Gameweek ${latest} results`, href: gameweekPath(latest) }] : []),
+        ...(latest ? [{ label: `Gameweek ${latest} results`, href: gameweekPath(season, latest) }] : []),
         ...(teamOfTheWeek
-          ? [{ label: `Team of the week (GW${teamOfTheWeek})`, href: `${gameweekPath(teamOfTheWeek)}#team-of-the-week` }]
+          ? [{ label: `Team of the week (GW${teamOfTheWeek})`, href: `${gameweekPath(season, teamOfTheWeek)}#team-of-the-week` }]
           : []),
         { label: "All gameweeks", href: PATHS.gameweeks },
         { label: "How points work", href: PATHS.points },

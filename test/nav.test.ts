@@ -15,14 +15,14 @@ const hasPage = (path: string) => {
 };
 
 describe("main navigation", () => {
-  const nav = buildNav({ latest: 11, teamOfTheWeek: 10, recaps: true, creators: false, teams: false });
+  const nav = buildNav({ season: "2026-27", latest: 11, teamOfTheWeek: 10, recaps: true, creators: false, teams: false });
 
   it("has six sections, with every link pointing at a page that exists", () => {
     expect(nav.map((s) => s.label)).toEqual(["Fixtures", "Players", "Clubs", "Gameweeks", "Tools", "Recaps"]);
     for (const link of nav.flatMap((s) => s.links)) {
       const path = link.href.split("#")[0];
-      if (path.startsWith("/gameweeks/1")) {
-        expect(statSync(join(APP, "gameweeks", "[gw]", "page.tsx")).isFile()).toBe(true);
+      if (path.startsWith("/gameweeks/2026-27/")) {
+        expect(statSync(join(APP, "gameweeks", "[season]", "[gw]", "page.tsx")).isFile()).toBe(true);
       } else {
         expect(hasPage(path), link.href).toBe(true);
       }
@@ -42,8 +42,8 @@ describe("main navigation", () => {
 
   it("links the latest gameweek and the latest team of the week", () => {
     const hrefs = nav.find((s) => s.id === "gameweeks")!.links.map((l) => l.href);
-    expect(hrefs).toContain("/gameweeks/11/");
-    expect(hrefs).toContain("/gameweeks/10/#team-of-the-week");
+    expect(hrefs).toContain("/gameweeks/2026-27/11/");
+    expect(hrefs).toContain("/gameweeks/2026-27/10/#team-of-the-week");
   });
 
   it("lists Suspension watch under Players, after Injuries", () => {
@@ -53,7 +53,7 @@ describe("main navigation", () => {
   });
 
   it("leaves the gameweek links out before the season starts", () => {
-    const pre = buildNav({ latest: null, teamOfTheWeek: null, recaps: true, creators: false, teams: false });
+    const pre = buildNav({ season: "2026-27", latest: null, teamOfTheWeek: null, recaps: true, creators: false, teams: false });
     const hrefs = pre.find((s) => s.id === "gameweeks")!.links.map((l) => l.href);
     expect(hrefs).toEqual(["/live/", "/gameweeks/", "/points/"]);
   });
@@ -70,7 +70,7 @@ describe("main navigation", () => {
     expect(sectionOf("/players/123/")).toBe("players");
     expect(sectionOf("/players/value/")).toBe("players");
     expect(sectionOf("/teams/arsenal/")).toBe("teams");
-    expect(sectionOf("/matches/45/")).toBe("gameweeks");
+    expect(sectionOf("/matches/2026-27/45/")).toBe("gameweeks");
     expect(sectionOf("/live/")).toBe("gameweeks");
     expect(sectionOf("/points/")).toBe("gameweeks");
     expect(sectionOf("/tools/compare/")).toBe("tools");
@@ -82,9 +82,9 @@ describe("main navigation", () => {
     expect(currentHref(nav, "/players")).toBe("/players/");
     expect(currentHref(nav, "/players/123/")).toBeNull();
     // The results link comes before the team of the week when both point at the same page.
-    const same = buildNav({ latest: 10, teamOfTheWeek: 10, recaps: true, creators: false, teams: false });
-    expect(currentHref(same, "/gameweeks/10/")).toBe("/gameweeks/10/");
-    expect(currentHref(nav, "/gameweeks/10/")).toBe("/gameweeks/10/#team-of-the-week");
+    const same = buildNav({ season: "2026-27", latest: 10, teamOfTheWeek: 10, recaps: true, creators: false, teams: false });
+    expect(currentHref(same, "/gameweeks/2026-27/10/")).toBe("/gameweeks/2026-27/10/");
+    expect(currentHref(nav, "/gameweeks/2026-27/10/")).toBe("/gameweeks/2026-27/10/#team-of-the-week");
   });
 });
 
@@ -101,7 +101,7 @@ describe("the links above the sections", () => {
 });
 
 describe("section links and the not-found page", () => {
-  const nav = buildNav({ latest: 11, teamOfTheWeek: 10, recaps: true, creators: false, teams: false });
+  const nav = buildNav({ season: "2026-27", latest: 11, teamOfTheWeek: 10, recaps: true, creators: false, teams: false });
 
   it("gives every section a main page that exists and is one of its links", () => {
     for (const section of nav) {
@@ -112,7 +112,7 @@ describe("section links and the not-found page", () => {
   });
 
   it("leaves the Recap item out until a recap is published", () => {
-    const none = buildNav({ latest: 11, teamOfTheWeek: 10, recaps: false, creators: false, teams: false });
+    const none = buildNav({ season: "2026-27", latest: 11, teamOfTheWeek: 10, recaps: false, creators: false, teams: false });
     expect(none.map((s) => s.id)).toEqual(["fixtures", "players", "teams", "gameweeks", "tools"]);
   });
 

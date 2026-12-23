@@ -16,7 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { buildManagerTeams, DEFAULT_MANAGER_TEAMS_FILE, isFresh, latestStartedGameweek, managerTeamsSchema, MANAGERS, serializeManagerTeams, type ManagerTeams } from "../src/lib/creators";
+import { buildManagerTeams, DEFAULT_MANAGER_TEAMS_FILE, isFresh, latestStartedGameweek, managerTeamsSchema, MANAGER_IDS_SEASON, MANAGERS, serializeManagerTeams, type ManagerTeams } from "../src/lib/creators";
 import { DEFAULT_FPL_BASE_URL, DEFAULT_SNAPSHOT_FILE, createFplClient, type Bootstrap } from "../src/lib/fpl";
 import { seasonOf } from "../src/lib/recap/context";
 
@@ -44,6 +44,12 @@ async function main() {
   const snapshot = readJson(resolve(values.snapshot!)) as { bootstrap?: Bootstrap } | null;
   const bootstrap = snapshot?.bootstrap?.events ? snapshot.bootstrap : await client.getBootstrap();
   const season = seasonOf({ bootstrap, generatedAt: now.toISOString() });
+
+  if (season !== MANAGER_IDS_SEASON) {
+    const message = `The tracked managers' entry ids are for ${MANAGER_IDS_SEASON} and this is ${season}: nothing to fetch until they are updated (docs/new-season.md).`;
+    console.log(process.env.GITHUB_ACTIONS ? `::warning::${message}` : message);
+    return;
+  }
 
   const parsed = managerTeamsSchema.safeParse(readJson(out));
   const previous: ManagerTeams | null = parsed.success ? parsed.data : null;

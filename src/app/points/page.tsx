@@ -72,7 +72,7 @@ function Examples({ page }: Readonly<{ page: PointsPage }>) {
                 <Shirt club={ex.team} />
               </span>
               <h3 id={`example-${ex.id}`} className="min-w-0 leading-tight">
-                <PlayerLink id={ex.id} name={ex.name} className="text-[19px] font-[750] tracking-[-0.02em] hover:underline" />
+                <PlayerLink code={ex.code} name={ex.name} className="text-[19px] font-[750] tracking-[-0.02em] hover:underline" />
                 <span className="block text-sm text-subtle">
                   {ex.team} · {ex.position}
                 </span>

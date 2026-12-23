@@ -11,6 +11,7 @@
 import type { Bootstrap, EventStatusDay, Fixture, Side, SnapshotLiveStats } from "../fpl";
 import { fixturesInGameweek, matchStatRows } from "../fpl/accessors";
 import { ukDateKey, UK_TIME_ZONE } from "../fpl/schedule";
+import { seasonOfKickoffs } from "../season";
 import { matchPath } from "../site";
 import { hasMatchPage } from "./matches/shared";
 import { buildClubs } from "./teams";
@@ -131,6 +132,7 @@ export interface LiveTeam {
 
 export interface LiveMatchPlayer {
   id: number;
+  code: number;
   name: string;
   side: Side;
   value: number;
@@ -168,6 +170,7 @@ export interface LiveDay {
 
 export interface LivePlayerRow {
   id: number;
+  code: number;
   name: string;
   fullName: string;
   team: string;
@@ -191,6 +194,8 @@ export interface LivePlayerRow {
 }
 
 export interface LivePage {
+  /** "2026-27" */
+  season: string;
   gameweek: number;
   days: LiveDay[];
   /** Every match of the gameweek, in kickoff order. */
@@ -242,12 +247,14 @@ export interface LivePoints {
 
 /** Names, clubs and positions: the snapshot's `bootstrap`, or the browser's small directory. */
 export interface LiveNames {
-  elements: readonly Pick<Bootstrap["elements"][number], "id" | "web_name" | "first_name" | "second_name" | "team" | "element_type">[];
+  elements: readonly Pick<Bootstrap["elements"][number], "id" | "code" | "web_name" | "first_name" | "second_name" | "team" | "element_type">[];
   teams: readonly Pick<Bootstrap["teams"][number], "id" | "code" | "name" | "short_name">[];
   element_types: readonly Pick<Bootstrap["element_types"][number], "id" | "singular_name_short">[];
 }
 
 export interface LiveSource {
+  /** "2026-27". The build leaves it out: its matches' dates say. */
+  season?: string;
   bootstrap: LiveNames;
   fixtures: readonly LiveFixture[];
   live: LivePoints | null;
@@ -318,6 +325,7 @@ export function buildLivePage(snapshot: LiveSource): LivePage | null {
     const e = players.get(id);
     return e ? e.web_name.trim() || `${e.first_name} ${e.second_name}`.trim() : `Player ${id}`;
   };
+  const codeOf = (id: number) => players.get(id)?.code ?? 0;
   const clubPath = new Map(buildClubs(teams).map((c) => [c.id, c.path]));
   const team = (id: number, score: number | null): LiveTeam => ({
     id,
@@ -329,17 +337,18 @@ export function buildLivePage(snapshot: LiveSource): LivePage | null {
   });
 
   const fixtures = fixturesInGameweek(snapshot, live.gameweek);
+  const season = snapshot.season ?? seasonOfKickoffs(fixtures) ?? "";
   const matches: LiveMatch[] = fixtures.map((f) => {
     const state = matchState(f);
     const home = team(f.team_h, f.started ? f.team_h_score : null);
     const away = team(f.team_a, f.started ? f.team_a_score : null);
     const { source, awards } = matchBonus(f);
     const named = (rows: { element: number; side: Side; value: number }[]) =>
-      rows.map((r) => ({ id: r.element, name: nameOf(r.element), side: r.side, value: r.value }));
+      rows.map((r) => ({ id: r.element, code: codeOf(r.element), name: nameOf(r.element), side: r.side, value: r.value }));
     const scored = home.score !== null && away.score !== null;
     return {
       id: f.id,
-      path: hasMatchPage(f) ? matchPath(f.id) : null,
+      path: season && hasMatchPage(f) ? matchPath(season, f.id) : null,
       kickoff: f.kickoff_time,
       kickoffLabel: f.kickoff_time ? kickoffFormat.format(new Date(f.kickoff_time)) : null,
       state,
@@ -348,7 +357,7 @@ export function buildLivePage(snapshot: LiveSource): LivePage | null {
       away,
       label: scored ? `${home.short} ${home.score}–${away.score} ${away.short}` : `${home.short} v ${away.short}`,
       bonusSource: source,
-      bonus: awards.map((a) => ({ id: a.element, name: nameOf(a.element), side: a.side, value: a.bonus, bps: a.bps })),
+      bonus: awards.map((a) => ({ id: a.element, code: codeOf(a.element), name: nameOf(a.element), side: a.side, value: a.bonus, bps: a.bps })),
       goals: named(matchStatRows(f, "goals_scored")),
       assists: named(matchStatRows(f, "assists")),
     };
@@ -380,6 +389,7 @@ export function buildLivePage(snapshot: LiveSource): LivePage | null {
     const provisional = pending.get(p.id) ?? 0;
     rows.push({
       id: p.id,
+      code: codeOf(p.id),
       name: nameOf(p.id),
       fullName: e ? `${e.first_name} ${e.second_name}`.trim() : nameOf(p.id),
       team: e ? (teamById.get(e.team)?.short_name ?? "—") : "—",
@@ -403,6 +413,7 @@ export function buildLivePage(snapshot: LiveSource): LivePage | null {
   for (const m of matches) counts[m.state]++;
 
   return {
+    season,
     gameweek: live.gameweek,
     days,
     matches,

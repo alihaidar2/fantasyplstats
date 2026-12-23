@@ -13,7 +13,7 @@ import { Shirt } from "@/components/common/shirt";
 import { playerPath } from "@/lib/site";
 import { md } from "./md";
 
-/** [player id, name, 0 home / 1 away, BPS rank, BPS, bonus, defensive contributions] */
+/** [player code, name, 0 home / 1 away, BPS rank, BPS, bonus, defensive contributions] */
 export type PlayerTuple = [number, string, 0 | 1, number, number, number, number];
 
 export default function PlayerTable({
@@ -41,15 +41,15 @@ export default function PlayerTable({
           </tr>
         </thead>
         <tbody>
-          {shown.map(([id, name, side, rank, bps, bonus, dc]) => (
-            <tr key={id}>
+          {shown.map(([code, name, side, rank, bps, bonus, dc]) => (
+            <tr key={`${code} ${name}`}>
               <td>{rank}</td>
               <td>
                 <span>
                   <i className="shirt-tile">
                     <Shirt club={clubs[side]} />
                   </i>
-                  <a href={playerPath(id)}>{name}</a>
+                  <a href={playerPath({ code })}>{name}</a>
                   <small>{clubs[side]}</small>
                 </span>
               </td>

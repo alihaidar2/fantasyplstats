@@ -67,7 +67,7 @@ import { SquadFixtures } from "./squad-fixtures";
 import { TransferIdeas } from "./transfer-ideas";
 import { readViews, saveViews } from "./view-storage";
 import { YourViewDialog, YourViews } from "./your-view";
-import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, type SavedPlan } from "./planner-storage";
+import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, savedPlanFromOtherSeason, type SavedPlan } from "./planner-storage";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
 function writeSaved(saved: SavedPlan) {
@@ -135,7 +135,7 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
     // Opening a link must not replace the visitor's own saved squad until they edit it.
     const decoded = decodePlannerState(search, data.byId);
     const add = addLink && !otherSeason ? applyAddLink(window.location.search, decoded.state, data.byId) : null;
-    return { ...decoded, state: add?.state ?? decoded.state, add, fromUrl, otherSeason, saved: fromUrl ? saved : "" };
+    return { ...decoded, state: add?.state ?? decoded.state, add, fromUrl, otherSeason, saved: fromUrl ? saved : "", savedSeason: savedPlanFromOtherSeason(data.season) };
   });
   const [plan, setPlan] = React.useState<PlannerState>(initial.state);
   const [filter, setFilter] = React.useState<PlayerFilter>(DEFAULT_FILTER);
@@ -168,7 +168,8 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
     const search = encodePlannerState(plan, data.season);
     const { pathname, hash } = window.location;
     window.history.replaceState(window.history.state, "", `${pathname}${search ? `?${search}` : ""}${hash}`);
-    if (!initial.fromUrl || plan !== initial.state) writeSaved({ season: data.season, search });
+    // Nor must opening the page wipe a squad saved last season, until there is a new one.
+    if ((!initial.fromUrl && (initial.savedSeason === null || initial.add?.blocked === null)) || plan !== initial.state) writeSaved({ season: data.season, search });
   }, [plan, data.season, initial]);
 
   // A player who changes line is a new button, so the keyboard is put back on
@@ -198,8 +199,8 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
   };
   const saveView = (p: ToolPlayer, view: PlayerView | null) => {
     setViewing(null);
-    if (view === null && !views.has(p.id)) return;
-    changeViews(withView(views, p.id, view), view === null ? `${p.name} is back to the site's figures.` : `Your figures for ${p.name} are in use.`);
+    if (p.code === undefined || (view === null && !views.has(p.code))) return;
+    changeViews(withView(views, p.code, view), view === null ? `${p.name} is back to the site's figures.` : `Your figures for ${p.name} are in use.`);
   };
   const canView = (p: ToolPlayer) => canHaveView(site.byId.get(p.id) ?? p, site);
   const owned = data === site ? [] : data.players.filter((p) => p.own);
@@ -528,7 +529,7 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <Link
-                    href={playerPath(selectedPlayer.id)}
+                    href={playerPath(selectedPlayer)}
                     prefetch={false}
                     className="truncate text-[17px] leading-snug font-bold tracking-[-0.02em] text-fg hover:underline"
                     title={`${selectedPlayer.fullName}: player page`}
@@ -795,6 +796,13 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
               </p>
             )}
 
+            {initial.savedSeason !== null && plan === initial.state && (
+              <p role="status" className={notice}>
+                The squad saved in this browser is from the {initial.savedSeason.replace("-", "/")} season, so it isn&apos;t
+                loaded: FPL has since given its player ids to other players. Build this season&apos;s squad here.
+              </p>
+            )}
+
             {initial.add && (
               <p role="status" className={notice}>
                 {initial.add.blocked === null
@@ -949,7 +957,7 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
       <YourViewDialog
         player={viewing}
         data={site}
-        view={viewing ? views.get(viewing.id) : undefined}
+        view={viewing?.code === undefined ? undefined : views.get(viewing.code)}
         onSave={saveView}
         onClose={() => setViewing(null)}
         onClosed={() => {
@@ -970,7 +978,7 @@ function TransferSide({ label, player }: Readonly<{ label: "Out" | "In"; player:
       <div className="min-w-0">
         <div className="text-sm leading-tight text-subtle">{label}</div>
         <Link
-          href={playerPath(player.id)}
+          href={playerPath(player)}
           prefetch={false}
           className="block truncate text-base leading-snug font-[650] text-fg hover:underline"
           title={player.fullName}

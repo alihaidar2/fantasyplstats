@@ -281,7 +281,7 @@ The constants were chosen on the same matches, so expect a little worse elsewher
 
 **A flagged player** can be bought by the Best plan once the visitor has raised his figures; otherwise never.
 
-**Saving.** In the visitor's browser only (`fplstats-planner-views`), with a version, the season and the gameweek. Saved figures for any other gameweek or season aren't read back, so they expire at the deadline. They aren't in the share link: the planner says so when the link is copied. Nobody has tested whether overruling the model helps.
+**Saving.** In the visitor's browser only (`fplstats-planner-views`), by FPL's `code` for the player, with a version, the season and the gameweek. Saved figures for any other gameweek or season aren't read back, so they expire at the deadline. They aren't in the share link: the planner says so when the link is copied. Nobody has tested whether overruling the model helps.
 
 ## Known limits
 
@@ -298,6 +298,8 @@ The constants were chosen on the same matches, so expect a little worse elsewher
 - **The crowd inputs** are read at build time, not at the deadline, except in the archived record.
 
 ## Fitting the minutes model again
+
+In a new season the site shows no expected points until this is done and `PROJECTIONS_SEASON` (`constants.ts`) names the season, and none before gameweek 4 (`FIRST_PROJECTED_GAMEWEEK`), when no club has a rating yet. The other summer jobs are in [new-season.md](new-season.md).
 
 Do this each summer once the season's data is complete, or if the published record's start-chance Brier score drifts well above 0.09.
 

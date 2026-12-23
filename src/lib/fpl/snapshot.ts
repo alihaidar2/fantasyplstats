@@ -218,6 +218,54 @@ export interface RefreshPlan {
   reuse: number[];
 }
 
+/** What a player has done in the season, as opposed to who he is and what he costs. */
+const NO_TOTALS = {
+  total_points: 0,
+  points_per_game: "0.0",
+  form: "0.0",
+  minutes: 0,
+  starts: 0,
+  goals_scored: 0,
+  assists: 0,
+  clean_sheets: 0,
+  goals_conceded: 0,
+  own_goals: 0,
+  penalties_missed: 0,
+  yellow_cards: 0,
+  red_cards: 0,
+  saves: 0,
+  saves_per_90: 0,
+  bonus: 0,
+  bps: 0,
+  defensive_contribution: 0,
+  defensive_contribution_per_90: 0,
+  clearances_blocks_interceptions: 0,
+  tackles: 0,
+  recoveries: 0,
+  influence: "0.0",
+  creativity: "0.0",
+  threat: "0.0",
+  ict_index: "0.0",
+  expected_goals: "0.00",
+  expected_assists: "0.00",
+  expected_goal_involvements: "0.00",
+  expected_goals_conceded: "0.00",
+  expected_goals_per_90: 0,
+  expected_assists_per_90: 0,
+  expected_goal_involvements_per_90: 0,
+  expected_goals_conceded_per_90: 0,
+} as const satisfies Partial<Bootstrap["elements"][number]>;
+
+/**
+ * Between a new game opening in July and its first match, FPL may still send
+ * players' totals from last season. The site calls them "this season", so
+ * until a match has kicked off they are what they must be: nothing.
+ */
+export function withoutLastSeasonsTotals(bootstrap: Bootstrap, fixtures: readonly Pick<Fixture, "started">[]): Bootstrap {
+  if (fixtures.length === 0 || fixtures.some((f) => f.started)) return bootstrap;
+  return { ...bootstrap, elements: bootstrap.elements.map((e) => ({ ...e, ...NO_TOTALS })) };
+}
+
 /** Season identity: the first gameweek's deadline changes every season. */
 const seasonKey = (b: Bootstrap) => b.events.find((e) => e.id === 1)?.deadline_time ?? null;
 
@@ -327,7 +375,8 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Buil
   const { client, previous = null, now = new Date(), forceFull, log = () => {} } = options;
   const warn = (message: string) => log(`warning: ${message}`);
 
-  const [bootstrap, fixtures] = await Promise.all([client.getBootstrap(), client.getFixtures()]);
+  const [sent, fixtures] = await Promise.all([client.getBootstrap(), client.getFixtures()]);
+  const bootstrap = withoutLastSeasonsTotals(sent, fixtures);
   for (const warning of checkConsistency(bootstrap, fixtures)) warn(warning);
   log(`bootstrap: ${bootstrap.elements.length} players, ${bootstrap.teams.length} teams; ${fixtures.length} fixtures`);
   const unknownStats = unknownStatIdentifiers(fixtures);

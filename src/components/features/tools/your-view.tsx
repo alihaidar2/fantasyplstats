@@ -327,7 +327,7 @@ export function YourViews({
                 <PlannerShirt team={p.team} position={p.position} tile="md" />
                 <div className="min-w-0">
                   <Link
-                    href={playerPath(p.id)}
+                    href={playerPath(p)}
                     prefetch={false}
                     className="block truncate text-base leading-snug font-[650] text-fg hover:underline"
                     title={p.fullName}

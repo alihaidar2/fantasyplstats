@@ -123,7 +123,7 @@ export const playersMetadata: Metadata = pageMetadata({
 /** "—" is the transforms' placeholder for a missing team or position. */
 const known = (value: string) => (value && value !== "—" ? value : null);
 
-/** Metadata for /players/[id]/, built from the player's name, team, position and headline numbers. */
+/** Metadata for /players/[code]/, built from the player's name, team, position and headline numbers. */
 export function playerMetadata(player: PlayerDetail): Metadata {
   const team = known(player.teamName);
   const position = known(player.position);
@@ -140,7 +140,7 @@ export function playerMetadata(player: PlayerDetail): Metadata {
   return pageMetadata({
     title,
     description,
-    path: playerPath(player.id),
+    path: playerPath(player),
     openGraph: { type: "profile" },
   });
 }

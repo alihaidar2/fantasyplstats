@@ -46,7 +46,11 @@ const Loading = ({ children }: Readonly<{ children: React.ReactNode }>) => (
   </p>
 );
 
-export default function RivalAnalysis({ version, example }: Readonly<{ version: string; example: RivalExample | null }>) {
+export default function RivalAnalysis({
+  version,
+  season,
+  example,
+}: Readonly<{ version: string; season: string; example: RivalExample | null }>) {
   const input = React.useRef<HTMLInputElement>(null);
   // Counts requests, so an answer that arrives after a newer question is dropped.
   const latest = React.useRef(0);
@@ -56,8 +60,8 @@ export default function RivalAnalysis({ version, example }: Readonly<{ version: 
 
   // The page is static, so the saved id is filled in once it runs in the browser.
   React.useEffect(() => {
-    if (input.current && !input.current.value) input.current.value = readTeamId();
-  }, []);
+    if (input.current && !input.current.value) input.current.value = readTeamId(season);
+  }, [season]);
 
   const compare = async (entryId: number, leagueId: number) => {
     const request = ++latest.current;
@@ -79,7 +83,7 @@ export default function RivalAnalysis({ version, example }: Readonly<{ version: 
     setEntry(LOADING);
     const result = await fetchEntry(id);
     if (request !== latest.current) return;
-    if (result.ok) saveTeamId(id);
+    if (result.ok) saveTeamId(id, season);
     setEntry(toStep(result));
   };
 

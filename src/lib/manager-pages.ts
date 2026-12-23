@@ -200,7 +200,7 @@ export function buildTeamsPage(
   const kit = playerKits(snapshot);
   const player = (id: number): PagePlayer => {
     const e = elements.get(id);
-    return e ? { name: e.web_name, path: playerPath(id), ...kit(id) } : { name: `Player ${id}`, path: null };
+    return e ? { name: e.web_name, path: playerPath(e), ...kit(id) } : { name: `Player ${id}`, path: null };
   };
   const share = (count: number, base: number) => (base > 0 ? Math.round((count / base) * 100) : 0);
 
@@ -521,7 +521,7 @@ export function buildManagerPage(
     const e = elements.get(pick.element);
     return {
       name: e?.web_name ?? `Player ${pick.element}`,
-      path: e ? playerPath(pick.element) : null,
+      path: e ? playerPath(e) : null,
       ...kit(pick.element),
       club: e ? (clubs.get(e.team) ?? "") : "",
       captain: pick.captain,

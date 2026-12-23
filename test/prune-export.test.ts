@@ -15,7 +15,7 @@ describe("pruneExport", () => {
       writeFileSync(join(dir, path, "__next._full.txt"), full);
     };
     page("players/1", "payload-1", "payload-1");
-    page("matches/2", "payload-2", "payload-2");
+    page("matches/2026-27/2", "payload-2", "payload-2");
     page("odd", "payload-3", "something else");
 
     const result = pruneExport(dir);
@@ -39,7 +39,7 @@ describe("prefetch files", () => {
       ["players", "__next.players.__PAGE__.txt", "table"],
       ["players/1", "__next.players.$d$id.__PAGE__.txt", "one"],
       ["players/value", "__next.players.value.__PAGE__.txt", "value"],
-      ["matches/7", "__next.matches.$d$id.__PAGE__.txt", "seven"],
+      ["matches/2026-27/7", "__next.matches.$d$id.__PAGE__.txt", "seven"],
       ["gameweeks/3", "__next.gameweeks.$d$gw.__PAGE__.txt", "three"],
     ]) {
       mkdirSync(join(dir, path), { recursive: true });
@@ -55,10 +55,10 @@ describe("prefetch files", () => {
       link("/players/"),
       link("/players/1/", ',"prefetch":false'),
       link("/teams/arsenal/?x=1"),
-      '["$","a",null,{"href":"/matches/2/","children":"2"}]',
-      '["$","$Lc","a \\"key\\"",{"className":"x","href":"/matches/3/","children":["$","b",null,{}]}]',
+      '["$","a",null,{"href":"/matches/2026-27/2/","children":"2"}]',
+      '["$","$Lc","a \\"key\\"",{"className":"x","href":"/matches/2026-27/3/","children":["$","b",null,{}]}]',
     ].join(",");
-    expect(prefetchedLinks(payload)).toEqual(["/players/", "/teams/arsenal/", "/matches/3/"]);
+    expect(prefetchedLinks(payload)).toEqual(["/players/", "/teams/arsenal/", "/matches/2026-27/3/"]);
   });
 
   it("removes them for players and matches, and keeps index.txt and other pages' files", () => {
@@ -80,7 +80,7 @@ describe("prefetch files", () => {
     const result = pruneExport(dir);
     expect(result.prefetchRemoved).toBe(2);
     expect(existsSync(join(dir, "players/1/__next._tree.txt"))).toBe(true);
-    expect(existsSync(join(dir, "matches/7/__next._tree.txt"))).toBe(false);
+    expect(existsSync(join(dir, "matches/2026-27/7/__next._tree.txt"))).toBe(false);
     expect(result.prefetched).toEqual([`player: /players/1/ is prefetched by ${join(dir, "index.txt")}`]);
   });
 });

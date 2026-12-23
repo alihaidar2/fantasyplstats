@@ -24,7 +24,7 @@ function Contributors({ label, players }: Readonly<{ label: string; players: Liv
       {players.map((p, i) => (
         <span key={p.id}>
           {i > 0 && ", "}
-          <PlayerLink id={p.id} name={p.name} className="font-[650] hover:underline" />
+          <PlayerLink code={p.code} name={p.name} className="font-[650] hover:underline" />
           {p.value > 1 && <span> ×{p.value}</span>}
         </span>
       ))}
@@ -59,7 +59,7 @@ function BonusList({ match }: Readonly<{ match: LiveMatch }>) {
                 <b>{b.value}</b>
               </td>
               <td>
-                <PlayerLink id={b.id} name={b.name} />
+                <PlayerLink code={b.code} name={b.name} />
                 <small>{b.side === "home" ? match.home.short : match.away.short}</small>
               </td>
               <td>{b.bps} BPS</td>

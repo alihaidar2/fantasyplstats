@@ -124,7 +124,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                   <span className="pos">{positionRule(p.position).short}</span>
                   <Shirt club={p.team} />
                 </span>
-                <Link href={playerPath(p.id)} prefetch={false} title={p.fullName}>
+                <Link href={playerPath(p)} prefetch={false} title={p.fullName}>
                   {p.name}
                 </Link>
                 <span>
@@ -198,7 +198,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                     <span className="shirt-tile">
                       <Shirt club={p.team} />
                     </span>
-                    <Link href={playerPath(p.id)} prefetch={false} title={p.fullName}>
+                    <Link href={playerPath(p)} prefetch={false} title={p.fullName}>
                       {p.name}
                     </Link>
                     <small>

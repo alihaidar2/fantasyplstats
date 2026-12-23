@@ -17,6 +17,7 @@ export interface PlayerView {
   all: boolean;
 }
 
+/** By FPL's `code` for the player, which stays his all season and after (his id is another player's next season). */
 export type Views = ReadonlyMap<number, PlayerView>;
 
 export const NO_VIEWS: Views = new Map();
@@ -82,7 +83,7 @@ export interface ViewWeek {
   yours: number;
 }
 
-type ViewPlayer = Pick<ToolPlayer, "position" | "teamId" | "availability" | "startChance" | "xp" | "xpWeeks">;
+type ViewPlayer = Pick<ToolPlayer, "code" | "position" | "teamId" | "availability" | "startChance" | "xp" | "xpWeeks">;
 type ViewData = Pick<ToolsData, "gameweeks" | "teams" | "projections">;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -91,11 +92,11 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const SMALL_POINTS = 0.5;
 
 /**
- * Whether a visitor can have a view of him: the data must have expected points gameweek by gameweek, and
- * his club a match in the next one.
+ * Whether a visitor can have a view of him: the data must have expected points gameweek by gameweek and
+ * his code (older files don't), and his club a match in the next one.
  */
 export const canHaveView = (player: ViewPlayer, data: ViewData): boolean =>
-  !!data.projections?.weights && player.xpWeeks !== undefined && player.startChance !== undefined && matchesIn(player, data, 0) > 0;
+  !!data.projections?.weights && player.code !== undefined && player.xpWeeks !== undefined && player.startChance !== undefined && matchesIn(player, data, 0) > 0;
 
 const matchesIn = (player: ViewPlayer, data: ViewData, week: number): number => {
   const at = data.gameweeks.indexOf(data.projections?.gameweeks[week] ?? -1);
@@ -153,7 +154,7 @@ export function applyViews(data: ToolsData, views: Views): ToolsData {
   if (!weights || views.size === 0) return data;
   let changed = false;
   const players = data.players.map((p): ToolPlayer => {
-    const view = views.get(p.id);
+    const view = p.code === undefined ? undefined : views.get(p.code);
     if (!view || !canHaveView(p, data)) return p;
     changed = true;
     const weeks = viewWeeks(p, data, view);
@@ -171,10 +172,10 @@ export function applyViews(data: ToolsData, views: Views): ToolsData {
 }
 
 /** `views` with one player's view set, or taken out when it is null or says nothing. */
-export function withView(views: Views, id: number, view: PlayerView | null): Views {
+export function withView(views: Views, code: number, view: PlayerView | null): Views {
   const next = new Map(views);
-  if (view === null || (view.start === undefined && view.points === undefined)) next.delete(id);
-  else next.set(id, view);
+  if (view === null || (view.start === undefined && view.points === undefined)) next.delete(code);
+  else next.set(code, view);
   return next;
 }
 
@@ -183,14 +184,14 @@ export function withView(views: Views, id: number, view: PlayerView | null): Vie
 const SAVED_VERSION = 1;
 
 /**
- * What is kept in the browser. Player ids only hold within a season, and a view is about one deadline, so
- * both are saved with it and anything from another season or gameweek is not read back.
+ * What is kept in the browser. A view is about one deadline, so the season and the gameweek are saved with
+ * it and anything from another season or gameweek is not read back.
  */
 interface SavedViews {
   v: typeof SAVED_VERSION;
   season: string;
   gameweek: number;
-  players: [id: number, view: { start?: number; points?: number; all?: true }][];
+  players: [code: number, view: { start?: number; points?: number; all?: true }][];
 }
 
 export function encodeViews(views: Views, season: string, gameweek: number): string {
@@ -198,8 +199,8 @@ export function encodeViews(views: Views, season: string, gameweek: number): str
     v: SAVED_VERSION,
     season,
     gameweek,
-    players: [...views].map(([id, { start, points, all }]) => [
-      id,
+    players: [...views].map(([code, { start, points, all }]) => [
+      code,
       { ...(start !== undefined ? { start } : {}), ...(points !== undefined ? { points } : {}), ...(all ? { all } : {}) },
     ]),
   };

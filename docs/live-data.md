@@ -23,6 +23,8 @@ The browser runs the build's own functions (`buildLivePage`, `buildMatch`) on th
 
 **Bonus is never counted twice.** The fixtures and the points are two FPL answers, and one can be newer than the other just as FPL adds a match's bonus. The points breakdown decides: if it lists bonus for a match, nothing is added for that match.
 
+**Ids belong to a season.** FPL gives them to other players and matches every August, so the answer and the names file say which season they are from, and a page ignores one from another (`stateFor`).
+
 ## How often
 
 | What is on | API keeps an answer | A page asks |

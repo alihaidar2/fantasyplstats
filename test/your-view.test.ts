@@ -21,6 +21,8 @@ import { buildFixtureSnapshot } from "./fixture-client";
 
 // ─── A small world: a squad of 15 (ids position × 100 + n) and two more ─────
 
+/** FPL's code for a player: never his id, so a test that mixes them up fails. */
+const code = (id: number) => id + 90_000;
 const WEIGHTS = [1, 0.85, 0.8];
 type Row = { start?: number | null; points?: number[]; status?: string; chance?: number | null };
 const SQUAD = [101, 102, 201, 202, 203, 204, 205, 301, 302, 303, 304, 305, 401, 402, 403];
@@ -44,6 +46,7 @@ function world(rows: Record<number, Row> = {}): ToolsData {
       ]),
     ),
     fields: [],
+    codes: ids.map(code),
     players: ids.map((id) => [id, `P${id}`, "", team(id), Math.floor(id / 100), 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, row(id).status, row(id).chance]),
     projections: {
       model: "test",
@@ -139,8 +142,10 @@ describe("viewWeeks", () => {
     expect(canHaveView(data.byId.get(311)!, data)).toBe(false);
     expect(canHaveView(data.byId.get(201)!, data)).toBe(true);
     expect(weeksOf(data, 311, view({ start: 1, points: 9, all: true }))[0]).toBe(0);
-    expect(applyViews(data, new Map([[311, view({ points: 9 })]]))).toBe(data);
+    expect(applyViews(data, new Map([[code(311), view({ points: 9 })]]))).toBe(data);
     expect(canHaveView(data.byId.get(201)!, { ...data, projections: null })).toBe(false);
+    // An older file has no codes to keep a view under.
+    expect(canHaveView({ ...data.byId.get(201)!, code: undefined }, data)).toBe(false);
   });
 });
 
@@ -148,7 +153,7 @@ describe("the planner with a visitor's views", () => {
   it("puts them in the squad's total and the ideas, says whose they are, and leaves the site's data alone", () => {
     const site = world();
     const before = JSON.stringify([...site.byId]);
-    const data = applyViews(site, new Map([[301, view({ start: 0.4 })], [201, view({ points: 6, all: true })]]));
+    const data = applyViews(site, new Map([[code(301), view({ start: 0.4 })], [code(201), view({ points: 6, all: true })]]));
     expect(JSON.stringify([...site.byId])).toBe(before);
     expect(data.byId.get(301)).toMatchObject({ xp: 2, startChance: 0.4, own: { site: { xp: 4, startChance: 0.8 }, start: true, points: false, all: false } });
     expect(data.byId.get(201)).toMatchObject({ xp: 6, startChance: 0.8, own: { start: false, points: true, all: true } });
@@ -164,8 +169,8 @@ describe("the planner with a visitor's views", () => {
 
   it("goes back to the site's figures on reset, for one player or all", () => {
     const site = world();
-    const two = new Map([[301, view({ start: 0.4 })], [201, view({ points: 6 })]]);
-    const one = applyViews(site, withView(two, 301, null));
+    const two = new Map([[code(301), view({ start: 0.4 })], [code(201), view({ points: 6 })]]);
+    const one = applyViews(site, withView(two, code(301), null));
     expect(one.byId.get(301)).toEqual(site.byId.get(301));
     expect(one.byId.get(201)!.xp).toBe(6);
     expect(applyViews(site, NO_VIEWS)).toBe(site);
@@ -177,25 +182,25 @@ describe("the planner with a visitor's views", () => {
     const site = world({ 211: { points: [4, 4, 4] } });
     expect(first(site).in).toEqual([]);
     // Up: a player the site is lukewarm on is bought.
-    expect(first(applyViews(site, new Map([[211, view({ points: 9, all: true })]]))).in).toEqual([211]);
+    expect(first(applyViews(site, new Map([[code(211), view({ points: 9, all: true })]]))).in).toEqual([211]);
     // Down: one the site likes isn't any more, and one in the squad is sold.
     const liked = world({ 211: { points: [9, 9, 9] } });
     expect(first(liked).in).toEqual([211]);
-    expect(first(applyViews(liked, new Map([[211, view({ start: 0.05, all: true })]]))).in).toEqual([]);
-    expect(first(applyViews(site, new Map([[203, view({ start: 0, all: true })]])))).toMatchObject({ out: [203], in: [211] });
+    expect(first(applyViews(liked, new Map([[code(211), view({ start: 0.05, all: true })]]))).in).toEqual([]);
+    expect(first(applyViews(site, new Map([[code(203), view({ start: 0, all: true })]])))).toMatchObject({ out: [203], in: [211] });
   });
 
   it("buys a flagged player only when the visitor has raised his figures", () => {
     const site = world({ 211: { start: 0.4, points: [9, 9, 9], status: "d", chance: 50 } });
     const buyable = (data: ToolsData) => planInput(plan, data)!.players.find((p) => p.id === 211)!.buyable;
     expect(buyable(site)).toBe(false);
-    expect(buyable(applyViews(site, new Map([[211, view({ start: 0.2 })]])))).toBe(false);
-    expect(buyable(applyViews(site, new Map([[211, view({ start: 0.8 })]])))).toBe(true);
+    expect(buyable(applyViews(site, new Map([[code(211), view({ start: 0.2 })]])))).toBe(false);
+    expect(buyable(applyViews(site, new Map([[code(211), view({ start: 0.8 })]])))).toBe(true);
   });
 });
 
 describe("saving views", () => {
-  const views = new Map([[301, view({ start: 0.4 })], [201, view({ points: 6, all: true })]]);
+  const views = new Map([[code(301), view({ start: 0.4 })], [code(201), view({ points: 6, all: true })]]);
   afterEach(() => vi.unstubAllGlobals());
 
   it("reads back what it saved, and nothing from another gameweek or season", () => {

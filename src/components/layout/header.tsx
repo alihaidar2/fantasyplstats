@@ -4,12 +4,14 @@ import { teamsOfTheWeek } from "@/lib/fpl";
 import { nextDeadline } from "@/lib/home";
 import { buildTeamsPage } from "@/lib/manager-pages";
 import type { NavGameweeks } from "@/lib/nav";
+import { seasonOf } from "@/lib/recap/context";
 import { startedGameweeks } from "@/lib/stats/matches";
 
 /** The two gameweek pages the menu links to, and whether there are recaps and creator calls; only these go to the client. */
 function navGameweeks(): NavGameweeks {
   const snapshot = getSnapshot();
   return {
+    season: seasonOf(snapshot),
     latest: startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures).at(-1) ?? null,
     teamOfTheWeek: teamsOfTheWeek(snapshot).at(-1)?.gameweek ?? null,
     recaps: getRecaps().length > 0,

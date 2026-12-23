@@ -6,7 +6,7 @@
 import type { Bootstrap, Fixture, FplEvent } from "../../fpl";
 import { formatDeadline } from "../../deadline";
 import { playerRefs, type PlayerNames, type PlayerRef } from "../../player-refs";
-import { gameweekPath, matchPath, PATHS } from "../../site";
+import { gameweekPath, matchPath, PATHS, playerPath } from "../../site";
 import { buildClubs } from "../teams";
 
 export type { PlayerRef };
@@ -45,7 +45,7 @@ export function teamRefs(bootstrap: { teams: readonly Pick<Bootstrap["teams"][nu
 /** Looks players up by id, with a placeholder for one FPL no longer lists (so a match never loses a line). */
 export function playerLookup(bootstrap: PlayerNames): (id: number) => PlayerRef {
   const ref = playerRefs(bootstrap);
-  return (id) => ref(id) ?? { id, name: `Player ${id}`, team: "—", path: `/players/${id}/` };
+  return (id) => ref(id) ?? { id, name: `Player ${id}`, team: "—", path: playerPath({ code: 0 }) };
 }
 
 // ─── Gameweek and match state ───────────────────────────────────────────────

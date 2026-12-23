@@ -20,11 +20,11 @@ type RecordsSnapshot = Pick<Snapshot, "bootstrap" | "generatedAt"> & Partial<Pic
 type Sign = -1 | 0 | 1;
 
 function playerLinks(snapshot: Pick<Snapshot, "bootstrap">): (id: number) => PagePlayer {
-  const names = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e.web_name]));
+  const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
   const kit = playerKits(snapshot);
   return (id) => {
-    const name = names.get(id);
-    return name === undefined ? { name: `Player ${id}`, path: null } : { name, path: playerPath(id), ...kit(id) };
+    const e = elements.get(id);
+    return e ? { name: e.web_name, path: playerPath(e), ...kit(id) } : { name: `Player ${id}`, path: null };
   };
 }
 

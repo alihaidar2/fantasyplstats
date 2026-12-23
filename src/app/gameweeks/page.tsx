@@ -6,6 +6,7 @@ import { Card, Message, Strip, md, type Figure } from "@/components/features/mat
 import SeasonChart from "@/components/features/matches/season-chart";
 import { formatCompact, formatNumber } from "@/components/features/players/player-format";
 import { getSnapshot } from "@/lib/data";
+import { seasonOf } from "@/lib/recap/context";
 import { CHIP_LABELS } from "@/lib/recap-pages";
 import { PATHS } from "@/lib/site";
 import {
@@ -92,7 +93,7 @@ export default function GameweeksPage() {
         actions={
           <>
             {latest && (
-              <Link href={gameweekPath(latest.gameweek)} prefetch={false} className="btn btn-brand">
+              <Link href={gameweekPath(seasonOf(snapshot), latest.gameweek)} prefetch={false} className="btn btn-brand">
                 Gameweek {latest.gameweek} results
               </Link>
             )}
@@ -144,7 +145,7 @@ export default function GameweeksPage() {
                 <li key={s.gameweek}>
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Link
-                      href={gameweekPath(s.gameweek)}
+                      href={gameweekPath(seasonOf(snapshot), s.gameweek)}
                       prefetch={false}
                       className="inline-flex min-h-11 items-center text-[19px] font-[750] tracking-[-0.02em] underline decoration-line decoration-2 underline-offset-4"
                     >
@@ -237,7 +238,7 @@ export default function GameweeksPage() {
                       <tr key={s.gameweek}>
                         <th scope="row">
                           <Link
-                            href={gameweekPath(s.gameweek)}
+                            href={gameweekPath(seasonOf(snapshot), s.gameweek)}
                             prefetch={false}
                             className="underline decoration-line decoration-2 underline-offset-4 hover:decoration-fg"
                           >

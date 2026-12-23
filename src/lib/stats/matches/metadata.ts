@@ -35,20 +35,21 @@ export const scheduleMetadata = pageMetadata({
 
 const s = (n: number) => (n === 1 ? "" : "s");
 
-export function gameweekMetadata(summary: GameweekSummary, season: string | null) {
+export function gameweekMetadata(summary: GameweekSummary, seasonId: string) {
+  const season = formatSeason(seasonId);
   const facts = [
     summary.averageScore !== null ? `average ${summary.averageScore}` : null,
     summary.highestScore !== null ? `highest ${summary.highestScore}` : null,
     summary.topScorer ? `top scorer ${summary.topScorer.name} (${summary.topScorer.points} pt${s(summary.topScorer.points)})` : null,
     summary.mostCaptained ? `most captained ${summary.mostCaptained.name}` : null,
   ].filter(Boolean);
-  const what = `FPL${season ? ` ${season}` : ""} Gameweek ${summary.gameweek} stats`;
+  const what = `FPL ${season} Gameweek ${summary.gameweek} stats`;
   return pageMetadata({
     title: `FPL Gameweek ${summary.gameweek} stats, results and team of the week`,
     description: truncateDescription(
       `${what}${facts.length ? `: ${facts.join(", ")}.` : "."} Results, team of the week and chips played.`,
     ),
-    path: gameweekPath(summary.gameweek),
+    path: gameweekPath(seasonId, summary.gameweek),
   });
 }
 
@@ -60,16 +61,17 @@ export function matchTitle(match: Pick<MatchPageData, "home" | "away">): string 
     : `${home.team.name} v ${away.team.name}`;
 }
 
-export function matchMetadata(match: MatchPageData, season: string | null) {
+export function matchMetadata(match: MatchPageData, seasonId: string) {
+  const season = formatSeason(seasonId);
   const status = { finished: null, provisional: "provisional", live: "in progress", upcoming: null, postponed: "postponed" }[match.state];
   const when = [match.gameweek ? `GW${match.gameweek}` : null, season, status].filter(Boolean).join(", ");
   return pageMetadata({
     title: `${matchTitle(match)}${when ? ` (${when})` : ""}: FPL match stats`,
     description: truncateDescription(
-      `${matchTitle(match)} in FPL${match.gameweek ? ` Gameweek ${match.gameweek}` : ""}${season ? ` (${season})` : ""}: ` +
+      `${matchTitle(match)} in FPL${match.gameweek ? ` Gameweek ${match.gameweek}` : ""} (${season}): ` +
         "goals, assists, cards, saves, bonus points, BPS and defensive contributions for every player.",
     ),
-    path: matchPath(match.id),
+    path: matchPath(seasonId, match.id),
     openGraph: { type: "article" },
     // Nothing to find on it yet, and the sitemap leaves it out too.
     ...(match.state === "upcoming" && { robots: { index: false } }),

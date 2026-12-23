@@ -58,7 +58,7 @@ function TopScorers({ players }: Readonly<{ players: readonly LiveTableRow[] }>)
               <Shirt club={p.team} />
             </span>
             <span>
-              <PlayerLink id={p.id} name={p.name} />
+              <PlayerLink code={p.code} name={p.name} />
               <small>
                 {p.team} · {POSITION_LABEL[p.positionId] ?? "—"}
                 {p.provisionalBonus > 0 && ` · incl. ${p.provisionalBonus} prov. bonus`}
@@ -76,6 +76,7 @@ function TopScorers({ players }: Readonly<{ players: readonly LiveTableRow[] }>)
 }
 
 export function LiveBoard({
+  season,
   initial,
   builtAt,
   kickoffs,
@@ -83,6 +84,8 @@ export function LiveBoard({
   gameweekPages,
   noGameweek,
 }: Readonly<{
+  /** The snapshot's: "2026-27". */
+  season: string;
   /** From the snapshot; null when no gameweek is current. */
   initial: LiveView | null;
   /** When the snapshot was fetched. */
@@ -94,8 +97,8 @@ export function LiveBoard({
   /** What to show without a gameweek. */
   noGameweek: React.ReactNode;
 }>) {
-  const state = useLive({ kickoffs }, builtAt);
-  const names = useLiveNames(builtAt, state.feed?.fetchedAt);
+  const state = useLive({ kickoffs }, season, builtAt);
+  const names = useLiveNames(builtAt, season, state.feed?.fetchedAt);
   const { data } = state;
   const fromFeed = React.useMemo(() => {
     // An answer about an earlier gameweek than the page's is no news.
@@ -117,7 +120,7 @@ export function LiveBoard({
         crumb={
           page &&
           (gameweekPages.includes(page.gameweek) ? (
-            <Link href={gameweekPath(page.gameweek)}>Gameweek {page.gameweek}</Link>
+            <Link href={gameweekPath(season, page.gameweek)}>Gameweek {page.gameweek}</Link>
           ) : (
             `Gameweek ${page.gameweek}`
           ))

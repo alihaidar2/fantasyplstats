@@ -5,6 +5,7 @@
 // zod: this file is in the page's JavaScript.
 
 import type { EventLive, EventStatus, Fixture, FixtureStat } from "../fpl";
+import { seasonOfKickoffs } from "../season";
 import { bonusAdded, type LiveFixture, type LivePoints } from "./live";
 
 export const LIVE_FEED_VERSION = 1;
@@ -43,6 +44,8 @@ export type FeedPlayer = [number, number, number, number, number, number, number
 
 export interface LiveFeed {
   v: typeof LIVE_FEED_VERSION;
+  /** "2026-27", so a page from another season never puts these ids to its own players; "" when no match has a date. */
+  season: string;
   gameweek: number;
   /** When FPL was asked, by the server's clock (ms). */
   fetchedAt: number;
@@ -72,6 +75,7 @@ export function packLiveFeed(input: {
   const place = new Map(input.fixtures.map((f, i) => [f.id, i]));
   return {
     v: LIVE_FEED_VERSION,
+    season: seasonOfKickoffs(input.fixtures) ?? "",
     gameweek: input.gameweek,
     fetchedAt: input.fetchedAt,
     fixtures: input.fixtures.map((f) => [
@@ -117,6 +121,7 @@ export function packLiveFeed(input: {
 
 /** A feed as the live pages' functions take it. */
 export interface LiveData {
+  season: string;
   fixtures: LiveFixture[];
   live: LivePoints;
 }
@@ -129,6 +134,7 @@ const isoOf = (seconds: number) => new Date(seconds * 1000).toISOString().replac
 
 export function unpackLiveFeed(feed: LiveFeed): LiveData {
   return {
+    season: feed.season,
     fixtures: feed.fixtures.map(([id, kickoff, state, minutes, home, away, homeGoals, awayGoals, stats]) => ({
       id,
       event: feed.gameweek,
@@ -173,7 +179,7 @@ const isFlat = (v: unknown, size: number) => Array.isArray(v) && v.length % size
 export function isLiveFeed(body: unknown): body is LiveFeed {
   if (typeof body !== "object" || body === null) return false;
   const f = body as Partial<Record<keyof LiveFeed, unknown>>;
-  if (f.v !== LIVE_FEED_VERSION || !isInt(f.gameweek) || !isInt(f.fetchedAt) || !isInt(f.sentAt)) return false;
+  if (f.v !== LIVE_FEED_VERSION || typeof f.season !== "string" || !isInt(f.gameweek) || !isInt(f.fetchedAt) || !isInt(f.sentAt)) return false;
   const { fixtures, players, days } = f;
   if (!Array.isArray(fixtures) || !Array.isArray(players) || !Array.isArray(days)) return false;
   const inList = (i: unknown) => isInt(i) && i >= 0 && i < fixtures.length;

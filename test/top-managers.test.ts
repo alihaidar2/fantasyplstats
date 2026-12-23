@@ -306,7 +306,7 @@ describe("the page", () => {
 
   it("is in the menu and the sitemap only once there are counts", async () => {
     const { snapshot } = await buildFixtureSnapshot(NOW);
-    const base = { latest: 3, teamOfTheWeek: 2, recaps: false, creators: false, teams: false };
+    const base = { season: "2026-27", latest: 3, teamOfTheWeek: 2, recaps: false, creators: false, teams: false };
     expect(JSON.stringify(buildNav(base))).not.toContain(PATHS.topManagers);
     const nav = buildNav({ ...base, teams: true, topManagers: true });
     expect(currentHref(nav, PATHS.topManagers)).toBe(PATHS.topManagers);

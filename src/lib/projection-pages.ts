@@ -98,6 +98,7 @@ export function testedGameweeks(snapshot: Pick<Snapshot, "bootstrap">): number[]
 /** One row of the page's table. Compact on purpose: it is a client component's props. */
 export interface ProjectionRow {
   id: number;
+  code: number;
   name: string;
   /** Club short name, position short name. */
   team: string;
@@ -144,6 +145,7 @@ export function projectionRows(snapshot: Pick<Snapshot, "bootstrap" | "fixtures"
       return [
         {
           id: p.id,
+          code: element.code,
           name: element.web_name,
           team: teams.get(element.team) ?? "",
           position: positions.get(element.element_type) ?? "",

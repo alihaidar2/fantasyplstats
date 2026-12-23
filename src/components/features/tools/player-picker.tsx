@@ -213,7 +213,7 @@ export function PlayerPicker({
                 <div className="flex min-w-0 items-center gap-2">
                   <span className={`pos ${POS_CLASS[p.position]}`}>{positionRule(p.position).short}</span>
                   <Link
-                    href={playerPath(p.id)}
+                    href={playerPath(p)}
                     prefetch={false}
                     className="truncate text-base font-[650] text-fg hover:underline"
                     title={p.fullName}

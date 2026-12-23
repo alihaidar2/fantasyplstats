@@ -10,6 +10,7 @@ export const EXAMPLE_RIVALS = 6;
 
 export interface ExamplePlayer {
   id: number;
+  code: number;
   name: string;
   team: string;
   position: 1 | 2 | 3 | 4;
@@ -45,6 +46,7 @@ export function buildRivalExample(bootstrap: Pick<Bootstrap, "events" | "element
 
   const example = (p: ReturnType<typeof toPlayer>, count: number): ExamplePlayer => ({
     id: p.id,
+    code: p.code,
     name: p.name,
     team: p.team,
     position: p.positionId as ExamplePlayer["position"],

@@ -114,10 +114,10 @@ export function OpinionsTable({ rows, columns, gameweek }: Readonly<{ rows: read
               </tr>
             </thead>
             <tbody>
-              {shown.map(([id, name, club, positionId, availability, readings]) => (
+              {shown.map(([id, name, club, positionId, availability, readings, code]) => (
                 <tr key={id} className={POS_CLASS[positionId]}>
                   <th scope="row" className="n1">
-                    <OpinionPlayerName id={id} name={name} club={club} availability={availability} note={`${club} ${POSITIONS[positionId]}`} />
+                    <OpinionPlayerName code={code} name={name} club={club} availability={availability} note={`${club} ${POSITIONS[positionId]}`} />
                   </th>
                   <td className="tx">
                     <span className="pos">{POSITIONS[positionId]}</span>

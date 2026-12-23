@@ -2,9 +2,8 @@
 
 import * as React from "react";
 import { isLiveFeed } from "@/lib/stats/live-feed";
-import type { LiveNames } from "@/lib/stats/live";
-import { LIVE_NAMES_PATH, unpackLiveNames, type LiveNamesFile } from "@/lib/stats/live-names";
-import { createLivePoller, OFF, type LivePoller, type LiveState, type WatchOptions } from "@/lib/stats/live-poller";
+import { LIVE_NAMES_PATH, unpackLiveNames, type LiveNamesFile, type SeasonNames } from "@/lib/stats/live-names";
+import { createLivePoller, OFF, stateFor, type LivePoller, type LiveState, type WatchOptions } from "@/lib/stats/live-poller";
 import { createVersionedRequest } from "@/lib/stats/versioned-request";
 
 const TIMEOUT_MS = 30_000;
@@ -44,17 +43,16 @@ const getServerState = () => OFF;
 /**
  * Follows the matches in `options` while the component is on the page. A page
  * has one component that does this and hands the result down. `builtAt` is when
- * the page's own figures were fetched: a feed that isn't newer is left out.
+ * the page's own figures were fetched: see stateFor.
  */
-export function useLive(options: WatchOptions, builtAt?: string): LiveState {
+export function useLive(options: WatchOptions, season: string, builtAt?: string): LiveState {
   const key = JSON.stringify(options);
   React.useEffect(() => poller().start(JSON.parse(key) as WatchOptions), [key]);
   const state = React.useSyncExternalStore(subscribe, getState, getServerState);
-  const newer = state.feed !== null && (builtAt === undefined || state.feed.fetchedAt > Date.parse(builtAt));
-  return newer || state.feed === null ? state : { ...state, feed: null, data: null };
+  return stateFor(state, season, builtAt);
 }
 
-const names = createVersionedRequest<LiveNames>((version) =>
+const names = createVersionedRequest<SeasonNames>((version) =>
   fetch(`${LIVE_NAMES_PATH}?v=${encodeURIComponent(version)}`)
     .then((response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -63,9 +61,9 @@ const names = createVersionedRequest<LiveNames>((version) =>
     .then(unpackLiveNames),
 );
 
-/** Every player's name and club, fetched once a feed needs them. A failure is tried again with the next feed. */
-export function useLiveNames(version: string, fetchedAt: number | undefined): LiveNames | null {
-  const [loaded, setLoaded] = React.useState<LiveNames | null>(null);
+/** Every player's name and club, fetched once a feed needs them; null while there are none for `season`. A failure is tried again with the next feed. */
+export function useLiveNames(version: string, season: string, fetchedAt: number | undefined): SeasonNames | null {
+  const [loaded, setLoaded] = React.useState<SeasonNames | null>(null);
   React.useEffect(() => {
     if (loaded || fetchedAt === undefined) return;
     let here = true;
@@ -77,5 +75,5 @@ export function useLiveNames(version: string, fetchedAt: number | undefined): Li
       here = false;
     };
   }, [version, fetchedAt, loaded]);
-  return loaded;
+  return loaded?.season === season ? loaded : null;
 }

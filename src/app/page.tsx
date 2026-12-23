@@ -21,6 +21,7 @@ import { buildTeamsPage, eliteMoves } from "@/lib/manager-pages";
 import { homeMetadata } from "@/lib/metadata";
 import { nextProjections, projectionRows } from "@/lib/projection-pages";
 import { websiteJsonLd } from "@/lib/structured-data";
+import { seasonOf } from "@/lib/recap/context";
 import { openKickoffs } from "@/lib/stats/live-feed";
 import { builtMatchIds } from "@/lib/stats/matches";
 import { scoresGameweek, scoreTiles } from "@/lib/stats/score-tiles";
@@ -56,9 +57,10 @@ export default function Home() {
       {gameweek && <KpiTiles gameweek={gameweek} />}
       {scores !== null && (
         <ScoresPanel
+          season={seasonOf(snapshot)}
           className={SECTION}
           gameweek={scores}
-          tiles={scoreTiles(fixtures, scores, clubs, builtMatchIds(snapshot, [scores]))}
+          tiles={scoreTiles(fixtures, scores, clubs, builtMatchIds(snapshot, [scores]), seasonOf(snapshot))}
           clubs={clubs}
           builtAt={generatedAt}
           // The next gameweek too: its first match can kick off before the site is built again.

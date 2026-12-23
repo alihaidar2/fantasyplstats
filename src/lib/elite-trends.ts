@@ -85,7 +85,7 @@ export function buildOwnershipTrends(snapshot: Pick<Snapshot, "bootstrap">, team
     const name = e?.web_name ?? `Player ${element}`;
     return {
       name,
-      path: e ? playerPath(element) : null,
+      path: e ? playerPath(e) : null,
       ...kit(element),
       club: e ? (clubs.get(e.team) ?? "") : "",
       start: known[0].count,

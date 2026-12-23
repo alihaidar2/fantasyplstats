@@ -26,19 +26,19 @@ export function ViewChip({ view, children }: Readonly<{ view: View; children?: R
 
 /** A player as the page shows one: shirt, name, a second line and FPL's flag. The position's class goes on an ancestor. */
 export function OpinionPlayerName({
-  id,
+  code,
   name,
   club,
   availability,
   note,
-}: Readonly<{ id: number; name: string; club: string; availability: Availability | null; note: ReactNode }>) {
+}: Readonly<{ code: number; name: string; club: string; availability: Availability | null; note: ReactNode }>) {
   return (
     <span className="pn">
       <span className="shirt-tile">
         <Shirt club={club} />
       </span>
       <span>
-        <Link href={playerPath(id)} prefetch={false}>
+        <Link href={playerPath({ code })} prefetch={false}>
           {name}
         </Link>
         <small>{note}</small>
