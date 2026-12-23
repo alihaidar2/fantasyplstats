@@ -1,0 +1,44 @@
+"use client";
+
+import Link from "next/link";
+import * as React from "react";
+import { PATHS } from "@/lib/site";
+
+const HUB_LINKS = [
+  { href: PATHS.players, label: "All players" },
+  { href: PATHS.availability, label: "Injuries" },
+  { href: PATHS.suspensions, label: "Suspension watch" },
+  { href: PATHS.prices, label: "Price changes" },
+  { href: PATHS.value, label: "Value" },
+  { href: PATHS.setPieces, label: "Set pieces" },
+  { href: PATHS.template, label: "Template team" },
+] as const;
+
+/**
+ * Links between the players pages, the current one raised: the shared `seg`
+ * track, on the page rather than in a card, so its track is a shade darker.
+ * On a phone the track scrolls sideways inside itself; this is a client
+ * component only to bring the current page's link into view there.
+ */
+export function HubNav({ current }: Readonly<{ current: string }>) {
+  const track = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const list = track.current;
+    const link = list?.querySelector<HTMLElement>("[aria-current]");
+    if (list && link) list.scrollLeft = link.offsetLeft - (list.clientWidth - link.offsetWidth) / 2;
+  }, []);
+
+  return (
+    <nav
+      ref={track}
+      aria-label="Player tools"
+      className="seg relative mb-4 self-start overflow-x-auto bg-track [scrollbar-width:none] md:mb-5"
+    >
+      {HUB_LINKS.map((l) => (
+        <Link key={l.href} href={l.href} prefetch={false} aria-current={l.href === current ? "page" : undefined}>
+          {l.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

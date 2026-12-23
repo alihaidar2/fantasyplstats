@@ -1,31 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import FixtureMatrix from "@/components/features/fixtures/fixture-matrix";
+import FixtureMatrix, { type MatrixClubs } from "@/components/features/fixtures/fixture-matrix";
 import { getSnapshot } from "@/lib/data";
 import { buildFixtureMatrix } from "@/lib/fpl";
 import { fixturesMetadata } from "@/lib/metadata";
-import { PATHS } from "@/lib/site";
-import { Band } from "@/components/layout/band";
+import { buildClubs } from "@/lib/stats/teams";
 
 export const metadata: Metadata = fixturesMetadata;
 
 export default function FixturesPage() {
   const { bootstrap, fixtures } = getSnapshot();
   const matrix = buildFixtureMatrix(bootstrap, fixtures);
+  const clubs: MatrixClubs = Object.fromEntries(buildClubs(bootstrap.teams).map((c) => [c.shortName, [c.name, c.path]]));
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <Band
-        title="Fixture difficulty matrix"
-        lead={
-          <>
-            Planning a chip? See which clubs play twice or not at all in the{" "}
-            <Link href={PATHS.schedule}>double and blank gameweek planner</Link>, or each club&apos;s form in the{" "}
-            <Link href={PATHS.teams}>league table</Link>.
-          </>
-        }
-      />
-      <FixtureMatrix matrix={matrix} />
-    </div>
-  );
+  // The band is drawn by the matrix: its range slider and easiest runs live there.
+  return <FixtureMatrix matrix={matrix} clubs={clubs} />;
 }
