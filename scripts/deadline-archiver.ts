@@ -20,6 +20,8 @@ import {
   snapshotSchema,
   type ArchiveBootstrap,
   type ArchivedCreators,
+  type ArchivedProjection,
+  type ArchivedProjectionInfo,
   type ArchivedManagers,
   type DeadlineArchive,
   type FplArchiveClient,
@@ -27,6 +29,7 @@ import {
   type FplClient,
   type Snapshot,
 } from "../src/lib/fpl";
+import { PROJECTION_MODEL, projectSnapshot, publish } from "../src/lib/stats/projections";
 import type { ToolsDataFile, ToolsEliteFile } from "../src/lib/stats/tools";
 import { buildToolsData } from "../src/lib/stats/tools-data";
 import { loadDeadlineArchive } from "./deadline-archive-store";
@@ -178,6 +181,50 @@ export function toolsDataForArchive({ bootstrap, fixtures, now, snapshotFile, el
   return buildToolsData(snapshot, elite);
 }
 
+export interface ProjectionsForArchive {
+  info: ArchivedProjectionInfo;
+  players: Map<number, ArchivedProjection>;
+}
+
+/**
+ * The site's projections for the coming gameweek (docs/projections.md), run
+ * on the players and fixtures just read from FPL with the match histories of
+ * the deploy's last snapshot, so the record freezes what the site said before
+ * the deadline. The same code the build runs.
+ *
+ * Returns a reason instead when they can't be made honestly: no snapshot at
+ * hand, one from another season, or one that is missing a finished match of
+ * an earlier gameweek (it was fetched before that match's stats arrived, so
+ * the projections would be built on less than the site shows).
+ */
+export function projectionsForArchive(
+  args: Pick<ToolsDataArgs, "bootstrap" | "fixtures" | "snapshotFile">,
+): ProjectionsForArchive | { reason: string } {
+  const { bootstrap, fixtures, snapshotFile } = args;
+  if (!snapshotFile || !existsSync(snapshotFile)) return { reason: "no snapshot file was at hand" };
+  const parsed = snapshotSchema.safeParse(readJson(snapshotFile));
+  if (!parsed.success) return { reason: "the snapshot file isn't a valid snapshot" };
+  const base = parsed.data;
+  if (seasonOfEvents(base.bootstrap.events) !== seasonOfEvents(bootstrap.events)) return { reason: "the snapshot is from another season" };
+  const next = bootstrap.events.find((e) => e.is_next);
+  if (!next) return { reason: "FPL names no next gameweek" };
+  const inHistory = new Set<number>();
+  for (const summary of Object.values(base.summaries)) for (const row of summary.history) inHistory.add(row.fixture);
+  const missing = fixtures.find((f) => f.event !== null && f.event < next.id && f.finished && !inHistory.has(f.id));
+  if (missing) return { reason: `the snapshot (${base.generatedAt}) has no player rows for fixture ${missing.id} of gameweek ${missing.event}` };
+  const projections = projectSnapshot({ bootstrap, fixtures: [...fixtures], summaries: base.summaries });
+  if (!projections || projections.gameweek !== next.id) return { reason: "the model had nothing to project" };
+  return {
+    info: { model: PROJECTION_MODEL, historyAt: base.generatedAt },
+    players: new Map(
+      projections.players.map((p) => {
+        const out = publish(p);
+        return [p.id, { startChance: out.startChance, xMins: out.minutes, xPts: out.points, xPts3: out.points3 }];
+      }),
+    ),
+  };
+}
+
 /**
  * One run: reads FPL, decides whether a capture is due and writes the next
  * gameweek's record. Safe to run any number of times. It only ever writes the
@@ -225,6 +272,15 @@ export async function runDeadlineArchive(args: ArchiveRunArgs): Promise<ArchiveR
   const fixtures = await client.getFixtures();
   // The time after FPL has answered: buildDeadlineArchive refuses if the deadline has gone by meanwhile.
   now = clock();
+  // The site's own projections, to be graded once the gameweek is played. The record matters more: without them it is still written.
+  let projections: ProjectionsForArchive | null = null;
+  try {
+    const made = projectionsForArchive({ bootstrap, fixtures, snapshotFile: args.snapshotFile });
+    if ("reason" in made) warn(`No projections in this capture: ${made.reason}. Their columns are null (docs/projections.md).`);
+    else projections = made;
+  } catch (error) {
+    warn(`The projections couldn't be made (${error instanceof Error ? error.message : String(error)}): their columns are null in this capture.`);
+  }
   const archive = buildDeadlineArchive({
     bootstrap,
     fixtures,
@@ -233,6 +289,7 @@ export async function runDeadlineArchive(args: ArchiveRunArgs): Promise<ArchiveR
     previous,
     managers: managersForArchive(args.managersFile, season, plan.gameweek),
     creators: creatorsForArchive(args.callsDir, season, plan.gameweek),
+    projections,
   });
   const empty = emptyPlayerColumns(archive);
   if (empty.length) warn(`FPL sent nothing for: ${empty.join(", ")}. Those columns are null in this capture (docs/deadline-archive.md).`);

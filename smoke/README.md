@@ -4,7 +4,7 @@
 
 ```sh
 npm run fetch:fixtures
-RECAP_CONTENT_DIR=test/fixtures/recaps CREATOR_CALLS_CONTENT_DIR=test/fixtures/creator-calls MANAGER_TEAMS_FILE=test/fixtures/managers.json npm run build
+RECAP_CONTENT_DIR=test/fixtures/recaps CREATOR_CALLS_CONTENT_DIR=test/fixtures/creator-calls MANAGER_TEAMS_FILE=test/fixtures/managers.json DEADLINE_ARCHIVE_DIR=test/fixtures/deadline-archive npm run build
 npm run test:smoke
 ```
 

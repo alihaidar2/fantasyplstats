@@ -1,0 +1,181 @@
+// What the Expected points page (/projections/) shows, built from the
+// snapshot and, when the build has a checkout of the `data` branch, the
+// deadline archive. Relative imports, not `@/`, so the Vitest tests and the
+// scripts can import it.
+
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import {
+  DEADLINE_ARCHIVE_FOLDER,
+  deadlineArchivePath,
+  parseDeadlineArchive,
+  seasonOfEvents,
+  settledGameweeks,
+  type DeadlineArchive,
+  type Snapshot,
+} from "./fpl";
+import {
+  gradeGameweek,
+  hasProjections,
+  projectSnapshot,
+  publish,
+  summariseGrades,
+  walkForward,
+  type GameweekGrade,
+  type GradeSummary,
+  type Projections,
+  type WalkForward,
+} from "./stats/projections";
+
+/** The first gameweek the walk-forward test scores: by then every club has played enough for the team model to be fitted. */
+export const FIRST_TESTED_GAMEWEEK = 5;
+/** How many players the page's table lists. */
+export const TABLE_SIZE = 50;
+
+/** The folder holding a checkout of the data branch: $DEADLINE_ARCHIVE_DIR, or .data/deadline-archive. */
+export function projectionArchiveDir(): string {
+  return path.resolve(process.env.DEADLINE_ARCHIVE_DIR?.trim() || ".data/deadline-archive");
+}
+
+/**
+ * The season's deadline records in `dir`, oldest first. An empty list when
+ * the folder isn't there (the build then simply has no graded record). A file
+ * that can't be read is skipped with a warning rather than failing the build:
+ * the records are written by a workflow, and a bad one mustn't take the site
+ * down.
+ */
+export function loadDeadlineRecords(dir: string, season: string, warn: (line: string) => void = console.warn): DeadlineArchive[] {
+  const folder = path.join(dir, DEADLINE_ARCHIVE_FOLDER, season);
+  if (!existsSync(folder)) return [];
+  const gameweeks = readdirSync(folder)
+    .map((name) => /^gw(\d{2})\.json$/.exec(name)?.[1])
+    .filter((n): n is string => n !== undefined)
+    .map(Number)
+    .sort((a, b) => a - b);
+  const records: DeadlineArchive[] = [];
+  for (const gameweek of gameweeks) {
+    const file = deadlineArchivePath(dir, season, gameweek);
+    try {
+      const record = parseDeadlineArchive(JSON.parse(readFileSync(file, "utf8")));
+      if (record.season !== season || record.gameweek !== gameweek) throw new Error(`it holds ${record.season} gameweek ${record.gameweek}`);
+      records.push(record);
+    } catch (error) {
+      warn(`Skipping the deadline record ${file}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return records;
+}
+
+export interface GradedRecord {
+  /** Graded gameweeks, oldest first. */
+  grades: GameweekGrade[];
+  summary: GradeSummary | null;
+  /** Gameweeks whose projections are frozen in the archive but can't be graded yet (not settled). */
+  waiting: number[];
+}
+
+/** Grades every record that has projections and whose gameweek is settled. */
+export function gradeRecords(records: readonly DeadlineArchive[], snapshot: Pick<Snapshot, "bootstrap" | "summaries">): GradedRecord {
+  const grades: GameweekGrade[] = [];
+  const waiting: number[] = [];
+  for (const record of records) {
+    if (!hasProjections(record)) continue;
+    const grade = gradeGameweek(record, snapshot);
+    if (grade) grades.push(grade);
+    else waiting.push(record.gameweek);
+  }
+  return { grades, summary: summariseGrades(grades), waiting };
+}
+
+/** The settled gameweeks the walk-forward test covers. */
+export function testedGameweeks(snapshot: Pick<Snapshot, "bootstrap">): number[] {
+  return settledGameweeks(snapshot.bootstrap.events).filter((gw) => gw >= FIRST_TESTED_GAMEWEEK);
+}
+
+/** One row of the page's table. Compact on purpose: it is a client component's props. */
+export interface ProjectionRow {
+  id: number;
+  name: string;
+  /** Club short name, position short name. */
+  team: string;
+  position: string;
+  /** Tenths of £1m. */
+  price: number;
+  /** "ARS (H)", two in a double, "No match" in a blank. */
+  fixtures: string;
+  /** 0 to 1; null in a blank. */
+  startChance: number | null;
+  minutes: number;
+  points: number;
+  points3: number;
+  /** FPL's chance of playing, when it has flagged him (0 to 100). */
+  flag: number | null;
+}
+
+/** The `count` players with the highest expected points next gameweek. */
+export function projectionRows(snapshot: Pick<Snapshot, "bootstrap" | "fixtures">, projections: Projections, count = TABLE_SIZE): ProjectionRow[] {
+  const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
+  const teams = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
+  const positions = new Map(snapshot.bootstrap.element_types.map((t) => [t.id, t.singular_name_short]));
+  const fixturesOf = (team: number) =>
+    snapshot.fixtures
+      .filter((f) => f.event === projections.gameweek && (f.team_h === team || f.team_a === team))
+      .sort((a, b) => (a.kickoff_time ?? "").localeCompare(b.kickoff_time ?? "") || a.id - b.id)
+      .map((f) => (f.team_h === team ? `${teams.get(f.team_a) ?? "?"} (H)` : `${teams.get(f.team_h) ?? "?"} (A)`))
+      .join(", ");
+  return projections.players
+    .map(publish)
+    .sort((a, b) => b.points - a.points || b.points3 - a.points3 || a.id - b.id)
+    .slice(0, count)
+    .flatMap((p) => {
+      const element = elements.get(p.id);
+      if (!element) return [];
+      return [
+        {
+          id: p.id,
+          name: element.web_name,
+          team: teams.get(element.team) ?? "",
+          position: positions.get(element.element_type) ?? "",
+          price: element.now_cost,
+          fixtures: fixturesOf(element.team) || "No match",
+          startChance: p.startChance,
+          minutes: Math.round(p.minutes),
+          points: p.points,
+          points3: p.points3,
+          flag: element.chance_of_playing_next_round !== null && element.chance_of_playing_next_round < 100 ? element.chance_of_playing_next_round : null,
+        },
+      ];
+    });
+}
+
+export interface ProjectionsPage {
+  /** "2026-27"; null before the season's first deadline is known. */
+  season: string | null;
+  /** The model's run for the next gameweek; null when no gameweek is next. */
+  projections: Projections | null;
+  rows: ProjectionRow[];
+  /** This season's walk-forward test; null until a gameweek from FIRST_TESTED_GAMEWEEK on is settled. */
+  test: WalkForward | null;
+  record: GradedRecord;
+}
+
+const pages = new WeakMap<object, ProjectionsPage>();
+
+/** Everything the page shows, worked out once per snapshot. */
+export function buildProjectionsPage(snapshot: Snapshot, archiveDir: string = projectionArchiveDir()): ProjectionsPage {
+  const cached = pages.get(snapshot);
+  if (cached) return cached;
+  const season = seasonOfEvents(snapshot.bootstrap.events);
+  const projections = projectSnapshot(snapshot);
+  const tested = testedGameweeks(snapshot);
+  const test = tested.length ? walkForward(snapshot, tested) : null;
+  const page: ProjectionsPage = {
+    season,
+    projections,
+    rows: projections ? projectionRows(snapshot, projections) : [],
+    test: test && test.gameweeks.length ? test : null,
+    record: gradeRecords(season ? loadDeadlineRecords(archiveDir, season) : [], snapshot),
+  };
+  pages.set(snapshot, page);
+  return page;
+}

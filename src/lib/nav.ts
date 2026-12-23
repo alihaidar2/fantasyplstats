@@ -62,6 +62,7 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
         { label: "Value", href: PATHS.value },
         { label: "Set pieces", href: PATHS.setPieces },
         { label: "Template team", href: PATHS.template },
+        { label: "Expected points", href: PATHS.projections },
       ],
     },
     { id: "teams", label: "Clubs", href: PATHS.teams, links: [{ label: "Table and clubs", href: PATHS.teams }] },
@@ -130,6 +131,7 @@ export function normalisePath(pathname: string): string {
 const SECTION_PREFIXES: readonly [string, NavSectionId][] = [
   [PATHS.fixtures, "fixtures"],
   [PATHS.players, "players"],
+  [PATHS.projections, "players"],
   [PATHS.teams, "teams"],
   [PATHS.gameweeks, "gameweeks"],
   ["/matches/", "gameweeks"],
