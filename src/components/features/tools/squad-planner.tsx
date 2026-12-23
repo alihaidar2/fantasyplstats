@@ -7,6 +7,7 @@ import { Band } from "@/components/layout/band";
 import { IntentLink } from "@/components/common/intent-link";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { PATHS, playerPath } from "@/lib/site";
+import { TeamImport } from "./team-import";
 import {
   addBlockReason,
   addPlayer,
@@ -792,6 +793,16 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                 FPL&apos;s rules at this season&apos;s final prices.
               </p>
             )}
+
+            <TeamImport
+              season={data.season}
+              players={data.byId}
+              plan={plan}
+              onImport={(next, team) => {
+                change(next, { text: `${team} is loaded.`, undo: plan.squad.length > 0 ? plan : undefined });
+                setSelected(null);
+              }}
+            />
 
             <div
               role="group"
