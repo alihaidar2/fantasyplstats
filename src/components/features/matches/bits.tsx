@@ -1,7 +1,8 @@
 // Small server-rendered pieces shared by the gameweek, match and planner pages.
 
 import type { GameweekState, MatchState } from "@/lib/stats/matches";
-import { GAMEWEEK_STATE_LABELS } from "@/lib/stats/matches";
+// Not the index: a page that updates in the browser uses this file, and the index reads recaps from disk.
+import { GAMEWEEK_STATE_LABELS } from "@/lib/stats/matches/shared";
 import { md } from "./md";
 
 const MATCH_STATE: Record<MatchState, string> = {

@@ -19,7 +19,6 @@ import {
   type Bootstrap,
   type ElementSummary,
   type Fixture,
-  type FplEvent,
 } from "./schemas";
 import { SNAPSHOT_VERSION, snapshotSchema, type Snapshot } from "./snapshot-schema";
 import { currentGameweek, isSettled } from "./transforms";
