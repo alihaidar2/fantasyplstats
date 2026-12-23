@@ -43,19 +43,26 @@ export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | nu
           </p>
         </div>
       )}
-      {/* Phones show the deadline in the top bar. */}
-      <p className={cn("font-mono text-[13px] text-subtle", gameweek && "max-md:hidden")}>
-        {deadline ? (
-          <>
-            next deadline{" "}
-            <time dateTime={deadline.time} className="font-bold text-gold">
-              GW{deadline.gameweek} · {deadline.label}
-            </time>
-          </>
-        ) : (
-          "No upcoming deadline: the season is over."
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-md:w-full">
+        {/* Phones show the deadline in the top bar. */}
+        <p className={cn("font-mono text-[13px] text-subtle", gameweek && "max-md:hidden")}>
+          {deadline ? (
+            <>
+              next deadline{" "}
+              <time dateTime={deadline.time} className="font-bold text-gold">
+                GW{deadline.gameweek} · {deadline.label}
+              </time>
+            </>
+          ) : (
+            "No upcoming deadline: the season is over."
+          )}
+        </p>
+        {deadline && (
+          <Link href={PATHS.briefing} className="btn btn-brand max-md:w-full">
+            Gameweek {deadline.gameweek} briefing →
+          </Link>
         )}
-      </p>
+      </div>
     </div>
   );
 }
@@ -156,7 +163,8 @@ export function ChipsPanel({ gameweek }: { gameweek: HomeGameweek }) {
   );
 }
 
-const difficultyClass = (d: number) => (d <= 2 ? "fdr-2" : d === 3 ? "fdr-3" : "fdr-4");
+/** The colour of a difficulty from 1 to 5. */
+export const difficultyClass = (d: number) => (d <= 2 ? "fdr-2" : d === 3 ? "fdr-3" : "fdr-4");
 
 /** One gameweek's fixtures as difficulty chips; `muted` leaves the colour out (the Fixture swings page, outside a run). */
 export function FixtureCell({ week, muted }: { week: EasyRun["weeks"][number]; muted?: boolean }) {
@@ -280,7 +288,7 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
   );
 }
 
-const since = (data: ThisWeek) => (data.sinceGameweek ? `since GW${data.sinceGameweek} deadline` : "since the last deadline");
+const since = (data: Pick<ThisWeek, "sinceGameweek">) => (data.sinceGameweek ? `since GW${data.sinceGameweek} deadline` : "since the last deadline");
 
 function PriceRows({ moves, label }: { moves: PriceMove[]; label: string }) {
   if (!moves.length) return null;
@@ -304,7 +312,7 @@ function PriceRows({ moves, label }: { moves: PriceMove[]; label: string }) {
 }
 
 /** Price risers, then fallers, since the last deadline. */
-export function PricesPanel({ data }: { data: ThisWeek }) {
+export function PricesPanel({ data }: { data: Pick<ThisWeek, "sinceGameweek" | "risers" | "fallers"> }) {
   return (
     <section aria-labelledby="price-moves" className="panel flex min-w-0 flex-[1_1_260px] flex-col p-4 md:p-5">
       <h2 id="price-moves" className="kicker">

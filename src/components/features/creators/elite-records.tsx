@@ -216,7 +216,7 @@ function RecordCells({ line }: { line: SaidDidSeason["total"] }) {
 export function SaidDidSeasonPanel({ season }: { season: SaidDidSeason }) {
   return (
     <section aria-labelledby="said-did-season" className="panel min-w-0 p-4 md:p-5">
-      <h2 id="said-did-season" className="kicker scroll-mt-20">
+      <h2 id="said-did-season" className="kicker">
         Said and did this season · {gameweeksSoFar(season.gameweeks)}
       </h2>
       <div className="mt-3 overflow-x-auto">

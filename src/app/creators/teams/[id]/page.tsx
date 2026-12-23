@@ -6,6 +6,7 @@ import { ManagerCaptaincyPanel, SaidDidHistoryPanel } from "@/components/feature
 import { SquadPitch, WeeksTable } from "@/components/features/creators/elite-teams";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
 import { buildManagerCaptaincy } from "@/lib/elite-records";
+import { chipsLeft } from "@/lib/elite-trends";
 import { buildManagerPage, MANAGER_PLACEHOLDER_ID, managerPageIds } from "@/lib/manager-pages";
 import { managerMetadata, managerNotFoundMetadata } from "@/lib/metadata";
 import { PATHS } from "@/lib/site";
@@ -36,6 +37,7 @@ export default async function ManagerPage({ params }: PageProps<"/creators/teams
   if (!page) notFound();
   const { line, season } = page;
   const captaincy = buildManagerCaptaincy(getSnapshot(), getManagerTeams(), page.id);
+  const left = chipsLeft(getManagerTeams(), page.id);
 
   const kpis: [label: string, value: React.ReactNode, note: string][] = [
     ["Overall rank", line.rank ?? "—", season?.rankGain ? `${season.rankGain} in the last 4 GWs` : `${page.seasonLabel}`],
@@ -104,6 +106,12 @@ export default async function ManagerPage({ params }: PageProps<"/creators/teams
               <dt>Chips played</dt>
               <dd>{season?.chips ?? "none"}</dd>
             </div>
+            {left && (
+              <div>
+                <dt>Chips left</dt>
+                <dd>{left}</dd>
+              </div>
+            )}
           </dl>
           {page.past.length > 0 && (
             <>

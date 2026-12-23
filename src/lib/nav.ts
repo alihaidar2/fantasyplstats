@@ -108,6 +108,19 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
   ];
 }
 
+/** The pages above the sections in the menu, in order. */
+export const TOP_LINKS: readonly NavLink[] = [
+  { label: "Overview", href: PATHS.home },
+  { label: "Deadline briefing", href: PATHS.briefing },
+];
+
+/** The top link that is the current page, if any; none on the not-found page, like navState. */
+export function currentTopLink(pathname: string, segment: string | null): string | null {
+  if (segment === NOT_FOUND_SEGMENT) return null;
+  const path = normalisePath(pathname);
+  return TOP_LINKS.find((l) => l.href === path)?.href ?? null;
+}
+
 /** "/players/1" -> "/players/1/" (the site's URLs end in "/"; usePathname may not). */
 export function normalisePath(pathname: string): string {
   return pathname.endsWith("/") ? pathname : `${pathname}/`;

@@ -1,0 +1,493 @@
+import { describe, expect, it } from "vitest";
+import type { Availability } from "../src/lib/fpl";
+import {
+  checkSquad,
+  decodeToolsData,
+  defaultStarters,
+  EMPTY_STATE,
+  encodePlannerState,
+  resultingSquad,
+  transferOut,
+  transferSummary,
+  type PlannerState,
+  type PositionId,
+  type ToolPlayer,
+  type ToolsData,
+  type ToolTeam,
+} from "../src/lib/stats/tools";
+import { buildToolsData } from "../src/lib/stats/tools-data";
+import {
+  applyIdea,
+  BENCH_FACTOR,
+  canSuggest,
+  MAX_ALTERNATIVES,
+  MAX_IDEAS,
+  OUT_WEIGHTS,
+  planIdeas,
+  transferIdeas,
+  type TransferSuggestion,
+} from "../src/lib/stats/transfer-ideas";
+import { buildFixtureSnapshot } from "./fixture-client";
+
+// ─── A hand-built league ────────────────────────────────────────────────────
+//
+// 20 clubs that have played 16 matches, with six middling fixtures ahead.
+// Every player starts every match with form 4, so nobody has a problem until
+// a test gives him one. Ids encode the position: 1xx goalkeepers, 2xx
+// defenders, 3xx midfielders, 4xx forwards; 11–40 at clubs 1–20.
+
+const GWS = [17, 18, 19, 20, 21, 22];
+const PRICE: Record<PositionId, number> = { 1: 45, 2: 50, 3: 70, 4: 75 };
+
+/** One match per gameweek at these difficulties; an array is that gameweek's matches (none in a blank). */
+const weeks = (...ds: (number | number[])[]): ToolTeam["fixtures"] =>
+  ds.map((d) => [d].flat().map((difficulty) => ({ opponent: "OPP", home: true, difficulty })));
+
+interface League {
+  gameweeks?: number[];
+  played?: number | null;
+  players?: Record<number, Partial<ToolPlayer>>;
+  fixtures?: Record<number, ToolTeam["fixtures"]>;
+  elite?: ToolsData["elite"];
+}
+
+function league({ gameweeks = GWS, played = 16, players = {}, fixtures = {}, elite = null }: League = {}): ToolsData {
+  const teams = new Map<number, ToolTeam>();
+  for (let id = 1; id <= 20; id++) {
+    teams.set(id, {
+      id,
+      short: `T${id}`,
+      name: `Team ${id}`,
+      fixtures: (fixtures[id] ?? weeks(3, 3, 3, 3, 3, 3)).slice(0, gameweeks.length),
+      ...(played === null ? {} : { played }),
+    });
+  }
+  const all: ToolPlayer[] = [];
+  for (const position of [1, 2, 3, 4] as const) {
+    for (let n = 1; n <= 20; n++) {
+      const id = position * 100 + n;
+      const p: ToolPlayer = {
+        id,
+        name: `P${id}`,
+        fullName: `Player ${id}`,
+        teamId: n,
+        team: `T${n}`,
+        position,
+        price: PRICE[position],
+        points: 64,
+        form: 4,
+        selected: 5,
+        minutes: 1440,
+        starts: 16,
+        goals: 0,
+        assists: 0,
+        xg: 0,
+        xa: 0,
+        xgi: 0,
+        bonus: 0,
+        defensiveContribution: 0,
+        cleanSheets: 0,
+        saves: 0,
+        availability: null,
+        ...players[id],
+      };
+      all.push({ ...p, team: `T${p.teamId}` });
+    }
+  }
+  return {
+    generatedAt: "",
+    season: "2026-27",
+    gameweeks,
+    teams,
+    players: all,
+    byId: new Map(all.map((p) => [p.id, p])),
+    elite,
+  };
+}
+
+/** Clubs 1–15, one player each. */
+const SQUAD = [101, 102, 203, 204, 205, 206, 207, 308, 309, 310, 311, 312, 413, 414, 415];
+const injured: Availability = { status: "injured", chance: 0, news: "Knee injury - Expected back 17 Jan" };
+const doubtful: Availability = { status: "doubtful", chance: 75, news: "Knock - 75% chance of playing" };
+const HARD = weeks(4, 4, 3, 4, 3, 3);
+
+const ideasFor = (data: ToolsData, bank = 0, squad = SQUAD, starters?: number[]) =>
+  transferIdeas({ squad, bank, starters }, data);
+const texts = (s: TransferSuggestion, about: "out" | "in") =>
+  s.reasons.filter((r) => r.about === about).map((r) => r.text);
+const outs = (r: ReturnType<typeof transferIdeas>) => r.ideas.map((i) => i.out.id);
+const allIns = (r: ReturnType<typeof transferIdeas>) =>
+  r.ideas.flatMap((i) => [i.in.id, ...i.alternatives.map((a) => a.in.id)]);
+
+describe("transfer ideas: when there are any", () => {
+  it("says nothing for a squad with nothing wrong", () => {
+    expect(ideasFor(league(), 50)).toEqual({ ideas: [], stuck: [] });
+  });
+
+  it("needs a full squad", () => {
+    const data = league({ players: { 308: { availability: injured } } });
+    expect(ideasFor(data).ideas).toHaveLength(1);
+    expect(ideasFor(data, 0, SQUAD.slice(0, 14))).toEqual({ ideas: [], stuck: [] });
+    expect(ideasFor(data, 0, [...SQUAD.slice(0, 14), 9999])).toEqual({ ideas: [], stuck: [] });
+  });
+
+  it("has none once the season is over", () => {
+    const data = league({ gameweeks: [], players: { 308: { availability: injured } } });
+    expect(ideasFor(data)).toEqual({ ideas: [], stuck: [] });
+  });
+
+  it("names a player with a problem but no replacement, instead of forcing one", () => {
+    const data = league({ players: { 308: { availability: injured, price: 40 } } });
+    const r = ideasFor(data);
+    expect(r.ideas).toEqual([]);
+    expect(r.stuck.map((p) => p.id)).toEqual([308]);
+  });
+});
+
+describe("transfer ideas: legal moves only", () => {
+  it("keeps to the position, the bank and players not in the squad", () => {
+    const data = league({
+      players: {
+        308: { availability: injured, price: 60 },
+        // The best midfielders cost more than 60 + 5; one owned midfielder is better still.
+        316: { price: 66, form: 9 },
+        317: { price: 65, form: 5 },
+        309: { price: 60, form: 9 },
+      },
+    });
+    const [idea] = ideasFor(data, 5).ideas;
+    expect(idea.in.id).toBe(317);
+    expect(idea.costChange).toBe(5);
+    expect(idea.bankAfter).toBe(0);
+    expect(idea.alternatives).toEqual([]);
+    // One tenth more and the better one is affordable.
+    expect(ideasFor(data, 6).ideas[0].in.id).toBe(316);
+  });
+
+  it("frees money when the replacement is cheaper", () => {
+    const data = league({ players: { 308: { availability: injured, price: 100 } } });
+    const [idea] = ideasFor(data, 3).ideas;
+    expect(idea.costChange).toBe(-30);
+    expect(idea.bankAfter).toBe(33);
+  });
+
+  it("allows at most three from a club after the move", () => {
+    const players: League["players"] = {
+      101: { teamId: 16 },
+      203: { teamId: 16 },
+      413: { teamId: 16 },
+      308: { availability: injured },
+      316: { form: 9 },
+    };
+    expect(allIns(ideasFor(league({ players })))).not.toContain(316);
+    // Two there is fine, and so is replacing one of the three.
+    expect(allIns(ideasFor(league({ players: { ...players, 413: {} } })))).toContain(316);
+    expect(
+      ideasFor(league({ players: { ...players, 413: {}, 308: { availability: injured, teamId: 16 } } })).ideas[0].in.id,
+    ).toBe(316);
+  });
+
+  it("only brings in available players who start and have no problem of their own", () => {
+    const data = league({
+      players: {
+        308: { availability: injured },
+        313: { form: 9, availability: doubtful },
+        314: { form: 9, starts: 5 },
+        316: { form: 1 },
+        317: { form: 9 },
+        318: { form: 4.5 },
+      },
+      fixtures: { 17: HARD },
+    });
+    const ins = allIns(ideasFor(data));
+    expect(ins[0]).toBe(318);
+    for (const id of [313, 314, 316, 317]) expect(ins).not.toContain(id);
+  });
+
+  it("never brings back a player already transferred out", () => {
+    const data = league({ players: { 308: { availability: injured }, 316: { form: 9 } } });
+    const input = { squad: SQUAD, bank: 0 };
+    expect(transferIdeas(input, data).ideas[0].in.id).toBe(316);
+    expect(allIns(transferIdeas({ ...input, excluded: [316] }, data))).not.toContain(316);
+  });
+
+  it("leaves a player who can play alone unless the replacement ranks higher and fixes the problem", () => {
+    // Hard fixtures, but nobody else comes near his form.
+    const star = league({ players: { 308: { form: 10 } }, fixtures: { 8: HARD } });
+    expect(ideasFor(star)).toMatchObject({ ideas: [], stuck: [{ id: 308 }] });
+    // Every other club's run is hardly easier (3.25 against 3.5).
+    const fixtures = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, weeks(4, 3, 3, 3)]));
+    const flat = league({ players: { 308: { form: 3 } }, fixtures: { ...fixtures, 8: weeks(4, 4, 3, 3) } });
+    expect(ideasFor(flat)).toMatchObject({ ideas: [], stuck: [{ id: 308 }] });
+  });
+});
+
+describe("transfer ideas: who goes out", () => {
+  it("weighs each problem above all the smaller ones together", () => {
+    const { unavailable, doubtful: doubt, fixtures, form, minutes } = OUT_WEIGHTS;
+    expect(unavailable).toBeGreaterThan(doubt + fixtures + form + minutes);
+    expect(doubt).toBeGreaterThan(fixtures + form + minutes);
+    expect(fixtures).toBeGreaterThan(form + minutes);
+    expect(form).toBeGreaterThan(minutes);
+  });
+
+  it("orders ideas by the problem, and gives each reason with its number", () => {
+    const data = league({
+      players: {
+        203: { starts: 4 },
+        308: { form: 1.2 },
+        413: { availability: doubtful },
+        414: { availability: injured },
+      },
+      fixtures: { 9: HARD },
+    });
+    const r = ideasFor(data);
+    expect(outs(r)).toEqual([414, 413, 309, 308, 203]);
+    expect(r.ideas.map((i) => texts(i, "out"))).toEqual([
+      ["Injured: Knee injury - Expected back 17 Jan (0% chance of playing)"],
+      ["Doubtful: Knock - 75% chance of playing"],
+      ["3 of the next 4 fixtures are rated hard (average difficulty 3.75)"],
+      ["Form 1.2 over 30 days; the 10 regular midfielders closest in price average 4.0"],
+      ["Started 4 of 16 matches"],
+    ]);
+  });
+
+  it("counts a blank as bad, names it, and lets a double off", () => {
+    const run = (fixtures: ToolTeam["fixtures"]) => {
+      const [idea] = ideasFor(league({ fixtures: { 8: fixtures } })).ideas;
+      return idea && texts(idea, "out");
+    };
+    expect(run(weeks(3, [], 3, 3))).toEqual(["No match in GW18"]);
+    expect(run(weeks(4, [], [], 3))).toEqual([
+      "No match in GW18 and GW19; 1 of the next 2 fixtures is rated hard (average difficulty 3.5)",
+    ]);
+    expect(run(weeks(4, [4, 4], 4, 3))).toBeUndefined();
+    // Easy matches around a blank are still a fair run, and gameweeks 5 and 6 don't count.
+    expect(run(weeks(2, [], 2, 2))).toBeUndefined();
+    expect(run(weeks(3, 3, 3, 3, 5, 5))).toBeUndefined();
+  });
+
+  it("puts a bench player's problem after a starter's, and ignores a reserve goalkeeper who doesn't play", () => {
+    const data = league({ players: { 102: { form: 0, starts: 0 }, 308: { form: 0 }, 309: { form: 1 } } });
+    const starters = SQUAD.filter((id) => ![102, 207, 308, 415].includes(id));
+    expect(BENCH_FACTOR).toBeLessThan(1);
+    expect(outs(ideasFor(data, 0, SQUAD, starters))).toEqual([309, 308]);
+    const out = league({ players: { 102: { availability: injured } } });
+    expect(outs(ideasFor(out, 0, SQUAD, starters))).toEqual([102]);
+    // With no XI given, everyone is judged alike.
+    expect(outs(ideasFor(data))).toEqual([102, 308, 309]);
+  });
+
+  it("doesn't judge form or starts in the first weeks", () => {
+    const players = { 308: { form: 0, starts: 0 } };
+    expect(ideasFor(league({ played: 3, players }))).toEqual({ ideas: [], stuck: [] });
+    expect(ideasFor(league({ played: 4, players })).ideas).toHaveLength(1);
+  });
+
+  it("reads a file without matches played: form still counts, starts don't", () => {
+    const r = ideasFor(league({ played: null, players: { 308: { form: 0 }, 309: { starts: 1 } } }));
+    expect(outs(r)).toEqual([308]);
+    expect(texts(r.ideas[0], "in").join()).not.toMatch(/Started/);
+  });
+});
+
+describe("transfer ideas: who comes in", () => {
+  const hurt = { 308: { availability: injured } };
+  const topFor = (extra: League) => ideasFor(league({ ...extra, players: { ...hurt, ...extra.players } })).ideas[0].in.id;
+
+  it("ranks by form, fixtures, starts, value and doubles, with ties broken by id", () => {
+    expect(topFor({})).toBe(301);
+    expect(topFor({ players: { 317: { form: 6 } } })).toBe(317);
+    expect(topFor({ fixtures: { 17: weeks(2, 2, 3, 3) } })).toBe(317);
+    expect(topFor({ players: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 13, 14, 15, 16].map((n) => [300 + n, { starts: 12 }])) })).toBe(317);
+    expect(topFor({ players: { 317: { points: 90 } } })).toBe(317);
+    expect(topFor({ fixtures: { 17: weeks(3, [3, 3], 3, 3) } })).toBe(317);
+  });
+
+  it("gives the numbers behind a replacement", () => {
+    const data = league({
+      players: { ...hurt, 317: { form: 6.24, points: 91, starts: 15 } },
+      fixtures: { 17: weeks(2, [2, 3], 3, 4) },
+    });
+    expect(texts(ideasFor(data).ideas[0], "in")).toEqual([
+      "Form 6.2 over 30 days",
+      "2 of the next 5 fixtures are rated easy (average difficulty 2.8)",
+      "Two matches in GW18",
+      "Started 15 of 16 matches",
+      "13.0 points per £1m this season",
+    ]);
+  });
+
+  it("suggests one replacement per player out, with the next two behind it", () => {
+    const r = ideasFor(league({ players: { ...hurt, 309: { availability: injured } } }));
+    expect(outs(r)).toEqual([308, 309]);
+    // Two different replacements, though the same one ranks first for both.
+    expect(r.ideas.map((i) => i.in.id)).toEqual([301, 302]);
+    expect(r.ideas[0].alternatives.map((a) => a.in.id)).toEqual([302, 303]);
+    for (const i of r.ideas) {
+      expect(i.alternatives).toHaveLength(MAX_ALTERNATIVES);
+      expect(i.alternatives.every((a) => a.out.id === i.out.id)).toBe(true);
+    }
+  });
+
+  it("stops at the longest list", () => {
+    const players = Object.fromEntries(SQUAD.map((id) => [id, { availability: injured }]));
+    expect(ideasFor(league({ players })).ideas).toHaveLength(MAX_IDEAS);
+  });
+
+  it("doesn't depend on the order of the players or the squad", () => {
+    const data = league({ players: { ...hurt, 413: { form: 0 } }, fixtures: { 5: HARD } });
+    const shuffled = { ...data, players: [...data.players].reverse() };
+    expect(ideasFor(shuffled, 0, [...SQUAD].reverse())).toEqual(ideasFor(data));
+  });
+});
+
+describe("transfer ideas: the end of the season", () => {
+  it("counts only the gameweeks left", () => {
+    const three = ideasFor(league({ gameweeks: [36, 37, 38], fixtures: { 8: weeks(4, 4, 3) } }));
+    expect(texts(three.ideas[0], "out")).toEqual(["2 of the next 3 fixtures are rated hard (average difficulty 3.67)"]);
+    const one = ideasFor(league({ gameweeks: [38], fixtures: { 8: weeks(4) } }));
+    expect(texts(one.ideas[0], "out")).toEqual(["The next fixture is rated hard (average difficulty 4)"]);
+    expect(texts(one.ideas[0], "in")).toContain("The next fixture has difficulty 3");
+  });
+});
+
+describe("transfer ideas: elite ownership", () => {
+  const players = { 308: { availability: injured } };
+  const elite = (owned: [number, number][]) => ({ gameweek: 16, managers: 18, owned: new Map(owned) });
+
+  it("is a reason when enough of them own the replacement, and never changes the order", () => {
+    const without = ideasFor(league({ players }));
+    const r = ideasFor(league({ players, elite: elite([[301, 14], [302, 1], [320, 18]]) }));
+    expect(texts(r.ideas[0], "in").at(-1)).toBe("14 of 18 elite teams own him");
+    expect(texts(r.ideas[0].alternatives[0], "in").join()).not.toMatch(/elite/);
+    expect(allIns(r)).toEqual(allIns(without));
+  });
+
+  it("is left out when the file has none", () => {
+    expect(JSON.stringify(ideasFor(league({ players })))).not.toMatch(/elite/);
+  });
+
+  it("is optional in the data file, as are the matches played", async () => {
+    const { snapshot } = await buildFixtureSnapshot(new Date("2026-11-21T12:00:00Z"));
+    const plain = buildToolsData(snapshot);
+    expect(plain).not.toHaveProperty("elite");
+    expect(decodeToolsData(JSON.parse(JSON.stringify(plain))).elite).toBeNull();
+
+    const file = JSON.parse(JSON.stringify(buildToolsData(snapshot, { gameweek: 3, managers: 3, owned: [[1, 2]] })));
+    const data = decodeToolsData(file);
+    expect(data.elite).toEqual({ gameweek: 3, managers: 3, owned: new Map([[1, 2]]) });
+    for (const team of data.teams.values()) {
+      const played = snapshot.fixtures.filter((f) => f.started && [f.team_h, f.team_a].includes(team.id)).length;
+      expect(team.played).toBe(played);
+    }
+
+    // A file from before either was added, and one with an unusable elite field.
+    const old = { ...plain, teams: plain.teams.map(([id, short, name]) => [id, short, name]) };
+    expect([...decodeToolsData(old).teams.values()].every((t) => t.played === undefined)).toBe(true);
+    expect(decodeToolsData({ ...file, elite: { managers: 0, owned: [] } }).elite).toBeNull();
+  });
+});
+
+describe("transfer ideas in the planner", () => {
+  const data = league({ players: { 308: { availability: injured }, 309: { form: 0 } } });
+  const built = (squad = SQUAD): PlannerState => ({
+    ...EMPTY_STATE,
+    squad,
+    starters: defaultStarters(squad, data.byId),
+    captain: 310,
+    vice: 413,
+  });
+
+  it("suggests with the money Plan transfers would start with", () => {
+    // 2×45 + 5×50 + 5×70 + 3×75 = 915, so £8.5m is left.
+    expect(planIdeas(built(), data).ideas[0]).toMatchObject({ costChange: 0, bankAfter: 85 });
+    const planned: PlannerState = { ...built(), mode: "transfers", bank: 12 };
+    expect(planIdeas(planned, data).ideas[0].bankAfter).toBe(12);
+  });
+
+  it("applies an idea from squad mode, keeping the squad, XI and captain", () => {
+    const state = built();
+    const [idea] = planIdeas(state, data).ideas;
+    const next = applyIdea(state, idea.out.id, idea.in.id, data.byId);
+    expect(next.mode).toBe("transfers");
+    expect(next.squad).toEqual(SQUAD);
+    expect(next.transfers).toEqual([{ out: 308, in: idea.in.id }]);
+    expect(next.starters).toEqual(state.starters.map((id) => (id === 308 ? idea.in.id : id)));
+    expect(next).toMatchObject({ captain: 310, vice: 413 });
+    expect(transferSummary(next, data.byId)).toMatchObject({ made: 1, hitCost: 0, bankAfter: idea.bankAfter });
+    expect(checkSquad(next, data.byId).complete).toBe(true);
+    expect(encodePlannerState(next)).toContain(`out=308&in=${idea.in.id}`);
+  });
+
+  it("goes on from the squad after transfers, and the second one costs a hit", () => {
+    const first = planIdeas(built(), data).ideas[0];
+    const once = applyIdea(built(), first.out.id, first.in.id, data.byId);
+    const [second] = planIdeas(once, data).ideas;
+    expect(second.out.id).toBe(309);
+    expect([first.in.id, 308]).not.toContain(second.in.id);
+    const twice = applyIdea(once, second.out.id, second.in.id, data.byId);
+    expect(transferSummary(twice, data.byId)).toMatchObject({ made: 2, hitCost: 4, bankAfter: second.bankAfter });
+    expect(planIdeas(twice, data)).toEqual({ ideas: [], stuck: [] });
+  });
+
+  it("replaces a planned replacement in his own transfer", () => {
+    const pool = league({ players: { 301: { availability: injured } } });
+    const state: PlannerState = { ...built(), mode: "transfers", transfers: [{ out: 308, in: 301 }] };
+    const [idea] = planIdeas(state, pool).ideas;
+    expect(idea.out.id).toBe(301);
+    expect(idea.in.id).not.toBe(308);
+    const next = applyIdea(state, 301, idea.in.id, pool.byId);
+    expect(next.transfers).toEqual([{ out: 308, in: idea.in.id }]);
+    expect(resultingSquad(next)).toHaveLength(15);
+    expect(transferSummary(next, pool.byId).bankAfter).toBe(idea.bankAfter);
+  });
+
+  it("waits while a sold player has no replacement, and refuses a move that isn't legal", () => {
+    const open = transferOut({ ...built(), mode: "transfers" }, 308);
+    expect(canSuggest(open)).toBe(false);
+    expect(planIdeas(open, data)).toEqual({ ideas: [], stuck: [] });
+    const state = built();
+    expect(applyIdea(open, 309, 301, data.byId)).toBe(open);
+    expect(applyIdea(state, 308, 309, data.byId)).toBe(state);
+    expect(applyIdea(state, 308, 201, data.byId)).toBe(state);
+    expect(applyIdea(state, 308, 9999, data.byId)).toBe(state);
+  });
+});
+
+describe("transfer ideas on real figures", () => {
+  it("only ever suggests legal transfers, whatever the squad", async () => {
+    const { snapshot } = await buildFixtureSnapshot(new Date("2026-11-21T12:00:00Z"));
+    const data = decodeToolsData(buildToolsData(snapshot));
+    const need: Record<PositionId, number> = { 1: 2, 2: 5, 3: 5, 4: 3 };
+    let seen = 0;
+    for (let start = 0; start < 25; start++) {
+      // A different legal squad each time: walk the players from another place.
+      const left = { ...need };
+      const clubs = new Map<number, number>();
+      const squad: number[] = [];
+      for (let i = 0; i < data.players.length; i++) {
+        const p = data.players[(start * 17 + i * 7) % data.players.length];
+        if (squad.includes(p.id) || left[p.position] === 0 || (clubs.get(p.teamId) ?? 0) >= 3) continue;
+        left[p.position]--;
+        clubs.set(p.teamId, (clubs.get(p.teamId) ?? 0) + 1);
+        squad.push(p.id);
+      }
+      if (squad.length < 15) continue;
+      const state: PlannerState = { ...EMPTY_STATE, squad, mode: "transfers", bank: start };
+      const r = planIdeas(state, data);
+      for (const s of r.ideas.flatMap((i) => [i, ...i.alternatives])) {
+        seen++;
+        const next = applyIdea(state, s.out.id, s.in.id, data.byId);
+        expect(next).not.toBe(state);
+        const errors = checkSquad(next, data.byId).issues.filter((i) => i.severity === "error");
+        expect(errors).toEqual([]);
+        expect(s.bankAfter).toBeGreaterThanOrEqual(0);
+        expect(transferSummary(next, data.byId).bankAfter).toBe(s.bankAfter);
+        expect(s.in.availability).toBeNull();
+        expect(s.in.position).toBe(s.out.position);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+});
