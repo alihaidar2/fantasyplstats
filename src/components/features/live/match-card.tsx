@@ -43,7 +43,7 @@ function BonusList({ match }: Readonly<{ match: LiveMatch }>) {
   const provisional = match.bonusSource === "provisional";
   return (
     <div>
-      <h4 className="kicker mb-1">{provisional ? "Provisional bonus (from BPS so far)" : "Bonus awarded by FPL"}</h4>
+      <h5 className="kicker mb-1">{provisional ? "Provisional bonus (from BPS so far)" : "Bonus awarded by FPL"}</h5>
       <table className={`w-full ${md.bonus}`} data-provisional={provisional || undefined}>
         <thead className="sr-only">
           <tr>
@@ -88,7 +88,7 @@ export function MatchCard({ match }: Readonly<{ match: LiveMatch }>) {
           </a>
         )}
       </div>
-      <h3 id={titleId} className="well grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-2.5 text-base">
+      <h4 id={titleId} className="well grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-2.5 text-base">
         <Club code={home.short} name={home.name} short={home.short} href={home.path || undefined} size={32} codeOnly />
         <span className="text-[26px] font-[850] tracking-[-0.03em] whitespace-nowrap">
           {home.score !== null && away.score !== null ? (
@@ -105,7 +105,7 @@ export function MatchCard({ match }: Readonly<{ match: LiveMatch }>) {
         <span className="flex min-w-0 justify-end">
           <Club code={away.short} name={away.name} short={away.short} href={away.path || undefined} size={32} reverse codeOnly />
         </span>
-      </h3>
+      </h4>
       {(match.goals.length > 0 || match.assists.length > 0) && (
         <div className="space-y-1">
           <Contributors label="Goals" players={match.goals} />
