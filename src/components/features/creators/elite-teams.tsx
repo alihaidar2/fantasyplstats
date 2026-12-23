@@ -3,7 +3,7 @@
 // Server components with no hooks: they ship no client JavaScript.
 
 import { cn } from "@/lib/utils";
-import type { ManagerLine, OwnedPlayer, SaidDidLine, SeasonLine } from "@/lib/manager-pages";
+import type { EliteTemplate, ManagerLine, OwnedPlayer, SaidDidLine, SeasonLine, TemplatePlayer } from "@/lib/manager-pages";
 import { Player, TD, TH } from "./creator-calls";
 
 const TONE = { [-1]: "text-danger", 0: "text-subtle", 1: "text-brand" } as const;
@@ -239,6 +239,60 @@ export function SeasonTable({ lines, trendWeeks }: { lines: SeasonLine[]; trendW
         gameweek score after hits against the game&apos;s average score, per gameweek. Chips: WC Wildcard, FH Free Hit, BB
         Bench Boost, TC Triple Captain, each with its gameweek.
       </p>
+    </section>
+  );
+}
+
+function TemplateCard({ player, of }: { player: TemplatePlayer; of: number }) {
+  return (
+    <li className="w-[6.5rem] rounded-lg border border-line bg-panel px-1.5 py-1.5 text-center sm:w-32">
+      <Player player={player} className="block truncate text-[13px] font-medium" />
+      <span className="block font-mono text-[11px] text-subtle">
+        {player.club} · {player.count}/{of}
+      </span>
+      {player.captain && (
+        <span className="chip chip-brand mt-1 px-1.5! py-0! text-[10px]!" title="Most captained">
+          C<span className="sr-only">: most captained</span>
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** The valid 15 these managers own most, as a pitch: the XI by line, then the bench. */
+export function TemplatePitch({ template, managers }: { template: EliteTemplate; managers: number }) {
+  return (
+    <section aria-labelledby="template" className="panel p-4 md:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="template" className="kicker">
+          Their template team
+        </h2>
+        <p className="font-mono text-xs text-subtle">
+          {template.formation} · {template.cost} for the 15
+        </p>
+      </div>
+      <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">
+        The valid squad (2 goalkeepers, 5 defenders, 5 midfielders, 3 forwards, at most 3 from a club) these managers
+        own most between them, with how many of the {managers} have each player.
+      </p>
+      <div className="mt-3 flex flex-col gap-3 rounded-lg bg-nav-active px-2 py-4" role="group" aria-label={`Starting XI, ${template.formation}`}>
+        {template.lines.map((line) => (
+          <div key={line.label}>
+            <h3 className="sr-only">{line.label}</h3>
+            <ul className="flex flex-wrap justify-center gap-2 sm:gap-3">
+              {line.players.map((p) => (
+                <TemplateCard key={p.name + p.club} player={p} of={managers} />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <h3 className="mt-3 text-center font-mono text-[11px] text-subtle uppercase">Bench</h3>
+      <ol className="mt-2 flex flex-wrap justify-center gap-2 sm:gap-3">
+        {template.bench.map((p) => (
+          <TemplateCard key={p.name + p.club} player={p} of={managers} />
+        ))}
+      </ol>
     </section>
   );
 }
