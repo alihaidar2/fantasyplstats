@@ -61,8 +61,6 @@ export interface TopManagersRunArgs {
   clock: () => Date;
   /** A checkout of the data branch: which gameweeks are kept already, and last week's file to finish. */
   dir: string;
-  /** Where new files go; the same layout. Default `dir`. */
-  outDir?: string;
   /** The members file (entry ids: never published). */
   membersFile: string;
   force?: boolean;
@@ -79,7 +77,7 @@ export interface TopManagersRunResult {
   reason: string;
   season?: string;
   gameweek?: number;
-  /** Files made, relative to the output folder, with their text. */
+  /** Files made, relative to `dir`, with their text. */
   files: { path: string; text: string }[];
   file?: TopManagersFile;
   /** The members file changed and should be kept for the next run. */
@@ -104,7 +102,7 @@ function write(target: string, content: string) {
 
 /** One run. Safe to repeat: a gameweek already kept is left alone, and nothing is written unless a whole group could be read. */
 export async function runTopManagers(args: TopManagersRunArgs): Promise<TopManagersRunResult> {
-  const { client, clock, dir, outDir = dir, membersFile, force = false, sample } = args;
+  const { client, clock, dir, membersFile, force = false, sample } = args;
   const dryRun = args.dryRun || sample !== undefined;
   const log = args.log ?? (() => {});
   const warn = args.warn ?? log;
@@ -197,6 +195,6 @@ export async function runTopManagers(args: TopManagersRunArgs): Promise<TopManag
     warn(`Gameweek ${gameweek - 1}'s average points couldn't be added (${error instanceof Error ? error.message : String(error)}).`);
   }
 
-  if (!dryRun) for (const f of files) write(path.join(outDir, f.path), f.text);
+  if (!dryRun) for (const f of files) write(path.join(dir, f.path), f.text);
   return { status: "captured", reason: plan.reason, season, gameweek, files, file, membersChanged: !dryRun };
 }

@@ -49,9 +49,6 @@ concurrency:
   group: top-managers
   cancel-in-progress: false
 
-env:
-  DATA_BRANCH: data
-
 jobs:
   count:
     runs-on: ubuntu-latest
@@ -64,6 +61,11 @@ jobs:
       # Only master writes: a run from another branch is always a small dry run.
       SAMPLE: ${{ inputs.sample || (github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && '25' || '') }}
       FORCE: ${{ inputs.force == true }}
+      # Committed as the site's owner, like the deadline archive.
+      GIT_AUTHOR_NAME: Ali Haidar
+      GIT_AUTHOR_EMAIL: ahaidar97@outlook.com
+      GIT_COMMITTER_NAME: Ali Haidar
+      GIT_COMMITTER_EMAIL: ahaidar97@outlook.com
     steps:
       - name: 📥 Checkout code
         uses: actions/checkout@v7
@@ -84,18 +86,14 @@ jobs:
           key: top-managers-members-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: top-managers-members-
 
-      # What is kept already, so a gameweek is only counted once.
-      - name: 🗄️ Fetch the data branch
-        run: |
-          set -euo pipefail
-          git fetch -q --no-tags --depth=1 origin "+refs/heads/$DATA_BRANCH:refs/remotes/origin/$DATA_BRANCH"
-          git worktree add -q --detach "$RUNNER_TEMP/data" "origin/$DATA_BRANCH"
-
-      - name: 🧮 Count
+      # Brings the data branch up to date, counts what is due and pushes it
+      # (scripts/data-branch.ts: never forced, and a refused push is tried
+      # again on the new tip without asking FPL twice).
+      - name: 🧮 Count and push
         id: count
         run: |
           set -euo pipefail
-          args=(--dir "$RUNNER_TEMP/data" --out "$RUNNER_TEMP/new")
+          args=(--dir "$RUNNER_TEMP/data" --push)
           if [ -n "$SAMPLE" ]; then args+=(--sample "$SAMPLE" --force); fi
           if [ "$FORCE" = "true" ] && [ -z "$SAMPLE" ]; then args+=(--force); fi
           npm run -s fetch:top-managers -- "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/top-managers.log"
@@ -107,36 +105,6 @@ jobs:
         with:
           path: .data/top-managers-members.json
           key: top-managers-members-${{ github.run_id }}-${{ github.run_attempt }}
-
-      # The count isn't repeated when a push is refused (the deadline archive
-      # writes to this branch too): the files are put on the new tip.
-      - name: 📤 Push to the data branch
-        if: ${{ steps.count.outputs.status == 'captured' && env.SAMPLE == '' }}
-        env:
-          GAMEWEEK: ${{ steps.count.outputs.gameweek }}
-        run: |
-          set -euo pipefail
-          data="$RUNNER_TEMP/data"
-          for attempt in 1 2 3 4 5; do
-            git fetch -q --no-tags --depth=1 origin "+refs/heads/$DATA_BRANCH:refs/remotes/origin/$DATA_BRANCH"
-            git -C "$data" reset -q --hard "origin/$DATA_BRANCH"
-            cp -R "$RUNNER_TEMP/new/." "$data/"
-            git -C "$data" add -A top-managers
-            if git -C "$data" diff --cached --quiet; then
-              echo "The data branch already has these counts."
-              exit 0
-            fi
-            git -C "$data" -c user.name="Ali Haidar" -c user.email="ahaidar97@outlook.com" \
-              commit -q -m "Gameweek $GAMEWEEK: top managers counted"
-            if git -C "$data" push -q origin "HEAD:refs/heads/$DATA_BRANCH"; then
-              echo "Pushed Gameweek $GAMEWEEK to $DATA_BRANCH ($(git -C "$data" rev-parse --short HEAD))."
-              exit 0
-            fi
-            echo "::warning::The push to $DATA_BRANCH was refused (attempt $attempt of 5)."
-            sleep $((attempt * 5))
-          done
-          echo "::error::Couldn't push the counts to the $DATA_BRANCH branch. If a ruleset protects it, let GitHub Actions push to it. Nothing else is affected; a run in about six hours tries again."
-          exit 1
 
       - name: 📝 Write job summary
         if: ${{ always() }}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyCard } from "@/components/common/empty-card";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { Sec } from "@/components/features/creators/creators-ui";
 import { GapList } from "@/components/features/creators/elite-teams";
@@ -30,11 +31,23 @@ export default function TopManagersPage() {
   const page = getTopManagersPage();
   if (!page) {
     return (
-      <Band
-        title="Top managers"
-        crumb={<Crumb />}
-        lead="What the top 1,000 FPL managers, and managers with several top-10k finishes, own, captain and buy as groups. No gameweek has been counted yet: check back after the next deadline."
-      />
+      <>
+        <Band
+          title="Top managers"
+          crumb={<Crumb />}
+          lead="What the top 1,000 FPL managers, and managers with several top-10k finishes, own, captain and buy as groups."
+        />
+        <EmptyCard
+          title="No gameweek has been counted yet."
+          actions={
+            <Link href={PATHS.creatorTeams} className="btn">
+              Elite teams
+            </Link>
+          }
+        >
+          Teams become public at each deadline, and are counted within a few hours of the next one.
+        </EmptyCard>
+      </>
     );
   }
 

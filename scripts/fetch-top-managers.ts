@@ -12,7 +12,7 @@
 //
 // Options:
 //   --dir <dir>       the data branch checkout (default DEADLINE_ARCHIVE_DIR, or .data/deadline-archive)
-//   --out <dir>       where to write the files (default --dir)
+//   --push            fetch the data branch into --dir first, then commit and push what was written (the workflow's way)
 //   --members <file>  the groups' entry ids: working state, never published (default .data/top-managers-members.json)
 //   --per-second <n>  requests started a second at most (default 5; also never more than 5 at once)
 //   --force           capture the latest gameweek again
@@ -23,18 +23,19 @@
 // refused, or too few teams could be read (nothing is written then).
 // Under GitHub Actions it sets `status`, `season`, `gameweek` and `members_changed`.
 
-import { appendFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import { createFplClient, DEFAULT_FPL_BASE_URL } from "../src/lib/fpl";
+import { commitToDataBranch, syncDataBranch } from "./data-branch";
 import { deadlineArchiveDir } from "./deadline-archive-store";
 import { politeFetch, runTopManagers } from "./top-managers-run";
 
 const { values } = parseArgs({
   options: {
     dir: { type: "string" },
-    out: { type: "string" },
+    push: { type: "boolean", default: false },
     members: { type: "string", default: ".data/top-managers-members.json" },
     "per-second": { type: "string", default: "5" },
     force: { type: "boolean", default: false },
@@ -53,12 +54,14 @@ async function main(): Promise<void> {
   const actions = Boolean(process.env.GITHUB_ACTIONS);
   const started = Date.now();
   const dir = deadlineArchiveDir(values.dir);
+  const push = values.push && !values["dry-run"] && !values.sample;
+  const branch = { repo: process.cwd(), dir, log: (line: string) => console.log(actions ? `::warning::${line}` : line) };
+  if (values.push) syncDataBranch(branch);
   const fetch = politeFetch(Math.min(5, positive("per-second", values["per-second"]!)));
   const result = await runTopManagers({
     client: createFplClient({ baseUrl: process.env.FPL_BASE_URL || DEFAULT_FPL_BASE_URL, fetch }),
     clock: () => new Date(),
     dir,
-    outDir: values.out ? path.resolve(values.out) : dir,
     membersFile: path.resolve(values.members!),
     force: values.force,
     dryRun: values["dry-run"],
@@ -78,6 +81,17 @@ async function main(): Promise<void> {
   }
   if (result.status !== "captured") console.log(result.reason);
   console.log(`${fetch.requests()} requests in ${Math.round((Date.now() - started) / 1000)} seconds.`);
+  if (push && result.status === "captured") {
+    // The counts are put on the branch's newest commit, however many tries it takes: FPL isn't asked again.
+    const commit = await commitToDataBranch(branch, (to) => {
+      for (const file of result.files) {
+        mkdirSync(path.dirname(path.join(to, file.path)), { recursive: true });
+        writeFileSync(path.join(to, file.path), file.text);
+      }
+      return `Gameweek ${result.gameweek}: top managers counted`;
+    });
+    console.log(commit ? `Pushed to the data branch (${commit}).` : "The data branch already has these counts.");
+  }
   if (process.env.GITHUB_OUTPUT) {
     const outputs = { status: result.status, season: result.season ?? "", gameweek: result.gameweek ?? "", members_changed: result.membersChanged };
     appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(outputs).map(([k, v]) => `${k}=${v}\n`).join(""));

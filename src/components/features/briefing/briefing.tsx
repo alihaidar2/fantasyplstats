@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
+import { EmptyCard, EmptyLine } from "@/components/common/empty-card";
 import { fdr, FxKey } from "@/components/common/fx";
 import { IntentLink } from "@/components/common/intent-link";
 import { Shirt } from "@/components/common/shirt";
@@ -42,7 +43,7 @@ import type { PageCount } from "@/lib/creator-pages";
 import { AVAILABILITY_LABELS } from "@/lib/fpl/transforms";
 import type { KitLookup } from "@/lib/home";
 import type { OwnershipShift } from "@/lib/manager-pages";
-import { PATHS, playerPath } from "@/lib/site";
+import { FEED_PATH, PATHS, playerPath } from "@/lib/site";
 import type { ClubSwing } from "@/lib/stats/fixture-swings";
 import type { HubPlayer } from "@/lib/stats/players-hub";
 import { cn } from "@/lib/utils";
@@ -130,10 +131,16 @@ export function BriefingNav({ sections }: { sections: { id: string; label: strin
 
 export function SeasonOver() {
   return (
-    <div className={cn(CARD, "max-w-prose")}>
-      <p className="kicker text-fg!">The season&apos;s last deadline has passed.</p>
-      <p className="mt-1.5 text-fg2">There are no more teams to pick this season. The briefing returns once FPL opens the next one.</p>
-    </div>
+    <EmptyCard
+      title="The season's last deadline has passed."
+      actions={
+        <IntentLink href={PATHS.recaps} className="btn">
+          Look back at the season
+        </IntentLink>
+      }
+    >
+      There are no more teams to pick this season. The briefing returns once FPL opens the next one.
+    </EmptyCard>
   );
 }
 
@@ -166,7 +173,7 @@ function Counts({ title, players, of, empty, kits }: { title: string; players: P
           })}
         </ul>
       ) : (
-        <p className="text-subtle">{empty}</p>
+        <EmptyLine>{empty}</EmptyLine>
       )}
     </div>
   );
@@ -191,9 +198,21 @@ export function ExpertsBlock({
         <SectionHead id="experts" title="What the experts say">
           {linked && <More href={PATHS.creators}>Earlier calls</More>}
         </SectionHead>
-        <p className={cn(CARD, "max-w-prose text-fg2")}>
-          {`No creator calls for Gameweek ${gameweek} yet. They're added as creators' podcasts come out before the deadline.`}
-        </p>
+        <EmptyCard
+          title={`No creator calls for Gameweek ${gameweek} yet.`}
+          actions={
+            <>
+              <IntentLink href={PATHS.projections} className="btn">
+                Expected points
+              </IntentLink>
+              <a href={FEED_PATH} className="btn">
+                Get calls by RSS
+              </a>
+            </>
+          }
+        >
+          They&apos;re added as creators&apos; podcasts come out before the deadline. Until then, the rest of this page is up to date.
+        </EmptyCard>
       </section>
     );
   }
@@ -252,7 +271,7 @@ function Shifts({ title, players, of, empty, kits }: { title: string; players: O
           })}
         </ul>
       ) : (
-        <p className="text-subtle">{empty}</p>
+        <EmptyLine>{empty}</EmptyLine>
       )}
     </div>
   );
@@ -339,7 +358,9 @@ function Swings({ title, swings, empty }: { title: string; swings: ClubSwing[]; 
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-subtle">{empty}</p>
+        <div className="mt-2">
+          <EmptyLine>{empty}</EmptyLine>
+        </div>
       )}
     </div>
   );
@@ -419,7 +440,7 @@ export function FixturesBlock({ fixtures, gameweek }: { fixtures: BriefingFixtur
                     )}
                   </dl>
                 ) : (
-                  <p className="text-subtle">None: every club plays once.</p>
+                  <EmptyLine>None: every club plays once.</EmptyLine>
                 )}
               </div>
             )}
