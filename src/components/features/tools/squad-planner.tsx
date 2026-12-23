@@ -48,28 +48,12 @@ import {
 import { cn } from "@/lib/utils";
 import { FixtureRun, FixtureRunHeader } from "./fixture-run";
 import { PlayerPicker, PositionBadge } from "./player-picker";
+import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, type SavedPlan } from "./planner-storage";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
-const STORAGE_KEY = "fplstats-planner";
-
-interface Saved {
-  season: string;
-  search: string;
-}
-
-/** The saved squad for this season, if storage works and holds one. */
-function readSaved(season: string): string {
+function writeSaved(saved: SavedPlan) {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as Saved | null;
-    return saved && saved.season === season && typeof saved.search === "string" ? saved.search : "";
-  } catch {
-    return "";
-  }
-}
-
-function writeSaved(saved: Saved) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    window.localStorage.setItem(PLANNER_STORAGE_KEY, JSON.stringify(saved));
   } catch {
     // Private mode or full storage: the URL still holds the squad.
   }

@@ -220,6 +220,10 @@ describe("the Elite teams page", () => {
     for (const p of page.avoided) expect(p.elite).toBeLessThan(p.overall);
     expect(page.captains[0]).toMatchObject({ name: "Saka", count: 2, percent: 67 });
 
+    // The browser's comparison gets every owned player as [id, owned, captained].
+    expect(page.ownership).toMatchObject({ gameweek: 3, managers: 3 });
+    expect(page.ownership.owned).toContainEqual([4, 3, 1]);
+
     // Best overall rank first.
     expect(page.lines.map((l) => l.name)).toEqual(["FPL Harry", "FPL General", "Pras"]);
     expect(page.lines[0]).toMatchObject({ rank: "12,140", chip: "Bench Boost", hit: 0, url: "https://fantasy.premierleague.com/entry/3054/event/3" });
