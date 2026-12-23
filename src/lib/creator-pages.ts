@@ -62,6 +62,8 @@ export interface PageCall {
 
 export interface PageGameweek {
   season: string;
+  /** From an earlier season than the snapshot's: until the new one has calls of its own. */
+  lastSeason: boolean;
   seasonLabel: string;
   gameweek: number;
   deadline: { time: string; label: string; passed: boolean };
@@ -337,6 +339,7 @@ export function buildCreatorsPage(
         const finalCount = newest.calls.filter((c) => c.status === "final").length;
         return {
           season: newest.season,
+          lastSeason: newest.season !== seasonOf(snapshot),
           seasonLabel: formatSeason(newest.season),
           gameweek: newest.gameweek,
           deadline: {

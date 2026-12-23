@@ -106,6 +106,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
   const inPosition = snapshot.bootstrap.elements.filter((e) => e.element_type === player.positionId);
   // Ties share a place: "7th" means six players in the position have more points.
   const rank = 1 + inPosition.filter((e) => e.total_points > s.total_points).length;
+  const seasonStarted = snapshot.fixtures.some((f) => f.started);
   let season: string | undefined;
   try {
     season = seasonOf(snapshot);
@@ -117,7 +118,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
   const eliteOwned = elite ? (elite.byPlayer.get(player.id)?.owned ?? 0) : 0;
   const goalsAndAssists = s.goals_scored + s.assists;
   const kpis: PlayerKpi[] = [
-    ["Points", formatNumber(s.total_points), `${ordinal(rank)} of ${inPosition.length} ${POSITION_PLURALS[player.positionId] ?? "players"}`],
+    ["Points", formatNumber(s.total_points), !seasonStarted ? "no matches yet this season" : `${ordinal(rank)} of ${inPosition.length} ${POSITION_PLURALS[player.positionId] ?? "players"}`],
     s.priceChangeStart === 0
       ? ["Price", formatPrice(player.price), "unchanged since GW1"]
       : [

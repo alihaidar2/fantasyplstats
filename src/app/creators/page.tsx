@@ -26,7 +26,7 @@ export default function CreatorsPage() {
     <>
       <Band
         aside={latest && <ConsensusPicks gameweek={latest} />}
-        title={latest ? `Creator calls: Gameweek ${latest.gameweek}` : "Creator calls"}
+        title={latest ? `Creator calls: Gameweek ${latest.gameweek}${latest.lastSeason ? `, ${latest.seasonLabel}` : ""}` : "Creator calls"}
         crumb={
           latest && (
             <p>
@@ -39,7 +39,7 @@ export default function CreatorsPage() {
           latest ? (
             <>
               What {latest.calls.length} well-known FPL {latest.calls.length === 1 ? "manager" : "managers"}{" "}
-              {latest.deadline.passed ? "said they were doing" : "say they're doing"} this gameweek, taken from their
+              {latest.deadline.passed ? "said they were doing" : "say they're doing"} {latest.lastSeason ? "that gameweek" : "this gameweek"}, taken from their
               free podcasts: {latest.finalCount} final {latest.finalCount === 1 ? "team" : "teams"}
               {latest.provisionalCount > 0 && <>, {latest.provisionalCount} still early thoughts</>}. Plans change up to
               the deadline, so early thoughts are a guide, not a team sheet.
@@ -59,7 +59,7 @@ export default function CreatorsPage() {
             <Sec
               id="calls"
               title="Each creator’s call"
-              note={latest.missing.length > 0 ? `Final teams first. No team episode yet from ${latest.missing.join(", ")}.` : "Final teams first."}
+              note={latest.missing.length > 0 && !latest.lastSeason ? `Final teams first. No team episode yet from ${latest.missing.join(", ")}.` : "Final teams first."}
             >
               <CallCards calls={latest.calls} />
             </Sec>

@@ -199,6 +199,8 @@ export type HomeStory = StoryBase &
 export interface HomeRecap {
   recap: PublishedRecap;
   seasonLabel: string;
+  /** From the season before the snapshot's: until the new one has a recap of its own. */
+  lastSeason: boolean;
   /** The recap's own key figures (its numbers card), as "48 average score". */
   figures: string[];
   /** One line per story card, in the recap's order; a version 1 recap gives its first paragraph, unlabelled. */
@@ -595,6 +597,7 @@ export function buildHomePage(
       ? {
           recap,
           seasonLabel: formatSeason(recap.season),
+          lastSeason: recap.season !== seasonOf(snapshot),
           ...recapPreview(recap),
           ...recapStories(recap, buildRecapEntities(snapshot, recap), playerKits(snapshot.bootstrap)),
         }

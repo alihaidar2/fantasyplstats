@@ -8,6 +8,13 @@
 
 import { CREATORS } from "./sources";
 
+/**
+ * The season the entry ids below (and CREATORS' `fplEntryId`) belong to. In
+ * any other season the same numbers are strangers' teams, so fetch:managers
+ * fetches nothing until the ids and this have been updated.
+ */
+export const MANAGER_IDS_SEASON = "2026-27";
+
 export interface TrackedManager {
   /** Stable slug, the creator's id when they are one. */
   id: string;

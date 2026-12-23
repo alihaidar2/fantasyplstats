@@ -13,14 +13,17 @@ import css from "./projections.module.css";
 import {
   BACKTEST,
   EXPECTED_STARTER,
+  FIRST_PROJECTED_GAMEWEEK,
   FORM,
   GRADED,
   GRADED_LABELS,
   HORIZON_WEIGHTS,
   MODEL,
   PROJECTIONS_FILE_PATH,
+  whyNoProjections,
   type Graded,
   type Interval,
+  type NoProjectionsReason,
   type WalkForward,
 } from "@/lib/stats/projections";
 
@@ -305,6 +308,13 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
   );
 }
 
+const NO_PROJECTIONS: Record<NoProjectionsReason, string> = {
+  over: "FPL names no next gameweek, so there is nothing to project. Projections return next season.",
+  constants:
+    "Expected points are waiting for this season's check. The model was fitted to earlier seasons and FPL can change its scoring in the summer, so nothing is shown until its numbers have been checked against the new rules.",
+  early: `Expected points start at Gameweek ${FIRST_PROJECTED_GAMEWEEK}. Until every club has played a few matches there is too little to go on, and a figure would only be the average for a player's position and price.`,
+};
+
 export default function ProjectionsPage() {
   const snapshot = getSnapshot();
   const { projections, rows, test, record } = buildProjectionsPage(snapshot);
@@ -396,7 +406,7 @@ export default function ProjectionsPage() {
           <ProjectionTable rows={rows} gameweek={projections.gameweek} />
         ) : (
           <p className="max-w-prose text-[15px] text-fg2">
-            FPL names no next gameweek, so there is nothing to project. Projections return when next season&apos;s fixtures are out.
+            {NO_PROJECTIONS[whyNoProjections(snapshot) ?? "over"]}
           </p>
         )}
       </Section>
@@ -416,11 +426,11 @@ export default function ProjectionsPage() {
         {record.summary ? (
           <RecordTables record={record} />
         ) : (
-          <EmptyState title="No gameweek has been graded yet.">
+          <EmptyState title="No gameweek has been graded yet this season.">
             <p>
               {record.waiting.length
                 ? `The projections for Gameweek ${record.waiting.join(" and ")} were saved before the deadline. The grade appears here once FPL has confirmed that gameweek's points.`
-                : "Projections started being saved before each deadline in December 2026. The first gameweek saved is graded here once it has been played and FPL has confirmed its points."}{" "}
+                : "The projections are saved before each deadline. The first gameweek saved is graded here once it has been played and FPL has confirmed its points."}{" "}
               Until then the two tests below are the evidence, and both were run after the fact.
             </p>
           </EmptyState>

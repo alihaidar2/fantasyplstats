@@ -15,6 +15,21 @@ export type Position = 1 | 2 | 3 | 4;
 /** Changes whenever a constant or a rule below does, so an archived projection says which model made it. */
 export const PROJECTION_MODEL = "rules-1";
 
+/**
+ * The season the constants below were last checked for: FPL's scoring rules
+ * against its own rules page, and the fitted numbers as docs/projections.md
+ * describes. In any other season the site shows no expected points and says
+ * it is waiting. Change it every summer, once that is done (docs/new-season.md).
+ */
+export const PROJECTIONS_SEASON = "2026-27";
+
+/**
+ * The first gameweek the site projects. Before it, fewer than 30 matches have
+ * finished, so no club has a rating and most players have no record: the
+ * figures would be the averages for their position and price.
+ */
+export const FIRST_PROJECTED_GAMEWEEK = 4;
+
 // ─── FPL's scoring rules (2026/27) ──────────────────────────────────────────
 
 /** Points for a goal, by position. */

@@ -20,9 +20,10 @@
 
 import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
+import { MANAGERS } from "./creators/managers";
 import { formatSeason } from "./recaps";
 import type { SeasonArchive } from "./seasons";
-import { absoluteUrl, gameweekPath, matchPath, PATHS, playerPath, recapPath, SITE_NAME } from "./site";
+import { absoluteUrl, gameweekPath, managerPath, matchPath, PATHS, playerPath, recapPath, SITE_NAME } from "./site";
 import { hasMatchPage, startedGameweeks } from "./stats/matches/shared";
 import { buildClubs } from "./stats/teams";
 import { THEME_SCRIPT } from "./theme";
@@ -44,6 +45,8 @@ export interface MovedAddress {
 /** An address whose page is no longer kept. */
 export interface GoneAddress {
   path: string;
+  /** The line over the title. */
+  crumb: string;
   title: string;
   text: string;
   links: { label: string; href: string }[];
@@ -81,6 +84,7 @@ export function oldAddresses({ snapshot, archives, recaps = [] }: Inputs): OldAd
       if (current.has(code)) continue;
       add({
         path: playerPath({ code }),
+        crumb: `Not in the ${label} game`,
         title: name,
         text:
           archive.season === season
@@ -102,6 +106,7 @@ export function oldAddresses({ snapshot, archives, recaps = [] }: Inputs): OldAd
       if (clubPages.has(club.code)) continue;
       add({
         path: club.path,
+        crumb: `Not in the Premier League in ${label}`,
         title: club.fullName,
         text: `${club.fullName} played in the Premier League in ${was} but aren't in the ${label} season, so there is no page for them in Fantasy Premier League's data. If they come back up, it will be at this address again.`,
         links: [{ label: `Clubs in ${label}`, href: PATHS.teams }],
@@ -120,6 +125,7 @@ export function oldAddresses({ snapshot, archives, recaps = [] }: Inputs): OldAd
       const when = played && gameweek !== null ? `Gameweek ${gameweek} of ${was}` : was;
       add({
         path: matchPath(archive.season, id),
+        crumb: "No longer kept",
         title: played ? `${home.name} ${homeScore}–${awayScore} ${away.name}` : `${home.name} v ${away.name}`,
         text: `This match was in ${when}. The site keeps match stats for the current season only, so its page is no longer kept.`,
         links: [
@@ -135,9 +141,26 @@ export function oldAddresses({ snapshot, archives, recaps = [] }: Inputs): OldAd
     for (let gw = 1; gw <= GAMEWEEKS; gw++) {
       add({
         path: gameweekPath(archive.season, gw),
+        crumb: "No longer kept",
         title: `Gameweek ${gw}, ${was}`,
         text: `This was Gameweek ${gw} of the ${was} season. The site keeps gameweek pages for the current season only, so this one is no longer kept.`,
         links: [...recapOf(gw), { label: `Gameweeks in ${label}`, href: PATHS.gameweeks }],
+      });
+    }
+  }
+
+  // A tracked manager's page waits for this season's entry ids (docs/new-season.md) and the first deadline.
+  if (archives.some((a) => a.season < season)) {
+    for (const { id, name } of MANAGERS) {
+      add({
+        path: managerPath(id),
+        crumb: "Elite teams",
+        title: name,
+        text: `${name}'s team isn't here yet this season. It is added once the ${label} game is under way.`,
+        links: [
+          { label: "Elite teams", href: PATHS.creatorTeams },
+          { label: "Gameweek recaps", href: PATHS.recaps },
+        ],
       });
     }
   }
@@ -193,7 +216,7 @@ export function siteStyles(exportedPage: string): { className: string; styleshee
 }
 
 /** A page that is no longer kept: what it was, and where to go. Not for search engines. */
-export function goneHtml({ title, text, links }: GoneAddress, { className, stylesheets }: ReturnType<typeof siteStyles>): string {
+export function goneHtml({ crumb, title, text, links }: GoneAddress, { className, stylesheets }: ReturnType<typeof siteStyles>): string {
   return (
     `<!DOCTYPE html><html lang="en" ${OLD_ADDRESS_MARK} class="${html(className)}"><head><meta charset="utf-8">` +
     `<title>${html(title)} | ${SITE_NAME}</title><meta name="robots" content="noindex">` +
@@ -201,7 +224,7 @@ export function goneHtml({ title, text, links }: GoneAddress, { className, style
     stylesheets.map((href) => `<link rel="stylesheet" href="${html(href)}">`).join("") +
     `</head><body class="antialiased"><div class="flex min-h-dvh flex-col overflow-x-clip">` +
     `<header class="topbar"><div><a class="logo" href="${PATHS.home}">${SITE_NAME}</a></div></header>` +
-    `<main class="page"><div class="band"><div><div class="crumb">No longer kept</div><h1${title.length > 30 ? ' class="long"' : ""}>${html(title)}</h1>` +
+    `<main class="page"><div class="band"><div><div class="crumb">${html(crumb)}</div><h1${title.length > 30 ? ' class="long"' : ""}>${html(title)}</h1>` +
     `<p class="lead">${html(text)}</p></div></div>` +
     `<nav aria-label="Where to go next" class="panel p-[18px] md:p-6"><h2 class="kicker">Where to go next</h2><ul class="mt-3.5 flex flex-wrap gap-2.5">` +
     links.map((l) => `<li><a class="btn" href="${l.href}">${html(l.label)}</a></li>`).join("") +
