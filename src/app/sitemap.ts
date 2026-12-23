@@ -9,5 +9,5 @@ export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const teams = buildTeamsPage(getSnapshot(), getManagerTeams());
-  return buildSitemap(getSnapshot(), getRecaps(), getCreatorCalls(), teams?.updated ?? null);
+  return buildSitemap(getSnapshot(), getRecaps(), getCreatorCalls(), teams?.updated ?? null, teams?.lines.map((l) => l.id) ?? []);
 }
