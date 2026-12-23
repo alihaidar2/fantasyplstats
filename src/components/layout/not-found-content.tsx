@@ -4,26 +4,27 @@
 
 import Link from "next/link";
 import { PATHS } from "@/lib/site";
+import { Band } from "@/components/layout/band";
 
 export default function NotFoundContent() {
   return (
-    <div className="flex max-w-prose flex-col gap-3">
-      <p className="kicker text-brand!">404</p>
-      <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em] md:text-[34px]">Page not found</h1>
-      <p className="text-fg2">
-        We couldn&apos;t find that page. It may have moved, or the player may no longer be in the game.
-      </p>
-      <div className="mt-3 grid grid-cols-1 gap-2 sm:flex">
-        <Link href={PATHS.home} className="btn btn-brand">
-          Go home
-        </Link>
-        <Link href={PATHS.fixtures} className="btn">
-          Fixtures
-        </Link>
-        <Link href={PATHS.players} className="btn">
-          Players
-        </Link>
-      </div>
-    </div>
+    <Band
+      title="Page not found"
+      crumb="404"
+      lead="We couldn't find that page. It may have moved, or the player may no longer be in the game."
+      actions={
+        <>
+          <Link href={PATHS.home} className="btn btn-brand">
+            Go home
+          </Link>
+          <Link href={PATHS.fixtures} className="btn">
+            Fixtures
+          </Link>
+          <Link href={PATHS.players} className="btn">
+            Players
+          </Link>
+        </>
+      }
+    />
   );
 }

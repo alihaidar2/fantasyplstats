@@ -17,6 +17,7 @@ import {
   type GameweekSummary,
   type PlayerRef,
 } from "@/lib/stats/matches";
+import { Band } from "@/components/layout/band";
 
 export const metadata: Metadata = gameweeksMetadata;
 
@@ -53,20 +54,16 @@ export default function GameweeksPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">
-          Gameweeks{season ? ` ${season}` : ""}
-        </h1>
-        <p className="mt-2 max-w-prose text-gray-600 dark:text-gray-400">
-          Every Fantasy Premier League gameweek so far, from FPL&apos;s own figures: average and highest scores, the
-          most captained, selected and transferred-in players, and how many managers played each chip. Planning ahead?
-          See the{" "}
-          <Link href={MATCHES_PATHS.schedule} className={linkClass}>
-            double and blank gameweek planner
-          </Link>
-          .
-        </p>
-      </header>
+      <Band
+        title={`Gameweeks${season ? ` ${season}` : ""}`}
+        lead={
+          <>
+            Every Fantasy Premier League gameweek so far, from FPL&apos;s own figures: average and highest scores, the
+            most captained, selected and transferred-in players, and how many managers played each chip. Planning
+            ahead? See the <Link href={MATCHES_PATHS.schedule}>double and blank gameweek planner</Link>.
+          </>
+        }
+      />
 
       {summaries.length === 0 ? (
         <div className={`${cardClass} p-6 text-center`}>

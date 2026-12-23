@@ -27,20 +27,49 @@ const sameWindow = (page: Page) => page.evaluate(() => (window as { smoke?: bool
 
 // ─── Navigation and theme ───────────────────────────────────────────────────
 
-test("the sidebar opens a page without a full reload", async ({ page }) => {
+/** Opens one of the top bar's menus ("Players") and returns the link in it. */
+const menuLink = async (page: Page, section: string, link: string) => {
+  const found = mainMenu(page).getByRole("link", { name: link });
+  if (!(await found.isVisible())) await mainMenu(page).getByText(new RegExp(`^${section}`)).click();
+  return found;
+};
+
+test("the top bar's menus open a page without a full reload", async ({ page }) => {
   await page.goto(PATHS.home);
   await markWindow(page);
-  for (const [link, path] of [
-    ["All players", PATHS.players],
-    ["Squad planner", PATHS.planner],
-    ["Elite teams", PATHS.creatorTeams],
+  for (const [section, link, path] of [
+    ["Players", "All players", PATHS.players],
+    ["Tools", "Squad planner", PATHS.planner],
+    ["Creators", "Elite teams", PATHS.creatorTeams],
   ]) {
-    await mainMenu(page).getByRole("link", { name: link }).click();
+    await (await menuLink(page, section, link)).click();
     await expect(page).toHaveURL(path);
-    await expect(mainMenu(page).getByRole("link", { name: link })).toHaveAttribute("aria-current", "page");
+    // Following a link closes its menu.
+    await expect(mainMenu(page).getByRole("link", { name: link })).toBeHidden();
+    await expect(await menuLink(page, section, link)).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   }
   expect(await sameWindow(page), "the page was reloaded").toBe(true);
+});
+
+test("a menu in the top bar closes on Escape and gives focus back", async ({ page }) => {
+  await page.goto(PATHS.home);
+  const players = mainMenu(page).getByText(/^Players/);
+  const link = mainMenu(page).getByRole("link", { name: "All players" });
+  await players.click();
+  await expect(link).toBeVisible();
+  await link.focus();
+  await page.keyboard.press("Escape");
+  await expect(link).toBeHidden();
+  await expect(players).toBeFocused();
+
+  // Opening another menu closes the first, and so does a click outside.
+  await players.click();
+  await mainMenu(page).getByText(/^Tools/).click();
+  await expect(link).toBeHidden();
+  await expect(mainMenu(page).getByRole("link", { name: "Squad planner" })).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(mainMenu(page).getByRole("link", { name: "Squad planner" })).toBeHidden();
 });
 
 test("a link to a player page works without a full reload", async ({ page }) => {
@@ -79,28 +108,35 @@ test.describe("on a phone", () => {
 
 test("the theme changes and is kept after a reload", async ({ page }) => {
   await page.goto(PATHS.home);
-  /** How light the main heading's text is, 0 to 255: dark text on the light theme, light text on the dark one. */
-  const textLightness = () =>
-    page.getByRole("heading", { level: 1 }).evaluate((h1) => {
+  /** How light the page's background is, 0 to 255: light on the light theme, dark on the dark one. (The heading is white on the green band in both.) */
+  const pageLightness = () =>
+    page.evaluate(() => {
       const context = document.createElement("canvas").getContext("2d")!;
-      context.fillStyle = getComputedStyle(h1).color;
+      context.fillStyle = getComputedStyle(document.body).backgroundColor;
       context.fillRect(0, 0, 1, 1);
       const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
       return (r + g + b) / 3;
     });
+  const opener = page.getByRole("button", { name: "Colour theme" });
   const button = (name: string) => page.getByRole("group", { name: "Colour theme" }).getByRole("button", { name });
 
-  await expect.poll(textLightness).toBeLessThan(100);
+  await expect.poll(pageLightness).toBeGreaterThan(155);
+  await opener.click();
   await button("Dark").click();
   await expect(button("Dark")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(textLightness).toBeGreaterThan(155);
+  await expect.poll(pageLightness).toBeLessThan(100);
+
+  await page.keyboard.press("Escape");
+  await expect(button("Dark")).toBeHidden();
+  await expect(opener).toBeFocused();
 
   await page.reload();
+  await expect.poll(pageLightness).toBeLessThan(100);
+  await opener.click();
   await expect(button("Dark")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(textLightness).toBeGreaterThan(155);
 
   await button("Light").click();
-  await expect.poll(textLightness).toBeLessThan(100);
+  await expect.poll(pageLightness).toBeGreaterThan(155);
 });
 
 // ─── Players table ──────────────────────────────────────────────────────────
@@ -382,7 +418,7 @@ test("Elite teams compares the squad saved by the planner", async ({ page }) => 
   for (const p of dearest.players.slice(0, 2)) await pick(page, p, "Add");
   await expect(inSquad(page, dearest.players[1])).toBeVisible();
 
-  await mainMenu(page).getByRole("link", { name: "Elite teams" }).click();
+  await (await menuLink(page, "Creators", "Elite teams")).click();
   await section.getByRole("button", { name: "Compare my squad" }).click();
   await expect(section).toContainText("of your 2 players are in most of these teams");
 });

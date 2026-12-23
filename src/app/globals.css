@@ -25,127 +25,178 @@
 }
 
 /*
- * Design tokens (the dashboard design's DARK and LIGHT objects). Components use
- * them through the Tailwind colours below (bg-panel, text-subtle, border-line
- * ...), so switching themes swaps variables, not class lists.
+ * Design tokens: the Matchday design's palette (light is the default; dark is
+ * a night match, deep green rather than grey). Components use them through
+ * the Tailwind colours below (bg-panel, text-subtle, border-line ...), so
+ * switching themes swaps variables, not class lists. The names are older than
+ * Matchday: --bg is its canvas, --panel its card, --fg/--fg2/--subtle its ink,
+ * prose and notes, --brand its primary (buttons and links), --row-line its
+ * row divider and --nav-active a neutral fill (hovered rows, plain chips, the
+ * sorted column). Green is kept for the grass band and for actions.
  */
 :root {
-  --bg: #f6f8fa;
+  --bg: #eef4ef;
   --panel: #ffffff;
-  --line: #d8dee4;
-  --row-line: #eef1f4;
-  --fg: #1f2328;
-  --fg2: #31373d;
-  --subtle: #59636e;
-  --nav-fg: #59636e;
-  --nav-active: #e6ebf0;
-  --brand: #0b7a64;
+  --sunk: #f2f6f3;
+  --line: #cbd9cf;
+  --row-line: #d9e4dc;
+  --edge: #cbd9cf;
+  --fg: #12261b;
+  --fg2: #3a4f44;
+  --subtle: #56685e;
+  --nav-fg: #56685e;
+  --nav-active: #e6ece8;
+  --grass: #116b3d;
+  --grass-stripe: rgb(21 119 69 / 0.31);
+  --brand: #0d6b3c;
   --on-brand: #ffffff;
-  --gold: #a15f00;
-  --danger: #c4352c;
-  --badge-bg: #e3f6f1;
-  --badge-line: #a6e1d3;
+  --brand-edge: #084a29;
+  --soft: #dff0e4;
+  --gold: #8a5300;
+  --danger: #b92c22;
+  --badge-bg: #dff0e4;
+  --badge-line: #b9dcc4;
+  --track: #e2eae4;
+  --field: #ffffff;
+  --field-line: #7d9084;
   /* Fixture difficulty: 1-2 easy, 3 medium, 4-5 hard. */
-  --d2-bg: #cdefe3;
-  --d2-fg: #0b4a3c;
-  --d3-bg: #e6ebf0;
-  --d3-fg: #31373d;
-  --d4-bg: #f9d5d2;
-  --d4-fg: #8a1c1c;
-  /* Position chips (MID from the design; the others in the same style). */
-  --gk-bg: #ddebff;
-  --gk-fg: #0a4a8f;
-  --def-bg: #dcf3e0;
-  --def-fg: #1a5e2a;
-  --mid-bg: #fff0cc;
-  --mid-fg: #704300;
-  --fwd-bg: #fde2e0;
-  --fwd-fg: #8a1c1c;
-  /* Chart series, validated as a set for colour-blind separation. */
-  --viz-s1: #008a6c;
-  --viz-s2: #b86a00;
-  --viz-s3: #2f6fd0;
+  --d2-bg: #cfeeda;
+  --d2-fg: #0b4d2b;
+  --d3-bg: #e6ece8;
+  --d3-fg: #3a4f44;
+  --d4-bg: #fbd8d3;
+  --d4-fg: #85180f;
+  /* Positions: the solid colour, the text on it, and the tint behind a shirt. */
+  --gk-bg: #d99a00;
+  --gk-fg: #12261b;
+  --gk-tint: #fff0c9;
+  --def-bg: #2352c4;
+  --def-fg: #ffffff;
+  --def-tint: #dfe8fc;
+  --mid-bg: #007f72;
+  --mid-fg: #ffffff;
+  --mid-tint: #d5f0ec;
+  --fwd-bg: #d03c2e;
+  --fwd-fg: #ffffff;
+  --fwd-tint: #fde3df;
+  /* Chart series: performance, then the purple line (xG), then the grey one (xA). */
+  --viz-s1: #0d6b3c;
+  --viz-s2: #7a4fc0;
+  --viz-s3: #56685e;
+  /* The outline of a shirt (src/components/common/shirt.tsx). */
+  --kit-edge: rgb(11 31 21 / 0.32);
+  --shadow: 0 1px 0 var(--edge), 0 10px 24px -16px rgb(18 64 42 / 0.35);
   color-scheme: light;
 }
 
 .dark {
-  --bg: #0d1117;
-  --panel: #151b23;
-  --line: #262e38;
-  --row-line: #1e252e;
-  --fg: #e6edf3;
-  --fg2: #c9d1d9;
-  --subtle: #8d96a0;
-  --nav-fg: #a3acb6;
-  --nav-active: #1c2530;
-  --brand: #3dd6b5;
-  --on-brand: #06201a;
-  --gold: #f5a524;
-  --danger: #f47067;
-  --badge-bg: #0f2a25;
-  --badge-line: #1f5c50;
-  --d2-bg: #1e6b57;
-  --d2-fg: #e6fff7;
-  --d3-bg: #2d3641;
-  --d3-fg: #c9d1d9;
-  --d4-bg: #8e3b36;
-  --d4-fg: #ffe9e7;
-  --gk-bg: #132a45;
-  --gk-fg: #8cc4ff;
-  --def-bg: #15301c;
-  --def-fg: #8edb9c;
-  --mid-bg: #3a2e12;
-  --mid-fg: #f5c76a;
-  --fwd-bg: #3d1a1a;
-  --fwd-fg: #ff9f97;
-  --viz-s1: #1fa888;
-  --viz-s2: #d18a12;
-  --viz-s3: #3d8fe0;
+  --bg: #0f2018;
+  --panel: #193026;
+  --sunk: #14281f;
+  --line: #2b4638;
+  --row-line: #2b4638;
+  --edge: #0a1711;
+  --fg: #f1f8f3;
+  --fg2: #cbdbd1;
+  --subtle: #a5bbae;
+  --nav-fg: #a5bbae;
+  --nav-active: #2a4337;
+  --grass: #0d5532;
+  --grass-stripe: rgb(19 100 60 / 0.5);
+  --brand: #6fdc9f;
+  --on-brand: #0d1a13;
+  --brand-edge: #3fa36c;
+  --soft: #21442f;
+  --gold: #e9b23a;
+  --danger: #ff9a90;
+  --badge-bg: #21442f;
+  --badge-line: #2f5f44;
+  --track: #2b4638;
+  --field: #14281f;
+  --field-line: #6f8a7b;
+  --d2-bg: #1e5b3a;
+  --d2-fg: #dcf8e6;
+  --d3-bg: #2a4337;
+  --d3-fg: #cbdbd1;
+  --d4-bg: #6b2f29;
+  --d4-fg: #ffe4e0;
+  --gk-bg: #d9a021;
+  --gk-fg: #0d1a13;
+  --gk-tint: #463913;
+  --def-bg: #7ba4f7;
+  --def-fg: #0d1a13;
+  --def-tint: #213a68;
+  --mid-bg: #35bcae;
+  --mid-fg: #0d1a13;
+  --mid-tint: #124a45;
+  --fwd-bg: #f2796b;
+  --fwd-fg: #0d1a13;
+  --fwd-tint: #5a2a26;
+  --viz-s1: #6fdc9f;
+  --viz-s2: #b79bf5;
+  --viz-s3: #a5bbae;
+  --kit-edge: rgb(255 255 255 / 0.6);
+  --shadow: 0 1px 0 var(--edge), 0 12px 24px -16px rgb(0 0 0 / 0.67);
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --bg: #0d1117;
-    --panel: #151b23;
-    --line: #262e38;
-    --row-line: #1e252e;
-    --fg: #e6edf3;
-    --fg2: #c9d1d9;
-    --subtle: #8d96a0;
-    --nav-fg: #a3acb6;
-    --nav-active: #1c2530;
-    --brand: #3dd6b5;
-    --on-brand: #06201a;
-    --gold: #f5a524;
-    --danger: #f47067;
-    --badge-bg: #0f2a25;
-    --badge-line: #1f5c50;
-    --d2-bg: #1e6b57;
-    --d2-fg: #e6fff7;
-    --d3-bg: #2d3641;
-    --d3-fg: #c9d1d9;
-    --d4-bg: #8e3b36;
-    --d4-fg: #ffe9e7;
-    --gk-bg: #132a45;
-    --gk-fg: #8cc4ff;
-    --def-bg: #15301c;
-    --def-fg: #8edb9c;
-    --mid-bg: #3a2e12;
-    --mid-fg: #f5c76a;
-    --fwd-bg: #3d1a1a;
-    --fwd-fg: #ff9f97;
-    --viz-s1: #1fa888;
-    --viz-s2: #d18a12;
-    --viz-s3: #3d8fe0;
+    --bg: #0f2018;
+    --panel: #193026;
+    --sunk: #14281f;
+    --line: #2b4638;
+    --row-line: #2b4638;
+    --edge: #0a1711;
+    --fg: #f1f8f3;
+    --fg2: #cbdbd1;
+    --subtle: #a5bbae;
+    --nav-fg: #a5bbae;
+    --nav-active: #2a4337;
+    --grass: #0d5532;
+    --grass-stripe: rgb(19 100 60 / 0.5);
+    --brand: #6fdc9f;
+    --on-brand: #0d1a13;
+    --brand-edge: #3fa36c;
+    --soft: #21442f;
+    --gold: #e9b23a;
+    --danger: #ff9a90;
+    --badge-bg: #21442f;
+    --badge-line: #2f5f44;
+    --track: #2b4638;
+    --field: #14281f;
+    --field-line: #6f8a7b;
+    --d2-bg: #1e5b3a;
+    --d2-fg: #dcf8e6;
+    --d3-bg: #2a4337;
+    --d3-fg: #cbdbd1;
+    --d4-bg: #6b2f29;
+    --d4-fg: #ffe4e0;
+    --gk-bg: #d9a021;
+    --gk-fg: #0d1a13;
+    --gk-tint: #463913;
+    --def-bg: #7ba4f7;
+    --def-fg: #0d1a13;
+    --def-tint: #213a68;
+    --mid-bg: #35bcae;
+    --mid-fg: #0d1a13;
+    --mid-tint: #124a45;
+    --fwd-bg: #f2796b;
+    --fwd-fg: #0d1a13;
+    --fwd-tint: #5a2a26;
+    --viz-s1: #6fdc9f;
+    --viz-s2: #b79bf5;
+    --viz-s3: #a5bbae;
+    --kit-edge: rgb(255 255 255 / 0.6);
+    --shadow: 0 1px 0 var(--edge), 0 12px 24px -16px rgb(0 0 0 / 0.67);
     color-scheme: dark;
   }
 }
 
 /* shadcn/ui's variables (src/components/ui), pointed at the tokens. */
 :root {
-  --radius: 0.625rem;
-  --background: var(--bg);
+  --radius: 0.875rem;
+  --background: var(--field);
   --foreground: var(--fg);
   --card: var(--panel);
   --card-foreground: var(--fg);
@@ -161,38 +212,57 @@
   --accent-foreground: var(--fg);
   --destructive: var(--danger);
   --border: var(--line);
-  --input: var(--line);
-  --ring: var(--brand);
+  --input: var(--field-line);
+  --ring: var(--fg);
 }
 
 @theme inline {
-  --font-sans: var(--font-grotesk), var(--font-grotesk-ext), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), var(--font-jetbrains-ext), ui-monospace, monospace;
+  /* Geist only: "mono" is the same family (figures are tabular everywhere), kept so font-mono classes still work. */
+  --font-sans: var(--font-geist), var(--font-geist-ext), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist), var(--font-geist-ext), ui-sans-serif, system-ui, sans-serif;
+
+  /* The desktop top bar's menus need this much room; below it the phone bars show. */
+  --breakpoint-nav: 77.5rem;
 
   --color-canvas: var(--bg);
   --color-panel: var(--panel);
+  --color-sunk: var(--sunk);
   --color-line: var(--line);
   --color-row-line: var(--row-line);
+  --color-edge: var(--edge);
   --color-fg: var(--fg);
   --color-fg2: var(--fg2);
   --color-subtle: var(--subtle);
   --color-nav-fg: var(--nav-fg);
   --color-nav-active: var(--nav-active);
+  --color-grass: var(--grass);
   --color-brand: var(--brand);
   --color-on-brand: var(--on-brand);
+  --color-brand-edge: var(--brand-edge);
+  --color-soft: var(--soft);
   --color-gold: var(--gold);
   --color-danger: var(--danger);
   --color-badge-bg: var(--badge-bg);
   --color-badge-line: var(--badge-line);
-  /* Position chips: bg-gk text-gk-fg ... */
+  --color-track: var(--track);
+  --color-field: var(--field);
+  --color-field-line: var(--field-line);
+  /* Positions: bg-gk text-gk-fg is a chip, bg-gk-tint the tile behind a shirt. */
   --color-gk: var(--gk-bg);
   --color-gk-fg: var(--gk-fg);
+  --color-gk-tint: var(--gk-tint);
   --color-def: var(--def-bg);
   --color-def-fg: var(--def-fg);
+  --color-def-tint: var(--def-tint);
   --color-mid: var(--mid-bg);
   --color-mid-fg: var(--mid-fg);
+  --color-mid-tint: var(--mid-tint);
   --color-fwd: var(--fwd-bg);
   --color-fwd-fg: var(--fwd-fg);
+  --color-fwd-tint: var(--fwd-tint);
+
+  --shadow-card: var(--shadow);
+  --radius-card: 1.5rem;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -213,53 +283,54 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
 /*
- * Tailwind's gray and emerald scales, moved onto the design's cool neutrals
- * and teal. Pages not yet redesigned use gray-* and emerald-* classes; with
- * these they pick up the new palette without a rewrite. Each step keeps
- * roughly Tailwind's lightness, so text contrast is unchanged or better
- * (gray-500 on white 5.3:1, white on emerald-600 4.6:1, up from 3.8:1).
+ * Tailwind's gray and emerald scales, moved onto Matchday's green-tinted
+ * neutrals and its greens. Pages not yet redesigned use gray-* and emerald-*
+ * classes; with these they pick up the palette without a rewrite. Each step
+ * keeps roughly Tailwind's lightness, so text contrast is unchanged or better
+ * (gray-500 on white 5.1:1, white on emerald-600 5.4:1). gray-900 is the dark
+ * card and gray-950 the dark page, as the older pages use them.
  */
 @theme {
-  --color-gray-50: #f6f8fa;
-  --color-gray-100: #eef1f4;
-  --color-gray-200: #d8dee4;
-  --color-gray-300: #c9d1d9;
-  --color-gray-400: #8d96a0;
-  --color-gray-500: #656d76;
-  --color-gray-600: #59636e;
-  --color-gray-700: #30363d;
-  --color-gray-800: #1c2530;
-  --color-gray-900: #151b23;
-  --color-gray-950: #0d1117;
+  --color-gray-50: #f2f6f3;
+  --color-gray-100: #e6ece8;
+  --color-gray-200: #d9e4dc;
+  --color-gray-300: #cbd9cf;
+  --color-gray-400: #a5bbae;
+  --color-gray-500: #617368;
+  --color-gray-600: #56685e;
+  --color-gray-700: #3a4f44;
+  --color-gray-800: #21392d;
+  --color-gray-900: #193026;
+  --color-gray-950: #0f2018;
 
-  --color-emerald-50: #e3f6f1;
-  --color-emerald-100: #cdefe3;
-  --color-emerald-200: #a6e1d3;
-  --color-emerald-300: #7ee6ce;
-  --color-emerald-400: #3dd6b5;
-  --color-emerald-500: #22b99a;
-  --color-emerald-600: #0d856d;
-  --color-emerald-700: #0b7a64;
-  --color-emerald-800: #0a5c4c;
-  --color-emerald-900: #0f3d33;
-  --color-emerald-950: #0f2a25;
+  --color-emerald-50: #e9f5ed;
+  --color-emerald-100: #dff0e4;
+  --color-emerald-200: #b9dcc4;
+  --color-emerald-300: #8fe0b3;
+  --color-emerald-400: #6fdc9f;
+  --color-emerald-500: #2fa866;
+  --color-emerald-600: #0f7a45;
+  --color-emerald-700: #0d6b3c;
+  --color-emerald-800: #084a29;
+  --color-emerald-900: #0d4a2c;
+  --color-emerald-950: #0c3220;
 
   /* A shade darker than Tailwind's, so white text on them (and they on white) is 4.5:1. */
   --color-green-600: #008834;
   --color-orange-600: #d13e00;
 }
 
-/* Room for the phone's sticky top bar and bottom tab bar, so neither covers a linked heading or the focused control. */
-@media (width < 48rem) {
+/* Room for the phone's sticky top bar and floating tab bar, so neither covers a linked heading or the focused control. */
+@media (width < 77.5rem) {
   html {
-    scroll-padding: 4.5rem 0 calc(5rem + env(safe-area-inset-bottom));
+    scroll-padding: 5rem 0 calc(6rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -293,11 +364,11 @@
 }
 
 .radix-slider-track {
-  background: var(--line);
+  background: var(--track);
   position: relative;
   flex-grow: 1;
   border-radius: 9999px;
-  height: 4px;
+  height: 6px;
 }
 
 .radix-slider-range {
@@ -310,16 +381,16 @@
 .radix-slider-thumb {
   all: unset;
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   background: var(--panel);
-  border: 2px solid var(--brand);
+  border: 3px solid var(--brand);
   border-radius: 9999px;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05);
+  box-shadow: 0 1px 0 var(--edge);
 }
 
 .radix-slider-thumb:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 3px solid var(--fg);
   outline-offset: 2px;
 }
 
@@ -328,48 +399,65 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-canvas font-sans text-fg;
+    @apply bg-canvas font-sans text-fg tabular-nums;
   }
+  /* A 3 px ring: ink on the page and on cards, white on the grass. */
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-brand;
+    @apply outline-[3px] outline-offset-2 outline-fg;
+  }
+  :is(.topbar, .band) :focus-visible {
+    outline-color: #fff;
   }
 }
 
 /*
- * Shared pieces of the dashboard design. They are classes rather than
+ * Shared pieces of the Matchday design. They are classes rather than
  * utilities in the markup because the shell is on every page and the player
  * pages are written ~700 times: written once here, they keep each page's
- * HTML smaller.
+ * HTML smaller. In short: grass is the
+ * one loud surface, cards sit on the page with a hard lower edge and a soft
+ * shadow, buttons and tabs are fully round, and nothing is under 12 px.
  */
 @layer components {
-  /* A content panel. */
+  /* A card. */
   .panel {
-    @apply rounded-[10px] border border-line bg-panel;
+    @apply rounded-[22px] bg-panel shadow-card md:rounded-card;
   }
-  /* The small uppercase label over a panel or a tile. */
+  /* A well inside a card. */
+  .well {
+    @apply rounded-2xl bg-sunk;
+  }
+  /* A small label over a tile or a column; on a heading, a card's title. */
   .kicker {
-    @apply font-mono text-[11px] leading-snug tracking-[0.08em] text-subtle uppercase;
+    @apply text-sm leading-snug font-[650] text-subtle;
   }
-  /* A link in a panel's corner: "Matrix →". */
+  :is(h2, h3).kicker {
+    @apply text-[19px] leading-tight font-[750] tracking-[-0.02em] text-fg;
+  }
+  /* A section's title, on the page between groups of cards. */
+  .sec-title {
+    @apply text-[25px] leading-[1.15] font-extrabold tracking-[-0.035em] md:text-[28px];
+  }
+  /* A link in a card's corner: "See all 20 clubs". */
   .more {
-    @apply text-[13px] text-brand hover:underline;
+    @apply text-[15px] font-[650] whitespace-nowrap text-brand underline-offset-4 hover:underline hover:decoration-2;
   }
-  /* A KPI tile: label, big mono number, small note. */
+  /* A key figure tile: label, big number, small note. */
   .kpi {
-    @apply min-w-0 rounded-[10px] border border-line bg-panel px-3.5 py-3 md:px-4 md:py-3.5;
+    @apply min-w-0 rounded-[18px] bg-panel px-4 py-3.5 shadow-card md:px-5 md:py-4;
   }
   .kpi dt {
-    @apply font-mono text-[10px] tracking-[0.06em] text-subtle uppercase md:text-[11px];
+    @apply text-[13px] text-subtle md:text-sm;
   }
   .kpi dd {
-    @apply mt-1 font-mono text-[22px] leading-tight font-bold tabular-nums md:mt-1.5 md:text-[26px];
+    @apply text-[26px] leading-[1.15] font-[850] tracking-[-0.04em] md:text-[32px];
   }
   .kpi dd + dd {
-    @apply mt-0 truncate font-sans text-xs leading-normal font-normal text-subtle md:text-xs;
+    @apply truncate text-[13px] leading-normal font-normal tracking-normal text-subtle md:text-sm;
   }
-  /* A small mono chip (position, club, set pieces). */
+  /* A small chip (position, club, set pieces). */
   .chip {
-    @apply inline-block rounded px-2 py-[3px] font-mono text-[11px] md:text-xs;
+    @apply inline-block rounded-[7px] px-2 text-xs leading-5 font-bold;
   }
   .chip-brand {
     @apply bg-badge-bg text-brand;
@@ -377,48 +465,92 @@
   .chip-plain {
     @apply bg-nav-active text-fg2;
   }
-  /* The "settled" pill. */
-  .pill {
-    @apply inline-block rounded-full border border-badge-line bg-badge-bg px-2 py-0.5 align-middle font-mono text-[11px] font-medium text-brand md:text-xs;
+  /* A position chip: <span class="pos pos-mid">MID</span>. pos-* alone sets --pos, --pos-on and --pos-tint for a tile or a bar. */
+  .pos {
+    @apply inline-block rounded-[7px] px-2 text-xs leading-5 font-bold;
+    background: var(--pos);
+    color: var(--pos-on);
   }
-  /* Buttons that are links. */
+  .pos-gk {
+    --pos: var(--gk-bg);
+    --pos-on: var(--gk-fg);
+    --pos-tint: var(--gk-tint);
+  }
+  .pos-def {
+    --pos: var(--def-bg);
+    --pos-on: var(--def-fg);
+    --pos-tint: var(--def-tint);
+  }
+  .pos-mid {
+    --pos: var(--mid-bg);
+    --pos-on: var(--mid-fg);
+    --pos-tint: var(--mid-tint);
+  }
+  .pos-fwd {
+    --pos: var(--fwd-bg);
+    --pos-on: var(--fwd-fg);
+    --pos-tint: var(--fwd-tint);
+  }
+  /* The tile behind a small shirt, in the position's tint when inside a pos-* element. */
+  .shirt-tile {
+    @apply grid size-[42px] shrink-0 place-items-center rounded-[13px];
+    background: var(--pos-tint, var(--sunk));
+  }
+  /* A club's shirt (src/components/common/shirt.tsx): its outline is currentColor, lighter in the dark theme. */
+  .shirt {
+    @apply block shrink-0;
+    color: var(--kit-edge);
+  }
+  /* A status pill ("settled"). */
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-[10px] bg-soft px-2.5 py-1 align-middle text-sm font-[650] text-fg;
+  }
+  /* Buttons that are links. Quiet by default; btn-brand is the one main action, with an edge that presses in. */
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-panel px-3.5 text-[15px] text-fg hover:bg-nav-active md:min-h-10 md:text-sm;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-soft px-[18px] text-[15px] font-[650] whitespace-nowrap text-fg hover:brightness-[0.97] dark:hover:brightness-110;
   }
   .btn-brand {
-    @apply border-brand bg-brand font-semibold text-on-brand hover:bg-brand hover:opacity-90;
+    @apply bg-brand px-6 font-bold text-on-brand shadow-[0_3px_0_var(--brand-edge)] hover:brightness-105 active:translate-y-[3px] active:shadow-none;
   }
   /* A labelled list of figures: <dl class="stats"><div><dt/><dd/></div>... */
   .stats > div {
-    @apply flex items-baseline justify-between gap-3 border-t border-row-line py-1.5 text-[13px];
+    @apply flex items-baseline justify-between gap-3 border-t border-row-line py-2 text-sm;
   }
   .stats dt {
     @apply text-nav-fg;
   }
   .stats dd {
-    @apply text-right font-mono tabular-nums;
+    @apply text-right font-[650] tabular-nums;
   }
-  /* A data table: mono uppercase header row, hairline rows; `num` marks a numeric column. */
+  /* A data table: quiet headings, hairline rows of 44 px; `num` marks a numeric column, `sorted` the column sorted by. */
   .tbl {
-    @apply w-full text-left text-[13px];
+    @apply w-full text-left text-[15px];
   }
   .tbl th {
-    @apply py-1.5 pr-4 font-mono text-[11px] font-normal whitespace-nowrap text-subtle uppercase last:pr-0;
+    @apply py-2 pr-4 text-sm font-semibold whitespace-nowrap text-subtle last:pr-0;
   }
   .tbl td {
-    @apply border-t border-row-line py-1.5 pr-4 whitespace-nowrap last:pr-0;
+    @apply border-t border-row-line py-[10px] pr-4 whitespace-nowrap last:pr-0;
   }
   .tbl .num {
-    @apply text-right font-mono tabular-nums;
+    @apply text-right tabular-nums;
   }
-  /* A horizontal bar: <span class="bar"><span style="width: 40%"></span></span>. */
+  /* The one sorted column of a table: a neutral fill, never green. */
+  .sorted {
+    @apply bg-nav-active font-[750];
+  }
+  /* A horizontal bar: <span class="bar"><span style="width: 40%"></span></span>. Inside a pos-* element it takes the position's colour. */
   .bar {
-    @apply block h-1.5 rounded-full bg-line;
+    @apply block h-2.5 overflow-hidden rounded-full bg-track;
   }
   .bar > span {
-    @apply block h-full rounded-full bg-brand;
+    @apply block h-full rounded-full;
+    background: var(--pos, var(--brand));
   }
-  /* Fixture difficulty cells. */
+  /* Fixture difficulty cells; `fx` is the rounded cell itself. */
+  .fx {
+    @apply flex h-[52px] flex-col items-center justify-center rounded-[14px] text-[15px] leading-tight whitespace-nowrap;
+  }
   .fdr-2 {
     background: var(--d2-bg);
     color: var(--d2-fg);
@@ -431,35 +563,179 @@
     background: var(--d4-bg);
     color: var(--d4-fg);
   }
-  /* The sidebar and the phone menu (src/components/layout/site-nav.tsx). */
-  .nav-group {
-    @apply px-2 pb-1 font-mono text-[11px] tracking-[0.08em] text-subtle uppercase;
+  /*
+   * Two kinds of switch, never mixed. Tabs change what a card shows: one sunk
+   * track with the chosen tab raised (aria-selected or aria-pressed).
+   */
+  .seg {
+    @apply inline-flex max-w-full gap-1 rounded-[26px] bg-sunk p-1;
   }
-  .nav-list a {
-    @apply block rounded-md px-2 py-[5px] text-sm text-nav-fg hover:bg-nav-active hover:text-fg;
+  .seg > * {
+    @apply inline-flex min-h-11 items-center rounded-full px-[18px] text-[15px] font-[650] whitespace-nowrap text-fg2 hover:text-fg;
   }
-  .nav-list a[aria-current] {
-    @apply bg-nav-active font-medium text-fg;
+  .seg > :is([aria-selected="true"], [aria-pressed="true"], [aria-current]) {
+    @apply bg-panel text-fg shadow-[0_0_0_1px_var(--row-line),0_1px_0_1px_var(--edge)];
   }
-  .icon-btn {
-    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-line bg-panel text-fg;
+  /* Filter chips narrow a list: separate pills, the chosen one in ink. */
+  .fchip {
+    @apply inline-flex min-h-11 items-center rounded-full bg-panel px-[18px] text-[15px] font-[650] whitespace-nowrap shadow-card;
+  }
+  .fchip:is([aria-pressed="true"], [aria-current]) {
+    @apply bg-fg text-panel;
+  }
+  /* A form field: 48 px, 16 px text so iPhones don't zoom in. */
+  .field {
+    @apply h-12 w-full min-w-0 rounded-[14px] border-[1.5px] border-field-line bg-field px-3.5 text-base font-semibold text-fg placeholder:font-normal placeholder:text-subtle;
   }
 }
 
+/*
+ * The shell (src/components/layout/site-nav.tsx): a top bar on the grass, a
+ * menu and a floating tab bar on phones. Icons are masks drawn here once, so
+ * no page carries their SVG.
+ */
 @layer components {
-  /* The phone menu: 44 px rows. */
-  .nav-list-lg .nav-list a {
-    @apply py-3 text-base;
+  /* The grass: mown stripes, centred so the top bar's and the band's line up. */
+  .topbar,
+  .band::before {
+    background:
+      repeating-linear-gradient(90deg, var(--grass-stripe) 0 120px, transparent 120px 240px) center / 480px 100%,
+      var(--grass);
   }
-  .nav-list a[data-active] {
-    @apply bg-nav-active font-medium text-fg;
+  .topbar {
+    @apply sticky top-0 z-40 text-white nav:relative;
   }
-  /* The phone's bottom tab bar: a bar over the label marks the current tab. */
+  .topbar > div {
+    @apply wrap flex h-16 items-center gap-1 md:h-[76px];
+  }
+  .logo {
+    @apply mr-auto flex items-center gap-2.5 rounded-xl text-xl font-extrabold tracking-[-0.03em] whitespace-nowrap nav:mr-3;
+  }
+  .logo::before {
+    @apply size-8 content-[''];
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23fff'/%3E%3Cpath d='M8 24v-6M16 24V13M24 24V8' stroke='%23116b3d' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  /* The desktop menu: links and <details> menus in one row. */
+  .nav-d {
+    @apply hidden nav:contents;
+  }
+  .nav-d details {
+    @apply relative;
+  }
+  .nav-item {
+    @apply flex h-11 cursor-pointer list-none items-center gap-1.5 rounded-full px-[13px] text-[15px] font-semibold whitespace-nowrap;
+  }
+  .nav-item::-webkit-details-marker {
+    display: none;
+  }
+  .nav-item:hover,
+  details[open] > .nav-item {
+    background: rgb(0 0 0 / 0.2);
+  }
+  .nav-item:is([aria-current], [data-active]),
+  details[open] > .nav-item[data-active] {
+    background: #fff;
+    color: #0c5a33;
+  }
+  summary.nav-item::after,
+  .deadline::before,
+  .icon-btn::before,
+  .tab::before {
+    @apply shrink-0 bg-current content-[''];
+    mask: var(--icon) center / contain no-repeat;
+  }
+  summary.nav-item::after {
+    @apply size-4;
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  }
+  .nav-d ul,
+  .popover {
+    @apply absolute top-[52px] left-0 z-30 min-w-[220px] rounded-[18px] bg-panel p-2 text-fg shadow-[0_16px_40px_-10px_rgb(0_0_0/0.53)];
+  }
+  .popover {
+    @apply right-0 left-auto;
+  }
+  .nav-d ul a {
+    @apply flex min-h-11 items-center rounded-xl px-3.5 text-[15px] font-medium whitespace-nowrap hover:bg-soft;
+  }
+  .nav-d ul a[aria-current] {
+    @apply bg-nav-active font-[650];
+  }
+  .nav-d ul :focus-visible,
+  .popover :focus-visible,
+  .nav-panel :focus-visible {
+    outline-color: var(--fg);
+  }
+  /* The next deadline, which links to its briefing. */
+  .deadline {
+    @apply flex h-10 items-center gap-2 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap;
+    background: rgb(0 0 0 / 0.2);
+  }
+  .deadline:hover,
+  .icon-btn:hover {
+    background: rgb(0 0 0 / 0.33);
+  }
+  .deadline[aria-current] {
+    background: #fff;
+    color: #0c5a33;
+  }
+  .deadline::before {
+    @apply size-[18px];
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l3 2M9 2h6'/%3E%3C/svg%3E");
+  }
+  /* A round icon button on the grass: the theme button (a moon) and the phone's Menu button. */
+  .icon-btn {
+    @apply ml-1.5 grid size-11 shrink-0 place-items-center rounded-full text-white;
+    background: rgb(0 0 0 / 0.2);
+  }
+  .icon-btn::before {
+    @apply size-5;
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z'/%3E%3C/svg%3E");
+  }
+  .icon-btn.menu::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E");
+  }
+  .icon-btn.menu[aria-expanded="true"]::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
+  }
+  /* The phone menu: every section's links, 48 px rows. */
+  .nav-panel {
+    @apply absolute inset-x-0 top-full h-[calc(100dvh-4rem)] overflow-y-auto bg-canvas px-4 pt-4 pb-32 text-fg md:h-[calc(100dvh-76px)] md:px-8;
+  }
+  .nav-group {
+    @apply px-3.5 pt-2 pb-1 text-sm font-[650] text-subtle;
+  }
+  .nav-list a {
+    @apply flex min-h-12 items-center rounded-xl px-3.5 text-base font-medium hover:bg-soft;
+  }
+  .nav-list a:is([aria-current], [data-active]) {
+    @apply bg-nav-active font-[650];
+  }
+  /* The phone's floating tab bar. The icons go by place: Home, Fixtures, Players, Live, More (TAB_BAR in src/lib/nav.ts). */
+  .tabs {
+    @apply fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto grid max-w-[520px] grid-cols-5 rounded-[26px] bg-panel p-1.5 shadow-[0_0_0_1px_var(--row-line),0_14px_34px_-8px_rgb(11_43_26/0.5)] nav:hidden;
+  }
   .tab {
-    @apply flex min-h-12 flex-col items-center justify-center gap-1 text-[11px] text-subtle before:h-[3px] before:w-5 before:rounded-full before:content-[''];
+    @apply flex h-[54px] flex-col items-center justify-center gap-[3px] rounded-[20px] text-xs font-[650] text-subtle;
   }
   .tab[data-active] {
-    @apply font-medium text-brand before:bg-brand;
+    @apply bg-soft text-fg;
+  }
+  .tab::before {
+    @apply size-[22px];
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11 12 4l9 7v9h-6v-6H9v6H3z'/%3E%3C/svg%3E");
+  }
+  .tab:nth-child(2)::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E");
+  }
+  .tab:nth-child(3)::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4 3 7l2 4 3-1v10h8V10l3 1 2-4-5-3a4 4 0 0 1-8 0z'/%3E%3C/svg%3E");
+  }
+  .tab:nth-child(4)::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h4l3-7 4 14 3-7h4'/%3E%3C/svg%3E");
+  }
+  .tab:nth-child(5)::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E");
   }
 }
 
@@ -469,19 +745,84 @@
   }
 }
 
-/* The page's side padding: 16 px on phones, 24 px from md, 32 px from 2xl. */
+/* The page's side padding: 16 px on phones, 32 px from md. */
 @utility gutter {
-  @apply px-4 md:px-6 2xl:px-8;
+  @apply px-4 md:px-8;
+}
+
+/* The centred column every part of the shell shares: 1280 px at most, with the gutter. */
+@utility wrap {
+  @apply gutter mx-auto w-full max-w-[1280px];
 }
 
 @layer components {
   /*
    * The page container: the layout's <main>, so every page has the same
-   * left edge, padding and width. Left-aligned next to the sidebar, never
-   * centred. Pages set no padding or max-width of their own; long paragraphs
-   * stop at max-w-prose.
+   * centred column. Pages set no padding or max-width of their own; long
+   * paragraphs stop at max-w-prose. A page starts with its band
+   * (src/components/layout/band.tsx), which sits flush under the top bar; a
+   * page without one gets the top padding instead.
    */
   .page {
-    @apply gutter flex w-full max-w-[1600px] flex-1 flex-col pt-4 pb-8 md:pt-5 md:pb-10;
+    @apply wrap flex flex-1 flex-col pb-10 md:pb-14;
+  }
+  .page:not(:has(.band)) {
+    @apply pt-6;
+  }
+  /*
+   * The green band at the top of a page: the title, a lead line, actions and
+   * an optional slot on the right. Its grass is a pseudo-element as wide as
+   * the window, behind the centred column (the shell clips the overflow).
+   */
+  .band {
+    @apply relative isolate mb-6 grid items-center gap-x-12 gap-y-6 pt-3 pb-7 text-white md:mb-8 md:pt-6 md:pb-10;
+  }
+  .band::before {
+    @apply absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 content-[''];
+  }
+  @media (width >= 62.5rem) {
+    .band:has(> .band-aside) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+    }
+  }
+  .band h1 {
+    @apply text-[42px] leading-none font-[850] tracking-[-0.045em] text-balance md:text-[64px];
+  }
+  /* A long title (a match, a long name) steps down so it doesn't fill the screen. */
+  .band h1.long {
+    @apply text-[34px] md:text-[48px];
+  }
+  .band .lead {
+    @apply mt-3 max-w-[62ch] text-[17px] leading-[1.45] md:mt-[18px] md:text-xl;
+  }
+  .band .lead > * + * {
+    @apply mt-2;
+  }
+  .band .lead a,
+  .band .crumb a {
+    @apply underline decoration-white/50 underline-offset-[3px] hover:decoration-white;
+  }
+  /* The line over the title: a way back, or where the page sits. */
+  .band .crumb {
+    @apply mb-2 flex flex-wrap items-center gap-x-2 text-[15px] font-[650];
+  }
+  .band .actions {
+    @apply mt-5 flex flex-wrap items-center gap-3 md:mt-7;
+  }
+  /* On grass the main button is white, and the others are a darker green. */
+  .band .btn {
+    @apply min-h-[50px] bg-black/20 px-6 text-base font-bold text-white hover:bg-black/30 hover:brightness-100;
+  }
+  .band .btn-brand {
+    @apply bg-white text-[#0c5a33] shadow-[0_3px_0_rgb(0_0_0/0.3)] hover:bg-white hover:brightness-105;
+  }
+  .band :is(.chip, .pill) {
+    @apply rounded-[10px] bg-black/20 px-2.5 py-1 text-[15px] leading-normal font-[650] text-white;
+  }
+  .band .more {
+    @apply text-white;
+  }
+  .band .lead .more {
+    font-size: inherit;
   }
 }

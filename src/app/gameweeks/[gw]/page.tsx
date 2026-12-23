@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { JsonLd } from "@/components/common/json-ld";
-import { Empty, GameweekStateBadge, linkClass, SectionCard } from "@/components/features/matches/bits";
+import { Empty, linkClass, SectionCard } from "@/components/features/matches/bits";
 import GameweekNumbers from "@/components/features/matches/gameweek-numbers";
 import ResultsList from "@/components/features/matches/results-list";
 import TeamOfTheWeek from "@/components/features/matches/team-of-the-week";
@@ -11,6 +11,7 @@ import { getSnapshot } from "@/lib/data";
 import { PATHS } from "@/lib/site";
 import {
   buildGameweekPage,
+  GAMEWEEK_STATE_LABELS,
   gameweekMetadata,
   gameweekPath,
   matchesNotFoundMetadata,
@@ -19,6 +20,7 @@ import {
   startedGameweeks,
 } from "@/lib/stats/matches";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { Band } from "@/components/layout/band";
 
 // One page per gameweek that has started; any other URL is a 404.
 export const dynamicParams = false;
@@ -67,30 +69,31 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw
       <JsonLd
         data={breadcrumbJsonLd(["Gameweeks", MATCHES_PATHS.gameweeks], [`Gameweek ${summary.gameweek}`, gameweekPath(summary.gameweek)])}
       />
-      <Link href={MATCHES_PATHS.gameweeks} className={`inline-flex w-fit items-center gap-1 text-sm ${linkClass}`}>
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        All gameweeks
-      </Link>
-
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-          {season ? `${season} · ` : ""}Fantasy Premier League
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">Gameweek {summary.gameweek}</h1>
-          <GameweekStateBadge state={summary.state} />
-        </div>
-        {summary.deadline && (
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Deadline {summary.deadline}</p>
-        )}
-        {getSnapshot().live?.gameweek === summary.gameweek && summary.state !== "settled" && (
-          <p className="mt-1 text-sm">
-            <Link href={PATHS.live} className={linkClass}>
+      <Band
+        title={`Gameweek ${summary.gameweek}`}
+        crumb={
+          <>
+            <Link href={MATCHES_PATHS.gameweeks} className="inline-flex items-center gap-1">
+              <ArrowLeft className="h-4 w-4" aria-hidden />
+              All gameweeks
+            </Link>
+            <span>· {season ? `${season} ` : ""}Fantasy Premier League</span>
+          </>
+        }
+        lead={summary.deadline ? `Deadline ${summary.deadline}` : undefined}
+        actions={
+          getSnapshot().live?.gameweek === summary.gameweek &&
+          summary.state !== "settled" && (
+            <Link href={PATHS.live} className="btn btn-brand">
               Live points for this gameweek
             </Link>
-          </p>
-        )}
-      </header>
+          )
+        }
+      >
+        <p className="mt-3">
+          <span className="pill">{GAMEWEEK_STATE_LABELS[summary.state]}</span>
+        </p>
+      </Band>
 
       <GameweekNumbers summary={summary} />
 

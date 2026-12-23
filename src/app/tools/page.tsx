@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMetadata } from "@/lib/metadata";
 import { TOOLS_PATHS } from "@/lib/stats/tools";
+import { Band } from "@/components/layout/band";
 
 export const metadata: Metadata = pageMetadata({
   title: "FPL tools",
@@ -30,13 +31,10 @@ const TOOLS = [
 export default function ToolsPage() {
   return (
     <div className="flex flex-col gap-3 md:gap-4">
-      <div>
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">FPL tools</h1>
-        <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
-          Interactive tools that run in your browser on the same FPL data as the rest of the site. They check the rules
-          and do the sums; the decisions are yours.
-        </p>
-      </div>
+      <Band
+        title="FPL tools"
+        lead="Interactive tools that run in your browser on the same FPL data as the rest of the site. They check the rules and do the sums; the decisions are yours."
+      />
       <ul className="grid gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3">
         {TOOLS.map((tool) => (
           // The card's one link covers the whole card (its ::after), so the card is one tab stop and one big target.

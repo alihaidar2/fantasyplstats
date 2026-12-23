@@ -101,15 +101,20 @@ describe("the shell", () => {
     expect(layout).toMatch(/<html lang="en"/);
   });
 
-  it("puts the sidebar and the phone's top bar in <header>, and names every <nav>", () => {
-    expect(nav.match(/<header\b/g)).toHaveLength(2);
+  it("puts the top bar in one <header>, and names every <nav>", () => {
+    expect(nav.match(/<header\b/g)).toHaveLength(1);
     const navs = [...nav.matchAll(/<nav\b([\s\S]*?)>\s*[<{]/g)];
     expect(navs).toHaveLength(3);
     for (const [, attributes] of navs) expect(attributes).toMatch(/aria-label="\w+"/);
   });
 
   it("keeps the focused control clear of the phone's fixed bars", () => {
-    expect(css).toMatch(/@media \(width < 48rem\) \{\s*html \{\s*scroll-padding:/);
+    expect(css).toMatch(/@media \(width < 77\.5rem\) \{\s*html \{\s*scroll-padding:/);
+  });
+
+  it("gives each page one <h1>, in its band", () => {
+    const files = (readdirSync(SRC, { recursive: true, encoding: "utf8" }) as string[]).filter((f) => f.endsWith(".tsx"));
+    expect(files.filter((f) => /<h1\b/.test(read(f)))).toEqual(["components/layout/band.tsx"]);
   });
 });
 

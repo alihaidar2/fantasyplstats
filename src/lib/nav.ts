@@ -1,4 +1,4 @@
-// The site's main navigation: the sidebar's groups (and the phone menu's),
+// The site's main navigation: the top bar's menus (and the phone menu's),
 // which section a URL belongs to (for the active state), and the phone's tab
 // bar. Pure data and functions; relative imports, not `@/`, so the Vitest
 // tests can import it.
@@ -35,7 +35,7 @@ export interface NavGameweeks {
 }
 
 /**
- * The navigation's sections, in order (the sidebar's groups). The gameweek links depend on the snapshot,
+ * The navigation's sections, in order (the top bar's items). The gameweek links depend on the snapshot,
  * so they are passed in (and left out before the season starts).
  */
 export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: NavGameweeks): NavSection[] {

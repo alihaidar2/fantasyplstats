@@ -7,6 +7,7 @@ import { getSnapshot } from "@/lib/data";
 import { buildPlayerRows } from "@/lib/fpl";
 import { playersMetadata } from "@/lib/metadata";
 import { PATHS } from "@/lib/site";
+import { Band } from "@/components/layout/band";
 
 export const metadata: Metadata = playersMetadata;
 
@@ -15,10 +16,8 @@ export default function PlayersPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <Band title="Player statistics" lead="Every player in the game. Pick a column to sort, or search by name." />
       <HubNav current={PATHS.players} />
-      <h1 className="mb-4 text-2xl font-semibold text-gray-900 dark:text-white">
-        Player statistics
-      </h1>
       <Card className="rounded-xl border border-line">
         <PlayersDataTable packed={packed} />
       </Card>
