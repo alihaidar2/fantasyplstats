@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PlayersDataTable } from "@/components/features/players/players-data-table";
 import { packPlayers } from "@/components/features/players/players-table-data";
 import { PAGE_SIZE_SCRIPT } from "@/components/features/players/players-table-rows";
-import { getSnapshot } from "@/lib/data";
+import { getOpinions, getSnapshot } from "@/lib/data";
 import { buildPlayerRows } from "@/lib/fpl";
 import { playersMetadata } from "@/lib/metadata";
 import { buildClubs } from "@/lib/stats/teams";
@@ -20,7 +20,7 @@ export default function PlayersPage() {
     <>
       {/* Holds the room for a saved rows-per-page choice before the first paint (see players-table-rows.ts). */}
       <script dangerouslySetInnerHTML={{ __html: PAGE_SIZE_SCRIPT }} />
-      <PlayersDataTable packed={packed} clubs={clubs} />
+      <PlayersDataTable packed={packed} clubs={clubs} opinions={getOpinions() !== null} />
     </>
   );
 }

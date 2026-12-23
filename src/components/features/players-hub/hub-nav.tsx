@@ -13,6 +13,7 @@ const HUB_LINKS = [
   { href: PATHS.setPieces, label: "Set pieces" },
   { href: PATHS.template, label: "Template team" },
   { href: PATHS.projections, label: "Expected points" },
+  { href: PATHS.opinions, label: "Second opinions" },
 ] as const;
 
 /**
@@ -21,7 +22,7 @@ const HUB_LINKS = [
  * On a phone the track scrolls sideways inside itself; this is a client
  * component only to bring the current page's link into view there.
  */
-export function HubNav({ current }: Readonly<{ current: string }>) {
+export function HubNav({ current, opinions }: Readonly<{ current: string; /** Whether the Second opinions page has anything to show; its link is left out otherwise. */ opinions: boolean }>) {
   const track = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
     const list = track.current;
@@ -35,7 +36,7 @@ export function HubNav({ current }: Readonly<{ current: string }>) {
       aria-label="Player tools"
       className="seg seg-page relative mb-4 self-start overflow-x-auto [scrollbar-width:none] md:mb-5"
     >
-      {HUB_LINKS.map((l) => (
+      {HUB_LINKS.filter((l) => opinions || l.href !== PATHS.opinions).map((l) => (
         <Link key={l.href} href={l.href} prefetch={false} aria-current={l.href === current ? "page" : undefined}>
           {l.label}
         </Link>

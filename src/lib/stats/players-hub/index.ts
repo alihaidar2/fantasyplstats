@@ -5,6 +5,7 @@ export * from "./common";
 export * from "./availability";
 export * from "./suspensions";
 export * from "./prices";
+export * from "./price-log";
 export * from "./value";
 export * from "./set-pieces";
 export * from "./template";
