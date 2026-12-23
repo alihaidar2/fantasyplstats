@@ -275,7 +275,7 @@ The exact figure needs his rates and minutes, which the planner's data doesn't h
 | 30 to 60% | 0.23 | 0.50 |
 | 60% and over | 0.09 | 0.22 |
 
-The constants were chosen on the same matches, so expect a little worse elsewhere. Scaling in proportion all the way up would have missed by 2.9 points on average in the second row. The form calls the result an approximation.
+The constants were chosen on the same matches, so expect a little worse elsewhere. Scaling in proportion all the way up would have missed by about 2.9 points on average in the second row (next gameweek only). The form calls the result an approximation.
 
 **Expected points** the visitor types are used as they are. If he includes the later gameweeks, the site's figures there change in the same proportion, with FPL's flag taken out first, so easy and hard fixtures keep their difference.
 

@@ -191,7 +191,7 @@ function PlayerTile({
             </span>
           )}
           {!open && player.own && (
-            <span className="rounded-lg bg-(--plate-ink) px-[7px] py-px text-xs font-extrabold text-(--plate) shadow-[0_0_0_1.5px_var(--plate)]">Yours</span>
+            <span className="rounded-lg bg-(--plate-ink) px-[7px] max-sm:translate-x-3 max-sm:px-[5px] py-px text-xs font-extrabold text-(--plate) shadow-[0_0_0_1.5px_var(--plate)]">Yours</span>
           )}
           {lowChance !== null && (
             <span className="rounded-lg bg-(--plate) px-[5px] py-px text-xs font-extrabold text-(--plate-ink) tabular-nums shadow-[0_0_0_1.5px_var(--plate-ink)]">

@@ -195,7 +195,7 @@ function ViewForm({
         </button>
         {view && (
           <button type="button" className="btn" onClick={() => onSave(null)}>
-            Back to the site&apos;s
+            Reset
           </button>
         )}
         <Dialog.Close className="btn">Cancel</Dialog.Close>

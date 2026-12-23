@@ -523,7 +523,7 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
       >
         {selectedSlot && selectedPlayer ? (
           <>
-            <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
+            <div className="flex min-w-0 flex-1 basis-full items-center gap-3">
               <PlannerShirt team={selectedPlayer.team} position={selectedPlayer.position} tile="lg" />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -537,7 +537,7 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
                   </Link>
                   <AvailabilityFlag availability={selectedPlayer.availability} />
                 </div>
-                <p className="truncate text-sm text-subtle">
+                <p className="text-sm leading-snug text-subtle">
                   {selectedSlot.kind === "open"
                     ? `Sold for ${formatTenths(selectedPlayer.price)}: pick a ${one(selectedPlayer.position)} to replace him`
                     : `${selectedPlayer.team}, ${formatTenths(selectedPlayer.price)}, form ${selectedPlayer.form.toFixed(1)}${
@@ -557,6 +557,17 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
                   </p>
                 )}
               </div>
+              {selectedSlot.kind === "player" && canView(selectedPlayer) && (
+                <button
+                  type="button"
+                  className={cn(quiet, "ml-auto shrink-0 max-sm:px-3.5!")}
+                  aria-haspopup="dialog"
+                  aria-label={`Your view of ${selectedPlayer.name}`}
+                  onClick={() => openView(selectedPlayer)}
+                >
+                  Your view
+                </button>
+              )}
             </div>
             <div className="flex flex-wrap gap-1.5 max-sm:w-full max-sm:*:flex-1 max-sm:*:px-2!">
               {selectedSlot.kind === "open" ? (
@@ -615,17 +626,6 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
                   >
                     {starts(selectedPlayer.id) ? "Bench" : "Start"}
                   </button>
-                  {canView(selectedPlayer) && (
-                    <button
-                      type="button"
-                      className={quiet}
-                      aria-haspopup="dialog"
-                      aria-label={`Your view of ${selectedPlayer.name}`}
-                      onClick={() => openView(selectedPlayer)}
-                    >
-                      Your view
-                    </button>
-                  )}
                   {!transfers ? (
                     <button type="button" className={cn(quiet, sell)} onClick={() => onRemove(selectedPlayer)}>
                       Remove
