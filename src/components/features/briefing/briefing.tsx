@@ -369,7 +369,7 @@ export function FixturesBlock({ fixtures, gameweek }: { fixtures: BriefingFixtur
         <More href={PATHS.fixtures}>Matrix</More>
       </SectionHead>
       <div className={cn(GRID, "items-start", (schedule || windows) && "lg:grid-cols-[1.35fr_1fr]")}>
-        <div className={CARD}>
+        <div className={cn(CARD, !(schedule || windows) && "max-w-[760px]")}>
           <ul>
             {matches.map((m) => (
               <li

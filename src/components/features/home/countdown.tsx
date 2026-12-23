@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { formatCountdown } from "@/lib/deadline";
+import { formatCountdown } from "@/lib/countdown";
 
 const MINUTE = 60_000;
 

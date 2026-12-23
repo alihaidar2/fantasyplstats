@@ -17,7 +17,7 @@ import {
   recapLine,
   topScorers,
 } from "../src/lib/home";
-import { formatCountdown } from "../src/lib/deadline";
+import { formatCountdown } from "../src/lib/countdown";
 import { cardTitle, formatNumbersInText } from "../src/lib/recap/cards";
 import { cardToText } from "../src/lib/recap/text";
 import type { CardRecap, ParagraphRecap } from "../src/lib/recap/recap";

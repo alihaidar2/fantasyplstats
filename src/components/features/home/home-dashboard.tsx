@@ -49,7 +49,7 @@ export const MORE = "more -my-2.5 py-2.5";
 /** A row of a list in a card: 56 px, a hairline between rows. */
 export const ROW = "flex min-h-14 items-center gap-3 border-t border-row-line py-1.5 first:border-t-0";
 /** A player's or a club's name in a row. */
-export const NAME = "block truncate leading-[1.3] font-[650] tracking-[-0.01em]";
+export const NAME = "block truncate leading-6 font-[650] tracking-[-0.01em]";
 /** The quiet second line under a name. */
 export const SUB = "block truncate text-sm leading-[1.35] text-subtle";
 const UNDERLINE = "underline-offset-[3px] hover:underline";
@@ -278,7 +278,7 @@ function Kpi({ kpi }: { kpi: HomeKpi }) {
       <dd className={cn("leading-[1.1] font-[850] tracking-[-0.04em]", nameIsValue ? "truncate py-1 text-[22px] md:text-[26px]" : "text-[29px] md:text-[38px]")}>
         {nameIsValue ? name : kpi.value}
       </dd>
-      {kpi.note && <dd className="truncate text-[13px] text-subtle md:text-sm">{kpi.player ? name : kpi.note}</dd>}
+      {kpi.note && <dd className="truncate text-[13px] leading-6 text-subtle md:text-sm">{kpi.player ? name : kpi.note}</dd>}
     </div>
   );
 }

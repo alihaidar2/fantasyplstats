@@ -444,7 +444,7 @@ export function gameweekLead(snapshot: SnapshotParts, summary: GameweekSummary):
     parts.push(`${captain.name}, the most-captained player, ${over ? "scored" : "has"} ${COUNT.format(captainPoints)}`);
   }
   const next = snapshot.bootstrap.events.find((e) => e.is_next)?.id;
-  return [parts.length ? `${parts.join(" and ")}.` : "", next ? `Next up, Gameweek ${next}.` : ""].filter(Boolean).join(" ");
+  return [parts.length ? `${parts.join(" and ")}.` : "", next && next > summary.gameweek ? `Next up, Gameweek ${next}.` : ""].filter(Boolean).join(" ");
 }
 
 /**
