@@ -6,8 +6,6 @@
 
 import { z } from "zod";
 
-export const ENTRY_CHIPS = ["wildcard", "freehit", "bboost", "3xc"] as const;
-
 export const entryPickSchema = z.object({
   element: z.number().int().positive(),
   /** 1 to 15; 12 to 15 is the bench. */
@@ -103,5 +101,4 @@ export type Entry = z.infer<typeof entrySchema>;
 export type EntryLeague = z.infer<typeof entryLeagueSchema>;
 export type LeagueStandings = z.infer<typeof leagueStandingsSchema>;
 export type EntryHistory = z.infer<typeof entryHistorySchema>;
-export type EntryPick = z.infer<typeof entryPickSchema>;
 export type EntryPicks = z.infer<typeof entryPicksSchema>;

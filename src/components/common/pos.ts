@@ -6,7 +6,3 @@
  * (`shirt-tile`) and a `bar`.
  */
 export const POS_CLASS: readonly string[] = ["", "pos-gk", "pos-def", "pos-mid", "pos-fwd"];
-
-/** The same, for a missing or unknown position: nothing. */
-export const posClassOf = (positionId: number | null | undefined): string | undefined =>
-  (positionId && POS_CLASS[positionId]) || undefined;

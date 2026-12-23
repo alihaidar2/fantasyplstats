@@ -99,10 +99,6 @@
 .turf a:hover {
   text-decoration: underline;
 }
-.turfs {
-  display: grid;
-  gap: 10px;
-}
 /* A short ranked list in a well: shirt, name, figure. */
 .rank {
   margin-top: 8px;
@@ -1360,12 +1356,6 @@ a.club:hover,
   }
   .weeklist {
     display: none;
-  }
-}
-
-@media (min-width: 64rem) {
-  .turfs {
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   }
 }
 

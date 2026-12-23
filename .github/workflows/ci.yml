@@ -233,8 +233,29 @@ jobs:
         timeout-minutes: 5
         run: npm run test:smoke
 
+      # The situations an ordinary gameweek doesn't have (test/scenarios.ts, all
+      # made up): a double being played with a double, blanks and a postponed
+      # match ahead, and the last gameweek, with no next one. Every page must
+      # load cleanly in both. The other scenarios are covered by npm test.
+      - name: 🗓️ Build and smoke test a busy week and the last gameweek
+        id: scenarios
+        timeout-minutes: 6
+        run: |
+          for scenario in busy-week last-gameweek; do
+            echo "::group::$scenario"
+            npm run fetch:fixtures -- --scenario "$scenario"
+            npm run build
+            SMOKE_SCENARIO="$scenario" npm run test:smoke -- pages scenarios
+            echo "::endgroup::"
+          done
+        env:
+          RECAP_CONTENT_DIR: test/fixtures/recaps
+          CREATOR_CALLS_CONTENT_DIR: test/fixtures/creator-calls
+          MANAGER_TEAMS_FILE: test/fixtures/managers.json
+          DEADLINE_ARCHIVE_DIR: test/fixtures/deadline-archive
+
       - name: 📤 Upload smoke test report
-        if: failure() && steps.smoke.outcome == 'failure'
+        if: failure() && (steps.smoke.outcome == 'failure' || steps.scenarios.outcome == 'failure')
         uses: actions/upload-artifact@v7
         with:
           name: smoke-report

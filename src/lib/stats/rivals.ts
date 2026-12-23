@@ -27,10 +27,6 @@ export const API_ERRORS = {
 
 export type ApiErrorCode = keyof typeof API_ERRORS;
 
-export interface ApiErrorBody {
-  error: ApiErrorCode;
-}
-
 export interface LeagueOption {
   id: number;
   name: string;
