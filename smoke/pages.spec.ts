@@ -32,7 +32,6 @@ for (const [section, paths] of sections) {
       await test.step(path, async () => {
         const response = await page.goto(path);
         expect.soft(response?.status(), `${path}: status`).toBe(200);
-        await expect.soft(page.locator("h1"), `${path}: exactly one h1`).toHaveCount(1);
 
         // Down the page a screen at a time, so links that prefetch when seen do.
         await page.evaluate(async () => {
@@ -43,6 +42,7 @@ for (const [section, paths] of sections) {
         });
         await page.waitForLoadState("networkidle");
 
+        await expect.soft(page.locator("h1"), `${path}: exactly one h1`).toHaveCount(1);
         const width = await page.evaluate(() => document.documentElement.scrollWidth);
         expect.soft(width, `${path}: no sideways scroll at 390 px`).toBeLessThanOrEqual(390);
         expect.soft(problems.take(), `${path}: console errors and failed requests`).toEqual([]);
