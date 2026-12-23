@@ -32,6 +32,7 @@ export interface CreatorFeed {
 }
 
 export const FFS_FEED = "https://feeds.megaphone.fm/BLU3712102693";
+export const FPL_HARRY_FEED = "https://feeds.megaphone.fm/BLU5639728837";
 export const FPL_WIRE_FEED = "https://feeds.megaphone.fm/BLU9598812574";
 
 /**
@@ -70,9 +71,26 @@ export const CREATORS: readonly CreatorFeed[] = [
     id: "fpl-harry",
     name: "FPL Harry",
     spokenAs: ["Harry", "FPL Harry"],
-    feedUrl: FFS_FEED,
-    titlePatterns: [{ text: "GW{gw}: The FPL Watchlist", kind: "provisional" }],
+    // His own solo show, not Scout's Watchlist (a player watchlist with co-hosts).
+    feedUrl: FPL_HARRY_FEED,
+    titlePatterns: [
+      { text: "MY FPL GW{gw} TEAM SELECTION", kind: "final" },
+      { text: "MY FPL GW{gw} TRANSFER PLANS", kind: "provisional" },
+    ],
     fplEntryId: 3054,
+  },
+  {
+    id: "fpl-chai",
+    name: "FPL Chai",
+    spokenAs: ["Chai", "FPL Chai"],
+    // Out early in the week, with a co-host who shares their own team too.
+    feedUrl: FFS_FEED,
+    titlePatterns: [
+      { text: "GW{gw}: FPL Chai's Team Reveal", kind: "provisional" },
+      { text: "GW{gw}: FPL Chai's Team Selection", kind: "provisional" },
+      { text: "GW{gw}: FPL Chai's Transfer Plans", kind: "provisional" },
+    ],
+    fplEntryId: 2157,
   },
   {
     id: "pras",
@@ -88,6 +106,7 @@ export const CREATORS: readonly CreatorFeed[] = [
     spokenAs: ["Lateriser", "Pranil"],
     feedUrl: FPL_WIRE_FEED,
     titlePatterns: [{ text: "Lateriser's Gameweek {gw} Team Selection", kind: "final" }, WIRE_POD],
+    fplEntryId: 6816,
   },
   {
     id: "zophar",
