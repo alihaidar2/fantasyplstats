@@ -6,7 +6,7 @@ FPL starts again every August. Players, matches, clubs and managers' teams all g
 flowchart LR
   A["Late May<br>last match settled"] -->|"1. save the season's ids"| B["June to July<br>FPL is down<br>the site keeps its last data"]
   B -->|"FPL opens the new game"| C["The site switches by itself<br>at the next build"]
-  C -->|"2 to 6. check rules and ids"| D["Gameweek 1"]
+  C -->|"3 to 10. check rules and ids"| D["Gameweek 1"]
   D --> E["Gameweek 4<br>expected points can start"]
 ```
 
@@ -27,8 +27,9 @@ Nothing has to be pressed: the next scheduled build finds the new season. FPL is
 | 6 | FPL's scoring, then the model's constants, as [projections.md](projections.md#fitting-the-minutes-model-again) describes. Then change the season, and `PROJECTION_MODEL` if a number changed. | `PROJECTIONS_SEASON` and the tables in `src/lib/stats/projections/constants.ts` | Expected points are hidden everywhere, and `/projections/` says it is waiting. They start at Gameweek 4 in any case |
 | 7 | Promoted clubs: a proper name and address, and a shirt. | `CLUB_OVERRIDES` in `src/lib/stats/teams.ts`; `src/lib/shirts.ts` | FPL's short name makes the address (which should then never change), and the shirt is plain |
 | 8 | Creators' podcast feeds still work. | `src/lib/creators/sources.ts` | Calls that can't be read are missing |
-| 9 | New fields or stats in FPL's data: read the fetch's warnings. | `docs/fpl-api.md`, `src/lib/fpl/schemas.ts` | A stat the site doesn't know is kept and logged; a missing field stops the build, and the old site stays up |
-| 10 | The transfer ideas' weights, once there are ten gameweeks. | `docs/transfer-ideas-evidence.md` | The panel says which season its check was on |
+| 9 | FPL's squad and transfer rules: budget, three per club, five saved free transfers, 4 points a hit. | `BUDGET`, `MAX_PER_CLUB`, `MAX_FREE_TRANSFERS`, `TRANSFER_HIT` in `src/lib/stats/tools.ts` | **Last season's rules are used** by the planner and the Best plan panel; nothing hides them |
+| 10 | New fields or stats in FPL's data: read the fetch's warnings. | `docs/fpl-api.md`, `src/lib/fpl/schemas.ts` | A stat the site doesn't know is kept and logged; a missing field stops the build, and the old site stays up |
+| 11 | The transfer ideas' weights, once there are ten gameweeks. | `docs/transfer-ideas-evidence.md` | The panel says which season its check was on |
 
 Rehearse any of it first (below), and look at the preview of the pull request.
 

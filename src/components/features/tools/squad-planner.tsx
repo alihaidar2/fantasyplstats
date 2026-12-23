@@ -58,6 +58,7 @@ import {
 import { cn } from "@/lib/utils";
 import { keepFocus, scrollBehavior } from "./keep-focus";
 import { PickerSheet, useNarrowScreen } from "./picker-sheet";
+import { BestPlan } from "./best-plan";
 import { PlannerPitch, slotKey, type PitchHandle, type ShirtsShow, type SlotMark } from "./planner-pitch";
 import { PlannerShirt } from "./planner-shirt";
 import { PlayerPicker } from "./player-picker";
@@ -841,6 +842,17 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       <Summary plan={plan} check={check} summary={summary} expected={expected} gameweek={data.projections?.gameweek} onChange={change} />
 
       <div className="mt-10 flex flex-col gap-10 md:mt-[52px] md:gap-[52px]">
+        {fullSquad && data.gameweeks.length > 0 && (
+          <BestPlan
+            id="best-plan"
+            plan={plan}
+            data={data}
+            onChange={(next) => {
+              setSelected(null);
+              change(next);
+            }}
+          />
+        )}
         {fullSquad && data.gameweeks.length > 0 && (
           <TransferIdeas
             id="transfer-ideas"

@@ -110,7 +110,7 @@ jobs:
           if grep -q 'id="source-elite"\|id="source-creators"' out/players/opinions/index.html; then echo "::error::Second opinions shows a source this build doesn't have"; exit 1; fi
           grep -q '/players/opinions/' out/sitemap.xml || { echo "::error::The sitemap doesn't list Second opinions"; exit 1; }
           grep -q 'How these are made and how they have done' out/players/154561/index.html || { echo "::error::Player 1's page has no expected points"; exit 1; }
-          python3 -c 'import json, sys; p = json.load(open("out/tools/data.json")).get("projections") or {}; sys.exit(not (p.get("gameweek") == 4 and len(p.get("players", [])) > 300 and all(len(r) == 4 for r in p["players"])))' || { echo "::error::out/tools/data.json doesn't carry the expected points for gameweek 4"; exit 1; }
+          python3 -c 'import json, sys; p = json.load(open("out/tools/data.json")).get("projections") or {}; sys.exit(not (p.get("gameweek") == 4 and len(p.get("players", [])) > 300 and len(p.get("weights", [])) == 3 and all(len(r) == 6 for r in p["players"])))' || { echo "::error::out/tools/data.json doesn't carry the expected points from gameweek 4, gameweek by gameweek"; exit 1; }
           # Addresses from before players were named by code and matches by season lead to the new ones (src/lib/old-addresses.ts).
           for pair in players/1:players/154561 matches/1:matches/2026-27/1 gameweeks/2:gameweeks/2026-27/2; do
             test -s "out/${pair#*:}/index.html" || { echo "::error::Missing out/${pair#*:}/index.html"; exit 1; }
@@ -206,7 +206,7 @@ jobs:
           done
           grep -q '/creators/teams/top-managers/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Top managers page"; exit 1; }
           grep -q 'href="/creators/teams/top-managers/"' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't link to the Top managers page"; exit 1; }
-          grep -q 'proven managers' out/players/1/index.html || { echo "::error::Player 1's page doesn't show the proven managers' ownership"; exit 1; }
+          grep -q 'proven managers' out/players/154561/index.html || { echo "::error::Player 1's page doesn't show the proven managers' ownership"; exit 1; }
           grep -q 'id="by-night"' out/players/prices/index.html || { echo "::error::The Prices page doesn't list the nights of the sample price record"; exit 1; }
           grep -q 'Sunday 6 September' out/players/prices/index.html || { echo "::error::The Prices page lacks a night of the sample price record"; exit 1; }
           for source in model elite creators crowd; do

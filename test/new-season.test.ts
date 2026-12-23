@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createLive } from "../api/src/live";
+import { createLive, MAX_STALE_MS } from "../api/src/live";
 import { writeOldAddresses } from "../scripts/old-addresses";
 import { loadCreatorCalls } from "../src/lib/creator-calls";
 import { buildCreatorPage, buildCreatorsPage, creatorPageIds } from "../src/lib/creator-pages";
@@ -23,7 +23,8 @@ import { unpackLiveFeed, type LiveFeed } from "../src/lib/stats/live-feed";
 import { packLiveNames, unpackLiveNames } from "../src/lib/stats/live-names";
 import { stateFor, type LiveState } from "../src/lib/stats/live-poller";
 import { buildGameweekSummaries, builtMatchIds, matchPageIds, startedGameweeks } from "../src/lib/stats/matches";
-import { decodeToolsData, isOtherSeason } from "../src/lib/stats/tools";
+import { planBlock } from "../src/lib/stats/best-plan";
+import { decodeToolsData, EMPTY_STATE, isOtherSeason } from "../src/lib/stats/tools";
 import { buildToolsData } from "../src/lib/stats/tools-data";
 import { buildClubs, buildLeagueTable } from "../src/lib/stats/teams";
 import { buildTopManagersPage, loadTopManagersFiles, provenOwnership } from "../src/lib/top-managers";
@@ -259,6 +260,8 @@ describe("the site next August", () => {
     expect(tools.season).toBe("2027-28");
     expect(tools.gameweeks[0]).toBe(1);
     expect(tools.players.every((p) => p.code! > 0)).toBe(true);
+    // No expected points yet, so the Best plan panel says so. (It saves nothing in the browser.)
+    expect(planBlock(EMPTY_STATE, tools)).toMatch(/no expected points right now/);
     for (const link of ["?squad=1.2&s=2026-27", "?squad=1.2", "?add=5", "?ids=1.2"]) expect(isOtherSeason(link, tools.season), link).toBe(true);
     for (const link of ["", "?squad=1.2&s=2027-28", "?utm_source=x"]) expect(isOtherSeason(link, tools.season), link).toBe(false);
   });
@@ -316,7 +319,7 @@ describe("live data next August", () => {
     fpl = august.snapshot;
     now += 11 * 60_000; // the answer has run out, the fixture list hasn't
     expect((await live()).status).toBe(200); // still the old answer, marked as last season's
-    now += 60 * 60_000;
+    now += MAX_STALE_MS; // too old to give out, and nothing takes its place until the season starts
     expect((await live()).body).toEqual({ error: "fpl_unavailable" });
   });
 });

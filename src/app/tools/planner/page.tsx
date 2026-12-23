@@ -24,9 +24,10 @@ export default function PlannerPage() {
       <SquadPlanner version={generatedAt} />
       <p className="mt-10 max-w-prose text-[15px] leading-normal text-fg2 md:mt-[52px]">
         Build a 15-player squad within FPL&apos;s rules, pick your starting XI and captain, and plan transfers against the
-        fixtures ahead. The planner checks the rules and adds up the money and points hits. Its transfer
-        suggestions come from fixed rules such as injuries, fixtures and form. Expected points are this site&apos;s own
-        estimates, and any one gameweek can land well above or below them. Your squad is saved in this browser
+        fixtures ahead. The planner checks the rules and adds up the money and points hits. Its transfer ideas come from
+        fixed rules such as injuries, fixtures and form; its best plan is a search for the most expected points. Expected
+        points are this site&apos;s own estimates, and any one gameweek can land well above or below them. Your squad is
+        saved in this browser
         and in the page link, so you can share it.{" "}
         <Link href={TOOLS_PATHS.compare} className={PROSE_LINK_CLASS}>
           Compare players
