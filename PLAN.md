@@ -245,7 +245,8 @@ Goal: something no other FPL site has: a record of what well-known FPL creators 
 - 7f8. **Season records** (#96). Built: each tracked manager's captaincy record (points not doubled, settled gameweeks only, vice-captain counted when the captain didn't play) and each creator's said-and-did record, which grows as call files are published (GW16 is the first).
 - 7f9. **Deadline briefing and RSS** (#97). Built: `/briefing/` pulls the next gameweek's essentials onto one page, and `/feed.xml` (RSS 2.0) lists each recap and each gameweek's creator calls, dated no later than their deadline. Email is still to do.
 - 7f10. **A page per creator** (#104, `/creators/<id>/`). Built: their record, every gameweek's call with how it did, and a link to their real team when they are a tracked manager. Transcript quotes still never reach the site. The same PR added structured data (JSON-LD): `WebSite` and `Organization` on the home page, `Article` on recaps, and breadcrumbs on the deep pages.
-- 7g. **Rival analysis**. Built (#105): `/tools/rivals/`. Enter your team id and see what your mini-league rivals own that you don't, and where you differ from the elite teams. A visitor's team and league are fetched on demand, and the FPL API must never be called from the browser, so the page calls two managed Azure Functions in `api/` on the Static Web App's Free plan, which reuse `src/lib/fpl/`. The comparison is `src/lib/stats/rivals.ts`. Not monitored. Not yet checked against the real API on the Matchday look (see "Later").
+- 7g. **Rival analysis**. Built (#105): `/tools/rivals/`. Enter your team id and see what your mini-league rivals own that you don't, and where you differ from the elite teams. A visitor's team and league are fetched on demand, and the FPL API must never be called from the browser, so the page calls two managed Azure Functions in `api/` on the Static Web App's Free plan, which reuse `src/lib/fpl/`. The comparison is `src/lib/stats/rivals.ts`. Not monitored. Checked against the real API on the live site on 23 December 2026.
+- 7h. **Top managers as groups**. Built (#136): `/creators/teams/top-managers/`. Tested, not shown to predict points (`docs/top-managers-evidence.md`); run again when the season ends.
 
 Rules: only creators who publish under their own name; FPL entry ids change every season, so refresh `fplEntryId` each August (Scout's "Great and the Good" articles link the current ones).
 
@@ -256,10 +257,14 @@ Goal: say something about the next gameweek, and publish how right it turned out
 - 8a. **Deadline archive**. Built (#118): `npm run archive:deadline` and `.github/workflows/deadline-archive.yml` keep what FPL shows before each deadline (expected points, flags, prices, ownership, transfers, fixture difficulty) and the site's tools data on the `data` branch, which is never merged or deployed. GW17 of 2026/27 is the first gameweek kept. It is the input for any backtest of forward-looking figures. See `docs/deadline-archive.md`.
 - 8b. **Expected points**. Built (#126): the model in `src/lib/stats/projections/` (start chance and minutes, team strength, xG and xA shares, FPL's scoring; no machine learning), `/projections.json`, and the scorecard at `/projections/`: the next gameweek's 50 highest expected points, the backtest over 130 gameweeks, this season's walk-forward test, and the graded record beside FPL's own expected points and form, from the archive. The archive freezes the site's figures with FPL's. Wording is expected points and start chance, never tips, and there is no captaincy claim. See `docs/projections.md`.
 - 8c. **Next**, in this order:
-  1. Use the projections where decisions are made. Built: player pages (under the next fixtures), the planner (the lineup's expected points, the figures on the pitch, the player list's sort) and Transfer ideas (the expected gain as a reason and in the cost line, marked when negative). The backtest of the gain in the ranking didn't support it, so the ideas' order is unchanged (`docs/transfer-ideas-evidence.md`). Left: the home page, the player comparison, and testing "leave out ideas with a negative expected gain" again once the archive has more gameweeks.
-  2. An in-browser solver over several gameweeks: the best transfers for a saved squad over the next three gameweeks from `/projections.json`, within FPL's rules.
+  1. Use the projections where decisions are made. Built: player pages (under the next fixtures), the planner (the lineup's expected points, the figures on the pitch, the player list's sort) and Transfer ideas (the expected gain as a reason and in the cost line, marked when negative). The backtest of the gain in the ranking didn't support it, so the ideas' order is unchanged (`docs/transfer-ideas-evidence.md`). Also built (#134): the home page and the player comparison. Left: testing "leave out ideas with a negative expected gain" again once the archive has more gameweeks.
+  2. An in-browser solver over several gameweeks. Built (#139, the planner's Best plan panel): exact, but following it wasn't shown to beat making no transfer over Gameweeks 5 to 15 (`docs/transfer-solver.md`). Left: re-test one gameweek ahead against three once the archive has more gameweeks; the visitor's own estimates; Wildcard and Free Hit.
   3. Grade against other public models, where their terms allow their figures to be kept.
   4. Carry last season's rates and team ratings into August, and grade starts from real `starts` using consecutive archive records.
+- 8d. **Second opinions**. Built (#132): `/players/opinions/`, the sources side by side and where they disagree. Later: once the deadline archive has enough gameweeks, test whether agreement or disagreement between sources says anything about points.
+- 8e. **Data safety**. Built (#133): alerts for missed data jobs and a daily price record. See `docs/data-branch.md`.
+- 8f. **Live match-day mode**. Built (#138): `/api/live` and the pages that follow it. Not yet watched during a real match. See `docs/live-data.md`.
+- 8g. **Season-safe addresses**. Built (#135): players by FPL's `code`, matches and gameweeks by season, pages at every old address, and a rehearsal of next August. See `docs/new-season.md`.
 
 ## Redesign: Matchday (done)
 
@@ -274,43 +279,46 @@ The owner first chose a "dark data dashboard" look (a sidebar, Space Grotesk and
 
 ## Later
 
+Asked for by the owner, not to be started until he says so:
+
+- Import a team: enter an FPL team id and load that squad into the planner (and the comparison with the elite), instead of picking 15 players by hand. The API already reads a team's public picks for rival analysis (`api/src/handlers.ts`). FPL only shows a team as it was at the last deadline, so transfers made since then would have to be added by hand, and the page must say so.
+
 Left from the Matchday redesign:
 
-- The players table: a default of 25 or 40 rows and remembering the visitor's choice; a price filter.
-- The live points table's phone layout.
-- Empty states for rival analysis, Elite teams and Creator calls with no data.
-- Second kit colours for shirts that look alike.
-- Checks nobody has done yet: Safari and Firefox, real phones, a real screen reader, and rival analysis against the real API on the new look.
+- Checks nobody has done yet: Safari and Firefox, real phones and a real screen reader.
 
 Deferred from steps 7 and 8:
 
 - Transfer ideas: the most-bought player in a position still beats the ideas in the backtest (`docs/transfer-ideas-evidence.md`); re-run it once the deadline archive holds a few gameweeks of real pre-deadline transfers, flags and fixture ratings, and revisit the crowd weight and whether hard-run-only ideas earn their place.
-- Deadline archive: open an issue when a deadline is missed, and capture the daily price changes.
+- Data jobs: start the deadline archive when none is running near a deadline; move its push onto `commitToDataBranch`; a late-evening price read; watch Top managers too; add `recap.yml` and `creator-calls.yml` to the keep-alive lists.
+- Top managers: test the top 1,000 once there are enough lists taken before deadlines, and the proven managers again when the season ends.
+- Live data: `/api/news` for availability between rebuilds, and live gameweek pages.
+- Blanks are counted three ways: ignored in the fixture averages, 5 in swings, 6 in transfer ideas. A club with a blank can therefore top "Easiest fixtures".
+- The end of the season: the planner says the season is over while the last gameweek is still on, "Next 3" stays when one or two gameweeks are left, and `/fixtures/` still ranks the last gameweek's fixtures after its deadline.
 - Creator calls by email (RSS is built).
 
 Deferred from steps 1–4:
 
-- Input and panel border contrast (`--line`, about 1.3:1 on the old look): measure it again on Matchday's tokens. Reference stories for GW11 to GW16, so the recap eval's judge can score them. `/players/availability/` (434 KB raw) is the next size target.
+- Reference stories for GW11 to GW16, so the recap eval's judge can score them. `/players/availability/` (434 KB raw) is the next size target.
 - Migrate to TanStack Table v9 (Dependabot's v9 PR broke the build; major updates are ignored for now).
 - TypeScript 7: wait until typescript-eslint and Next.js support it (its Dependabot PR failed lint; majors are ignored for now).
 - Per-player Open Graph images: dropped for size (about 53 MB more in `out/`). They would also need a route handler, since Next gives a dynamic `opengraph-image` no file extension.
 
 Deferred from step 6:
 
-- Season-scope match pages (`/matches/2026-27/<id>/`, like the recaps): FPL fixture ids restart each season, so `/matches/1/` will be a different match next season and old links will point at it.
-- The CI fixture snapshot only covers GW1–6 (GW3 current), so CI can't show doubles, blanks, postponements, a live match or a club's upcoming fixtures; those states are covered by unit tests that edit the snapshot. Record a real double gameweek and an in-progress match day when they happen.
+- CI covers doubles, blanks, postponements, live matches and the end of the season with made-up scenarios (`test/scenarios.ts`). Record a real double gameweek and an in-progress match day when they happen, and compare.
 - `out/` growth: about 61 MB at GW16 after the size pass (#101: menu links prefetch on intent, prefetch files of repeated pages pruned, compact props) and the hand-drawn charts (#106), down from 86.9 MB. The older 150 MB estimate for GW38 is out of date. Next lever: drop the Twitter tags that repeat the Open Graph ones. December 2026: five advisories in transitive packages fixed in the lockfile (#103); `npm audit` is clean. Before that: about 150 MB at GW38 by the synthetic estimate (match pages about 32 MB, player pages about 104 MB, gameweek pages about 7 MB). Next levers if it gets tight: trim the player page's markup (most of each payload is server-rendered cards and class strings) and the shared layout's weight (the theme toggle and badge classes ship on every page).
 - `ordinal()` exists three times (`player-format.ts`, `players-table-format.ts`, `src/lib/stats/teams.ts`) and the live and match pages each have their own match-state labels; merge them into one framework-free helper.
-- Club names in the fixture matrix and the players table (both client-side TanStack tables) don't link to the club pages yet.
+- Club names in the fixture matrix (a client-side TanStack table) don't link to the club pages yet.
 - Verify `event-status`'s `"r"` value ("points confirmed") once FPL sends one.
 - The gameweeks dashboard's chip columns only cover the wildcard, free hit, bench boost and triple captain; other chips in `chip_plays` aren't shown.
 - The CI fixture snapshot is internally inconsistent (GW3 is current, but GW4–6 fixtures are finished); re-record it from the GW1–10 recordings.
 - Azure's free plan caps all environments together at 500 MB, so keep at most 2 PR previews open late in the season.
-- If FPL adds bonus to the live totals before the fixture's `bonus` stat, provisional bonus could double-count. Guard it by also treating a match's bonus as added when any player's breakdown for it has a `bonus` line (`bonusAdded` only sees the fixture, so the live breakdown has to be passed to it and `matchBonus`, `pendingBonus` and the live page).
 - The live players table shows gameweek totals when filtered to one match of a double gameweek (it says so); per-match figures would need each match's breakdown lines in the packed rows, and BPS isn't in them.
 
 ## Risks to check early
 
+- A new season: `docs/new-season.md` lists the summer jobs. Two don't hide themselves when out of date: the FA's yellow-card thresholds, and FPL's squad and transfer rules in `src/lib/stats/tools.ts`.
 - Whether FPL's API accepts requests from GitHub-hosted runners. Test this first in step 2. If it's blocked, move the fetch into an Azure Function that hands the snapshot to the build.
 - Request volume: about 700 `element-summary` calls per full build (about 15 seconds at 5 at once). Match-day runs refetch only players whose teams have played.
 - Players FPL adds mid-season appear after the next scheduled rebuild.
