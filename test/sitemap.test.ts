@@ -21,6 +21,7 @@ describe("sitemap", () => {
     for (const path of Object.values(PATHS).filter((p) => p !== PATHS.recaps && p !== PATHS.creators && p !== PATHS.creatorTeams)) {
       expect(urls, path).toContain(`${SITE}${path}`);
     }
+    expect(urls).toContain(`${SITE}/fixtures/swings/`);
     expect(urls).toContain(`${SITE}/players/suspensions/`);
     const clubs = buildClubs(snapshot.bootstrap.teams);
     const gameweeks = startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures);

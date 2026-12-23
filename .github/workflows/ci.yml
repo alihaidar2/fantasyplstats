@@ -67,6 +67,8 @@ jobs:
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
           test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
+          test -s out/fixtures/swings/index.html || { echo "::error::Missing or empty out/fixtures/swings/index.html"; exit 1; }
+          grep -q 'Best runs coming up' out/fixtures/swings/index.html || { echo "::error::The Fixture swings page lists no runs"; exit 1; }
           test -s out/players/suspensions/index.html || { echo "::error::Missing or empty out/players/suspensions/index.html"; exit 1; }
           if [ -e out/creators/teams/fpl-harry/index.html ]; then echo "::error::A manager page was built with no manager teams"; exit 1; fi
           if grep -q 'elite teams' out/players/1/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi

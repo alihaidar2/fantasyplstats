@@ -158,7 +158,8 @@ export function ChipsPanel({ gameweek }: { gameweek: HomeGameweek }) {
 
 const difficultyClass = (d: number) => (d <= 2 ? "fdr-2" : d === 3 ? "fdr-3" : "fdr-4");
 
-function FixtureCell({ week }: { week: EasyRun["weeks"][number] }) {
+/** One gameweek's fixtures as difficulty chips; `muted` leaves the colour out (the Fixture swings page, outside a run). */
+export function FixtureCell({ week, muted }: { week: EasyRun["weeks"][number]; muted?: boolean }) {
   const cell = "block rounded py-1.5 text-[9px] leading-tight md:py-[7px] md:text-[11px]";
   if (!week.length) {
     return (
@@ -171,7 +172,7 @@ function FixtureCell({ week }: { week: EasyRun["weeks"][number] }) {
   return (
     <span className="flex flex-col gap-0.5">
       {week.map((f, i) => (
-        <span key={i} className={cn(cell, difficultyClass(f.difficulty))} title={`Difficulty ${f.difficulty}`}>
+        <span key={i} className={cn(cell, muted ? "text-subtle" : difficultyClass(f.difficulty))} title={`Difficulty ${f.difficulty}`}>
           {f.opponent}
           <span aria-hidden className="max-md:block md:ml-1">
             {f.home ? "H" : "A"}
@@ -182,6 +183,17 @@ function FixtureCell({ week }: { week: EasyRun["weeks"][number] }) {
         </span>
       ))}
     </span>
+  );
+}
+
+/** The key to the chips' three colours. */
+export function DifficultyKey() {
+  return (
+    <>
+      <Swatch className="fdr-2">1–2 easy</Swatch>
+      <Swatch className="fdr-3">3 medium</Swatch>
+      <Swatch className="fdr-4">4–5 hard</Swatch>
+    </>
   );
 }
 
@@ -252,11 +264,14 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
               ))}
             </tbody>
           </table>
-          <p className="mt-3 flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-subtle">
-            <Swatch className="fdr-2">1–2 easy</Swatch>
-            <Swatch className="fdr-3">3 medium</Swatch>
-            <Swatch className="fdr-4">4–5 hard</Swatch>
-          </p>
+          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3.5 gap-y-2">
+            <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-subtle">
+              <DifficultyKey />
+            </p>
+            <Link href={PATHS.swings} className="more">
+              Fixture swings →
+            </Link>
+          </div>
         </>
       ) : (
         <p className="text-sm text-subtle">No fixtures left this season.</p>
