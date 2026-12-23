@@ -20,6 +20,7 @@ import {
 import {
   applyIdea,
   canSuggest,
+  fixtureRecordLine,
   IDEAS_FIXTURE_WEEKS,
   planIdeas,
   type IdeaReason,
@@ -179,6 +180,7 @@ export function TransferIdeas({
     transferHitCost(summary.made + 1, plan.freeTransfers, plan.chip) > summary.hitCost;
   const weeks = data.gameweeks.slice(0, IDEAS_FIXTURE_WEEKS);
   const window = weeks.length === 1 ? `Gameweek ${weeks[0]}` : `Gameweeks ${weeks[0]} to ${weeks.at(-1)}`;
+  const record = fixtureRecordLine(data.fixtureRecord);
 
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="panel min-w-0">
@@ -223,6 +225,21 @@ export function TransferIdeas({
               No better replacement within your money and the club limit for {names(result.stuck)}.
             </p>
           )}
+          {result.hardRuns.length > 0 && (
+            <div className="border-t border-row-line px-3.5 py-3 md:px-4">
+              <h3 className="font-mono text-[11px] text-subtle uppercase">Hard fixtures ahead</h3>
+              <ul className="mt-1 flex max-w-prose flex-col gap-0.5 text-[13px] leading-snug text-fg2">
+                {result.hardRuns.map((h) => (
+                  <li key={h.player.id}>
+                    <span className="font-semibold text-fg">{h.player.name}</span>: {h.text}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 max-w-prose text-[13px] leading-snug text-subtle">
+                Not a reason to sell on its own. {record}
+              </p>
+            </div>
+          )}
           <details className="border-t border-row-line px-3.5 py-3 text-sm md:px-4">
             <summary className="w-fit cursor-pointer rounded text-xs font-medium text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
               How these are chosen
@@ -234,10 +251,18 @@ export function TransferIdeas({
                 your bench count half, and a reserve goalkeeper only counts when he is unavailable.
               </p>
               <p>
+                A hard run only counts next to another problem. Checked on Gameweeks 5 to 15 of 2026/27, players with
+                nothing but a hard run against them went on to score about as much as others at their price, so they
+                are listed, not suggested.
+              </p>
+              <p>
                 In: only available players who start regularly and have none of those problems, ranked by form, then
-                fixtures, starts and points per million, with a little extra for a double gameweek.
+                fixtures, {data.elite ? "elite ownership, " : ""}starts and points per million, with a little extra for
+                a double gameweek.
                 {data.elite &&
-                  ` Elite teams are the ${data.elite.managers} managers tracked on this site, as of Gameweek ${data.elite.gameweek}; owning a player doesn't change his rank here.`}
+                  ` Elite teams are the ${data.elite.managers} managers tracked on this site, as of Gameweek ${data.elite.gameweek}: the more of them own a player, the higher he ranks, because in the same check that made the ideas better.`}{" "}
+                How many managers have bought a player and his minutes in recent matches are shown, but don&apos;t
+                change his rank: in the check they didn&apos;t reliably help.
               </p>
             </div>
           </details>

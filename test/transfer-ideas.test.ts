@@ -20,8 +20,13 @@ import {
   applyIdea,
   BENCH_FACTOR,
   canSuggest,
+  CROWD_REASON_SHARE,
+  ELITE_REASON_SHARE,
+  fixtureRecordLine,
+  IN_WEIGHTS,
   MAX_ALTERNATIVES,
   MAX_IDEAS,
+  MIN_RECORD_MATCHES,
   OUT_WEIGHTS,
   planIdeas,
   transferIdeas,
@@ -49,9 +54,17 @@ interface League {
   players?: Record<number, Partial<ToolPlayer>>;
   fixtures?: Record<number, ToolTeam["fixtures"]>;
   elite?: ToolsData["elite"];
+  recentMatches?: number | null;
 }
 
-function league({ gameweeks = GWS, played = 16, players = {}, fixtures = {}, elite = null }: League = {}): ToolsData {
+function league({
+  gameweeks = GWS,
+  played = 16,
+  players = {},
+  fixtures = {},
+  elite = null,
+  recentMatches = null,
+}: League = {}): ToolsData {
   const teams = new Map<number, ToolTeam>();
   for (let id = 1; id <= 20; id++) {
     teams.set(id, {
@@ -102,6 +115,8 @@ function league({ gameweeks = GWS, played = 16, players = {}, fixtures = {}, eli
     players: all,
     byId: new Map(all.map((p) => [p.id, p])),
     elite,
+    recentMatches,
+    fixtureRecord: [],
   };
 }
 
@@ -121,19 +136,19 @@ const allIns = (r: ReturnType<typeof transferIdeas>) =>
 
 describe("transfer ideas: when there are any", () => {
   it("says nothing for a squad with nothing wrong", () => {
-    expect(ideasFor(league(), 50)).toEqual({ ideas: [], stuck: [] });
+    expect(ideasFor(league(), 50)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
   });
 
   it("needs a full squad", () => {
     const data = league({ players: { 308: { availability: injured } } });
     expect(ideasFor(data).ideas).toHaveLength(1);
-    expect(ideasFor(data, 0, SQUAD.slice(0, 14))).toEqual({ ideas: [], stuck: [] });
-    expect(ideasFor(data, 0, [...SQUAD.slice(0, 14), 9999])).toEqual({ ideas: [], stuck: [] });
+    expect(ideasFor(data, 0, SQUAD.slice(0, 14))).toEqual({ ideas: [], stuck: [], hardRuns: [] });
+    expect(ideasFor(data, 0, [...SQUAD.slice(0, 14), 9999])).toEqual({ ideas: [], stuck: [], hardRuns: [] });
   });
 
   it("has none once the season is over", () => {
     const data = league({ gameweeks: [], players: { 308: { availability: injured } } });
-    expect(ideasFor(data)).toEqual({ ideas: [], stuck: [] });
+    expect(ideasFor(data)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
   });
 
   it("names a player with a problem but no replacement, instead of forcing one", () => {
@@ -212,12 +227,12 @@ describe("transfer ideas: legal moves only", () => {
   });
 
   it("leaves a player who can play alone unless the replacement ranks higher and fixes the problem", () => {
-    // Hard fixtures, but nobody else comes near his form.
-    const star = league({ players: { 308: { form: 10 } }, fixtures: { 8: HARD } });
+    // Hard fixtures and few starts, but nobody who could come in is near his form (320 sets the scale and has a hard run too).
+    const star = league({ players: { 308: { form: 10, starts: 4 }, 320: { form: 10 } }, fixtures: { 8: HARD, 20: HARD } });
     expect(ideasFor(star)).toMatchObject({ ideas: [], stuck: [{ id: 308 }] });
     // Every other club's run is hardly easier (3.25 against 3.5).
     const fixtures = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, weeks(4, 3, 3, 3)]));
-    const flat = league({ players: { 308: { form: 3 } }, fixtures: { ...fixtures, 8: weeks(4, 4, 3, 3) } });
+    const flat = league({ players: { 308: { form: 3, starts: 4 } }, fixtures: { ...fixtures, 8: weeks(4, 4, 3, 3) } });
     expect(ideasFor(flat)).toMatchObject({ ideas: [], stuck: [{ id: 308 }] });
   });
 });
@@ -236,26 +251,57 @@ describe("transfer ideas: who goes out", () => {
       players: {
         203: { starts: 4 },
         308: { form: 1.2 },
+        310: { starts: 4 },
         413: { availability: doubtful },
         414: { availability: injured },
       },
-      fixtures: { 9: HARD },
+      fixtures: { 10: HARD },
     });
     const r = ideasFor(data);
-    expect(outs(r)).toEqual([414, 413, 309, 308, 203]);
+    expect(outs(r)).toEqual([414, 413, 310, 308, 203]);
     expect(r.ideas.map((i) => texts(i, "out"))).toEqual([
       ["Injured: Knee injury - Expected back 17 Jan (0% chance of playing)"],
       ["Doubtful: Knock - 75% chance of playing"],
-      ["3 of the next 4 fixtures are rated hard (average difficulty 3.75)"],
+      ["3 of the next 4 fixtures are rated hard (average difficulty 3.75)", "Started 4 of 16 matches"],
       ["Form 1.2 over 30 days; the 10 regular midfielders closest in price average 4.0"],
       ["Started 4 of 16 matches"],
     ]);
+    expect(r.hardRuns).toEqual([]);
+  });
+
+  it("lists a hard run on its own instead of suggesting a transfer for it", () => {
+    const fixtures = { 8: HARD, 9: weeks(5, 4, 4, 4), 3: weeks(3, [], 3, 3) };
+    const r = ideasFor(league({ fixtures }), 50);
+    expect(r.ideas).toEqual([]);
+    expect(r.stuck).toEqual([]);
+    // Hardest run first: the blank (6) lifts club 3's average above club 9's.
+    expect(r.hardRuns.map((h) => [h.player.id, h.text])).toEqual([
+      [309, "4 of the next 4 fixtures are rated hard (average difficulty 4.25)"],
+      [203, "No match in GW18"],
+      [308, "3 of the next 4 fixtures are rated hard (average difficulty 3.75)"],
+    ]);
+
+    // With a second problem the same player is an idea, the run among its reasons and its weight in the order.
+    const both = ideasFor(league({ players: { 308: { form: 1 }, 311: { form: 1 } }, fixtures }));
+    expect(outs(both)).toEqual([308, 311]);
+    expect(texts(both.ideas[0], "out")).toHaveLength(2);
+    expect(both.hardRuns.map((h) => h.player.id)).toEqual([309, 203]);
+    // His replacement's run must still be clearly easier, and nobody with a hard run comes in.
+    expect(allIns(both)).not.toContain(309);
+    expect(allIns(both)).not.toContain(303);
+
+    // A reserve goalkeeper's run doesn't matter; another bench player's is still listed.
+    const starters = SQUAD.filter((id) => ![102, 207, 308, 415].includes(id));
+    const bench = ideasFor(league({ fixtures: { 2: HARD, 8: HARD } }), 0, SQUAD, starters);
+    expect(bench.hardRuns.map((h) => h.player.id)).toEqual([308]);
   });
 
   it("counts a blank as bad, names it, and lets a double off", () => {
     const run = (fixtures: ToolTeam["fixtures"]) => {
-      const [idea] = ideasFor(league({ fixtures: { 8: fixtures } })).ideas;
-      return idea && texts(idea, "out");
+      const r = ideasFor(league({ players: { 308: { starts: 4 } }, fixtures: { 8: fixtures } }));
+      const reasons = texts(r.ideas[0], "out");
+      expect(reasons.at(-1)).toBe("Started 4 of 16 matches");
+      return reasons.length > 1 ? reasons.slice(0, -1) : undefined;
     };
     expect(run(weeks(3, [], 3, 3))).toEqual(["No match in GW18"]);
     expect(run(weeks(4, [], [], 3))).toEqual([
@@ -280,7 +326,7 @@ describe("transfer ideas: who goes out", () => {
 
   it("doesn't judge form or starts in the first weeks", () => {
     const players = { 308: { form: 0, starts: 0 } };
-    expect(ideasFor(league({ played: 3, players }))).toEqual({ ideas: [], stuck: [] });
+    expect(ideasFor(league({ played: 3, players }))).toEqual({ ideas: [], stuck: [], hardRuns: [] });
     expect(ideasFor(league({ played: 4, players })).ideas).toHaveLength(1);
   });
 
@@ -345,9 +391,9 @@ describe("transfer ideas: who comes in", () => {
 describe("transfer ideas: the end of the season", () => {
   it("counts only the gameweeks left", () => {
     const three = ideasFor(league({ gameweeks: [36, 37, 38], fixtures: { 8: weeks(4, 4, 3) } }));
-    expect(texts(three.ideas[0], "out")).toEqual(["2 of the next 3 fixtures are rated hard (average difficulty 3.67)"]);
-    const one = ideasFor(league({ gameweeks: [38], fixtures: { 8: weeks(4) } }));
-    expect(texts(one.ideas[0], "out")).toEqual(["The next fixture is rated hard (average difficulty 4)"]);
+    expect(three.hardRuns.map((h) => h.text)).toEqual(["2 of the next 3 fixtures are rated hard (average difficulty 3.67)"]);
+    const one = ideasFor(league({ gameweeks: [38], players: { 308: { starts: 4 } }, fixtures: { 8: weeks(4) } }));
+    expect(texts(one.ideas[0], "out")[0]).toBe("The next fixture is rated hard (average difficulty 4)");
     expect(texts(one.ideas[0], "in")).toContain("The next fixture has difficulty 3");
   });
 });
@@ -356,16 +402,41 @@ describe("transfer ideas: elite ownership", () => {
   const players = { 308: { availability: injured } };
   const elite = (owned: [number, number][]) => ({ gameweek: 16, managers: 18, owned: new Map(owned) });
 
-  it("is a reason when enough of them own the replacement, and never changes the order", () => {
-    const without = ideasFor(league({ players }));
-    const r = ideasFor(league({ players, elite: elite([[301, 14], [302, 1], [320, 18]]) }));
+  it("is a reason when enough of them own the replacement", () => {
+    const r = ideasFor(league({ players, elite: elite([[301, 14], [302, 1], [320, 4]]) }));
+    expect(ELITE_REASON_SHARE).toBe(0.25);
+    expect(r.ideas[0].in.id).toBe(301);
     expect(texts(r.ideas[0], "in").at(-1)).toBe("14 of 18 elite teams own him");
+    // 4 of 18 is under a quarter: it still counts in the ranking, but isn't given as a reason.
+    expect(r.ideas[0].alternatives.map((a) => a.in.id)).toEqual([320, 302]);
     expect(texts(r.ideas[0].alternatives[0], "in").join()).not.toMatch(/elite/);
-    expect(allIns(r)).toEqual(allIns(without));
   });
 
-  it("is left out when the file has none", () => {
-    expect(JSON.stringify(ideasFor(league({ players })))).not.toMatch(/elite/);
+  it("ranks a replacement higher the more of them own him, at three times the share", () => {
+    expect(IN_WEIGHTS.elite).toBe(3);
+    const top = (owned: [number, number][], extra: League["players"] = {}) =>
+      ideasFor(league({ players: { ...players, ...extra }, elite: elite(owned) })).ideas[0].in.id;
+    expect(top([])).toBe(301);
+    expect(top([[320, 1]])).toBe(320);
+    // 317's form is worth 4 x (1 - 4/6) = 1.33 more than the others': 7 of 18 (1.17) isn't enough, 9 of 18 (1.5) is.
+    const form = { 317: { form: 6 } };
+    expect(top([[320, 7]], form)).toBe(317);
+    expect(top([[320, 9]], form)).toBe(320);
+    // More managers than there are can't count for more than all of them.
+    expect(top([[320, 40], [319, 18]])).toBe(319);
+  });
+
+  it("also raises the bar for selling a player they own", () => {
+    // Poor form, but so widely owned that nobody ranks above him: named, not swapped.
+    const data = { players: { 308: { form: 1.9 } } };
+    expect(outs(ideasFor(league(data)))).toEqual([308]);
+    expect(ideasFor(league({ ...data, elite: elite([[308, 18]]) }))).toMatchObject({ ideas: [], stuck: [{ id: 308 }] });
+  });
+
+  it("is left out when the file has none, and the order is then the four older parts' alone", () => {
+    const r = ideasFor(league({ players: { ...players, 317: { form: 6 }, 316: { points: 90 } } }));
+    expect(JSON.stringify(r)).not.toMatch(/elite/);
+    expect(allIns(r)).toEqual([317, 316, 301]);
   });
 
   it("is optional in the data file, as are the matches played", async () => {
@@ -385,7 +456,104 @@ describe("transfer ideas: elite ownership", () => {
     // A file from before either was added, and one with an unusable elite field.
     const old = { ...plain, teams: plain.teams.map(([id, short, name]) => [id, short, name]) };
     expect([...decodeToolsData(old).teams.values()].every((t) => t.played === undefined)).toBe(true);
+
+    // A file from before transfers, recent minutes and the ratings' record were added.
+    const { recentMatches, fixtureRecord, ...rest } = plain;
+    expect([recentMatches, fixtureRecord?.length]).toEqual([3, expect.any(Number)]);
+    const decodedOld = decodeToolsData({
+      ...rest,
+      fields: plain.fields.slice(0, 23),
+      players: plain.players.map((t) => t.slice(0, 23)),
+    });
+    expect(decodedOld.recentMatches).toBeNull();
+    expect(decodedOld.fixtureRecord).toEqual([]);
+    expect(decodedOld.players.every((p) => p.transfersIn === undefined && p.recentMinutes === undefined)).toBe(true);
+    // Its ideas are the ones today's file gives, less the two sentences it has no figures for.
+    const current = decodeToolsData(plain);
+    const squad = ([1, 2, 3, 4] as const).flatMap((position, i) =>
+      current.players
+        .filter((p) => p.position === position && p.starts > 0)
+        .sort((x, y) => x.form - y.form || x.id - y.id)
+        .slice(0, [2, 5, 5, 3][i]),
+    );
+    const summary = (data: ToolsData) =>
+      transferIdeas({ squad: squad.map((p) => p.id), bank: 1000 }, data).ideas.map((i) => [
+        i.out.id,
+        i.in.id,
+        ...i.alternatives.map((alt) => alt.in.id),
+        ...i.reasons.filter((r) => !r.text.startsWith("Bought by")).map((r) => r.text.replace(/ \(\d+ of the last \d+ minutes\)/, "")),
+      ]);
+    expect(summary(current).length).toBeGreaterThan(0);
+    expect(summary(decodedOld)).toEqual(summary(current));
     expect(decodeToolsData({ ...file, elite: { managers: 0, owned: [] } }).elite).toBeNull();
+  });
+});
+
+describe("transfer ideas: the weights", () => {
+  it("are the ones docs/transfer-ideas-evidence.md gives", () => {
+    expect(IN_WEIGHTS).toEqual({ form: 4, fixtures: 3, minutes: 2, value: 1, double: 0.5, elite: 3 });
+    expect(OUT_WEIGHTS).toEqual({ unavailable: 16, doubtful: 8, fixtures: 4, form: 2, minutes: 1 });
+  });
+});
+
+describe("transfer ideas: the crowd's buying and recent minutes", () => {
+  const players = { 308: { availability: injured } };
+
+  it("gives heavy buying as a reason without changing the order", () => {
+    const moves = {
+      301: { transfersIn: 1000, transfersOut: 4000 },
+      302: { transfersIn: 39960, transfersOut: 32567 },
+      303: { transfersIn: 2000, transfersOut: 500 },
+      320: { transfersIn: 250000, transfersOut: 220432 },
+    };
+    const without = ideasFor(league({ players }));
+    const r = ideasFor(league({ players: { ...players, ...moves } }));
+    expect(allIns(r)).toEqual(allIns(without));
+    expect(allIns(r)).toEqual([301, 302, 303]);
+    expect(CROWD_REASON_SHARE).toBe(0.25);
+    const [sold, bought, few] = [r.ideas[0], ...r.ideas[0].alternatives].map((s) => texts(s, "in").join("|"));
+    // More sold than bought, and under a quarter of the position's most (29,568 net), say nothing.
+    expect(sold).not.toMatch(/Bought/);
+    expect(bought).toMatch(/\|Bought by 39,960 managers since the last deadline, sold by 32,567$/);
+    expect(few).not.toMatch(/Bought/);
+    expect(JSON.stringify(without)).not.toMatch(/Bought/);
+  });
+
+  it("shows minutes in the club's latest matches next to the starts, and judges by the starts alone", () => {
+    const recent = { 308: { starts: 4, recentMinutes: 270 }, 301: { recentMinutes: 0 }, 302: { recentMinutes: 300 } };
+    const without = ideasFor(league({ players: { 308: { starts: 4 } } }));
+    const r = ideasFor(league({ players: recent, recentMatches: 3 }));
+    expect(allIns(r)).toEqual(allIns(without));
+    expect(texts(r.ideas[0], "out")).toEqual(["Started 4 of 16 matches (270 of the last 270 minutes)"]);
+    expect(texts(r.ideas[0], "in")).toContain("Started 16 of 16 matches (0 of the last 270 minutes)");
+    expect(texts(r.ideas[0].alternatives[0], "in")).toContain("Started 16 of 16 matches (270 of the last 270 minutes)");
+    // Without the number of matches the minutes cover, or without the minutes, the sentence is the old one.
+    const plain = ideasFor(league({ players: recent }));
+    expect(texts(plain.ideas[0], "out")).toEqual(["Started 4 of 16 matches"]);
+    expect(texts(r.ideas[0].alternatives[1], "in")).toContain("Started 16 of 16 matches");
+  });
+});
+
+describe("transfer ideas: what the difficulty ratings have meant", () => {
+  const row = (difficulty: number, matches: number, goalsFor: number, cleanSheets: number) => ({
+    difficulty,
+    matches,
+    goalsFor,
+    cleanSheets,
+  });
+
+  it("is one sentence over the ratings with enough matches", () => {
+    expect(MIN_RECORD_MATCHES).toBe(30);
+    expect(fixtureRecordLine([row(2, 89, 178, 29), row(3, 141, 185, 42), row(4, 73, 71, 14), row(5, 17, 19, 1)])).toBe(
+      "This season, teams with a fixture rated 2 have scored 2.0 goals a match and kept a clean sheet in 33%; " +
+        "rated 3, 1.3 and 30%; rated 4, 1.0 and 19%. These are today's ratings, which FPL revises.",
+    );
+  });
+
+  it("waits until two ratings have enough matches", () => {
+    expect(fixtureRecordLine([row(2, 29, 60, 10), row(3, 60, 80, 18), row(4, 29, 30, 5)])).toBeNull();
+    expect(fixtureRecordLine([])).toBeNull();
+    expect(fixtureRecordLine(undefined)).toBeNull();
   });
 });
 
@@ -428,7 +596,7 @@ describe("transfer ideas in the planner", () => {
     expect([first.in.id, 308]).not.toContain(second.in.id);
     const twice = applyIdea(once, second.out.id, second.in.id, data.byId);
     expect(transferSummary(twice, data.byId)).toMatchObject({ made: 2, hitCost: 4, bankAfter: second.bankAfter });
-    expect(planIdeas(twice, data)).toEqual({ ideas: [], stuck: [] });
+    expect(planIdeas(twice, data)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
   });
 
   it("replaces a planned replacement in his own transfer", () => {
@@ -446,7 +614,7 @@ describe("transfer ideas in the planner", () => {
   it("waits while a sold player has no replacement, and refuses a move that isn't legal", () => {
     const open = transferOut({ ...built(), mode: "transfers" }, 308);
     expect(canSuggest(open)).toBe(false);
-    expect(planIdeas(open, data)).toEqual({ ideas: [], stuck: [] });
+    expect(planIdeas(open, data)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
     const state = built();
     expect(applyIdea(open, 309, 301, data.byId)).toBe(open);
     expect(applyIdea(state, 308, 309, data.byId)).toBe(state);
