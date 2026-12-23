@@ -4,8 +4,9 @@
 
 import type { MetadataRoute } from "next";
 import { settledGameweeks, type Snapshot } from "./fpl";
+import { creatorPageIds } from "./creator-pages";
 import type { PublishedRecap } from "./recaps";
-import { absoluteUrl, gameweekPath, managerPath, matchPath, PATHS, playerPath, SITE_URL } from "./site";
+import { absoluteUrl, creatorPath, gameweekPath, managerPath, matchPath, PATHS, playerPath, SITE_URL } from "./site";
 import { hasMatchPage, startedGameweeks } from "./stats/matches/shared";
 import { buildClubs } from "./stats/teams";
 import { latestDate, noLaterThan, sitemapDates } from "./sitemap-dates";
@@ -45,13 +46,14 @@ const FIXED_PAGES: readonly [path: string, priority: number, changeFrequency: Ch
  * before its first match) has none. Recap pages don't change once published,
  * so each is dated from its recap; the archive is listed only once there is a
  * recap (until then it is an empty, noindex page). The same goes for the
- * Creator calls page, dated from its newest calls file or, when newer, the
- * latest gameweek to settle, which is when its calls are graded.
+ * Creator calls page, dated from its newest calls file, and each creator's
+ * page, dated from the newest file with a call of theirs; or, when newer, from
+ * the latest gameweek to settle, which is when calls are graded.
  */
 export function buildSitemap(
   snapshot: Pick<Snapshot, "generatedAt" | "bootstrap" | "fixtures">,
   recaps: readonly Pick<PublishedRecap, "path" | "generatedAt">[] = [],
-  creatorCalls: readonly { updatedAt: string }[] = [],
+  creatorCalls: readonly { updatedAt: string; calls: readonly { creatorId: string }[] }[] = [],
   /** When the tracked managers' teams were fetched; null when the Elite teams page has nothing to show. */
   managerTeamsAt: string | null = null,
   /** The tracked managers who have a page (their ids), listed with the same date. */
@@ -64,8 +66,9 @@ export function buildSitemap(
   const fileDate = (date: string) => noLaterThan(date, now.toISOString());
   const newestRecap = latestDate(recaps.map((r) => fileDate(r.generatedAt)));
   const newestCalls = latestDate(creatorCalls.map((c) => fileDate(c.updatedAt)));
-  const teamsAt = managerTeamsAt && fileDate(managerTeamsAt);
   const settled = settledGameweeks(snapshot.bootstrap.events);
+  const lastGraded = latestDate(settled.map(dates.gameweek));
+  const teamsAt = managerTeamsAt && fileDate(managerTeamsAt);
   const gameweekEntry = (gameweek: number | null, url: string, lastModified: string | undefined, priority: number): Entry => ({
     url,
     lastModified,
@@ -93,12 +96,21 @@ export function buildSitemap(
       ? [
           {
             url: absoluteUrl(PATHS.creators),
-            lastModified: latestDate([newestCalls, ...settled.map(dates.gameweek)]),
+            lastModified: latestDate([newestCalls, lastGraded]),
             changeFrequency: "daily" as const,
             priority: 0.8,
           },
         ]
       : []),
+    ...creatorPageIds(creatorCalls).map((id) => ({
+      url: absoluteUrl(creatorPath(id)),
+      lastModified: latestDate([
+        ...creatorCalls.filter((f) => f.calls.some((c) => c.creatorId === id)).map((f) => fileDate(f.updatedAt)),
+        lastGraded,
+      ]),
+      changeFrequency: "daily" as const,
+      priority: 0.5,
+    })),
     ...(teamsAt
       ? [
           { url: absoluteUrl(PATHS.creatorTeams), lastModified: latestDate([teamsAt, newestCalls]), changeFrequency: "daily" as const, priority: 0.8 },

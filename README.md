@@ -19,7 +19,7 @@ Fantasy Premier League stats site at [fantasyplstats.com](https://fantasyplstats
 
 - Next.js 16 (App Router), React 19, TypeScript
 - Tailwind CSS 4, shadcn/ui on Radix UI, Lucide icons
-- TanStack Table for the tables, Recharts for the charts
+- TanStack Table for the tables; the charts are hand-drawn SVG
 - Data from the unofficial FPL API, fetched at build time and validated with zod. The whole site is a static export (`output: "export"`); the browser never calls FPL.
 
 ## Getting started

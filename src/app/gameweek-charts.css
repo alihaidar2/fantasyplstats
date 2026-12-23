@@ -1,0 +1,190 @@
+/*
+ * The gameweek charts (src/components/common/gameweek-charts.tsx), part of
+ * globals.css: as a CSS module this was a second stylesheet for player pages
+ * to wait for before drawing anything. The charts are on every player page
+ * (~700), so bars, lines and labels carry no classes of their own and are
+ * styled from here. Colours are the tokens in globals.css.
+ *
+ * The page is drawn before the chart's width is known. Positions across are
+ * percentages, or a viewBox stretched to fit with strokes that don't stretch,
+ * and gameweek labels that don't fit are hidden by container queries.
+ */
+.gw-charts {
+  display: grid;
+  gap: 8px;
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-bottom: 4px;
+    padding-left: 44px;
+    font-size: 12px;
+    line-height: 1.333;
+    color: var(--subtle);
+  }
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend i {
+    width: 12px;
+    height: 2px;
+    border-radius: 9999px;
+    background: var(--c);
+  }
+  .legend .dot {
+    width: 10px;
+    height: 10px;
+  }
+
+  /* The plot, with room for the y axis ("£10.0m") on its left. */
+  .plot {
+    position: relative;
+    margin: 0 8px 0 54px;
+    container-type: inline-size;
+  }
+  .plot svg {
+    display: block;
+  }
+  .plot > svg {
+    width: 100%;
+    overflow: visible;
+    font: 11px var(--font-mono);
+    fill: var(--subtle);
+    text-anchor: middle;
+  }
+  .y {
+    text-anchor: end;
+  }
+  /* Gameweek labels that need a wider plot; the widths are LABEL_WIDTHS in gameweek-charts.tsx. */
+  .mid,
+  .wide {
+    display: none;
+  }
+  @container (width >= 400px) {
+    .mid {
+      display: inline;
+    }
+  }
+  @container (width >= 780px) {
+    .wide {
+      display: inline;
+    }
+  }
+
+  .lines path {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .lines .rule {
+    stroke: var(--row-line);
+    stroke-width: 1;
+  }
+  .lines .axis {
+    stroke: var(--line);
+    stroke-width: 1;
+  }
+  .lines .area {
+    stroke: none;
+    fill: var(--c);
+    opacity: 0.1;
+  }
+
+  /*
+   * Each half of the plot, above zero and below it, clips its bars, so a bar
+   * only needs the end away from zero: the other end, with its rounded corners,
+   * is past the clip. --w is 60% of a gameweek.
+   */
+  .bars {
+    fill: var(--c);
+  }
+  .bars rect {
+    width: min(24px, var(--w));
+    height: calc(100% + 8px);
+    rx: 4px;
+    transform: translateX(-50%);
+    transform-box: fill-box;
+  }
+  .below rect {
+    transform: translate(-50%, -100%);
+  }
+  .dots circle {
+    fill: var(--c);
+    stroke: var(--panel);
+    stroke-width: 2;
+  }
+
+  /* Over the plot: takes the pointer and the keyboard focus. */
+  .hit {
+    position: absolute;
+    inset: 0;
+    touch-action: pan-y;
+  }
+  .cursor {
+    position: absolute;
+    top: 4px;
+    width: 1px;
+    margin-left: -0.5px;
+    background: var(--subtle);
+    pointer-events: none;
+  }
+
+  /*
+   * The tooltip sits beside the cursor, on the side with more room. The spacer
+   * before it shrinks when that isn't enough, which keeps it inside the card.
+   */
+  .tip {
+    position: absolute;
+    z-index: 10;
+    top: 4px;
+    right: -8px;
+    left: -54px;
+    display: flex;
+    pointer-events: none;
+  }
+  .left {
+    flex-direction: row-reverse;
+  }
+  .tip > div {
+    flex: none;
+    min-width: 176px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--fg);
+  }
+  .tip p {
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .tip dl > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tip i {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--c, transparent);
+  }
+  .tip dt {
+    color: var(--subtle);
+  }
+  .tip dd {
+    margin-left: auto;
+    padding-left: 12px;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}

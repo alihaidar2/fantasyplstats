@@ -156,11 +156,12 @@ describe("sitemap", () => {
   it("dates creator and elite pages from their files, never later than the build", async () => {
     const { snapshot } = await buildFixtureSnapshot(NOW);
     const build = (calls: string, teams: string) => {
-      const entries = buildSitemap(snapshot, [], [{ updatedAt: calls }], teams, ["fpl-harry"], new Date("2026-11-21T13:00:00Z"));
+      const entries = buildSitemap(snapshot, [], [{ updatedAt: calls, calls: [{ creatorId: "fpl-harry" }] }], teams, ["fpl-harry"], new Date("2026-11-21T13:00:00Z"));
       return (path: string) => entries.find((e) => e.url === `${SITE}${path}`)?.lastModified;
     };
     const normal = build("2026-11-20T10:00:00Z", "2026-11-21T12:30:00Z"); // teams are fetched after the snapshot
     expect(normal(PATHS.creators)).toBe("2026-11-20T10:00:00Z");
+    expect(normal("/creators/fpl-harry/")).toBe("2026-11-20T10:00:00Z");
     expect(normal(PATHS.creatorTeams)).toBe("2026-11-21T12:30:00Z");
     expect(normal("/creators/teams/fpl-harry/")).toBe("2026-11-21T12:30:00Z");
     // Calls older than the last gameweek to settle: the page changed when it graded them.
