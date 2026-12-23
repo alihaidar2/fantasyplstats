@@ -252,6 +252,37 @@ Always as "expected points" and "start chance", with a link to `/projections/` o
 - **Transfer ideas**: the expected gain of each idea (in minus out, the three-gameweek figure) as a reason and in the cost line, a marker when it is negative, and a note when it is less than the points a paid transfer costs. They don't choose or order the ideas: `docs/transfer-ideas-evidence.md` has the test.
 - **Best plan** (the planner): the transfers over the next one to three gameweeks with the most expected points. The search is exact; following it hasn't been shown to help ([transfer-solver.md](transfer-solver.md)).
 
+## A visitor's own figures in the planner
+
+The squad planner lets a visitor put his own start chance or expected points for a player in place of the site's ("Your view"). The code is `src/lib/stats/your-view.ts`. It changes nothing here: `/projections/`, `/projections.json`, `/tools/data.json`, the deadline archive and the grading only ever hold the site's figures. `applyViews` makes a copy of the planner's data in the browser with the visitor's figures in it, and everything in the planner reads that copy: the totals, the pitch, the player list's sorting, the expected gain in Transfer ideas and the Best plan.
+
+**From a start chance to expected points** (`rescalePoints`):
+
+| Change | Rule | Exact? |
+| --- | --- | --- |
+| Down, or up to what it would be without FPL's flag | Points × new chance ÷ site's chance: the model's own rule for a doubt, which multiplies every part of the forecast by one factor | Yes, up to the rounding of the published figures (a test runs both) |
+| Further up | A straight line from the site's figure to what he would expect if certain to start | No |
+| Up from 0% | New chance × that end point | No |
+
+What he would expect if certain to start is `w × own + (1 − w) × typical`. `own` is his figure ÷ (s + 0.15 × (1 − s)), with `s` his start chance when fit: a match he doesn't start is worth about 15% of one he does. `typical` is 3.3, 3.3, 3.7 or 4.3 points a match (goalkeeper, defender, midfielder, forward). `w` is `s` ÷ 0.5, at most 1. A player who is ruled out takes his own later gameweeks instead of `typical` where those are higher.
+
+The exact figure needs his rates and minutes, which the planner's data doesn't have; adding them would cost every visitor more than a rare use is worth. The approximation was checked on 23 December 2026 against the full model, on 2,058 player-matches in Gameweeks 17 to 19 with every flag removed. "Certain to start" there is his own rates and fixture with the minutes, chance of playing and chance of 60 minutes that a straight-line fit across all players gives at a start chance of 1. That is a definition, not something observed.
+
+| Start chance before | Average miss when raised to 100%, points | 90% within |
+| --- | --- | --- |
+| Under 5% | 0.33 | 0.73 |
+| 5 to 30% | 0.38 | 0.69 |
+| 30 to 60% | 0.23 | 0.50 |
+| 60% and over | 0.09 | 0.22 |
+
+The constants were chosen on the same matches, so expect a little worse elsewhere. Scaling in proportion all the way up would have missed by about 2.9 points on average in the second row (next gameweek only). The form calls the result an approximation.
+
+**Expected points** the visitor types are used as they are. If he includes the later gameweeks, the site's figures there change in the same proportion, with FPL's flag taken out first, so easy and hard fixtures keep their difference.
+
+**A flagged player** can be bought by the Best plan once the visitor has raised his figures; otherwise never.
+
+**Saving.** In the visitor's browser only (`fplstats-planner-views`), by FPL's `code` for the player, with a version, the season and the gameweek. Saved figures for any other gameweek or season aren't read back, so they expire at the deadline. They aren't in the share link: the planner says so when the link is copied. Nobody has tested whether overruling the model helps.
+
 ## Known limits
 
 - **No team news.** Beyond FPL's flag, the model knows nothing of press conferences, predicted line-ups or rotation. This is the largest gap, and the flag's use is untested.

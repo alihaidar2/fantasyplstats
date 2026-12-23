@@ -56,6 +56,7 @@ import {
   type ToolPlayer,
   type ToolsData,
 } from "@/lib/stats/tools";
+import { applyViews, canHaveView, NO_VIEWS, withView, type PlayerView, type Views } from "@/lib/stats/your-view";
 import { cn } from "@/lib/utils";
 import { keepFocus, scrollBehavior } from "./keep-focus";
 import { PickerSheet, useNarrowScreen } from "./picker-sheet";
@@ -65,6 +66,8 @@ import { PlannerShirt } from "./planner-shirt";
 import { PlayerPicker } from "./player-picker";
 import { SquadFixtures } from "./squad-fixtures";
 import { TransferIdeas } from "./transfer-ideas";
+import { readViews, saveViews } from "./view-storage";
+import { YourViewDialog, YourViews } from "./your-view";
 import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, savedPlanFromOtherSeason, type SavedPlan } from "./planner-storage";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
@@ -109,7 +112,15 @@ export default function SquadPlanner({ version }: Readonly<{ version: string }>)
   return <Planner data={state.data} />;
 }
 
-function Planner({ data }: Readonly<{ data: ToolsData }>) {
+/** `site` is the data as published; everything below reads `data`, which has the visitor's own figures in it. */
+function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
+  const viewsFor = site.projections?.gameweek;
+  const [views, setViews] = React.useState<Views>(() => readViews(site.season, viewsFor));
+  const [viewsKept, setViewsKept] = React.useState(true);
+  const data = React.useMemo(() => applyViews(site, views), [site, views]);
+  /** The player whose figures are being changed, and the button that asked. */
+  const [viewing, setViewing] = React.useState<ToolPlayer | null>(null);
+  const viewOpener = React.useRef<HTMLElement | null>(null);
   // Mounted only in the browser, once the data has loaded, so reading the URL
   // and storage while initialising can't cause a hydration mismatch.
   const [initial] = React.useState(() => {
@@ -175,6 +186,25 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
     setNote(say);
     setCopied("idle");
   };
+
+  const changeViews = (next: Views, say: string) => {
+    if (viewsFor === undefined) return;
+    setViews(next);
+    setViewsKept(saveViews(next, site.season, viewsFor));
+    setNote({ text: say });
+    setCopied("idle");
+  };
+  const openView = (p: ToolPlayer) => {
+    viewOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setViewing(site.byId.get(p.id) ?? null);
+  };
+  const saveView = (p: ToolPlayer, view: PlayerView | null) => {
+    setViewing(null);
+    if (p.code === undefined || (view === null && !views.has(p.code))) return;
+    changeViews(withView(views, p.code, view), view === null ? `${p.name} is back to the site's figures.` : `Your figures for ${p.name} are in use.`);
+  };
+  const canView = (p: ToolPlayer) => canHaveView(site.byId.get(p.id) ?? p, site);
+  const owned = data === site ? [] : data.players.filter((p) => p.own);
 
   const slots = [...layout.lines.flat(), ...layout.bench];
   const selectedSlot = slots.find((slot) => slot.kind !== "empty" && slotKey(slot) === selected) as
@@ -370,6 +400,8 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       headingId="picker-heading"
       headless={narrow}
       expected
+      onView={openView}
+      canView={canView}
       searchRef={searchRef}
       note={
         <>
@@ -493,7 +525,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       >
         {selectedSlot && selectedPlayer ? (
           <>
-            <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
+            <div className="flex min-w-0 flex-1 basis-full items-center gap-3">
               <PlannerShirt team={selectedPlayer.team} position={selectedPlayer.position} tile="lg" />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -507,7 +539,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                   </Link>
                   <AvailabilityFlag availability={selectedPlayer.availability} />
                 </div>
-                <p className="truncate text-sm text-subtle">
+                <p className="text-sm leading-snug text-subtle">
                   {selectedSlot.kind === "open"
                     ? `Sold for ${formatTenths(selectedPlayer.price)}: pick a ${one(selectedPlayer.position)} to replace him`
                     : `${selectedPlayer.team}, ${formatTenths(selectedPlayer.price)}, form ${selectedPlayer.form.toFixed(1)}${
@@ -520,7 +552,24 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                           : ""
                       }`}
                 </p>
+                {selectedSlot.kind === "player" && selectedPlayer.own && (
+                  <p className="text-sm font-[650] text-brand">
+                    Your figures. Site: {selectedPlayer.own.site.xp.toFixed(1)} points, start chance{" "}
+                    {Math.round(selectedPlayer.own.site.startChance * 100)}%
+                  </p>
+                )}
               </div>
+              {selectedSlot.kind === "player" && canView(selectedPlayer) && (
+                <button
+                  type="button"
+                  className={cn(quiet, "ml-auto shrink-0 max-sm:px-3.5!")}
+                  aria-haspopup="dialog"
+                  aria-label={`Your view of ${selectedPlayer.name}`}
+                  onClick={() => openView(selectedPlayer)}
+                >
+                  Your view
+                </button>
+              )}
             </div>
             <div className="flex flex-wrap gap-1.5 max-sm:w-full max-sm:*:flex-1 max-sm:*:px-2!">
               {selectedSlot.kind === "open" ? (
@@ -735,7 +784,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                 Start again
               </button>
               <span aria-live="polite" className="text-[15px] font-[650]">
-                {copied === "copied" ? "Link copied" : copied === "failed" ? "Copy the address bar to share" : ""}
+                {copied === "copied" ? (owned.length > 0 ? "Link copied, without your own figures" : "Link copied") : copied === "failed" ? "Copy the address bar to share" : ""}
               </span>
             </div>
                     </div>
@@ -850,7 +899,13 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
 
       </Band>
 
-      <Summary plan={plan} check={check} summary={summary} expected={expected} gameweek={data.projections?.gameweek} onChange={change} />
+      <Summary plan={plan} check={check} summary={summary} expected={expected} site={owned.length > 0 ? expectedTotal(plan, site.byId) : null} gameweek={data.projections?.gameweek} onChange={change} />
+      <YourViews
+        data={data}
+        kept={viewsKept}
+        onEdit={openView}
+        onReset={(p) => (p ? saveView(p, null) : changeViews(NO_VIEWS, "Every player is back to the site's figures."))}
+      />
 
       <div className="mt-10 flex flex-col gap-10 md:mt-[52px] md:gap-[52px]">
         {fullSquad && data.gameweeks.length > 0 && (
@@ -910,6 +965,18 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
           {picker}
         </PickerSheet>
       )}
+      <YourViewDialog
+        player={viewing}
+        data={site}
+        view={viewing?.code === undefined ? undefined : views.get(viewing.code)}
+        onSave={saveView}
+        onClose={() => setViewing(null)}
+        onClosed={() => {
+          const opener = viewOpener.current;
+          const to = opener?.isConnected ? opener : document.getElementById(owned.length > 0 ? "your-view-heading" : "squad-heading");
+          to?.focus();
+        }}
+      />
     </div>
   );
 }
@@ -960,6 +1027,7 @@ function Summary({
   check,
   summary,
   expected,
+  site,
   gameweek,
   onChange,
 }: Readonly<{
@@ -968,6 +1036,8 @@ function Summary({
   summary: ReturnType<typeof transferSummary>;
   /** The lineup's expected points and the gameweek they are for; none when the data has no projections. */
   expected: ExpectedTotal | null;
+  /** The same sum with the site's figures alone, when the visitor has some of their own; else null. */
+  site: ExpectedTotal | null;
   gameweek: number | undefined;
   onChange: (next: PlannerState) => void;
 }>) {
@@ -983,7 +1053,7 @@ function Summary({
   // The lineup's expected points: the one figure here that is an estimate, so its label and the note under the strip say so.
   const expectedStat = expected && gameweek !== undefined && (
     <Stat label="Expected points" value={expected.points.toFixed(1)} wide={plan.mode === "transfers"}>
-      <span className={small}>GW{gameweek}</span>
+      <span className={small}>GW{gameweek}{site && site.points.toFixed(2) !== expected.points.toFixed(2) && ", your view"}</span>
     </Stat>
   );
   const expectedNote = expectedStat && (
@@ -997,6 +1067,11 @@ function Summary({
       as picked
       {expected.captain !== null && `, the captain's counted ${expected.captainTimes === 3 ? "three times" : "twice"}`}, with
       no substitutions.{" "}
+      {site && site.points.toFixed(2) !== expected.points.toFixed(2) && (
+        <b className="font-semibold text-fg">
+          Your own figures are in the sum: with the site&apos;s alone it is {site.points.toFixed(1)}.{" "}
+        </b>
+      )}
       <IntentLink href={PATHS.projections} className={PROSE_LINK_CLASS}>
         How these are made and how they have done
       </IntentLink>
