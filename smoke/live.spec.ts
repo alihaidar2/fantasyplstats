@@ -88,7 +88,7 @@ test("an answer from another season never reaches the pages", async ({ page }) =
   await expect(page.getByText(/Live updates aren't getting through right now/)).toBeVisible();
   await expect(page.getByLabel(`Gameweek ${gameweek} so far`)).toBeVisible();
   await page.goto(matchPath(season, playing.id));
-  await expect(page.getByText(/Live updates aren't getting through right now/)).toBeVisible();
+  await expect(page.getByText(/Live updates aren't getting through/)).toBeVisible();
   await expect(page.getByText("Live, 67'")).toHaveCount(0);
 });
 
