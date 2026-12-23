@@ -11,6 +11,7 @@ import {
   canAddStarter,
   canCompleteFormation,
   canSwap,
+  chipFreesTransfers,
   cancelTransfer,
   checkSquad,
   clearReplacement,
@@ -25,12 +26,15 @@ import {
   encodeAddLink,
   encodeCompareIds,
   encodePlannerState,
+  expectedTotal,
   filterPlayers,
   fixtureOutlook,
   formatTenths,
   formationLabel,
+  horizonLabel,
   isValidFormation,
   keepTransfers,
+  LOW_START_CHANCE,
   parseMillions,
   parseBank,
   isOtherSeason,
@@ -61,6 +65,7 @@ import {
   type ToolTeam,
 } from "../src/lib/stats/tools";
 import { buildToolsData, fixtureRecord, RECENT_MATCHES, recentMinutes, upcomingGameweeks } from "../src/lib/stats/tools-data";
+import { PROJECTION_MODEL, projectSnapshot, publish } from "../src/lib/stats/projections";
 import { buildFixtureSnapshot } from "./fixture-client";
 
 // ─── A hand-built player pool ───────────────────────────────────────────────
@@ -912,5 +917,112 @@ describe("tools data file", () => {
   it("rejects a file of another version", () => {
     expect(() => decodeToolsData({ ...JSON.parse(json), v: 2 })).toThrow(/version/);
     expect(() => decodeToolsData(null)).toThrow();
+  });
+
+  it("carries the model's expected points when given its run, and reads a file without them as before", () => {
+    const run = projectSnapshot(snapshot)!;
+    const file = JSON.parse(JSON.stringify(buildToolsData(snapshot, null, run)));
+    expect(file.projections.gameweek).toBe(data.gameweeks[0]);
+    expect(file.projections.model).toBe(PROJECTION_MODEL);
+    const withFigures = decodeToolsData(file);
+    expect(withFigures.projections).toEqual({ model: PROJECTION_MODEL, gameweek: run.gameweek, gameweeks: run.gameweeks });
+    // The same figures as /projections.json, for every player the tools list.
+    for (const p of run.players) {
+      const published = publish(p);
+      const tool = withFigures.byId.get(p.id);
+      if (!tool) continue;
+      expect(tool.xp).toBe(published.points);
+      expect(tool.xp3).toBe(published.points3);
+      if (published.points > 0 || published.points3 > 0) expect(tool.startChance).toBe(published.startChance);
+    }
+    expect(withFigures.players.some((p) => (p.xp ?? 0) > 3)).toBe(true);
+
+    // An older file, or one built when no gameweek was next: no figures, and nothing else changes.
+    expect(data.projections).toBeNull();
+    expect(data.players.every((p) => p.xp === undefined && p.xp3 === undefined && p.startChance === undefined)).toBe(true);
+    expect(buildToolsData(snapshot, null, null)).toEqual(JSON.parse(json));
+    // A run for another gameweek than the fixtures start at is left out, and a broken block reads as none.
+    expect(buildToolsData(snapshot, null, { ...run, gameweek: run.gameweek + 1 }).projections).toBeUndefined();
+    expect(decodeToolsData({ ...file, projections: { gameweek: "x", players: [] } }).projections).toBeNull();
+    expect(decodeToolsData({ ...file, projections: { ...file.projections, players: [["a"]] } }).projections).toBeNull();
+  });
+});
+
+// ─── Expected points ────────────────────────────────────────────────────────
+
+describe("expectedTotal", () => {
+  /** Every player expected to score his id's last digit (P301: 1), and to start, unless set otherwise. */
+  const lookup = (over: Record<number, { xp?: number; startChance?: number | null }> = {}) =>
+    new Map(POOL.map((p) => [p.id, { xp: p.id % 10, startChance: 0.9, ...over[p.id] }]));
+  // 4-4-2: 101; 201 to 204; 301 to 304; 401, 402. Bench: 102, 205, 305, 403. Captain 301.
+  const xi = 1 + (1 + 2 + 3 + 4) + (1 + 2 + 3 + 4) + (1 + 2);
+  const bench = 2 + 5 + 5 + 3;
+
+  it("adds up the XI with the captain counted twice", () => {
+    const total = expectedTotal(ready(), lookup())!;
+    expect(total.points).toBe(xi + 1);
+    expect(total).toMatchObject({ players: 11, captain: 1, captainTimes: 2, bench, doubts: [] });
+  });
+
+  it("follows the captain, the bench and a transfer", () => {
+    const s = ready();
+    expect(expectedTotal(setCaptain(s, 304), lookup())!.points).toBe(xi + 4);
+    // 305 (5) starts for 301 (1), who was captain: nobody's points count twice until one is named.
+    const swapped = swapPlayers(s, 301, 305, BY_ID);
+    expect(swapped.captain).not.toBe(301);
+    expect(expectedTotal({ ...swapped, captain: null }, lookup())).toMatchObject({ points: xi - 1 + 5, captain: null, captainTimes: 1 });
+    // Selling a starter leaves a gap worth nothing until his replacement comes in.
+    const selling = transferOut(startTransfers(s, BY_ID), 304);
+    expect(expectedTotal(selling, lookup())).toMatchObject({ points: xi + 1 - 4, players: 10 });
+    const bought = addPlayer(selling, 308, BY_ID);
+    expect(expectedTotal(bought, lookup())).toMatchObject({ points: xi + 1 - 4 + 8, players: 11 });
+  });
+
+  it("counts the captain three times on a Triple Captain and the bench on a Bench Boost", () => {
+    const s = startTransfers(ready(), BY_ID);
+    expect(expectedTotal({ ...s, chip: "triple" }, lookup())).toMatchObject({ points: xi + 2, captainTimes: 3 });
+    expect(expectedTotal({ ...s, chip: "bench" }, lookup())).toMatchObject({ points: xi + 1 + bench, players: 15, captainTimes: 2 });
+    expect(expectedTotal({ ...s, chip: "wildcard" }, lookup())!.points).toBe(xi + 1);
+  });
+
+  it("lists starters with a low start chance, but not a blank or a bench player", () => {
+    const total = expectedTotal(ready(), lookup({ 202: { startChance: 0.59 }, 303: { startChance: 0.6 }, 401: { startChance: null, xp: 0 }, 205: { startChance: 0.1 } }))!;
+    expect(total.doubts).toEqual([202]);
+    expect(LOW_START_CHANCE).toBe(0.6);
+  });
+
+  it("is null without projections, and counts a player the model left out as nothing", () => {
+    expect(expectedTotal(ready(), BY_ID)).toBeNull();
+    expect(expectedTotal({ ...EMPTY_STATE }, lookup())).toBeNull();
+    const partly = new Map<number, { xp?: number }>([[301, { xp: 4 }]]);
+    expect(expectedTotal(ready(), partly)!.points).toBe(8);
+  });
+
+  it("names what the weighted figure covers", () => {
+    expect(horizonLabel([18, 19, 20])).toBe("the next 3 gameweeks");
+    expect(horizonLabel([38])).toBe("the next gameweek");
+  });
+});
+
+describe("the planner's chips", () => {
+  it("only a Wildcard and a Free Hit make transfers free", () => {
+    expect(transferHitCost(3, 1, "triple")).toBe(8);
+    expect(transferHitCost(3, 1, "bench")).toBe(8);
+    expect(chipFreesTransfers("freehit")).toBe(true);
+    expect(chipFreesTransfers("none")).toBe(false);
+  });
+
+  it("keeps a Triple Captain and a Bench Boost in a share link", () => {
+    for (const chip of ["triple", "bench", "wildcard", "freehit"] as const) {
+      const s = { ...startTransfers(ready(), BY_ID), chip };
+      expect(decodePlannerState(encodePlannerState(s), BY_ID).state.chip).toBe(chip);
+    }
+  });
+
+  it("sorts the player list by expected points, with players that have none last", () => {
+    const players = [player(301, 3, 11, 70, { xp: 2.5, xp3: 9 }), player(302, 3, 12, 70, { xp: 6.1, xp3: 8 }), player(303, 3, 13, 70)];
+    const order = (sort: "xp" | "xp3") => filterPlayers(players, { ...DEFAULT_FILTER, sort }, () => true).map((p) => p.id);
+    expect(order("xp")).toEqual([302, 301, 303]);
+    expect(order("xp3")).toEqual([301, 302, 303]);
   });
 });

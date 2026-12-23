@@ -4,6 +4,7 @@ import * as React from "react";
 import { availabilityDescription, isDoubt } from "@/components/common/availability-flag";
 import type { MatrixFixture } from "@/lib/fpl/transforms";
 import {
+  LOW_START_CHANCE,
   pitchMove,
   positionRule,
   POSITION_RULES,
@@ -38,6 +39,9 @@ const KEYS: Record<string, PitchMove> = {
   Home: "home",
   End: "end",
 };
+
+/** What a shirt shows under the name: the club's next fixtures, or the player's expected points for the next gameweek. */
+export type ShirtsShow = "fixtures" | "expected";
 
 /** How many gameweeks a shirt shows under the name: three, one on a phone. */
 const WEEKS_SHOWN = 3;
@@ -76,6 +80,19 @@ function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
   );
 }
 
+/** The player's expected points under his shirt, on the name plate's own colours; his start chance beside it where there is room. */
+function Expected({ player }: Readonly<{ player: ToolPlayer }>) {
+  const chance = player.startChance;
+  return (
+    <span className="block overflow-hidden rounded-b-[10px] bg-(--plate)/85 px-0.5 py-1 text-[13px] leading-[1.15] whitespace-nowrap text-(--plate-ink) sm:pt-[3px] sm:pb-1">
+      <b className="font-[750] tabular-nums">{(player.xp ?? 0).toFixed(1)}</b>{" "}
+      <span className="text-xs max-sm:hidden sm:block">
+        {chance === null || chance === undefined ? "no match" : `${Math.round(chance * 100)}% start`}
+      </span>
+    </span>
+  );
+}
+
 const tile =
   "group relative block min-w-0 flex-[0_1_9.5rem] rounded-[14px] px-0.5 pt-1 pb-1 text-center hover:bg-[#000]/15 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[color:var(--plate)] sm:px-[3px]";
 
@@ -88,9 +105,11 @@ function PlayerTile({
   selected,
   mark,
   swapWith,
+  show,
   tabIndex,
   onPress,
 }: Readonly<{
+  show: ShirtsShow;
   slot: Extract<PitchSlot, { kind: "player" | "open" }>;
   player: ToolPlayer;
   data: ToolsData;
@@ -108,6 +127,10 @@ function PlayerTile({
   const isNew = slot.kind === "player" && slot.replaces !== null;
   const rule = positionRule(player.position);
   const weeks = (data.teams.get(player.teamId)?.fixtures ?? []).slice(0, WEEKS_SHOWN);
+  // A starter the model gives less than three chances in five of starting (a blank has no chance: the fixtures show that).
+  const chance = player.startChance;
+  const lowChance =
+    !open && starter && chance !== null && chance !== undefined && chance < LOW_START_CHANCE ? Math.round(chance * 100) : null;
   const next = data.gameweeks.slice(0, WEEKS_SHOWN).map((gw, i) => `Gameweek ${gw} ${describeWeek(weeks[i] ?? [])}`);
 
   const label = [
@@ -119,6 +142,8 @@ function PlayerTile({
     isNew && "new",
     !open && player.availability && availabilityDescription(player.availability),
     !open && next.length > 0 && `Next: ${next.join("; ")}`,
+    !open && player.xp !== undefined && `expected points ${player.xp.toFixed(1)}`,
+    !open && chance !== null && chance !== undefined && `start chance ${Math.round(chance * 100)}%`,
     mark && swapWith && (mark.swap ? `Press to swap with ${swapWith}` : `Can't swap with ${swapWith}: ${mark.reason}`),
   ]
     .filter(Boolean)
@@ -165,19 +190,26 @@ function PlayerTile({
               {isDoubt(player.availability) ? "?" : "!"}
             </span>
           )}
+          {lowChance !== null && (
+            <span className="rounded-lg bg-(--plate) px-[5px] py-px text-xs font-extrabold text-(--plate-ink) tabular-nums shadow-[0_0_0_1.5px_var(--plate-ink)]">
+              {lowChance}%
+            </span>
+          )}
         </span>
       </span>
       <span
         className={cn(
           "relative block truncate bg-(--plate) px-1 text-[12.5px] leading-[26px] font-[750] tracking-[-0.02em] text-(--plate-ink) sm:px-1.5 sm:text-[15px]",
           open ? "rounded-[10px] line-through opacity-80" : "rounded-t-[10px]",
-          weeks.length === 0 && "rounded-[10px]",
+          weeks.length === 0 && show === "fixtures" && "rounded-[10px]",
         )}
       >
         {player.name}
       </span>
       {open ? (
         <span className="mt-px block truncate text-xs leading-[1.6rem] font-semibold">Pick a {rule.short}</span>
+      ) : show === "expected" ? (
+        <Expected player={player} />
       ) : (
         <Fixtures weeks={weeks} />
       )}
@@ -231,8 +263,11 @@ export function PlannerPitch({
   selected,
   marks,
   swapWith,
+  show = "fixtures",
   onPress,
 }: Readonly<{
+  /** What the shirts show under the name. */
+  show?: ShirtsShow;
   ref: React.Ref<PitchHandle>;
   layout: PitchLayout;
   data: ToolsData;
@@ -297,6 +332,7 @@ export function PlannerPitch({
         selected={selected === key}
         mark={slot.kind === "player" ? marks.get(slot.id) : undefined}
         swapWith={swapWith}
+        show={show}
         tabIndex={tabIndex}
         onPress={() => onPress(slot)}
       />
