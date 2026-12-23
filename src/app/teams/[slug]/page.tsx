@@ -219,7 +219,7 @@ function NextFixtures({ page }: Readonly<{ page: ClubPage }>) {
   return (
     <section aria-labelledby="next-fixtures" className={`panel ${md.oncard}`}>
       <h2 id="next-fixtures" className="kicker">
-        {weeks.length === 1 ? "Next fixture" : `Next ${weeks.length} gameweeks`}
+        {weeks.length > 1 ? `Next ${weeks.length} gameweeks` : weeks.length === 1 ? "Next fixture" : "Next fixtures"}
       </h2>
       {weeks.length > 0 ? (
         <>

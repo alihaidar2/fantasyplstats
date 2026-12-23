@@ -2,10 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { createLive } from "../api/src/live";
 import { writeOldAddresses } from "../scripts/old-addresses";
 import { loadCreatorCalls } from "../src/lib/creator-calls";
 import { buildCreatorPage, buildCreatorsPage, creatorPageIds } from "../src/lib/creator-pages";
-import { parseSnapshot, snapshotSchema, withoutLastSeasonsTotals, type Snapshot } from "../src/lib/fpl";
+import { parseSnapshot, snapshotSchema, withoutLastSeasonsTotals, type EventLive, type Snapshot } from "../src/lib/fpl";
 import { buildHomePage } from "../src/lib/home";
 import { buildTeamsPage } from "../src/lib/manager-pages";
 import { loadManagerTeams } from "../src/lib/manager-teams";
@@ -17,12 +18,17 @@ import { archiveReminder, buildSeasonArchive, fillPlayerCodes, loadSeasonArchive
 import { playerPath } from "../src/lib/site";
 import { buildSitemap } from "../src/lib/sitemap";
 import { FIRST_PROJECTED_GAMEWEEK, PROJECTIONS_SEASON, whyNoProjections } from "../src/lib/stats/projections";
-import { buildGameweekSummaries, matchPageIds, startedGameweeks } from "../src/lib/stats/matches";
+import { buildLivePage } from "../src/lib/stats/live";
+import { unpackLiveFeed, type LiveFeed } from "../src/lib/stats/live-feed";
+import { packLiveNames, unpackLiveNames } from "../src/lib/stats/live-names";
+import { stateFor, type LiveState } from "../src/lib/stats/live-poller";
+import { buildGameweekSummaries, builtMatchIds, matchPageIds, startedGameweeks } from "../src/lib/stats/matches";
 import { decodeToolsData, isOtherSeason } from "../src/lib/stats/tools";
 import { buildToolsData } from "../src/lib/stats/tools-data";
 import { buildClubs, buildLeagueTable } from "../src/lib/stats/teams";
+import { buildTopManagersPage, loadTopManagersFiles, provenOwnership } from "../src/lib/top-managers";
 import { buildFixtureSnapshot } from "./fixture-client";
-import { nextSeason, seasonOver } from "./new-season";
+import { kickedOff, nextSeason, seasonOver } from "./new-season";
 
 const FIXTURES = join(__dirname, "fixtures");
 const NOW = new Date("2026-11-21T12:00:00Z");
@@ -86,6 +92,18 @@ describe("old addresses, this season", () => {
     // Only what had a page: nothing for a match or gameweek that hasn't started.
     expect([...old.keys()].filter((p) => p.startsWith("/matches/"))).toHaveLength(matchPageIds(snapshot).length);
     expect([...old.keys()].filter((p) => p.startsWith("/gameweeks/"))).toHaveLength(startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures).length);
+  });
+});
+
+describe("a match page made before kick-off", () => {
+  it("has its season's address, and an old address only while the build has the page", () => {
+    const f = snapshot.fixtures.find((x) => x.id === 1)!;
+    const soon = { ...f, started: false, finished: false, finished_provisional: false };
+    const at = (hours: number) => ({ ...snapshot, generatedAt: new Date(Date.parse(f.kickoff_time!) - hours * 3_600_000).toISOString(), fixtures: [soon] });
+    expect(builtMatchIds(at(35))).toEqual([1]);
+    expect(byPath(oldAddresses({ snapshot: at(35), archives: [archive] })).get("/matches/1/")).toMatchObject({ to: "/matches/2026-27/1/" });
+    expect(builtMatchIds(at(37))).toEqual([]);
+    expect(byPath(oldAddresses({ snapshot: at(37), archives: [archive] })).has("/matches/1/")).toBe(false);
   });
 });
 
@@ -243,6 +261,81 @@ describe("the site next August", () => {
     expect(tools.players.every((p) => p.code! > 0)).toBe(true);
     for (const link of ["?squad=1.2&s=2026-27", "?squad=1.2", "?add=5", "?ids=1.2"]) expect(isOtherSeason(link, tools.season), link).toBe(true);
     for (const link of ["", "?squad=1.2&s=2027-28", "?utm_source=x"]) expect(isOtherSeason(link, tools.season), link).toBe(false);
+  });
+});
+
+describe("live data next August", () => {
+  /** FPL's answers for a season, through the site's own API. */
+  const apiFor = (list: () => Snapshot, now: () => number) =>
+    createLive({
+      now,
+      client: {
+        getFixtures: async () => list().fixtures,
+        getGameweekFixtures: async (gw: number) => list().fixtures.filter((f) => f.event === gw),
+        getEventLive: async () => ({ elements: list().live?.elements ?? [] }) as unknown as EventLive,
+        getEventStatus: async () => list().live?.status ?? { status: [], leagues: "" },
+      } as Parameters<typeof createLive>[0]["client"],
+    });
+  const stateOf = (feed: LiveFeed): LiveState => ({ feed, data: unpackLiveFeed(feed), receivedAt: 0, status: "live" });
+  const namesOf = (s: Snapshot, season: string) => unpackLiveNames(JSON.parse(JSON.stringify(packLiveNames(s.bootstrap, season))));
+
+  it("goes with this season's players and addresses, and is no use to a page from last season", async () => {
+    const { snapshot: playing, match, scorer } = kickedOff(august.snapshot);
+    const feed = (await apiFor(() => playing, () => Date.parse(playing.generatedAt))()).body as LiveFeed;
+    expect(feed).toMatchObject({ season: "2027-28", gameweek: 1 });
+
+    const page = buildLivePage({ bootstrap: namesOf(playing, "2027-28"), ...stateFor(stateOf(feed), "2027-28").data! })!;
+    const who = playing.bootstrap.elements.find((e) => e.id === scorer)!;
+    expect(page.players[0]).toMatchObject({ id: scorer, name: who.web_name, code: who.code });
+    expect(page.matches.find((m) => m.id === match)).toMatchObject({ path: `/matches/2027-28/${match}/`, state: "live" });
+    // The build says the same.
+    expect(buildLivePage(playing)).toEqual(page);
+
+    // The same id was someone else last season: a tab left open since May, or a site not rebuilt, must not name him.
+    const before = snapshot.bootstrap.elements.find((e) => e.id === scorer);
+    expect(before?.code).not.toBe(who.code);
+    expect(stateFor(stateOf(feed), "2026-27")).toMatchObject({ feed: null, data: null, status: "failing" });
+  });
+
+  it("from last season is no use to this season's pages", async () => {
+    const feed = (await apiFor(() => snapshot, () => Date.parse("2026-09-06T12:00:00Z"))()).body as LiveFeed;
+    expect(feed.season).toBe("2026-27");
+    expect(stateFor(stateOf(feed), "2027-28")).toMatchObject({ feed: null, data: null, status: "failing" });
+    expect(stateFor(stateOf(feed), "2026-27", new Date(feed.fetchedAt - 1).toISOString()).feed).toBe(feed);
+    expect(stateFor(stateOf(feed), "2026-27", new Date(feed.fetchedAt).toISOString())).toMatchObject({ feed: null, status: "live" });
+    // The names file says which season it is for too (the hook checks it): the host gives an old tab the new one.
+    expect(namesOf(august.snapshot, "2027-28").season).toBe("2027-28");
+  });
+
+  it("isn't made from last season's fixture list once FPL has opened the new game", async () => {
+    const over = seasonOver(snapshot);
+    let fpl: Snapshot = { ...over, live: snapshot.live };
+    let now = Date.parse(over.generatedAt);
+    const live = apiFor(() => fpl, () => now);
+    expect(((await live()).body as LiveFeed).season).toBe("2026-27");
+    fpl = august.snapshot;
+    now += 11 * 60_000; // the answer has run out, the fixture list hasn't
+    expect((await live()).status).toBe(200); // still the old answer, marked as last season's
+    now += 60 * 60_000;
+    expect((await live()).body).toEqual({ error: "fpl_unavailable" });
+  });
+});
+
+describe("the top managers' counts next August", () => {
+  it("are last season's, so the page and the player pages leave them out", () => {
+    const dir = join(FIXTURES, "deadline-archive");
+    const files = loadTopManagersFiles(dir, "2026-27");
+    expect(buildTopManagersPage(snapshot, files)).not.toBeNull();
+    expect(loadTopManagersFiles(dir, "2027-28")).toEqual([]);
+    // Even if the wrong season's files were handed over.
+    expect(buildTopManagersPage(august.snapshot, files)).toBeNull();
+    expect(provenOwnership(august.snapshot, files)).toBeNull();
+  });
+
+  it("are linked by the players' lasting codes", () => {
+    const page = buildTopManagersPage(snapshot, loadTopManagersFiles(join(FIXTURES, "deadline-archive"), "2026-27"))!;
+    const codes = new Set(snapshot.bootstrap.elements.map((e) => `/players/${e.code}/`));
+    for (const row of page.table) expect(codes, row.name).toContain(row.path);
   });
 });
 

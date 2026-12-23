@@ -21,6 +21,11 @@ export function defaultGameweek(events: readonly FplEvent[]): number {
   return Math.max(...events.map((e) => e.id));
 }
 
+/** A gameweek is settled, and its points final, once it is `finished` and `data_checked`. */
+export function isSettled(event: Pick<FplEvent, "finished" | "data_checked">): boolean {
+  return event.finished && event.data_checked;
+}
+
 export function currentGameweek(events: readonly FplEvent[]): number | null {
   return events.find((e) => e.is_current)?.id ?? null;
 }

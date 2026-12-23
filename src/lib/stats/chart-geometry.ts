@@ -60,25 +60,6 @@ export function niceTicks(min: number, max: number, { count, minStep = 0, steps 
   }
 }
 
-/**
- * Which of `n` labels fit at each of a few chart widths, for a chart drawn
- * before its width is known: the page then hides some with container queries.
- * For each label, the index of the narrowest width that shows it, or null if
- * none does. Labels are dropped by halves counting back from the last, so the
- * newest gameweek is always named.
- */
-export function labelTiers(n: number, room: number, widths: readonly number[]): (number | null)[] {
-  const steps = widths.map((width) => {
-    let step = 1;
-    while ((n / step) * room > width) step *= 2;
-    return step;
-  });
-  return Array.from({ length: n }, (_, i) => {
-    const tier = steps.findIndex((step) => (n - 1 - i) % step === 0);
-    return tier === -1 ? null : tier;
-  });
-}
-
 export type Point = readonly [x: number, y: number];
 
 /** The unbroken runs of a series with gaps (nulls). */
@@ -143,49 +124,6 @@ export function areaPath(points: readonly (Point | null)[], base: number): strin
     .map((run) => `M${round1(run[0][0])} ${base}L${run.map(([x, y]) => `${round1(x)} ${round1(y)}`).join(" ")}V${base}Z`)
     .join("");
 }
-
-/**
- * A smooth curve through the points that never overshoots them: between two
- * points it stays between their values (monotone cubic interpolation, as in
- * d3's curveMonotoneX). A point on its own becomes a dot, as in linePath.
- */
-export function smoothPath(points: readonly Point[]): string {
-  if (points.length < 3) return linePath(points);
-  const last = points.length - 1;
-  const width = (i: number) => points[i + 1][0] - points[i][0];
-  const slope = (i: number) => (points[i + 1][1] - points[i][1]) / width(i);
-  const tangents = points.map((_, i) => {
-    if (i === 0 || i === last) return 0;
-    const [before, after] = [slope(i - 1), slope(i)];
-    if (before * after <= 0) return 0;
-    const mean = (before * width(i) + after * width(i - 1)) / (width(i - 1) + width(i));
-    return Math.sign(before) * Math.min(Math.abs(before), Math.abs(after), Math.abs(mean) / 2) * 2;
-  });
-  tangents[0] = (3 * slope(0) - tangents[1]) / 2;
-  tangents[last] = (3 * slope(last - 1) - tangents[last - 1]) / 2;
-  // Relative to the rounded start of each curve, so rounding never adds up along the line.
-  const curves = points.slice(1).map(([x, y], i) => {
-    const [x0, y0] = points[i];
-    const [fromX, fromY] = [round1(x0), round1(y0)];
-    const third = (x - x0) / 3;
-    return [
-      x0 + third - fromX,
-      y0 + third * tangents[i] - fromY,
-      x - third - fromX,
-      y - third * tangents[i + 1] - fromY,
-      round1(x) - fromX,
-      round1(y) - fromY,
-    ];
-  });
-  return `M${round1(points[0][0])} ${round1(points[0][1])}c${pathNumbers(curves.flat())}`;
-}
-
-/** Numbers for a path in the fewest characters: "2 -1.2 4 0.5" is "2-1.2 4 .5". */
-const pathNumbers = (values: readonly number[]) =>
-  values
-    .map((v) => String(round1(v) || 0).replace(/^(-?)0\./, "$1."))
-    .join(" ")
-    .replaceAll(" -", "-");
 
 /** A line that holds each value until the next point, then jumps: a price. */
 export function stepPath(points: readonly Point[]): string {

@@ -126,7 +126,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          for workflow in azure-static-web-apps-green-plant-0bd68360f.yml freshness.yml deadline-archive.yml price-record.yml data-jobs.yml; do
+          for workflow in azure-static-web-apps-green-plant-0bd68360f.yml freshness.yml deadline-archive.yml price-record.yml data-jobs.yml top-managers.yml; do
             gh api -X PUT "repos/$REPO/actions/workflows/$workflow/enable"
             echo "Enabled $workflow"
           done

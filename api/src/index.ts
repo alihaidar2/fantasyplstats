@@ -19,6 +19,14 @@ app.http("entry", {
   handler: async (request) => respond(await service.entry(caller(request), request.params.id)),
 });
 
+app.http("live", {
+  route: "live",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  // Reads nothing from the request, and has no limit per caller: every visitor polls it, and all of them share one answer.
+  handler: async () => respond(await service.live()),
+});
+
 app.http("rivals", {
   route: "rivals",
   methods: ["GET"],

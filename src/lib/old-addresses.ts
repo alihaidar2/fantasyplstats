@@ -24,7 +24,8 @@ import { MANAGERS } from "./creators/managers";
 import { formatSeason } from "./recaps";
 import type { SeasonArchive } from "./seasons";
 import { absoluteUrl, gameweekPath, managerPath, matchPath, PATHS, playerPath, recapPath, SITE_NAME } from "./site";
-import { hasMatchPage, startedGameweeks } from "./stats/matches/shared";
+import { builtMatchIds } from "./stats/matches/match";
+import { startedGameweeks } from "./stats/matches/shared";
 import { buildClubs } from "./stats/teams";
 import { THEME_SCRIPT } from "./theme";
 
@@ -171,9 +172,9 @@ export function oldAddresses({ snapshot, archives, recaps = [] }: Inputs): OldAd
   // While that season is on, the snapshot also knows players signed since the file was written.
   if (season === BARE_ID_SEASON) for (const e of elements) if (e.code > 0) names.set(e.id, { code: e.code, name: e.web_name });
   for (const [id, { code, name }] of names) add({ path: oldPlayerPath(id), to: playerPath({ code }), name });
-  // A match or gameweek of the season being played has a page once it has started; before that, no old link to it exists.
+  // A match or gameweek of the season being played has a page once it has started, a match up to 36 hours before (builtMatchIds); until then it has no address, old or new.
   const matches =
-    season === BARE_ID_SEASON ? snapshot.fixtures.filter(hasMatchPage).map((f) => f.id) : (bare?.matches ?? []).map((m) => m[0]);
+    season === BARE_ID_SEASON ? builtMatchIds(snapshot) : (bare?.matches ?? []).map((m) => m[0]);
   for (const id of matches) add({ path: oldMatchPath(id), to: matchPath(BARE_ID_SEASON, id), name: "The match" });
   const gameweeks =
     season === BARE_ID_SEASON

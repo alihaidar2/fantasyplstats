@@ -5,16 +5,10 @@
 // FPL's own `teams[].played/win/draw/loss/points` read 0 all season
 // (docs/fpl-api.md), so everything here is rebuilt from `fixtures`.
 
-import {
-  buildPlayerRows,
-  UK_TIME_ZONE,
-  type Bootstrap,
-  type Element,
-  type Fixture,
-  type PlayerRow,
-  type Snapshot,
-  type Team,
-} from "../fpl";
+import type { Bootstrap, Element, Fixture, PlayerRow, Snapshot, Team } from "../fpl";
+// Not from "../fpl": pages that update in the browser use this file, and the index brings the zod schemas with it.
+import { UK_TIME_ZONE } from "../fpl/schedule";
+import { buildPlayerRows } from "../fpl/transforms";
 import { PATHS, teamPath } from "../site";
 
 type SnapshotParts = Pick<Snapshot, "bootstrap" | "fixtures">;
@@ -533,10 +527,11 @@ export function buildClubPage(snapshot: SnapshotParts, slug: string, table = bui
 
   const lastGameweek = Math.max(0, ...bootstrap.events.map((e) => e.id));
   const scheduled = upcoming.filter((f) => f.gameweek !== null);
-  // The strip starts at the next unfinished gameweek, or the current one if
-  // the club still has a match in it, so a blank there shows as "No match".
+  // The strip starts at the next unfinished gameweek, so a blank there shows
+  // as "No match", or at the current one while the club has a match in it that
+  // hasn't kicked off. A match being played isn't a blank: it is in `inProgress`.
   const open = bootstrap.events.filter((e) => !e.finished).sort((a, b) => a.id - b.id);
-  const stillToPlay = (gw: number) => ours.some((f) => f.event === gw && !isResult(f));
+  const stillToPlay = (gw: number) => scheduled.some((f) => f.gameweek === gw);
   const firstOpen = open[0];
   const firstWeek =
     scheduled.length === 0 || !firstOpen

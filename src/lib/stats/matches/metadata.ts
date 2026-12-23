@@ -63,7 +63,7 @@ export function matchTitle(match: Pick<MatchPageData, "home" | "away">): string 
 
 export function matchMetadata(match: MatchPageData, seasonId: string) {
   const season = formatSeason(seasonId);
-  const status = match.state === "finished" ? null : match.state === "provisional" ? "provisional" : "in progress";
+  const status = { finished: null, provisional: "provisional", live: "in progress", upcoming: null, postponed: "postponed" }[match.state];
   const when = [match.gameweek ? `GW${match.gameweek}` : null, season, status].filter(Boolean).join(", ");
   return pageMetadata({
     title: `${matchTitle(match)}${when ? ` (${when})` : ""}: FPL match stats`,
@@ -73,6 +73,8 @@ export function matchMetadata(match: MatchPageData, seasonId: string) {
     ),
     path: matchPath(seasonId, match.id),
     openGraph: { type: "article" },
+    // Nothing to find on it yet, and the sitemap leaves it out too.
+    ...(match.state === "upcoming" && { robots: { index: false } }),
   });
 }
 

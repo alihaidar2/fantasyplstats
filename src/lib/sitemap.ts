@@ -66,6 +66,8 @@ export function buildSitemap(
   now: Date = new Date(),
   /** Whether Second opinions has enough sources; without them it is a short noindex page and isn't listed. */
   hasOpinions = true,
+  /** When the top managers' groups were last counted; null when that page has nothing to show. */
+  topManagersAt: string | null = null,
 ): MetadataRoute.Sitemap {
   const dates = sitemapDates(snapshot);
   const season = seasonOf(snapshot);
@@ -128,6 +130,9 @@ export function buildSitemap(
             priority: 0.5,
           })),
         ]
+      : []),
+    ...(topManagersAt
+      ? [{ url: absoluteUrl(PATHS.topManagers), lastModified: fileDate(topManagersAt), changeFrequency: "daily" as const, priority: 0.7 }]
       : []),
     ...buildClubs(snapshot.bootstrap.teams).map((club) => ({
       url: absoluteUrl(club.path),

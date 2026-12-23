@@ -2,11 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { LiveLine } from "@/components/features/live/live-age";
+import { useLive } from "@/components/features/live/use-live";
 import { playerPath } from "@/lib/site";
+import { projectedPoints } from "@/lib/stats/live";
 import {
   compareRivals,
   DIFFERENTIAL_SHARE,
   eliteGaps,
+  liveTeams,
   MAX_TEAMS,
   type RivalComparison,
   type RivalPlayer,
@@ -301,6 +305,66 @@ function Elite({ comparison, elite, data, gameweek }: Readonly<{ comparison: Riv
 }
 
 /**
+ * The gameweek's points so far, you among the rivals compared. The table is
+ * its full height from the start: only the figures arrive.
+ */
+function GameweekPoints({ answer, data }: Readonly<{ answer: RivalsAnswer; data: ToolsData }>) {
+  // The page has no points of its own, so it asks once even with nothing on.
+  const live = useLive(FOLLOW, data.season);
+  const points = React.useMemo(
+    () => (live.data?.live.gameweek === answer.gameweek ? projectedPoints(live.data) : null),
+    [live.data, answer.gameweek],
+  );
+  const rows = React.useMemo(() => liveTeams(answer, points ?? new Map()), [answer, points]);
+  const missed = !points && (live.status === "failing" || live.data !== null);
+  return (
+    <section aria-labelledby="gameweek-points" className="panel min-w-0 p-[18px] md:p-6">
+      <h2 id="gameweek-points" className="kicker">
+        Gameweek {answer.gameweek} points
+      </h2>
+      <p className="mt-1.5 text-sm leading-normal text-subtle">
+        {points && live.feed ? (
+          <LiveLine state={live} builtAt={new Date(live.feed.fetchedAt).toISOString()} />
+        ) : missed ? (
+          "The gameweek's points can't be read right now. Everything below still works."
+        ) : (
+          "Loading the points…"
+        )}
+      </p>
+      {!missed && (
+        <ol className="mt-3.5 gap-x-10 md:columns-2">
+          {rows.map((r) => (
+            <li key={r.entry} className="flex min-h-13 break-inside-avoid items-center gap-3 border-b border-row-line py-1.5 text-[15px]">
+              <span className="w-6 flex-none text-right text-subtle">{points ? r.place : ""}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-[650]">{r.team}</span>
+                  {r.yours && <span className="chip chip-plain flex-none">You</span>}
+                </span>
+                <span className="block truncate text-sm text-subtle">
+                  {r.captain ? `${nameOf(data, r.captain.id)} (C)${points ? ` ${r.captain.points}` : ""}` : "No captain played"}
+                  {r.cost > 0 && `, ${r.cost}-point hit taken off`}
+                </span>
+              </span>
+              <span className="flex-none text-lg font-[800]">
+                {points ? r.points : <span className="text-subtle">–</span>}
+                <span className="sr-only"> points</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="mt-3 max-w-prose text-sm leading-normal text-subtle">
+        FPL&apos;s points with provisional bonus, less transfer costs. Automatic substitutions, and an armband passing to the
+        vice-captain, count only once FPL has made them after the gameweek, so a team can still gain from those.
+      </p>
+    </section>
+  );
+}
+
+const FOLLOW = { kickoffs: [], always: true };
+
+/**
  * Before a team id is entered: what the visitor will get, shown with the
  * results' own cards and a made-up mini-league, which it says plainly. The
  * players are real, so the shirts and names are the ones people own now.
@@ -395,6 +459,8 @@ export function RivalResults({ answer, version }: Readonly<{ answer: RivalsAnswe
           </div>
         ))}
       </dl>
+
+      <GameweekPoints answer={answer} data={data} />
 
       <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-3">
         <Section id="they-have" title="They have, you don't" note="Most owned among these rivals first.">

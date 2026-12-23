@@ -495,12 +495,14 @@ export function nextDeadline(events: SnapshotParts["bootstrap"]["events"]): Dead
  * The teams with the lowest average difficulty over the Fixtures page's
  * default range (from the next gameweek), using the same matrix and average.
  * Ties go to the team with more fixtures (a double), then by name. Teams with
- * no fixtures in the range are left out.
+ * no fixtures in the range are left out. Empty once the season's last deadline
+ * has passed: the matrix then shows the last gameweek, which isn't a run to plan for.
  */
 export function easiestFixtures(
   snapshot: Pick<SnapshotParts, "bootstrap" | "fixtures">,
   limit = HOME_LIST_LENGTH,
 ): { range: [number, number] | null; teams: EasyRun[] } {
+  if (!snapshot.bootstrap.events.some((e) => e.is_next)) return { range: null, teams: [] };
   const matrix = buildFixtureMatrix(snapshot.bootstrap, snapshot.fixtures);
   const [from, to] = matrix.defaultRange;
   const fullName = new Map(snapshot.bootstrap.teams.map((t) => [t.short_name, t.name]));

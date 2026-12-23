@@ -171,3 +171,48 @@ export function seasonOver(snapshot: Snapshot): Snapshot {
     live: snapshot.live && { ...snapshot.live, gameweek: last, elements: [] },
   };
 }
+
+/**
+ * Next August an hour into the season: Gameweek 1 is current and its first
+ * match is in play, 1–0 to the home side. `scorer` got the goal.
+ */
+export function kickedOff(next: Snapshot): { snapshot: Snapshot; match: number; scorer: number } {
+  const copy = structuredClone(next);
+  const { bootstrap, fixtures } = copy;
+  for (const e of bootstrap.events) Object.assign(e, { is_current: e.id === 1, is_next: e.id === 2 });
+  const [match] = fixtures.filter((f) => f.event === 1).sort((a, b) => a.kickoff_time!.localeCompare(b.kickoff_time!) || a.id - b.id);
+  const eleven = (team: number) => bootstrap.elements.filter((e) => e.team === team).slice(0, 11);
+  const home = eleven(match.team_h);
+  const away = eleven(match.team_a);
+  const scorer = home.find((e) => e.element_type > 1)!.id;
+  const bps = (players: typeof home) => players.map((e, i) => ({ element: e.id, value: e.id === scorer ? 40 : 20 - i }));
+  Object.assign(match, {
+    started: true,
+    minutes: 60,
+    team_h_score: 1,
+    team_a_score: 0,
+    stats: [
+      { identifier: "goals_scored", h: [{ element: scorer, value: 1 }], a: [] },
+      { identifier: "bonus", h: [], a: [] },
+      { identifier: "bps", h: bps(home), a: bps(away) },
+    ],
+  });
+  const nothing = {
+    clean_sheets: 0, goals_conceded: 0, own_goals: 0, penalties_saved: 0, penalties_missed: 0, yellow_cards: 0,
+    red_cards: 0, saves: 0, bonus: 0, assists: 0, defensive_contribution: 0,
+  };
+  const elements = [...home, ...away].map((e) => ({
+    id: e.id,
+    stats: { ...nothing, minutes: 60, total_points: e.id === scorer ? 6 : 2, goals_scored: Number(e.id === scorer), bps: e.id === scorer ? 40 : 10 },
+    explain: [{ fixture: match.id, stats: [{ identifier: "minutes", points: 2, value: 60 }] }],
+  }));
+  return {
+    match: match.id,
+    scorer,
+    snapshot: {
+      ...copy,
+      generatedAt: new Date(Date.parse(match.kickoff_time!) + 75 * 60_000).toISOString(),
+      live: { gameweek: 1, elements, status: { status: [{ event: 1, date: match.kickoff_time!.slice(0, 10), points: "p", bonus_added: false }], leagues: "" } } as Snapshot["live"],
+    },
+  };
+}

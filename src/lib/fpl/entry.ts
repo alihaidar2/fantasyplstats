@@ -6,8 +6,6 @@
 
 import { z } from "zod";
 
-export const ENTRY_CHIPS = ["wildcard", "freehit", "bboost", "3xc"] as const;
-
 export const entryPickSchema = z.object({
   element: z.number().int().positive(),
   /** 1 to 15; 12 to 15 is the bench. */
@@ -32,6 +30,8 @@ export const entryPicksSchema = z.object({
     event_transfers_cost: z.number().int(),
   }),
   picks: z.array(entryPickSchema).min(11).max(15),
+  /** Swaps FPL made after the matches. `picks` already has them applied, so this is what it takes to see the team as it was picked. */
+  automatic_subs: z.array(z.object({ element_in: z.number().int(), element_out: z.number().int() })).optional(),
 });
 
 /** A manager's season so far and earlier seasons: entry/{team_id}/history/. */
@@ -101,5 +101,4 @@ export type Entry = z.infer<typeof entrySchema>;
 export type EntryLeague = z.infer<typeof entryLeagueSchema>;
 export type LeagueStandings = z.infer<typeof leagueStandingsSchema>;
 export type EntryHistory = z.infer<typeof entryHistorySchema>;
-export type EntryPick = z.infer<typeof entryPickSchema>;
 export type EntryPicks = z.infer<typeof entryPicksSchema>;

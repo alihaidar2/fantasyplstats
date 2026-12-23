@@ -13,7 +13,7 @@ import {
   formatPrice,
   ordinal,
 } from "@/components/features/players/player-format";
-import { getEliteStandings, getOpinions, getSnapshot } from "@/lib/data";
+import { getEliteStandings, getOpinions, getProvenOwnership, getSnapshot } from "@/lib/data";
 import { AVAILABILITY_LABELS, buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
 import type { Snapshot } from "@/lib/fpl/snapshot-schema";
 import { seasonOf } from "@/lib/recap/context";
@@ -116,6 +116,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
 
   const elite = getEliteStandings();
   const eliteOwned = elite ? (elite.byPlayer.get(player.id)?.owned ?? 0) : 0;
+  const proven = getProvenOwnership();
   const goalsAndAssists = s.goals_scored + s.assists;
   const kpis: PlayerKpi[] = [
     ["Points", formatNumber(s.total_points), !seasonStarted ? "no matches yet this season" : `${ordinal(rank)} of ${inPosition.length} ${POSITION_PLURALS[player.positionId] ?? "players"}`],
@@ -214,6 +215,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
           packed={packPlayerGameweeks(player.history)}
           position={player.positionId}
           owned={elite ? [eliteOwned, elite.managers, Number(s.selected_by_percent)] : undefined}
+          {...(proven && { proven: [proven.teams, proven.percent.get(player.id) ?? 0] as const })}
         />
       )}
 

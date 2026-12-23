@@ -34,9 +34,11 @@ Rehearse any of it first (below), and look at the preview of the pull request.
 
 ## What the site does by itself
 
-- **Addresses.** `/players/<code>/`, `/teams/<name>/`, `/matches/<season>/<id>/`, `/gameweeks/<season>/<n>/` and `/recap/<season>/gw<n>/` never mean something else (`src/lib/site.ts`). `scripts/old-addresses.ts` runs in every build and writes a small page at each old one: the addresses made of bare ids, from before December 2026, lead to the right player, match or gameweek of 2026/27 for good (`BARE_ID_SEASON`; never change it); a match or gameweek of an earlier season, a player who has left and a relegated club each get a page that says so.
+- **Addresses.** `/players/<code>/`, `/teams/<name>/`, `/matches/<season>/<id>/`, `/gameweeks/<season>/<n>/` and `/recap/<season>/gw<n>/` never mean something else (`src/lib/site.ts`). A match has its page from 36 hours before kick-off, and its old address leads there only while it does. `scripts/old-addresses.ts` runs in every build and writes a small page at each old one: the addresses made of bare ids, from before December 2026, lead to the right player, match or gameweek of 2026/27 for good (`BARE_ID_SEASON`; never change it); a match or gameweek of an earlier season, a player who has left and a relegated club each get a page that says so.
 - **Saved squads and links.** Each carries its season. The planner, the comparison and the squad check on Elite teams say that a squad or link is from another season and don't load it. A link with no season is one from 2026/27. The rival page forgets last season's team id.
 - **Recaps and creator calls** keep last season's files, with names but no links or shirts, because their ids mean other players now. The home page heads the recap "From last season", and Creator calls has the season in its title, until there is a new one.
+- **Live data.** The API's answer and `/live/names.json` carry their season (`src/lib/season.ts`). A page uses them only when they are from its own season (`stateFor` in `src/lib/stats/live-poller.ts`), so a tab left open since May, or a site not rebuilt yet, says updates aren't getting through instead of naming the wrong players. The API drops an old fixture list by itself.
+- **Top managers' counts** are kept by season on the `data` branch. The page and the player pages show nothing until a gameweek of the new season is counted, and the proven group is found again from the new entry ids.
 - **Totals.** Until the first match kicks off, FPL may still send last season's points for each player. The fetch sets them to nothing (`withoutLastSeasonsTotals` in `src/lib/fpl/snapshot.ts`).
 - **The deadline archive** starts a folder for the season on its own.
 
@@ -52,6 +54,6 @@ npm run fetch && npm run fetch:managers && npm run build
 unset FPL_BASE_URL; cp /tmp/this-season.json .data/snapshot.json   # put this season back
 ```
 
-`--state updating` answers with FPL's "being updated" page, and `--state over --out .data/snapshot.json` writes the day after the last match. `test/new-season.ts` makes the data, and `test/new-season.test.ts` checks the pages' figures on it in every test run.
+`--state playing` is the same with the first match of Gameweek 1 on. `--state updating` answers with FPL's "being updated" page, and `--state over --out .data/snapshot.json` writes the day after the last match. `test/new-season.ts` makes the data, and `test/new-season.test.ts` checks the pages' figures on it in every test run.
 
 When you add a page or a tool, ask: does it hold an FPL id anywhere that outlives the season (an address, a link, the browser's storage, a committed file)? If so, keep the season beside it, or use `code`.
