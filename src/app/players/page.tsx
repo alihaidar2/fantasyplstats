@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { HubNav } from "@/components/features/players-hub/hub-ui";
 import { PlayersDataTable } from "@/components/features/players/players-data-table";
+import { packPlayers } from "@/components/features/players/players-table-data";
 import { Card } from "@/components/ui/card";
 import { getSnapshot } from "@/lib/data";
 import { buildPlayerRows } from "@/lib/fpl";
@@ -10,7 +11,7 @@ import { PATHS } from "@/lib/site";
 export const metadata: Metadata = playersMetadata;
 
 export default function PlayersPage() {
-  const players = buildPlayerRows(getSnapshot().bootstrap);
+  const packed = packPlayers(buildPlayerRows(getSnapshot().bootstrap));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -19,7 +20,7 @@ export default function PlayersPage() {
         Player statistics
       </h1>
       <Card className="rounded-xl border border-line">
-        <PlayersDataTable players={players} />
+        <PlayersDataTable packed={packed} />
       </Card>
     </div>
   );

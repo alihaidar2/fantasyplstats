@@ -8,6 +8,7 @@ import {
   formatSignedInteger,
   ordinal,
 } from "../src/components/features/players/players-table-format";
+import { packPlayers, unpackPlayers } from "../src/components/features/players/players-table-data";
 import {
   ALWAYS_VISIBLE,
   PLAYERS_TABLE_VIEWS,
@@ -58,6 +59,34 @@ describe("players table views", () => {
     expect(hashForView("overview")).toBe("");
     expect(viewFromHash("#Defence")).toBe("defence");
     expect(viewFromHash("#nonsense")).toBe("overview");
+  });
+});
+
+describe("players table data", () => {
+  const rows = buildPlayerRows(loadBootstrap());
+
+  it("unpacks to exactly the rows it packed, in the same order", () => {
+    // What the browser gets has been through JSON.
+    const sent = JSON.parse(JSON.stringify(packPlayers(rows)));
+    expect(unpackPlayers(sent)).toStrictEqual(rows);
+  });
+
+  it("covers rows with and without set pieces and availability", () => {
+    const base = rows[0];
+    const setPieces = [{ kind: "penalties", order: 2 }, { kind: "corners", order: 1 }] as const;
+    const availability = { status: "injured", chance: null, news: "Knee injury" } as const;
+    const variants = [
+      { ...base, setPieces: [], availability: null },
+      { ...base, setPieces: [...setPieces], availability: null },
+      { ...base, setPieces: [], availability },
+      { ...base, setPieces: [...setPieces], availability },
+      { ...base, fullName: base.name },
+    ];
+    expect(unpackPlayers(packPlayers(variants))).toStrictEqual(variants);
+  });
+
+  it("sends less than a quarter of the size of the plain rows", () => {
+    expect(JSON.stringify(packPlayers(rows)).length).toBeLessThan(JSON.stringify(rows).length / 4);
   });
 });
 
