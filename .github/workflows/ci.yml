@@ -72,6 +72,7 @@ jobs:
           test -s out/players/suspensions/index.html || { echo "::error::Missing or empty out/players/suspensions/index.html"; exit 1; }
           if [ -e out/creators/teams/fpl-harry/index.html ]; then echo "::error::A manager page was built with no manager teams"; exit 1; fi
           if grep -q 'elite teams' out/players/1/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi
+          if grep -q '"elite":' out/tools/data.json; then echo "::error::The tools data has elite ownership with no manager teams"; exit 1; fi
           if grep -q 'href="/creators/teams/"' out/index.html; then echo "::error::The build with no manager teams links to them"; exit 1; fi
           if grep -q 'href="/creators/"' out/index.html; then echo "::error::The build with no creator calls links to them"; exit 1; fi
           if grep -q 'Latest recap' out/index.html; then echo "::error::The no-recap build shows a recap"; exit 1; fi
@@ -108,6 +109,7 @@ jobs:
           grep -q 'Moving in and out' out/creators/teams/index.html || { echo "::error::The Elite teams page has no ownership movers"; exit 1; }
           grep -q 'Compare my squad' out/creators/teams/index.html || { echo "::error::The Elite teams page has no squad comparison"; exit 1; }
           grep -q 'Did what they said' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't compare calls with teams"; exit 1; }
+          grep -q '"elite":' out/tools/data.json || { echo "::error::The tools data has no elite ownership"; exit 1; }
           grep -q 'Elite moves' out/index.html || { echo "::error::The home page has no elite moves panel"; exit 1; }
           grep -q 'of <!-- -->3<!-- --> elite teams\|of 3 elite teams' out/players/1/index.html || { echo "::error::Player 1's page doesn't show elite ownership"; exit 1; }
           grep -q '/creators/teams/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Elite teams page"; exit 1; }

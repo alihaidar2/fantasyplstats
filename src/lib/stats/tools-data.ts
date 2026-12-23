@@ -5,7 +5,7 @@
 import type { Snapshot } from "../fpl/snapshot-schema";
 import { buildFixtureMatrix, foldForSearch } from "../fpl/transforms";
 import { seasonOf } from "../recap/context";
-import { PLAYER_FIELDS, TOOLS_DATA_VERSION, type FixtureTuple, type PlayerTuple, type ToolsDataFile } from "./tools";
+import { PLAYER_FIELDS, TOOLS_DATA_VERSION, type FixtureTuple, type PlayerTuple, type ToolsDataFile, type ToolsEliteFile } from "./tools";
 
 /** How many gameweeks of fixtures the tools show. */
 export const TOOLS_FIXTURE_WEEKS = 6;
@@ -35,7 +35,8 @@ function trimTuple(t: PlayerTuple): PlayerTuple {
   return out as PlayerTuple;
 }
 
-export function buildToolsData(snapshot: Snapshot): ToolsDataFile {
+/** `elite` is the tracked managers' ownership, when the build has their teams. */
+export function buildToolsData(snapshot: Snapshot, elite: ToolsEliteFile | null = null): ToolsDataFile {
   const { bootstrap, fixtures } = snapshot;
   const gameweeks = upcomingGameweeks(bootstrap.events);
 
@@ -54,6 +55,14 @@ export function buildToolsData(snapshot: Snapshot): ToolsDataFile {
         f.difficulty,
       ]),
     );
+  }
+
+  // FPL's own teams[].played reads 0 all season, so count the matches. One under
+  // way counts, since FPL's `starts` already includes it.
+  const played = new Map<number, number>();
+  for (const f of fixtures) {
+    if (!f.started) continue;
+    for (const id of [f.team_h, f.team_a]) played.set(id, (played.get(id) ?? 0) + 1);
   }
 
   // Only the four squad positions: FPL added managers as type 5 in 2024/25, and they can't be picked.
@@ -95,9 +104,10 @@ export function buildToolsData(snapshot: Snapshot): ToolsDataFile {
     gameweeks,
     teams: [...bootstrap.teams]
       .sort((a, b) => a.short_name.localeCompare(b.short_name))
-      .map((t) => [t.id, t.short_name, t.name]),
+      .map((t) => [t.id, t.short_name, t.name, played.get(t.id) ?? 0]),
     fixtures: fixturesByTeam,
     fields: PLAYER_FIELDS,
     players,
+    ...(elite ? { elite } : {}),
   };
 }

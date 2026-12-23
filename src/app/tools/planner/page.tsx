@@ -23,7 +23,8 @@ export default function PlannerPage() {
         <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">Squad and transfer planner</h1>
         <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
           Build a 15-player squad within FPL&apos;s rules, pick your starting XI and captain, and plan transfers against
-          the fixtures ahead. It checks the rules and adds up the money and points hits; it doesn&apos;t predict points.
+          the fixtures ahead. It checks the rules, adds up the money and points hits, and suggests transfers by clear
+          rules such as injuries, fixtures and form; it doesn&apos;t predict points.
           Your squad is saved in this browser and in the page link, so you can share it.{" "}
           <Link href={TOOLS_PATHS.compare} className="text-brand hover:underline">
             Compare players

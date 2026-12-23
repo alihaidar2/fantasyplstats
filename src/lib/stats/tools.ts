@@ -141,12 +141,21 @@ export interface ToolsDataFile {
   season: string;
   /** The gameweeks `fixtures` covers, from the next deadline on; empty once the season is over. */
   gameweeks: number[];
-  /** [id, short name, name]. */
-  teams: [id: number, short: string, name: string][];
+  /** [id, short name, name, matches played so far (missing in older files)]. */
+  teams: [id: number, short: string, name: string, played?: number][];
   /** Team id (as a string key) to one entry per gameweek in `gameweeks`: none in a blank, two in a double. */
   fixtures: Record<string, FixtureTuple[][]>;
   fields: readonly string[];
   players: PlayerTuple[];
+  /** What the tracked managers own; left out when the build has no manager teams. */
+  elite?: ToolsEliteFile;
+}
+
+/** The tracked managers' ownership in the data file: [player id, managers who own him], owned players only. */
+export interface ToolsEliteFile {
+  gameweek: number;
+  managers: number;
+  owned: [id: number, owned: number][];
 }
 
 export interface ToolTeam {
@@ -155,6 +164,8 @@ export interface ToolTeam {
   name: string;
   /** One entry per gameweek in ToolsData.gameweeks. */
   fixtures: MatrixFixture[][];
+  /** Matches played so far; undefined when the file doesn't say. */
+  played?: number;
 }
 
 export interface ToolPlayer {
@@ -192,9 +203,23 @@ export interface ToolsData {
   teams: ReadonlyMap<number, ToolTeam>;
   players: ToolPlayer[];
   byId: ReadonlyMap<number, ToolPlayer>;
+  /** The tracked managers' ownership by player id; null when the file has none. */
+  elite: ToolsElite | null;
+}
+
+export interface ToolsElite {
+  gameweek: number;
+  managers: number;
+  owned: ReadonlyMap<number, number>;
 }
 
 const isNumber = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+/** The optional elite ownership. Anything unusable reads as absent: the tools work without it. */
+function decodeElite(elite: ToolsEliteFile | undefined): ToolsElite | null {
+  if (!elite || !isNumber(elite.managers) || elite.managers <= 0 || !Array.isArray(elite.owned)) return null;
+  return { gameweek: elite.gameweek, managers: elite.managers, owned: new Map(elite.owned) };
+}
 
 /**
  * Turns the fetched data file into lookups. Throws on a file this version
@@ -211,7 +236,7 @@ export function decodeToolsData(raw: unknown): ToolsData {
   const shortById = new Map(file.teams.map(([id, short]) => [id, short]));
 
   const teams = new Map<number, ToolTeam>();
-  for (const [id, short, name] of file.teams) {
+  for (const [id, short, name, played] of file.teams) {
     const weeks = fixtures[String(id)] ?? [];
     teams.set(id, {
       id,
@@ -224,6 +249,7 @@ export function decodeToolsData(raw: unknown): ToolsData {
           difficulty,
         })),
       ),
+      ...(isNumber(played) ? { played } : {}),
     });
   }
 
@@ -269,6 +295,7 @@ export function decodeToolsData(raw: unknown): ToolsData {
     teams,
     players,
     byId: new Map(players.map((p) => [p.id, p])),
+    elite: decodeElite(file.elite),
   };
 }
 
