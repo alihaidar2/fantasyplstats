@@ -144,28 +144,39 @@ describe("recap routes", () => {
 });
 
 describe("buildRecapArchive", () => {
-  it("groups newest-first recaps by season", () => {
+  it("groups newest-first recaps by season, each with its summary and the day it was written", () => {
     const recaps = [published("2025-26", 37), published("2026-27", 2), published("2025-26", 38), published("2026-27", 1)].sort(
       compareNewestFirst,
     );
+    const card = {
+      summary: toPublishedRecap(sample()).summary,
+      writtenAt: "2026-11-23T03:00:00.000Z",
+      writtenLabel: "23 Nov 2026",
+    };
+    expect(card.summary).not.toBe("");
     expect(buildRecapArchive(recaps)).toEqual([
       {
         season: "2026-27",
         label: "2026/27",
         recaps: [
-          { path: "/recap/2026-27/gw2/", gameweek: 2, headline: "2026-27 GW2" },
-          { path: "/recap/2026-27/gw1/", gameweek: 1, headline: "2026-27 GW1" },
+          { path: "/recap/2026-27/gw2/", gameweek: 2, headline: "2026-27 GW2", ...card },
+          { path: "/recap/2026-27/gw1/", gameweek: 1, headline: "2026-27 GW1", ...card },
         ],
       },
       {
         season: "2025-26",
         label: "2025/26",
         recaps: [
-          { path: "/recap/2025-26/gw38/", gameweek: 38, headline: "2025-26 GW38" },
-          { path: "/recap/2025-26/gw37/", gameweek: 37, headline: "2025-26 GW37" },
+          { path: "/recap/2025-26/gw38/", gameweek: 38, headline: "2025-26 GW38", ...card },
+          { path: "/recap/2025-26/gw37/", gameweek: 37, headline: "2025-26 GW37", ...card },
         ],
       },
     ]);
+  });
+
+  it("dates a recap by the UK day it was written", () => {
+    const [season] = buildRecapArchive([published("2026-27", 1, { generatedAt: "2026-08-17T23:30:00.000Z" })]);
+    expect(season.recaps[0].writtenLabel).toBe("18 Aug 2026");
   });
 
   it("is empty with no recaps", () => {
