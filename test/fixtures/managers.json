@@ -1,0 +1,717 @@
+{
+ "version": 1,
+ "season": "2026-27",
+ "gameweek": 3,
+ "generatedAt": "2026-09-05T12:00:00Z",
+ "settled": false,
+ "managers": [
+  {
+   "id": "fpl-general",
+   "entryId": 176749,
+   "gameweeks": {
+    "2": {
+     "chip": null,
+     "points": 61,
+     "totalPoints": 120,
+     "overallRank": 90000,
+     "transfers": 0,
+     "transferCost": 0,
+     "picks": [
+      {
+       "element": 1,
+       "position": 1,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 4,
+       "position": 2,
+       "multiplier": 2,
+       "captain": true,
+       "vice": false
+      },
+      {
+       "element": 5,
+       "position": 3,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 115,
+       "position": 4,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 504,
+       "position": 5,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 12,
+       "position": 6,
+       "multiplier": 1,
+       "captain": false,
+       "vice": true
+      },
+      {
+       "element": 7,
+       "position": 7,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 124,
+       "position": 8,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 68,
+       "position": 9,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 411,
+       "position": 10,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 79,
+       "position": 11,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 109,
+       "position": 12,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 112,
+       "position": 13,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 366,
+       "position": 14,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 379,
+       "position": 15,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      }
+     ]
+    },
+    "3": {
+     "chip": null,
+     "points": 48,
+     "totalPoints": 168,
+     "overallRank": 70000,
+     "transfers": 1,
+     "transferCost": 0,
+     "picks": [
+      {
+       "element": 1,
+       "position": 1,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 4,
+       "position": 2,
+       "multiplier": 2,
+       "captain": true,
+       "vice": false
+      },
+      {
+       "element": 5,
+       "position": 3,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 115,
+       "position": 4,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 504,
+       "position": 5,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 12,
+       "position": 6,
+       "multiplier": 1,
+       "captain": false,
+       "vice": true
+      },
+      {
+       "element": 430,
+       "position": 7,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 124,
+       "position": 8,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 68,
+       "position": 9,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 411,
+       "position": 10,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 79,
+       "position": 11,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 109,
+       "position": 12,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 112,
+       "position": 13,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 366,
+       "position": 14,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 379,
+       "position": 15,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "fpl-harry",
+   "entryId": 3054,
+   "gameweeks": {
+    "2": {
+     "chip": null,
+     "points": 70,
+     "totalPoints": 131,
+     "overallRank": 40000,
+     "transfers": 0,
+     "transferCost": 0,
+     "picks": [
+      {
+       "element": 1,
+       "position": 1,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 4,
+       "position": 2,
+       "multiplier": 1,
+       "captain": false,
+       "vice": true
+      },
+      {
+       "element": 5,
+       "position": 3,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 504,
+       "position": 4,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 112,
+       "position": 5,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 12,
+       "position": 6,
+       "multiplier": 2,
+       "captain": true,
+       "vice": false
+      },
+      {
+       "element": 68,
+       "position": 7,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 366,
+       "position": 8,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 40,
+       "position": 9,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 79,
+       "position": 10,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 379,
+       "position": 11,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 109,
+       "position": 12,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 330,
+       "position": 13,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 15,
+       "position": 14,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 166,
+       "position": 15,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      }
+     ]
+    },
+    "3": {
+     "chip": "bboost",
+     "points": 66,
+     "totalPoints": 197,
+     "overallRank": 12140,
+     "transfers": 0,
+     "transferCost": 0,
+     "picks": [
+      {
+       "element": 1,
+       "position": 1,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 4,
+       "position": 2,
+       "multiplier": 1,
+       "captain": false,
+       "vice": true
+      },
+      {
+       "element": 5,
+       "position": 3,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 504,
+       "position": 4,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 112,
+       "position": 5,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 12,
+       "position": 6,
+       "multiplier": 2,
+       "captain": true,
+       "vice": false
+      },
+      {
+       "element": 68,
+       "position": 7,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 366,
+       "position": 8,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 40,
+       "position": 9,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 79,
+       "position": 10,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 379,
+       "position": 11,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 109,
+       "position": 12,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 330,
+       "position": 13,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 15,
+       "position": 14,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 166,
+       "position": 15,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "pras",
+   "entryId": 3315,
+   "gameweeks": {
+    "2": {
+     "chip": null,
+     "points": 55,
+     "totalPoints": 110,
+     "overallRank": 150000,
+     "transfers": 0,
+     "transferCost": 0,
+     "picks": [
+      {
+       "element": 1,
+       "position": 1,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 4,
+       "position": 2,
+       "multiplier": 2,
+       "captain": true,
+       "vice": false
+      },
+      {
+       "element": 5,
+       "position": 3,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 112,
+       "position": 4,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 330,
+       "position": 5,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 12,
+       "position": 6,
+       "multiplier": 1,
+       "captain": false,
+       "vice": true
+      },
+      {
+       "element": 366,
+       "position": 7,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 40,
+       "position": 8,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 15,
+       "position": 9,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 379,
+       "position": 10,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 166,
+       "position": 11,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 572,
+       "position": 12,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 8,
+       "position": 13,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 286,
+       "position": 14,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 249,
+       "position": 15,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      }
+     ]
+    },
+    "3": {
+     "chip": null,
+     "points": 52,
+     "totalPoints": 158,
+     "overallRank": 110000,
+     "transfers": 2,
+     "transferCost": 4,
+     "picks": [
+      {
+       "element": 1,
+       "position": 1,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 4,
+       "position": 2,
+       "multiplier": 1,
+       "captain": false,
+       "vice": true
+      },
+      {
+       "element": 5,
+       "position": 3,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 112,
+       "position": 4,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 330,
+       "position": 5,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 12,
+       "position": 6,
+       "multiplier": 2,
+       "captain": true,
+       "vice": false
+      },
+      {
+       "element": 366,
+       "position": 7,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 40,
+       "position": 8,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 15,
+       "position": 9,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 379,
+       "position": 10,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 411,
+       "position": 11,
+       "multiplier": 1,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 572,
+       "position": 12,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 8,
+       "position": 13,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 286,
+       "position": 14,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      },
+      {
+       "element": 249,
+       "position": 15,
+       "multiplier": 0,
+       "captain": false,
+       "vice": false
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

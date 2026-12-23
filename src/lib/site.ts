@@ -31,6 +31,7 @@ export const PATHS = {
   compare: "/tools/compare/",
   recaps: "/recap/",
   creators: "/creators/",
+  creatorTeams: "/creators/teams/",
 } as const;
 
 /**

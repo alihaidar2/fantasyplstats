@@ -73,6 +73,20 @@ describe("createFplClient", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("reads a manager's picks for a gameweek, and rejects bad ids without a request", async () => {
+    const { client, fetch } = clientWith([() => json(loadRaw("entry-picks.json"))]);
+    const picks = await client.getEntryPicks(3054, 16);
+    expect(fetch).toHaveBeenCalledWith("https://fpl.test/api/entry/3054/event/16/picks/", expect.anything());
+    expect(picks.picks).toHaveLength(15);
+    expect(picks.picks.filter((p) => p.is_captain)).toHaveLength(1);
+    expect(picks.entry_history).toMatchObject({ event: 16, event_transfers_cost: 0 });
+    // Unknown fields are stripped.
+    expect(Object.keys(picks.picks[0]).sort()).toEqual(["element", "is_captain", "is_vice_captain", "multiplier", "position"]);
+    await expect(client.getEntryPicks(0, 16)).rejects.toThrow(/Invalid entry id/);
+    await expect(client.getEntryPicks(3054, 39)).rejects.toThrow(/Invalid gameweek/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects invalid player ids without a request", async () => {
     const { client, fetch } = clientWith([]);
     await expect(client.getElementSummary(0)).rejects.toThrow("Invalid player id");

@@ -7,6 +7,8 @@ import path from "node:path";
 import { DEFAULT_SNAPSHOT_FILE, parseSnapshot, type Snapshot } from "@/lib/fpl";
 import { creatorCallsContentDir, loadCreatorCalls } from "@/lib/creator-calls";
 import type { CreatorCallsFile } from "@/lib/creators/calls";
+import type { ManagerTeams } from "@/lib/creators/teams";
+import { loadManagerTeams, managerTeamsFile } from "@/lib/manager-teams";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
 
 let cached: Snapshot | undefined;
@@ -47,4 +49,16 @@ let cachedCreatorCalls: CreatorCallsFile[] | undefined;
 export function getCreatorCalls(): CreatorCallsFile[] {
   cachedCreatorCalls ??= loadCreatorCalls(creatorCallsContentDir());
   return cachedCreatorCalls;
+}
+
+let cachedManagerTeams: ManagerTeams | null | undefined;
+
+/**
+ * The tracked managers' real teams from .data/managers.json (or
+ * $MANAGER_TEAMS_FILE), read once per process, or null when the file isn't
+ * there: it is optional. An invalid file throws, which fails the build.
+ */
+export function getManagerTeams(): ManagerTeams | null {
+  if (cachedManagerTeams === undefined) cachedManagerTeams = loadManagerTeams(managerTeamsFile());
+  return cachedManagerTeams;
 }

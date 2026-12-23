@@ -1,0 +1,205 @@
+// The Elite teams page's view model: what the tracked managers really own,
+// captain and changed this gameweek, beside overall ownership, and whether the
+// creators among them did what they said. Pure; relative imports, not `@/`,
+// so the Vitest tests can import it.
+
+import { signed, type PageCount, type PagePlayer } from "./creator-pages";
+import type { CreatorCallsFile } from "./creators/calls";
+import { MANAGERS } from "./creators/managers";
+import { saidAndDid, teamStats, type TransferCount } from "./creators/team-stats";
+import type { ManagerTeams } from "./creators/teams";
+import type { Snapshot } from "./fpl";
+import { seasonOf } from "./recap/context";
+import { formatSeason } from "./recaps";
+import { playerPath } from "./site";
+
+export interface OwnedPlayer extends PagePlayer {
+  club: string;
+  position: string;
+  /** Managers who own the player, and that as a share of them, 0 to 100. */
+  count: number;
+  elite: number;
+  /** FPL's overall ownership, 0 to 100 (one decimal). */
+  overall: number;
+  /** elite - overall, as "+42" or "−12" (whole points), and its sign. */
+  gap: string;
+  gapSign: -1 | 0 | 1;
+  started: number;
+  captained: number;
+}
+
+export interface ManagerLine {
+  name: string;
+  /** Their team on the FPL site for this gameweek. */
+  url: string;
+  points: number;
+  /** Points taken for extra transfers (0 for none). */
+  hit: number;
+  /** "12,140", or null before FPL ranks them. */
+  rank: string | null;
+  chip: string | null;
+  captain: PagePlayer | null;
+  in: PagePlayer[];
+  out: PagePlayer[];
+}
+
+export interface SaidDidLine {
+  creator: string;
+  status: "final" | "provisional";
+  /** "Did what they said", "Changed plans", ... */
+  verdict: string;
+  asSaid: boolean;
+  made: string | null;
+  notMade: string | null;
+  unannounced: string | null;
+  captain: string | null;
+}
+
+export interface TeamsPage {
+  seasonLabel: string;
+  gameweek: number;
+  /** When the teams were fetched. */
+  updated: string;
+  managers: number;
+  /** Players at least two of them own, most owned first. */
+  owned: OwnedPlayer[];
+  /** Owned far more by these managers than overall, and far less (widely owned players few of them have). */
+  backed: OwnedPlayer[];
+  avoided: OwnedPlayer[];
+  captains: PageCount[];
+  bought: PageCount[];
+  sold: PageCount[];
+  /** Managers whose moves are counted (Free Hit teams aren't). */
+  movers: number;
+  lines: ManagerLine[];
+  saidDid: SaidDidLine[];
+}
+
+const POSITIONS: Record<number, string> = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
+const CHIPS: Record<string, string> = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
+const RANK = new Intl.NumberFormat("en-GB");
+
+/** How many players the "backed" and "avoided" lists and the transfer lists hold. */
+export const TEAMS_LIST_LENGTH = 6;
+/** A widely owned player counts as avoided only above this overall ownership. */
+export const AVOIDED_MIN_OVERALL = 15;
+
+/**
+ * The page's data, or null when there is nothing to show: no file, a file from
+ * another season, or no manager with a team.
+ */
+export function buildTeamsPage(
+  snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">,
+  teams: ManagerTeams | null,
+  calls: readonly CreatorCallsFile[] = [],
+): TeamsPage | null {
+  if (!teams || teams.season !== seasonOf(snapshot)) return null;
+  const stats = teamStats(teams);
+  if (stats.managers === 0) return null;
+
+  const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
+  const clubs = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
+  const names = new Map(MANAGERS.map((m) => [m.id, m.name]));
+  const player = (id: number): PagePlayer => {
+    const e = elements.get(id);
+    return e ? { name: e.web_name, path: playerPath(id) } : { name: `Player ${id}`, path: null };
+  };
+  const share = (count: number, base: number) => (base > 0 ? Math.round((count / base) * 100) : 0);
+
+  const ownedById = new Map(stats.ownership.map((o) => [o.element, o]));
+  const ownedPlayer = (id: number): OwnedPlayer => {
+    const e = elements.get(id);
+    const o = ownedById.get(id);
+    const elite = share(o?.owned ?? 0, stats.managers);
+    const overall = e ? Number(e.selected_by_percent) || 0 : 0;
+    const gap = Math.round(elite - overall);
+    return {
+      ...player(id),
+      club: e ? (clubs.get(e.team) ?? "") : "",
+      position: e ? (POSITIONS[e.element_type] ?? "") : "",
+      count: o?.owned ?? 0,
+      elite,
+      overall,
+      gap: signed(gap),
+      gapSign: Math.sign(gap) as -1 | 0 | 1,
+      started: o?.started ?? 0,
+      captained: o?.captained ?? 0,
+    };
+  };
+
+  const everyone = stats.ownership.map((o) => ownedPlayer(o.element));
+  const gapOf = (p: OwnedPlayer) => p.elite - p.overall;
+  const backed = [...everyone].filter((p) => p.count >= 2 && gapOf(p) > 0).sort((a, b) => gapOf(b) - gapOf(a) || a.name.localeCompare(b.name));
+  // Widely owned players few of these managers have: they may own none, so start from FPL's list.
+  const avoided = snapshot.bootstrap.elements
+    .filter((e) => (Number(e.selected_by_percent) || 0) >= AVOIDED_MIN_OVERALL)
+    .map((e) => ownedPlayer(e.id))
+    .filter((p) => gapOf(p) < 0)
+    .sort((a, b) => gapOf(a) - gapOf(b) || a.name.localeCompare(b.name));
+
+  const counts = (rows: readonly TransferCount[], base: number): PageCount[] =>
+    rows.slice(0, TEAMS_LIST_LENGTH).map((r) => ({ ...player(r.element), count: r.count, percent: share(r.count, base) }));
+
+  const order = new Map(MANAGERS.map((m, i) => [m.id, i]));
+  const rows = [...stats.rows].sort((a, b) => (a.overallRank ?? Infinity) - (b.overallRank ?? Infinity) || (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
+
+  const file = calls.find((f) => f.season === teams.season && f.gameweek === teams.gameweek);
+  const list = (ids: readonly number[]) => (ids.length ? ids.map((id) => player(id).name).join(", ") : null);
+  const moves = (m: { in: number[]; out: number[] }) => {
+    const parts = [m.out.length ? `out ${list(m.out)}` : null, m.in.length ? `in ${list(m.in)}` : null].filter(Boolean);
+    return parts.length ? parts.join("; ") : null;
+  };
+  const saidDid = (file?.calls ?? []).flatMap((call): SaidDidLine[] => {
+    const manager = MANAGERS.find((m) => m.creatorId === call.creatorId);
+    const row = manager && stats.rows.find((r) => r.id === manager.id);
+    const result = row ? saidAndDid(call, row) : null;
+    if (!result) return [];
+    const strayed = result.notMade.in.length + result.notMade.out.length + result.unannounced.in.length + result.unannounced.out.length;
+    return [
+      {
+        creator: manager!.name,
+        status: call.status,
+        asSaid: result.asSaid,
+        verdict: result.asSaid ? "Did what they said" : strayed ? "Changed plans" : "Changed captain",
+        made: moves(result.made),
+        notMade: moves(result.notMade),
+        unannounced: moves(result.unannounced),
+        captain: result.captain
+          ? result.captain.same
+            ? `${player(result.captain.said).name}, as said`
+            : `said ${player(result.captain.said).name}, went ${result.captain.did ? player(result.captain.did).name : "without one"}`
+          : null,
+      },
+    ];
+  });
+
+  return {
+    seasonLabel: formatSeason(teams.season),
+    gameweek: teams.gameweek,
+    updated: teams.generatedAt,
+    managers: stats.managers,
+    owned: everyone.filter((p) => p.count >= 2),
+    backed: backed.slice(0, TEAMS_LIST_LENGTH),
+    avoided: avoided.slice(0, TEAMS_LIST_LENGTH),
+    captains: stats.ownership
+      .filter((o) => o.captained > 0)
+      .sort((a, b) => b.captained - a.captained || a.element - b.element)
+      .slice(0, TEAMS_LIST_LENGTH)
+      .map((o) => ({ ...player(o.element), count: o.captained, percent: share(o.captained, stats.managers) })),
+    bought: counts(stats.bought, stats.movers),
+    sold: counts(stats.sold, stats.movers),
+    movers: stats.movers,
+    lines: rows.map((r) => ({
+      name: names.get(r.id) ?? r.id,
+      url: `https://fantasy.premierleague.com/entry/${r.entryId}/event/${teams.gameweek}`,
+      points: r.points,
+      hit: r.transferCost,
+      rank: r.overallRank === null ? null : RANK.format(r.overallRank),
+      chip: r.chip ? (CHIPS[r.chip] ?? r.chip) : null,
+      captain: r.captain === null ? null : player(r.captain),
+      in: r.moves.in.map(player),
+      out: r.moves.out.map(player),
+    })),
+    saidDid,
+  };
+}

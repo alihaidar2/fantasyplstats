@@ -2,6 +2,7 @@
 // Server-side only: the FPL API must never be called from the browser.
 
 import type { z } from "zod";
+import { entryPicksSchema, type EntryPicks } from "./entry";
 import {
   dreamTeamSchema,
   eventLiveSchema,
@@ -53,6 +54,12 @@ export interface FplGameweekClient {
   getDreamTeam(gameweek: number): Promise<DreamTeam>;
   /** One gameweek's fixtures, with scores and per-player stats. */
   getGameweekFixtures(gameweek: number): Promise<GameweekFixture[]>;
+}
+
+/** A manager's public team (see docs/fpl-api.md). */
+export interface FplEntryClient {
+  /** The 15 picks, chip and summary for a gameweek. FPL answers 404 until its deadline has passed. */
+  getEntryPicks(entryId: number, gameweek: number): Promise<EntryPicks>;
 }
 
 export class FplRequestError extends Error {
@@ -132,7 +139,7 @@ function checkGameweek(gameweek: number): void {
   }
 }
 
-export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient {
+export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient & FplEntryClient {
   const {
     baseUrl = DEFAULT_FPL_BASE_URL,
     concurrency = 5,
@@ -220,6 +227,11 @@ export function createFplClient(options: FplClientOptions = {}): FplClient & Fpl
     getGameweekFixtures: async (gameweek) => {
       checkGameweek(gameweek);
       return getJson(`fixtures/?event=${gameweek}`, gameweekFixturesSchema);
+    },
+    getEntryPicks: async (entryId, gameweek) => {
+      checkGameweek(gameweek);
+      if (!Number.isInteger(entryId) || entryId < 1) throw new Error(`Invalid entry id: ${entryId}`);
+      return getJson(`entry/${entryId}/event/${gameweek}/picks/`, entryPicksSchema);
     },
   };
 }

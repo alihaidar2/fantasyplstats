@@ -149,7 +149,7 @@ describe("signed numbers", () => {
 
 describe("the Creator calls page in the menu, sitemap and metadata", () => {
   it("is in the menu only once calls are captured", () => {
-    const base = { latest: 11, teamOfTheWeek: 10, recaps: true };
+    const base = { latest: 11, teamOfTheWeek: 10, recaps: true, teams: false };
     expect(buildNav({ ...base, creators: true }).at(-1)).toMatchObject({ id: "creators", href: "/creators/" });
     expect(buildNav({ ...base, creators: false }).some((s) => s.id === "creators")).toBe(false);
     expect(sectionOf("/creators/")).toBe("creators");

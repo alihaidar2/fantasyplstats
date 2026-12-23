@@ -1,7 +1,8 @@
 import SiteNav, { type NavDeadline } from "@/components/layout/site-nav";
-import { getCreatorCalls, getRecaps, getSnapshot } from "@/lib/data";
+import { getCreatorCalls, getManagerTeams, getRecaps, getSnapshot } from "@/lib/data";
 import { teamsOfTheWeek } from "@/lib/fpl";
 import { nextDeadline } from "@/lib/home";
+import { buildTeamsPage } from "@/lib/manager-pages";
 import type { NavGameweeks } from "@/lib/nav";
 import { startedGameweeks } from "@/lib/stats/matches";
 
@@ -13,6 +14,7 @@ function navGameweeks(): NavGameweeks {
     teamOfTheWeek: teamsOfTheWeek(snapshot).at(-1)?.gameweek ?? null,
     recaps: getRecaps().length > 0,
     creators: getCreatorCalls().length > 0,
+    teams: buildTeamsPage(snapshot, getManagerTeams()) !== null,
   };
 }
 

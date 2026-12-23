@@ -70,6 +70,8 @@ export function buildSitemap(
   snapshot: Pick<Snapshot, "generatedAt" | "bootstrap" | "fixtures">,
   recaps: readonly Pick<PublishedRecap, "path" | "generatedAt">[] = [],
   creatorCalls: readonly { updatedAt: string }[] = [],
+  /** When the tracked managers' teams were fetched; null when the Elite teams page has nothing to show. */
+  managerTeamsAt: string | null = null,
 ): MetadataRoute.Sitemap {
   const lastModified = snapshot.generatedAt;
   const ids = [...new Set(snapshot.bootstrap.elements.map((e) => e.id))].sort((a, b) => a - b);
@@ -101,6 +103,9 @@ export function buildSitemap(
     })),
     ...(newestCalls
       ? [{ url: absoluteUrl(PATHS.creators), lastModified: newestCalls, changeFrequency: "daily" as const, priority: 0.8 }]
+      : []),
+    ...(managerTeamsAt
+      ? [{ url: absoluteUrl(PATHS.creatorTeams), lastModified: managerTeamsAt, changeFrequency: "daily" as const, priority: 0.8 }]
       : []),
     ...buildClubs(snapshot.bootstrap.teams).map((club) => ({
       url: absoluteUrl(club.path),

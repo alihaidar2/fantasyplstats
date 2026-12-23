@@ -30,13 +30,15 @@ export interface NavGameweeks {
   recaps: boolean;
   /** Whether any creator calls are captured; the Creator calls item is left out until some are. */
   creators: boolean;
+  /** Whether the tracked managers' teams are fetched; the Elite teams item is left out until they are. */
+  teams: boolean;
 }
 
 /**
  * The navigation's sections, in order (the sidebar's groups). The gameweek links depend on the snapshot,
  * so they are passed in (and left out before the season starts).
  */
-export function buildNav({ latest, teamOfTheWeek, recaps, creators }: NavGameweeks): NavSection[] {
+export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: NavGameweeks): NavSection[] {
   return [
     {
       id: "fixtures",
@@ -88,8 +90,18 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators }: NavGamewee
     ...(recaps
       ? [{ id: "recap" as const, label: "Recaps", href: PATHS.recaps, links: [{ label: "Gameweek recaps", href: PATHS.recaps }] }]
       : []),
-    ...(creators
-      ? [{ id: "creators" as const, label: "Creators", href: PATHS.creators, links: [{ label: "Creator calls", href: PATHS.creators }] }]
+    ...(creators || teams
+      ? [
+          {
+            id: "creators" as const,
+            label: "Creators",
+            href: creators ? PATHS.creators : PATHS.creatorTeams,
+            links: [
+              ...(creators ? [{ label: "Creator calls", href: PATHS.creators }] : []),
+              ...(teams ? [{ label: "Elite teams", href: PATHS.creatorTeams }] : []),
+            ],
+          },
+        ]
       : []),
   ];
 }
