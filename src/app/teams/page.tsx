@@ -7,6 +7,7 @@ import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
 import { PATHS } from "@/lib/site";
 import { buildLeagueTable, TEAMS_PATH } from "@/lib/stats/teams";
+import { Band } from "@/components/layout/band";
 
 export const metadata: Metadata = pageMetadata({
   title: "Premier League table and FPL team stats",
@@ -37,11 +38,10 @@ export default function TeamsPage() {
 
   return (
     <div className="flex flex-col">
-      <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Premier League table</h1>
-      <p className="mt-1 mb-4 max-w-prose text-sm text-gray-600 dark:text-gray-400">
-        Built from every Premier League result in FPL&apos;s data, with clean sheets and expected goals conceded (xGC)
-        alongside. Click a club for its results, fixtures and top FPL players.
-      </p>
+      <Band
+        title="Premier League table"
+        lead="Built from every Premier League result in FPL's data, with clean sheets and expected goals conceded (xGC) alongside. Click a club for its results, fixtures and top FPL players."
+      />
 
       {started ? (
         <>

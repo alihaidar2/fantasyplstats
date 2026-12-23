@@ -5,6 +5,7 @@ import { getPositionColor } from "@/hooks/use-player-utils";
 import { PATHS, playerPath } from "@/lib/site";
 import { PLAYERS_HUB_PATHS, type HubPlayer } from "@/lib/stats/players-hub";
 import { cn } from "@/lib/utils";
+import { Band } from "@/components/layout/band";
 
 // Server-rendered building blocks shared by the players hub pages, in the
 // dashboard design (the tokens and shared classes in globals.css). No hooks or
@@ -59,11 +60,8 @@ export function HubPage({
 }: Readonly<{ path: string; title: string; intro: React.ReactNode; children: React.ReactNode }>) {
   return (
     <div className="flex flex-col gap-3 md:gap-4">
-      <div>
-        <HubNav current={path} />
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">{title}</h1>
-        <div className="mt-1.5 max-w-prose space-y-1.5 text-sm leading-normal text-subtle">{intro}</div>
-      </div>
+      <Band title={title} lead={intro} />
+      <HubNav current={path} />
       {children}
     </div>
   );

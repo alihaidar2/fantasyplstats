@@ -11,6 +11,7 @@ import { buildRecapPage, RECAP_PLACEHOLDER_PARAMS, recapParams, type RecapLink }
 import { parseGameweekParam } from "@/lib/recaps";
 import { PATHS } from "@/lib/site";
 import { recapJsonLd } from "@/lib/structured-data";
+import { Band } from "@/components/layout/band";
 
 // Every recap page is generated at build time; any other URL is a 404.
 export const dynamicParams = false;
@@ -65,23 +66,23 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
   return (
     <div className="flex flex-col">
       <JsonLd data={recapJsonLd(recap)} />
-      <Link
-        href={PATHS.recaps}
-        className="mb-4 inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        All recaps
-      </Link>
+      <Band
+        title={recap.headline}
+        long
+        crumb={
+          <Link href={PATHS.recaps} className="inline-flex items-center gap-1">
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            All recaps
+          </Link>
+        }
+        lead={
+          <>
+            {seasonLabel} · Gameweek {recap.gameweek} recap · <time dateTime={recap.generatedAt}>{writtenLabel}</time>
+          </>
+        }
+      />
 
       <article>
-        <header className="mb-6">
-          <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-            {seasonLabel} · Gameweek {recap.gameweek} recap · <time dateTime={recap.generatedAt}>{writtenLabel}</time>
-          </p>
-          <h1 className="mt-2 text-2xl font-bold leading-tight text-gray-900 sm:text-3xl dark:text-white">
-            {recap.headline}
-          </h1>
-        </header>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,42rem)_18rem]">
           {body.kind === "cards" ? (

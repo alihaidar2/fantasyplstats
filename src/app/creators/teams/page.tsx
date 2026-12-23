@@ -9,6 +9,7 @@ import { buildCaptaincyPage, buildSaidDidSeason } from "@/lib/elite-records";
 import { buildEliteTrends } from "@/lib/elite-trends";
 import { buildTeamsPage } from "@/lib/manager-pages";
 import { creatorTeamsMetadata } from "@/lib/metadata";
+import { Band } from "@/components/layout/band";
 
 const page = () => buildTeamsPage(getSnapshot(), getManagerTeams(), getCreatorCalls());
 
@@ -29,13 +30,10 @@ export default function EliteTeamsPage() {
 
   if (!teams) {
     return (
-      <div>
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">Elite teams</h1>
-        <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
-          The real teams of well-known top FPL managers, after each deadline. Nothing has been fetched yet: check back
-          after the next deadline.
-        </p>
-      </div>
+      <Band
+        title="Elite teams"
+        lead="The real teams of well-known top FPL managers, after each deadline. Nothing has been fetched yet: check back after the next deadline."
+      />
     );
   }
 
@@ -61,15 +59,17 @@ export default function EliteTeamsPage() {
   ];
   return (
     <div className="flex flex-col gap-3 md:gap-4 [&_h2]:scroll-mt-6">
-      <div>
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">Elite teams: Gameweek {teams.gameweek}</h1>
-        <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
-          The real teams of {teams.managers} well-known top FPL managers this gameweek, from the FPL game itself: who
-          they own and captain beside everyone else, and the transfers they made. Updated{" "}
-          <time dateTime={teams.updated}>{UPDATED.format(new Date(teams.updated))} UK time</time>.
-        </p>
-        <JumpList links={sections.flatMap(([id, label, shown]) => (shown ? [{ id, label }] : []))} />
-      </div>
+      <Band
+        title={`Elite teams: Gameweek ${teams.gameweek}`}
+        lead={
+          <>
+            The real teams of {teams.managers} well-known top FPL managers this gameweek, from the FPL game itself: who
+            they own and captain beside everyone else, and the transfers they made. Updated{" "}
+            <time dateTime={teams.updated}>{UPDATED.format(new Date(teams.updated))} UK time</time>.
+          </>
+        }
+      />
+      <JumpList links={sections.flatMap(([id, label, shown]) => (shown ? [{ id, label }] : []))} />
 
       <div className="flex flex-wrap gap-3 md:gap-4">
         <CountList id="captains" title="Captains" players={teams.captains} of={of} empty="No captains yet." />

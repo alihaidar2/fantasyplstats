@@ -4,6 +4,7 @@ import { getRecaps } from "@/lib/data";
 import { recapArchiveMetadata } from "@/lib/metadata";
 import { buildRecapArchive } from "@/lib/recap-pages";
 import { PATHS } from "@/lib/site";
+import { Band } from "@/components/layout/band";
 
 export function generateMetadata(): Metadata {
   return recapArchiveMetadata(getRecaps().length);
@@ -16,13 +17,10 @@ export default function RecapArchivePage() {
 
   return (
     <div className="flex flex-col gap-3 md:gap-4">
-      <div>
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">Gameweek recaps</h1>
-        <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
-          A short recap of every Fantasy Premier League gameweek, written by AI from verified FPL data. Every number
-          is checked automatically, and a person reviews each recap before it is published.
-        </p>
-      </div>
+      <Band
+        title="Gameweek recaps"
+        lead="A short recap of every Fantasy Premier League gameweek, written by AI from verified FPL data. Every number is checked automatically, and a person reviews each recap before it is published."
+      />
 
       {seasons.length === 0 ? (
         <div className="panel max-w-prose p-4 md:p-5">

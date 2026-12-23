@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/common/json-ld";
-import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { Player } from "@/components/features/creators/creator-calls";
 import { ManagerCaptaincyPanel, SaidDidHistoryPanel } from "@/components/features/creators/elite-records";
 import { SquadPitch, WeeksTable } from "@/components/features/creators/elite-teams";
@@ -13,6 +12,7 @@ import { buildManagerPage, MANAGER_PLACEHOLDER_ID, managerPageIds } from "@/lib/
 import { managerMetadata, managerNotFoundMetadata } from "@/lib/metadata";
 import { managerPath, PATHS } from "@/lib/site";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { Band } from "@/components/layout/band";
 
 // Every manager's page is generated at build time; any other URL is a 404.
 export const dynamicParams = false;
@@ -52,22 +52,24 @@ export default async function ManagerPage({ params }: PageProps<"/creators/teams
   return (
     <div className="flex flex-col gap-3 md:gap-4">
       <JsonLd data={breadcrumbJsonLd(["Elite teams", PATHS.creatorTeams], [page.name, managerPath(page.id)])} />
-      <div>
-        <p className="font-mono text-xs text-subtle">
-          <Link href={PATHS.creatorTeams} className={PROSE_LINK_CLASS}>
-            elite teams
-          </Link>{" "}
-          / gameweek {page.gameweek}
-        </p>
-        <h1 className="mt-1 text-[22px] font-bold tracking-[-0.01em] md:text-2xl">{page.name}</h1>
-        <p className="mt-1 text-sm text-subtle">
-          Their real team in the FPL game.{" "}
-          <a href={line.url} rel="noopener nofollow" className={PROSE_LINK_CLASS}>
-            See it on the FPL site
-          </a>
-          .
-        </p>
-      </div>
+      <Band
+        title={page.name}
+        crumb={
+          <>
+            <Link href={PATHS.creatorTeams}>Elite teams</Link>
+            <span>/ Gameweek {page.gameweek}</span>
+          </>
+        }
+        lead={
+          <>
+            Their real team in the FPL game.{" "}
+            <a href={line.url} rel="noopener nofollow">
+              See it on the FPL site
+            </a>
+            .
+          </>
+        }
+      />
 
       <dl className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5">
         {kpis.map(([label, value, note]) => (

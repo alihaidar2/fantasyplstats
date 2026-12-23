@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { IntentLink } from "@/components/common/intent-link";
 import { JsonLd } from "@/components/common/json-ld";
 import { AvailabilityBadge } from "@/components/features/players/availability-badge";
@@ -24,6 +23,7 @@ import { buildClubs } from "@/lib/stats/teams";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 import { playerMetadata, playerNotFoundMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/utils";
+import { Band } from "@/components/layout/band";
 
 // Every player page is generated at build time; unknown ids are a 404.
 export const dynamicParams = false;
@@ -102,63 +102,60 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
   return (
     <div className="flex flex-col gap-3 md:gap-4">
       <JsonLd data={breadcrumbJsonLd(["Players", PATHS.players], [player.name, playerPath(player.id)])} />
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2.5 font-mono text-xs text-subtle lowercase">
-        <IntentLink href={PATHS.players} aria-label="Back to all players" className="icon-btn md:hidden">
-          <ArrowLeft className="size-[18px]" aria-hidden />
-        </IntentLink>
-        <ol className="flex flex-wrap gap-1.5">
-          <li>
-            <IntentLink href={PATHS.players} className="text-brand hover:underline">
-              players
-            </IntentLink>
-          </li>
-          <li aria-hidden>/</li>
-          <li>{positionShort}</li>
-          <li aria-hidden>/</li>
-          <li>
-            {club ? (
-              <Link href={club.path} prefetch={false} className="hover:underline">
-                {player.teamName}
-              </Link>
-            ) : (
-              player.teamName
-            )}
-          </li>
-        </ol>
-      </nav>
-
-      <div className="flex flex-wrap items-end justify-between gap-3 md:gap-4">
-        <div>
-          <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em] md:text-[34px]">{player.name}</h1>
-          <ul aria-label="Position, club and set pieces" className="mt-2 flex flex-wrap items-center gap-1.5">
-            <li className={cn("chip", getPositionColor(player.positionId))}>
-              <abbr title={player.position} className="no-underline">
-                {positionShort}
-              </abbr>
-            </li>
-            <li className="chip chip-plain">{player.teamName}</li>
-            {player.setPieces.map((d) => (
-              <li key={d.kind} className="chip chip-brand">
-                {SET_PIECE_CHIPS[d.kind]} {ordinal(d.order)}
-              </li>
-            ))}
-            {player.availability && (
+      <Band
+        title={player.name}
+        crumb={
+          <nav aria-label="Breadcrumb">
+            <ol className="flex flex-wrap gap-2">
               <li>
-                <AvailabilityBadge availability={player.availability} />
+                <IntentLink href={PATHS.players}>Players</IntentLink>
               </li>
-            )}
-          </ul>
-          {player.availability?.news && <p className="mt-2 max-w-prose text-sm text-subtle">{player.availability.news}</p>}
-        </div>
-        <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto">
-          <Link href={`${PATHS.compare}?${encodeCompareIds([player.id], season)}`} prefetch={false} className="btn">
-            Compare
-          </Link>
-          <Link href={`${PATHS.planner}?${encodeAddLink(player.id, season)}`} prefetch={false} className="btn btn-brand">
-            Add to planner
-          </Link>
-        </div>
-      </div>
+              <li aria-hidden>/</li>
+              <li>{positionShort}</li>
+              <li aria-hidden>/</li>
+              <li>
+                {club ? (
+                  <Link href={club.path} prefetch={false}>
+                    {player.teamName}
+                  </Link>
+                ) : (
+                  player.teamName
+                )}
+              </li>
+            </ol>
+          </nav>
+        }
+        actions={
+          <>
+            <Link href={`${PATHS.planner}?${encodeAddLink(player.id, season)}`} prefetch={false} className="btn btn-brand">
+              Add to planner
+            </Link>
+            <Link href={`${PATHS.compare}?${encodeCompareIds([player.id], season)}`} prefetch={false} className="btn">
+              Compare
+            </Link>
+          </>
+        }
+      >
+        <ul aria-label="Position, club and set pieces" className="mt-3 flex flex-wrap items-center gap-1.5">
+          <li className={cn("chip", getPositionColor(player.positionId))}>
+            <abbr title={player.position} className="no-underline">
+              {positionShort}
+            </abbr>
+          </li>
+          <li className="chip">{player.teamName}</li>
+          {player.setPieces.map((d) => (
+            <li key={d.kind} className="chip">
+              {SET_PIECE_CHIPS[d.kind]} {ordinal(d.order)}
+            </li>
+          ))}
+          {player.availability && (
+            <li>
+              <AvailabilityBadge availability={player.availability} />
+            </li>
+          )}
+        </ul>
+        {player.availability?.news && <p className="lead">{player.availability.news}</p>}
+      </Band>
 
       <PlayerKpis kpis={kpis} />
 

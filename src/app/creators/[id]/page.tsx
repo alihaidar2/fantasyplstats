@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/common/json-ld";
-import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { CreatorRecord, CreatorWeeks } from "@/components/features/creators/creator-calls";
 import { buildCreatorPage, CREATOR_PLACEHOLDER_ID, creatorPageIds } from "@/lib/creator-pages";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
@@ -11,6 +10,7 @@ import { managerPageIds } from "@/lib/manager-pages";
 import { creatorMetadata, creatorNotFoundMetadata } from "@/lib/metadata";
 import { creatorPath, PATHS } from "@/lib/site";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { Band } from "@/components/layout/band";
 
 // Every creator with a call has a page, generated at build time; any other URL is a 404.
 export const dynamicParams = false;
@@ -43,37 +43,43 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[id]"
   return (
     <div className="flex flex-col gap-3 md:gap-4">
       <JsonLd data={breadcrumbJsonLd(["Creator calls", PATHS.creators], [name, creatorPath(page.id)])} />
-      <div>
-        <p className="font-mono text-xs text-subtle">
-          <Link href={PATHS.creators} className={PROSE_LINK_CLASS}>
-            creator calls
-          </Link>{" "}
-          / {weeks.length} {weeks.length === 1 ? "gameweek" : "gameweeks"}
-        </p>
-        <h1 className="mt-1 text-[22px] font-bold tracking-[-0.01em] md:text-2xl">{name}</h1>
-        <p className="mt-1 max-w-prose text-sm leading-normal text-subtle">
-          What they said they were doing before each deadline
-          {show ? (
-            <>
-              , from {show.name ? `the ${show.name} podcast` : "their free podcast"} (
-              <a href={show.feedUrl} rel="noopener nofollow" className={PROSE_LINK_CLASS}>
-                RSS feed
-              </a>
-              ).
-            </>
-          ) : (
-            ", from their free podcast."
-          )}
-        </p>
-        {team && (
-          <p className="mt-1 max-w-prose text-sm leading-normal text-subtle">
-            {saidDid && <>Calls that matched the team they fielded exactly: {saidDid.record.asSaid}.{" "}</>}
-            <Link href={team.path} prefetch={false} className={PROSE_LINK_CLASS}>
+      <Band
+        title={name}
+        crumb={
+          <>
+            <Link href={PATHS.creators}>Creator calls</Link>
+            <span>
+              / {weeks.length} {weeks.length === 1 ? "gameweek" : "gameweeks"}
+            </span>
+          </>
+        }
+        lead={
+          <>
+            <p>
+              What they said they were doing before each deadline
+              {show ? (
+                <>
+                  , from {show.name ? `the ${show.name} podcast` : "their free podcast"} (
+                  <a href={show.feedUrl} rel="noopener nofollow">
+                    RSS feed
+                  </a>
+                  ).
+                </>
+              ) : (
+                ", from their free podcast."
+              )}
+            </p>
+            {team && saidDid && <p className="text-base">Calls that matched the team they fielded exactly: {saidDid.record.asSaid}.</p>}
+          </>
+        }
+        actions={
+          team && (
+            <Link href={team.path} prefetch={false} className="btn">
               See their real team
             </Link>
-          </p>
-        )}
-      </div>
+          )
+        }
+      />
 
       <CreatorRecord record={page.record} />
 

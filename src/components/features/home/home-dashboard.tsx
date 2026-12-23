@@ -4,6 +4,7 @@
 // JavaScript. Links to big pages are IntentLinks, so opening the home page
 // doesn't download them all.
 
+import { Band } from "@/components/layout/band";
 import Link from "next/link";
 import { IntentLink } from "@/components/common/intent-link";
 import { formatNumber, formatPrice } from "@/components/features/players/player-format";
@@ -25,47 +26,56 @@ function PlayerLink({ player, className }: { player: { name: string; path: strin
 
 /** "Gameweek 14 [settled]" and the next deadline; the site's intro before the season starts. */
 export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | null; deadline: ThisWeek["deadline"] }) {
+  const next = deadline ? (
+    <>
+      Next deadline:{" "}
+      <time dateTime={deadline.time} className="font-bold">
+        Gameweek {deadline.gameweek}, {deadline.label}
+      </time>
+    </>
+  ) : (
+    "No upcoming deadline: the season is over."
+  );
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      {gameweek ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">
+    <Band
+      title={
+        gameweek ? (
+          <>
             <span className="sr-only">FPL Stats: </span>Gameweek {gameweek.gameweek}
-          </h1>
-          <span className="pill">{gameweek.stateLabel}</span>
-          <Link href={gameweek.path} prefetch={false} className="more">
-            Results and team of the week →
-          </Link>
-        </div>
-      ) : (
-        <div>
-          <h1 className="text-[22px] font-bold md:text-2xl">Fantasy Premier League fixtures and player stats</h1>
-          <p className="mt-1 text-sm text-subtle">
-            The next deadline, the easiest runs of fixtures and this week&apos;s price and transfer moves.
-          </p>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-md:w-full">
-        {/* Phones show the deadline in the top bar. */}
-        <p className={cn("font-mono text-[13px] text-subtle", gameweek && "max-md:hidden")}>
-          {deadline ? (
-            <>
-              next deadline{" "}
-              <time dateTime={deadline.time} className="font-bold text-gold">
-                GW{deadline.gameweek} · {deadline.label}
-              </time>
-            </>
-          ) : (
-            "No upcoming deadline: the season is over."
-          )}
-        </p>
-        {deadline && (
-          <IntentLink href={PATHS.briefing} className="btn btn-brand max-md:w-full">
-            Gameweek {deadline.gameweek} briefing →
-          </IntentLink>
-        )}
-      </div>
-    </div>
+          </>
+        ) : (
+          "Fantasy Premier League fixtures and player stats"
+        )
+      }
+      long={!gameweek}
+      crumb={gameweek && <span className="pill">{gameweek.stateLabel}</span>}
+      lead={
+        gameweek ? (
+          next
+        ) : (
+          <>
+            <p>The next deadline, the easiest runs of fixtures and this week&apos;s price and transfer moves.</p>
+            <p>{next}</p>
+          </>
+        )
+      }
+      actions={
+        (deadline || gameweek) && (
+          <>
+            {deadline && (
+              <IntentLink href={PATHS.briefing} className="btn btn-brand">
+                Gameweek {deadline.gameweek} briefing
+              </IntentLink>
+            )}
+            {gameweek && (
+              <Link href={gameweek.path} prefetch={false} className="btn">
+                Results and team of the week
+              </Link>
+            )}
+          </>
+        )
+      }
+    />
   );
 }
 
