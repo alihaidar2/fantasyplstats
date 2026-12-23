@@ -7,7 +7,7 @@ import { Band } from "@/components/layout/band";
 export const metadata: Metadata = pageMetadata({
   title: "FPL tools",
   description:
-    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, and a side-by-side player comparison.",
+    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, and a mini-league rival analysis.",
   path: TOOLS_PATHS.hub,
 });
 
@@ -26,6 +26,13 @@ const TOOLS = [
     title: "Compare players",
     body: "Two to four players side by side: price, ownership, points, form, expected stats, per-90 figures, bonus, defensive contributions and fixtures.",
   },
+  {
+    href: TOOLS_PATHS.rivals,
+    kicker: "Mini-league",
+    open: "Analyse my rivals",
+    title: "Rival analysis",
+    body: "Enter your team id and pick a mini-league: who your rivals own that you don't, your differentials, ownership in the league and the captain split.",
+  },
 ] as const;
 
 export default function ToolsPage() {
@@ -33,7 +40,7 @@ export default function ToolsPage() {
     <div className="flex flex-col gap-3 md:gap-4">
       <Band
         title="FPL tools"
-        lead="Interactive tools that run in your browser on the same FPL data as the rest of the site. They check the rules and do the sums; the decisions are yours."
+        lead="Interactive tools on the same FPL data as the rest of the site. They check the rules and do the sums; the decisions are yours."
       />
       <ul className="grid gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3">
         {TOOLS.map((tool) => (

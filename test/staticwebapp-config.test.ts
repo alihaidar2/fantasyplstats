@@ -10,6 +10,7 @@ interface Route {
 }
 interface SwaConfig {
   routes: Route[];
+  platform?: { apiRuntime?: string };
   responseOverrides?: Record<string, { rewrite?: string; statusCode?: number }>;
   navigationFallback?: unknown;
   trailingSlash?: string;
@@ -70,6 +71,12 @@ describe("staticwebapp.config.json", () => {
   it("never lets the freshness monitor read a cached health.json", () => {
     expect(matchRoute("/health.json")?.route).toBe("/health.json");
     expect(cacheControl("/health.json")).toBe("no-cache");
+  });
+
+  it("leaves the API's caching to its own answers, on the Node version the site is built with", () => {
+    expect(matchRoute("/api/rivals")?.route).toBe("/api/*");
+    expect(cacheControl("/api/*")).toBeUndefined();
+    expect(config.platform?.apiRuntime).toBe(`node:${readFileSync(path.join(__dirname, "..", ".nvmrc"), "utf8").trim()}`);
   });
 
   it("serves the RSS feed as XML, which nosniff makes readers rely on", () => {

@@ -31,6 +31,14 @@ const OTHERS: readonly TrackedManager[] = [
   { id: "andrew-mckinnon", name: "Andrew McKinnon", entryId: 33058 },
   { id: "ben-mccrum", name: "Ben McCrum", entryId: 201 },
   { id: "andy-north", name: "Andy North", entryId: 2325 },
+  { id: "simon-march", name: "Simon March", entryId: 5593 },
+  { id: "greyhead", name: "Greyhead", entryId: 134817 },
+  { id: "fpl-milanista", name: "FPL Milanista", entryId: 2570 },
+  { id: "abinav-c", name: "Abinav C", entryId: 806 },
+  { id: "john-walsh", name: "John Walsh", entryId: 1519295 },
+  { id: "fpl-surgery-iceman", name: "Iceman (FPL Surgery)", entryId: 2195 },
+  { id: "fpl-editor", name: "FPL Editor", entryId: 753000 },
+  { id: "holly-shand", name: "Holly Shand", entryId: 70063 },
 ];
 
 export const MANAGERS: readonly TrackedManager[] = [

@@ -1,0 +1,207 @@
+// The rival analysis API, without Azure: plain functions from a request's
+// parts to an answer, so the tests and scripts/serve-with-api.ts can call
+// them. index.ts connects them to Azure Functions.
+//
+// Statuses: never 404, because staticwebapp.config.json answers any 404 with
+// the site's not-found page, which could replace our JSON.
+
+import { FplRequestError, type FplEntryClient, type FplLeagueClient } from "../../src/lib/fpl/client";
+import { STANDINGS_PAGE_SIZE, type EntryLeague, type EntryPicks, type LeagueStandings } from "../../src/lib/fpl/entry";
+import { MAX_TEAMS, parseId, type ApiErrorCode, type EntryAnswer, type RivalsAnswer, type RivalTeam } from "../../src/lib/stats/rivals";
+import { createCache, createRateLimiter, type Cache, type RateLimiter } from "./memory";
+
+export interface Answer {
+  status: number;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+export type Client = FplLeagueClient & Pick<FplEntryClient, "getEntryPicks">;
+
+export interface HandlerOptions {
+  client: Client;
+  cache?: Cache;
+  limiter?: RateLimiter;
+  /** The whole answer's time limit. Azure cuts a request off after 45 seconds. */
+  timeoutMs?: number;
+  /** Gets error codes, statuses and FPL paths (which hold ids): nothing about the caller. */
+  log?: (message: string) => void;
+}
+
+/** How long FPL's answers are reused. FPL itself serves teams up to about 10 minutes old. */
+export const CACHE_TTL_MS = 10 * 60_000;
+/** How long a browser may reuse an answer. */
+const MAX_AGE_SECONDS = 300;
+
+const STATUS: Partial<Record<ApiErrorCode, number>> = {
+  bad_request: 400,
+  rate_limited: 429,
+  fpl_refused: 502,
+  fpl_unavailable: 502,
+  fpl_updating: 503,
+};
+
+class ApiError extends Error {
+  constructor(readonly code: ApiErrorCode) {
+    super(code);
+  }
+}
+
+const isNotFound = (error: unknown) => error instanceof FplRequestError && error.status === 404;
+
+/** What went wrong, as the page explains it. */
+export function errorCode(error: unknown): ApiErrorCode {
+  if (error instanceof ApiError) return error.code;
+  if (error instanceof FplRequestError) {
+    if (error.status === 401 || error.status === 403 || error.status === 429) return "fpl_refused";
+    // A 200 that isn't JSON is FPL's "game is updating" page.
+    if (error.status === 503 || error.status === 200) return "fpl_updating";
+  }
+  return "fpl_unavailable";
+}
+
+// FPL's own leagues hold everyone in a country or the whole game.
+const isPrivate = (league: EntryLeague) => league.league_type !== "s";
+
+export const cacheKeys = {
+  entry: (entry: number) => `entry:${entry}`,
+  standings: (league: number, page: number, gameweek: number) => `league:${league}:page:${page}:gw:${gameweek}`,
+  picks: (entry: number, gameweek: number) => `picks:${entry}:gw:${gameweek}`,
+};
+
+type StandingsRow = LeagueStandings["standings"]["results"][number];
+
+/**
+ * The rivals nearest a team in one page of the table, in table order. The team
+ * itself may be missing from the page (its place moved since FPL gave us its
+ * rank), so its place comes from that rank.
+ */
+export function nearestRivals(rows: readonly StandingsRow[], entry: number, rank: number, count = MAX_TEAMS - 1): StandingsRow[] {
+  const place = rows.find((r) => r.entry === entry)?.rank_sort ?? rank;
+  return rows
+    .filter((r) => r.entry !== entry)
+    .sort((a, b) => Math.abs(a.rank_sort - place) - Math.abs(b.rank_sort - place) || a.rank_sort - b.rank_sort)
+    .slice(0, count)
+    .sort((a, b) => a.rank_sort - b.rank_sort);
+}
+
+const toTeam = (row: Pick<StandingsRow, "entry" | "entry_name" | "rank" | "total">, picks: EntryPicks): RivalTeam => ({
+  entry: row.entry,
+  team: row.entry_name,
+  rank: row.rank,
+  total: row.total,
+  chip: picks.active_chip,
+  picks: picks.picks.map((p) => [p.element, p.multiplier]),
+});
+
+export function createHandlers(options: HandlerOptions) {
+  const { client, cache = createCache(), limiter = createRateLimiter(), timeoutMs = 25_000, log = () => {} } = options;
+
+  const getEntry = async (id: number) => {
+    try {
+      return await cache.get(cacheKeys.entry(id), CACHE_TTL_MS, () => client.getEntry(id));
+    } catch (error) {
+      throw isNotFound(error) ? new ApiError("not_found") : error;
+    }
+  };
+
+  async function entry(idText: string | null | undefined): Promise<EntryAnswer> {
+    const id = parseId(idText);
+    if (id === null) throw new ApiError("bad_request");
+    const found = await getEntry(id);
+    const leagues = found.leagues.classic.filter(isPrivate);
+    return {
+      id: found.id,
+      team: found.name,
+      manager: `${found.player_first_name} ${found.player_last_name}`.trim(),
+      leagues: leagues
+        .map((l) => ({ id: l.id, name: l.name, size: l.rank_count ?? null, rank: l.entry_rank || null }))
+        .sort((a, b) => (a.size ?? Infinity) - (b.size ?? Infinity) || a.name.localeCompare(b.name)),
+      publicLeagues: found.leagues.classic.length - leagues.length,
+    };
+  }
+
+  async function rivals(entryText: string | null | undefined, leagueText: string | null | undefined): Promise<RivalsAnswer> {
+    const entryId = parseId(entryText);
+    const leagueId = parseId(leagueText);
+    if (entryId === null || leagueId === null) throw new ApiError("bad_request");
+
+    const me = await getEntry(entryId);
+    const league = me.leagues.classic.find((l) => l.id === leagueId);
+    if (!league) throw new ApiError("not_in_league");
+    if (!isPrivate(league)) throw new ApiError("public_league");
+    const gameweek = me.current_event;
+    if (gameweek === null) throw new ApiError("no_team_yet");
+    if (!league.entry_rank) throw new ApiError("no_table");
+
+    // One page of the table: the one the visitor is on, however big the league is.
+    const page = Math.ceil(league.entry_rank / STANDINGS_PAGE_SIZE);
+    const table = await cache.get(cacheKeys.standings(leagueId, page, gameweek), CACHE_TTL_MS, () => client.getLeagueStandings(leagueId, page));
+    const rows = table.standings.results;
+    const nearest = nearestRivals(rows, entryId, league.entry_rank);
+    if (nearest.length === 0) throw new ApiError("no_rivals");
+
+    const getPicks = (id: number) => cache.get(cacheKeys.picks(id, gameweek), CACHE_TTL_MS, () => client.getEntryPicks(id, gameweek));
+    // The visitor's first: without their team there is nothing to compare.
+    let mine: EntryPicks;
+    try {
+      mine = await getPicks(entryId);
+    } catch (error) {
+      throw isNotFound(error) ? new ApiError("no_team_yet") : error;
+    }
+    const results = await Promise.allSettled(nearest.map(async (row) => toTeam(row, await getPicks(row.entry))));
+    const teams = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    if (teams.length === 0) {
+      const failure = results.find((r) => r.status === "rejected" && !isNotFound(r.reason));
+      throw failure?.status === "rejected" ? failure.reason : new ApiError("no_rivals");
+    }
+
+    const myRow = rows.find((r) => r.entry === entryId) ?? {
+      entry: entryId,
+      entry_name: me.name,
+      rank: league.entry_rank,
+      total: mine.entry_history.total_points,
+    };
+    return {
+      gameweek,
+      league: { id: leagueId, name: league.name, size: league.rank_count ?? null },
+      you: toTeam(myRow, mine),
+      rivals: teams,
+      missing: nearest.length - teams.length,
+    };
+  }
+
+  /** Runs one endpoint behind the rate limit and the time limit, and turns a failure into an answer. */
+  async function answer(caller: string, run: () => Promise<unknown>): Promise<Answer> {
+    const headers = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      if (!limiter.allow(caller)) throw new ApiError("rate_limited");
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new ApiError("fpl_unavailable")), timeoutMs);
+      });
+      const body = await Promise.race([run(), late]);
+      // An answer with teams missing may be complete a moment later.
+      const complete = (body as Partial<RivalsAnswer>).missing ? "no-store" : `public, max-age=${MAX_AGE_SECONDS}`;
+      return { status: 200, headers: { ...headers, "Cache-Control": complete }, body };
+    } catch (error) {
+      const code = errorCode(error);
+      if (!(error instanceof ApiError)) log(`${code}: ${error instanceof Error ? error.message : "unknown error"}`);
+      return {
+        status: STATUS[code] ?? 422,
+        headers: { ...headers, "Cache-Control": "no-store", ...(code === "rate_limited" ? { "Retry-After": "60" } : {}) },
+        body: { error: code },
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return {
+    entry: (caller: string, id: string | null | undefined) => answer(caller, () => entry(id)),
+    rivals: (caller: string, entryId: string | null | undefined, league: string | null | undefined) =>
+      answer(caller, () => rivals(entryId, league)),
+  };
+}
+
+export type Handlers = ReturnType<typeof createHandlers>;
