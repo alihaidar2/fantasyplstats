@@ -1,0 +1,26 @@
+/*
+ * The availability flag beside a player's name (availability-flag.tsx): a
+ * 20 px disc, "?" for a doubt on the amber tint and "!" for out on the hard
+ * red, with FPL's news in its label. Never colour alone.
+ */
+.flag-dot {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--gk-tint);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: help;
+}
+.flag-dot.out {
+  background: var(--d4-bg);
+  color: var(--d4-fg);
+}

@@ -1,49 +1,40 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
-  ColumnFiltersState,
   PaginationState,
   SortingState,
-  flexRender,
   getCoreRowModel,
-  getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  type Column,
 } from "@tanstack/react-table";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { PLAYER_COLUMNS, PLAYER_COLUMN_IDS } from "./players-table-columns";
+import { Shirt } from "@/components/common/shirt";
+import { AvailabilityFlag } from "@/components/features/players/availability-flag";
+import { HubNav } from "@/components/features/players-hub/hub-nav";
+import { Band } from "@/components/layout/band";
+import { matchesPlayerSearch, type PlayerRow } from "@/lib/fpl/transforms";
+import { PATHS, playerPath } from "@/lib/site";
+import { cn } from "@/lib/utils";
+import { PLAYER_COLUMNS, PLAYER_COLUMN_IDS, PLAYER_COLUMN_SPECS } from "./players-table-columns";
 import { unpackPlayers, type PackedPlayers } from "./players-table-data";
+import { formatInteger } from "./players-table-format";
 import { PlayersTableTabs, tabIdFor } from "./players-table-tabs";
 import {
   DEFAULT_VIEW,
   PLAYERS_TABLE_VIEWS,
   getView,
   hashForView,
+  phoneColumns,
   sortingForView,
   viewFromHash,
   visibilityForView,
   type PlayersTableViewId,
 } from "./players-table-views";
+import css from "./players-table.module.css";
 
 const PANEL_ID = "players-table-panel";
 const VIEW_CHANGE_EVENT = "players-table-view-change";
@@ -77,23 +68,89 @@ function useSelectedView(): [PlayersTableViewId, (view: PlayersTableViewId) => v
   return [view, selectView];
 }
 
+const COMPACT_KEY = "players-table-compact";
+const COMPACT_CHANGE_EVENT = "players-table-compact-change";
+
+function subscribeToCompact(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(COMPACT_CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(COMPACT_CHANGE_EVENT, onChange);
+  };
+}
+
+function readCompact(): boolean {
+  try {
+    return window.localStorage.getItem(COMPACT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Compact rows, remembered in this browser (localStorage). The static HTML and
+ * hydration use the usual rows; a saved choice takes over right after.
+ */
+function useCompactRows(): [boolean, (compact: boolean) => void] {
+  const compact = React.useSyncExternalStore(subscribeToCompact, readCompact, () => false);
+  const setCompact = (next: boolean) => {
+    try {
+      if (next) window.localStorage.setItem(COMPACT_KEY, "1");
+      else window.localStorage.removeItem(COMPACT_KEY);
+    } catch {
+      // Storage is blocked: the switch does nothing rather than break the table.
+    }
+    window.dispatchEvent(new Event(COMPACT_CHANGE_EVENT));
+  };
+  return [compact, setCompact];
+}
+
+/** The filter chips, in FPL's position order, with the row class that carries each position's colours. */
+const POSITIONS = [
+  { id: 1, label: "Goalkeepers", className: "pos-gk" },
+  { id: 2, label: "Defenders", className: "pos-def" },
+  { id: 3, label: "Midfielders", className: "pos-mid" },
+  { id: 4, label: "Forwards", className: "pos-fwd" },
+] as const;
+const POSITION_CLASS: Record<number, string> = Object.fromEntries(POSITIONS.map((p) => [p.id, p.className]));
+
+const PAGE_SIZES = [10, 25, 50, 100] as const;
+
+/** Page numbers to offer around the current one; null is a gap. Pages count from 1. */
+function pageList(current: number, count: number): (number | null)[] {
+  const wanted = [1, current - 1, current, current + 1, count].filter((n) => n >= 1 && n <= count);
+  // Near either end, show the first or last four rather than a gap of one.
+  if (current <= 3) wanted.push(2, 3, 4);
+  if (current >= count - 2) wanted.push(count - 3, count - 2, count - 1);
+  const pages = [...new Set(wanted.filter((n) => n >= 1 && n <= count))].sort((a, b) => a - b);
+  return pages.flatMap((n, i) => (i > 0 && n - pages[i - 1] > 1 ? [null, n] : [n]));
+}
+
+const firstSortIsDescending = (column: Column<PlayerRow, unknown>) => column.getFirstSortDir() === "desc";
+
 interface PlayersDataTableProps {
   /** Every player, packed by packPlayers. */
   packed: PackedPlayers;
+  /** Clubs' full names by short name ("ARS"), for the club filter. */
+  clubs: Readonly<Record<string, string>>;
 }
 
-export function PlayersDataTable({ packed }: PlayersDataTableProps) {
+/** The whole players page: the band with the search, the players pages' links, the position chips and the table. */
+export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
   const players = React.useMemo(() => unpackPlayers(packed), [packed]);
   const [viewId, selectView] = useSelectedView();
   const view = getView(viewId);
+  const [compact, setCompact] = useCompactRows();
 
   const [sorting, setSorting] = React.useState<SortingState>([{ ...view.defaultSort }]);
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [pagination, setPagination] = React.useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
   });
-  const [positionFilter, setPositionFilter] = React.useState<string>("all");
+  const [query, setQuery] = React.useState("");
+  const [club, setClub] = React.useState("all");
+  const [positionFilter, setPositionFilter] = React.useState<number | null>(null);
 
   // On a view change (tab, hash link or the hash read after hydration), keep
   // the sort if its column is still visible, else use the view's default, and
@@ -111,181 +168,312 @@ export function PlayersDataTable({ packed }: PlayersDataTableProps) {
     [view],
   );
 
-  const filteredPlayers = React.useMemo(
+  const clubOptions = React.useMemo(
     () =>
-      positionFilter === "all"
-        ? players
-        : players.filter((p) => String(p.positionId) === positionFilter),
-    [players, positionFilter],
+      [...new Set(players.map((p) => p.team))]
+        .map((code) => ({ code, name: clubs[code] ?? code }))
+        .sort((a, b) => a.name.localeCompare(b.name, "en")),
+    [players, clubs],
+  );
+
+  // The search (short, first, second and full names) and the club narrow the
+  // list; the chips' counts are of what is left, by position.
+  const searched = React.useMemo(
+    () => players.filter((p) => (club === "all" || p.team === club) && matchesPlayerSearch(p, query)),
+    [players, club, query],
+  );
+  const filteredPlayers = React.useMemo(
+    () => (positionFilter === null ? searched : searched.filter((p) => p.positionId === positionFilter)),
+    [searched, positionFilter],
   );
 
   const table = useReactTable({
     data: filteredPlayers,
     columns: PLAYER_COLUMNS,
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
     onPaginationChange: setPagination,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
     state: {
       sorting,
-      columnFilters,
       columnVisibility,
       pagination,
     },
   });
 
-  const visibleColumns = table.getVisibleLeafColumns();
-  const columnsWidth = visibleColumns.reduce((sum, column) => sum + column.getSize(), 0);
+  const [nameColumn, ...statColumns] = table.getVisibleLeafColumns();
+  const columnsWidth = 46 + nameColumn.getSize() + statColumns.reduce((sum, column) => sum + column.getSize(), 0);
+  const onPhones = new Set<string>(phoneColumns(view, sorting));
+  const sortedId = sorting[0]?.id;
+  const rows = table.getRowModel().rows;
+  const total = filteredPlayers.length;
+  const firstRank = pagination.pageIndex * pagination.pageSize + 1;
+  const pageCount = Math.max(1, table.getPageCount());
+  const page = pagination.pageIndex + 1;
+
+  const ariaSort = (column: Column<PlayerRow, unknown>) => {
+    const sorted = column.getIsSorted();
+    return sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined;
+  };
+  // Unsorted columns start descending for numbers and ascending for text,
+  // then each click flips the direction.
+  const toggleSort = (column: Column<PlayerRow, unknown>) => {
+    const sorted = column.getIsSorted();
+    column.toggleSorting(sorted ? sorted === "asc" : firstSortIsDescending(column));
+  };
 
   return (
-    <Card className="border-2 border-gray-200 bg-white shadow-lg dark:bg-gray-900 dark:border-gray-700">
-      <CardHeader>
-        <div className="flex flex-col gap-4 pt-6">
+    <div className={cn(css.root, compact && css.compact)}>
+      <Band
+        title={`All ${formatInteger(players.length)} players`}
+        lead="Every player in the game. Pick a column to sort, or search by name."
+        aside={
+          <div className={css.search}>
+            <label>
+              <input
+                type="search"
+                placeholder="Search by name"
+                aria-label="Search players by name"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <select
+              className="field"
+              aria-label="Filter by club"
+              value={club}
+              onChange={(event) => setClub(event.target.value)}
+            >
+              <option value="all">All clubs</option>
+              {clubOptions.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
+      <HubNav current={PATHS.players} />
+
+      <div role="group" aria-label="Filter by position" className={css.chips}>
+        <button
+          type="button"
+          className="fchip"
+          aria-pressed={positionFilter === null}
+          onClick={() => setPositionFilter(null)}
+        >
+          All {formatInteger(searched.length)}
+        </button>
+        {POSITIONS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={`fchip ${p.className}`}
+            aria-pressed={positionFilter === p.id}
+            onClick={() => setPositionFilter(positionFilter === p.id ? null : p.id)}
+          >
+            {p.label} {formatInteger(searched.filter((player) => player.positionId === p.id).length)}
+          </button>
+        ))}
+      </div>
+
+      <div className={`panel ${css.card}`}>
+        <div className={css.head}>
           <PlayersTableTabs
             views={PLAYERS_TABLE_VIEWS}
             selected={viewId}
             onSelect={selectView}
             panelId={PANEL_ID}
           />
-          <div className="flex flex-wrap items-center gap-4">
-            <Input
-              placeholder="Search by name..."
-              aria-label="Search players by name"
-              value={(table.getColumn("name")?.getFilterValue() as string) ?? ""}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-                table.getColumn("name")?.setFilterValue(event.target.value)
-              }
-              className="max-w-sm"
-            />
-            <Select value={positionFilter} onValueChange={setPositionFilter}>
-              <SelectTrigger className="w-32" aria-label="Filter by position">
-                <SelectValue placeholder="Position" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                <SelectItem value="1">GKP</SelectItem>
-                <SelectItem value="2">DEF</SelectItem>
-                <SelectItem value="3">MID</SelectItem>
-                <SelectItem value="4">FWD</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          <p role="status">
+            {total === 0
+              ? "No players"
+              : `${formatInteger(firstRank)} to ${formatInteger(firstRank + rows.length - 1)} of ${formatInteger(total)}`}
+          </p>
+          <button
+            type="button"
+            className={css.compactButton}
+            aria-pressed={compact}
+            onClick={() => setCompact(!compact)}
+          >
+            Compact rows
+          </button>
+          {/* Phones show three columns, so the rest are sorted from this menu. */}
+          <label className={css.sort}>
+            Sort by
+            <select
+              className="field"
+              value={sortedId ?? ""}
+              onChange={(event) => {
+                const column = table.getColumn(event.target.value);
+                if (column) setSorting([{ id: column.id, desc: firstSortIsDescending(column) }]);
+              }}
+            >
+              <option value={nameColumn.id}>Player</option>
+              {statColumns.map((column) => (
+                <option key={column.id} value={column.id}>
+                  {PLAYER_COLUMN_SPECS.get(column.id)?.header}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-      </CardHeader>
-      <CardContent>
+
+        {/*
+          Fixed layout: every column keeps its share of the width whatever the
+          rows on the page. On a wide screen all of a view's columns fit; below
+          that the region scrolls sideways (the table is never narrower than
+          its columns), and a phone shows the player and the three "on" columns.
+        */}
         <div
           id={PANEL_ID}
           role="tabpanel"
           aria-labelledby={tabIdFor(viewId)}
-          className="rounded-md border"
+          className={css.wrap}
         >
-          {/*
-            Fixed layout: every column is exactly its `size` wide, whatever the
-            rows on the page, and a trailing spacer column takes any leftover
-            width. The table is never narrower than its columns, so on narrow
-            screens it scrolls sideways inside the Table component's container.
-          */}
-          <Table aria-label="Players" style={{ tableLayout: "fixed", minWidth: columnsWidth }}>
-            <colgroup>
-              {visibleColumns.map((column) => (
-                <col key={column.id} style={{ width: column.getSize() }} />
-              ))}
-              <col />
-            </colgroup>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => {
-                    const sorted = header.column.getIsSorted();
-                    return (
-                      <TableHead
-                        key={header.id}
-                        className="overflow-hidden"
-                        aria-sort={
-                          sorted === "asc"
-                            ? "ascending"
-                            : sorted === "desc"
-                              ? "descending"
-                              : undefined
-                        }
-                      >
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(header.column.columnDef.header, header.getContext())}
-                      </TableHead>
-                    );
-                  })}
-                  <TableHead aria-hidden="true" className="p-0" />
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id}>
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="overflow-hidden">
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
-                    ))}
-                    <TableCell aria-hidden="true" className="p-0" />
-                  </TableRow>
+          <table aria-label="Players" style={{ minWidth: columnsWidth }}>
+            <thead>
+              <tr>
+                <th scope="col" className="rk">
+                  <span className="sr-only">Rank</span>
+                </th>
+                <th scope="col" className="n1" aria-sort={ariaSort(nameColumn)} style={{ width: nameColumn.getSize() }}>
+                  <button type="button" onClick={() => toggleSort(nameColumn)}>
+                    Player
+                  </button>
+                </th>
+                {statColumns.map((column) => {
+                  const spec = PLAYER_COLUMN_SPECS.get(column.id);
+                  return (
+                    <th
+                      key={column.id}
+                      scope="col"
+                      className={onPhones.has(column.id) ? cn("on", spec?.phone) : undefined}
+                      aria-sort={ariaSort(column)}
+                      style={{ width: column.getSize() }}
+                    >
+                      <button type="button" title={spec?.title} onClick={() => toggleSort(column)}>
+                        {spec?.header}
+                      </button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length ? (
+                rows.map(({ original: player }, index) => (
+                  <tr key={player.id} className={POSITION_CLASS[player.positionId]}>
+                    <td className="rk">{firstRank + index}</td>
+                    <th scope="row" className="n1">
+                      <span className="pn">
+                        <span className="shirt-tile">
+                          <Shirt club={player.team} size={24} />
+                        </span>
+                        <Link href={playerPath(player.id)} prefetch={false} title={player.fullName}>
+                          {player.name}
+                        </Link>
+                        <AvailabilityFlag availability={player.availability} />
+                        <span className="s">
+                          {player.position} {player.team} £{player.price.toFixed(1)}m
+                        </span>
+                      </span>
+                    </th>
+                    {statColumns.map((column) => {
+                      const spec = PLAYER_COLUMN_SPECS.get(column.id);
+                      if (!spec) return null;
+                      const value = spec.format(player);
+                      const className =
+                        cn(
+                          onPhones.has(column.id) && "on",
+                          column.id === sortedId && "sorted",
+                          spec.className ? spec.className(player) : value === 0 && "z",
+                        ) || undefined;
+                      return (
+                        <td key={column.id} className={className}>
+                          {spec.short ? (
+                            <>
+                              <span className="ex">{value}</span>
+                              <span className="sm">{spec.short(player)}</span>
+                            </>
+                          ) : (
+                            value
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
                 ))
               ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={visibleColumns.length + 1}
-                    className="h-24 text-center"
-                  >
-                    No results.
-                  </TableCell>
-                </TableRow>
+                <tr>
+                  <td colSpan={statColumns.length + 2} className={`on ${css.empty}`}>
+                    No results. Try another name, club or position.
+                  </td>
+                </tr>
               )}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 py-4">
-          <div className="flex items-center space-x-2">
-            <span className="text-sm text-gray-600 dark:text-gray-400">Show</span>
-            <Select
-              value={pagination.pageSize.toString()}
-              onValueChange={(value) => table.setPageSize(Number(value))}
+
+        <div className={css.foot}>
+          <label>
+            Show
+            <select
+              className="field"
+              aria-label="Players per page"
+              value={pagination.pageSize}
+              onChange={(event) => table.setPageSize(Number(event.target.value))}
             >
-              <SelectTrigger className="w-20" aria-label="Players per page">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="10">10</SelectItem>
-                <SelectItem value="25">25</SelectItem>
-                <SelectItem value="50">50</SelectItem>
-                <SelectItem value="100">100</SelectItem>
-              </SelectContent>
-            </Select>
-            <span className="text-sm text-gray-600 dark:text-gray-400">per page</span>
-          </div>
-          <div className="space-x-2">
-            <Button
-              variant="outline"
-              size="sm"
+              {PAGE_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+            per page
+          </label>
+          <nav aria-label="Pages" className={css.pager}>
+            <button
+              type="button"
+              className={css.step}
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
             >
               Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
+            </button>
+            {pageList(page, pageCount).map((n, i) =>
+              n === null ? (
+                <span key={`gap-${i}`} aria-hidden="true">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={n}
+                  type="button"
+                  aria-label={`Page ${n}`}
+                  aria-current={n === page ? "page" : undefined}
+                  onClick={() => table.setPageIndex(n - 1)}
+                >
+                  {n}
+                </button>
+              ),
+            )}
+            <p>
+              Page {page} of {pageCount}
+            </p>
+            <button
+              type="button"
+              className={css.step}
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
             >
               Next
-            </Button>
-          </div>
+            </button>
+          </nav>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
