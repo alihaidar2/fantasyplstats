@@ -86,6 +86,7 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
       links: [
         { label: "Squad planner", href: PATHS.planner },
         { label: "Compare players", href: PATHS.compare },
+        { label: "Rival analysis", href: PATHS.rivals },
         { label: "All tools", href: PATHS.tools },
       ],
     },

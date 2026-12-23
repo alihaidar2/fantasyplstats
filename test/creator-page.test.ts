@@ -31,7 +31,7 @@ describe("creator pages", () => {
     const page = buildCreatorPage(snapshot, files, ["fpl-harry"], "fpl-harry")!;
     expect(page).toMatchObject({
       name: "FPL Harry",
-      show: { name: "Fantasy Football Scout", feedUrl: expect.stringContaining("https://") },
+      show: { name: "FPL Harry", feedUrl: expect.stringContaining("https://") },
       team: { path: "/creators/teams/fpl-harry/" },
       record: { gameweeks: 1, captainAverage: { text: "11" } },
     });

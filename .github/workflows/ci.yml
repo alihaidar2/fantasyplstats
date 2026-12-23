@@ -47,6 +47,12 @@ jobs:
       - name: 🧪 Test
         run: npm test
 
+      # Loads the bundle as Azure would, so a missing import fails here.
+      - name: 🧩 Build API
+        run: |
+          npm run build:api
+          node -e 'require("./api/dist/index.js")'
+
       # Recorded responses only: no FPL requests.
       - name: 📼 Build FPL snapshot from fixtures
         run: npm run fetch:fixtures
@@ -76,6 +82,8 @@ jobs:
           grep -q 'No creator calls for Gameweek 4 yet' out/briefing/index.html || { echo "::error::The briefing doesn't say it has no creator calls"; exit 1; }
           if grep -q 'What the elite did' out/briefing/index.html; then echo "::error::The briefing shows elite moves with no manager teams"; exit 1; fi
           python3 -c 'import sys, xml.etree.ElementTree as E; c = E.parse("out/feed.xml").getroot().find("channel"); sys.exit(c.find("title") is None or len(c.findall("item")))' || { echo "::error::out/feed.xml isn't a valid empty feed"; exit 1; }
+          grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
+          grep -q '/tools/rivals/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rival analysis page"; exit 1; }
           if [ -e out/creators/teams/fpl-harry/index.html ]; then echo "::error::A manager page was built with no manager teams"; exit 1; fi
           if grep -q 'elite teams' out/players/1/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi
           if grep -q '"elite":' out/tools/data.json; then echo "::error::The tools data has elite ownership with no manager teams"; exit 1; fi
@@ -129,6 +137,7 @@ jobs:
           grep -q 'id="captaincy"' out/creators/teams/index.html || { echo "::error::The Elite teams page has no Captaincy section"; exit 1; }
           grep -q 'id="said-did-season"' out/creators/teams/index.html || { echo "::error::The Elite teams page has no said-and-did record"; exit 1; }
           grep -q 'id="captaincy"' out/creators/teams/fpl-harry/index.html || { echo "::error::The manager page has no captaincy record"; exit 1; }
+          grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
           grep -q '"elite":' out/tools/data.json || { echo "::error::The tools data has no elite ownership"; exit 1; }
           grep -q 'Elite moves' out/index.html || { echo "::error::The home page has no elite moves panel"; exit 1; }
           grep -q 'of <!-- -->3<!-- --> elite teams\|of 3 elite teams' out/players/1/index.html || { echo "::error::Player 1's page doesn't show elite ownership"; exit 1; }

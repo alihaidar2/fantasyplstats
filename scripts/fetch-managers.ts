@@ -62,7 +62,10 @@ async function main() {
   }
   const event = bootstrap.events.find((e) => e.id === gameweek);
   const settled = Boolean(event?.finished && event.data_checked);
-  if (!values.force && isFresh(previous, { season, gameweek, settled, now })) {
+  // A manager added to the list since the file was written isn't in it yet, however fresh it is.
+  const known = new Set(previous?.managers.map((m) => m.id));
+  const added = MANAGERS.filter((m) => !known.has(m.id)).length;
+  if (!values.force && added === 0 && isFresh(previous, { season, gameweek, settled, now })) {
     console.log(`Manager teams for Gameweek ${gameweek} are still fresh (${previous!.generatedAt}): nothing to fetch.`);
     return;
   }
