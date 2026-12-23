@@ -110,6 +110,9 @@ jobs:
           grep -q 'href="/creators/teams/fpl-harry/"' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't link to manager pages"; exit 1; }
           grep -q 'Their template team' out/creators/teams/index.html || { echo "::error::The Elite teams page has no template team"; exit 1; }
           grep -q 'The season so far' out/creators/teams/index.html || { echo "::error::The Elite teams page has no season table"; exit 1; }
+          grep -q 'Biggest risers since GW' out/creators/teams/index.html || { echo "::error::The Elite teams page has no ownership trends"; exit 1; }
+          grep -q 'Rank through the season' out/creators/teams/index.html || { echo "::error::The Elite teams page has no rank chart"; exit 1; }
+          grep -q 'All 3 have played it\|of 3 still ha' out/creators/teams/index.html || { echo "::error::The Elite teams page has no chip tracker"; exit 1; }
           grep -q 'Moving in and out' out/creators/teams/index.html || { echo "::error::The Elite teams page has no ownership movers"; exit 1; }
           grep -q 'Compare my squad' out/creators/teams/index.html || { echo "::error::The Elite teams page has no squad comparison"; exit 1; }
           grep -q 'Did what they said' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't compare calls with teams"; exit 1; }
