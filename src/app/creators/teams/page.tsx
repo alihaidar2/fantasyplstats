@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CountList } from "@/components/features/creators/creator-calls";
 import { GapList, ManagersTable, OwnershipTable, SaidDidPanel } from "@/components/features/creators/elite-teams";
+import SquadVsElite from "@/components/features/creators/squad-vs-elite";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
 import { buildTeamsPage } from "@/lib/manager-pages";
 import { creatorTeamsMetadata } from "@/lib/metadata";
@@ -55,6 +56,7 @@ export default function EliteTeamsPage() {
         <GapList id="avoided" title="Popular, but not here" note="Widely owned players few of these managers have." players={teams.avoided} />
       </div>
 
+      <SquadVsElite version={getSnapshot().generatedAt} elite={teams.ownership} />
       {teams.saidDid.length > 0 && <SaidDidPanel lines={teams.saidDid} gameweek={teams.gameweek} />}
       <OwnershipTable players={teams.owned} managers={teams.managers} />
       <ManagersTable lines={teams.lines} />

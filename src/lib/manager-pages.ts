@@ -12,6 +12,7 @@ import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
 import { formatSeason } from "./recaps";
 import { playerPath } from "./site";
+import type { EliteOwnership } from "./stats/squad-vs-elite";
 
 export interface OwnedPlayer extends PagePlayer {
   club: string;
@@ -73,6 +74,8 @@ export interface TeamsPage {
   movers: number;
   lines: ManagerLine[];
   saidDid: SaidDidLine[];
+  /** Every owned player as tuples, for the browser's "your squad" comparison. */
+  ownership: EliteOwnership;
 }
 
 const POSITIONS: Record<number, string> = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
@@ -201,6 +204,7 @@ export function buildTeamsPage(
       out: r.moves.out.map(player),
     })),
     saidDid,
+    ownership: { gameweek: teams.gameweek, managers: stats.managers, owned: stats.ownership.map((o) => [o.element, o.owned, o.captained] as const) },
   };
 }
 
