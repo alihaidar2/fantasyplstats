@@ -48,6 +48,8 @@
 }
 @media (width < 43.75rem) {
   .cards {
+    /* Positioned, so the cards' visually hidden text scrolls with them instead of widening the page. */
+    position: relative;
     display: flex;
     gap: 10px;
     margin: 0 -16px;
