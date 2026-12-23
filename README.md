@@ -13,7 +13,7 @@ Fantasy Premier League stats site at [fantasyplstats.com](https://fantasyplstats
 - **Live**: the current gameweek's points with provisional bonus from BPS, and how FPL points work, worked out from the points FPL awarded.
 - **Tools**: a squad and transfer planner and a player comparison, running in the browser from a small static data file.
 - **Recaps**: AI-written gameweek recaps, checked against the data before they're published.
-- **Design**: a data dashboard in Space Grotesk and JetBrains Mono, with a sidebar on desktop and a top bar, menu and tab bar on phones. Light and dark themes follow the system setting, and a toggle overrides it. The colours are CSS variables (`src/app/globals.css`).
+- **Design**: the Matchday look, in Geist: a green band at the top of each page with white rounded cards under it, a top bar with menus on desktop and a top bar, menu and floating tab bar on phones. Light and dark themes follow the system setting, and a toggle overrides it. The colours are CSS variables (`src/app/globals.css`).
 
 ## Tech stack
 
@@ -72,7 +72,7 @@ src/
     ├── site.ts          # Site URL, name, description and paths
     ├── metadata.ts      # Titles, descriptions, canonicals and Open Graph tags
     ├── sitemap.ts       # Sitemap and robots.txt entries
-    ├── nav.ts           # The sidebar's groups, the phone tab bar and the active page
+    ├── nav.ts           # The menu's sections, the phone tab bar and the active page
     ├── theme.ts         # Theme choice and the inline script that applies it before paint
     ├── stats/           # Framework-free calculations for the step 6 pages
     └── fpl/             # Framework-free: zod schemas, throttled client, transforms, snapshot building

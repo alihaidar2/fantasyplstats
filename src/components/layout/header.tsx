@@ -18,7 +18,7 @@ function navGameweeks(): NavGameweeks {
   };
 }
 
-/** The sidebar (desktop) and the top and tab bars (phones), with the data they need from the snapshot. */
+/** The top bar and the phone's tab bar, with the data they need from the snapshot. */
 export default function Header() {
   const deadline: NavDeadline | null = nextDeadline(getSnapshot().bootstrap.events);
   return <SiteNav gameweeks={navGameweeks()} deadline={deadline} />;

@@ -414,7 +414,7 @@
  * Shared pieces of the Matchday design. They are classes rather than
  * utilities in the markup because the shell is on every page and the player
  * pages are written ~700 times: written once here, they keep each page's
- * HTML smaller. Rules: docs in the design's tokens.md; in short, grass is the
+ * HTML smaller. In short: grass is the
  * one loud surface, cards sit on the page with a hard lower edge and a soft
  * shadow, buttons and tabs are fully round, and nothing is under 12 px.
  */
@@ -821,5 +821,8 @@
   }
   .band .more {
     @apply text-white;
+  }
+  .band .lead .more {
+    font-size: inherit;
   }
 }
