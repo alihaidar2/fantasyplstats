@@ -65,7 +65,7 @@ function latestFigures(s: GameweekSummary): Figure[] {
       note: s.topScorer ? `${s.topScorer.points} points` : undefined,
       word: true,
     },
-    { label: "Most captained", value: name(s.mostCaptained), note: s.mostCaptained?.team, word: true },
+    { label: "Captain", value: name(s.mostCaptained), note: s.mostCaptained?.team, word: true },
     {
       label: "Transfers",
       value: s.transfersMade === null ? "—" : formatCompact(s.transfersMade),
@@ -168,6 +168,10 @@ export default function GameweeksPage() {
                         <Name player={s.mostCaptained} />
                       </dd>
                     </div>
+                  </dl>
+                  <details>
+                    <summary>All figures</summary>
+                    <dl>
                     <div>
                       <dt>Vice-captain</dt>
                       <dd>
@@ -196,7 +200,8 @@ export default function GameweeksPage() {
                         <dd>{formatCompact(c.played)}</dd>
                       </div>
                     ))}
-                  </dl>
+                    </dl>
+                  </details>
                 </li>
               ))}
             </ul>

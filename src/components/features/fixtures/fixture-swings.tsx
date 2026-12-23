@@ -46,8 +46,8 @@ function SwingRow({ row, windows }: Readonly<{ row: ClubSwing; windows: Windows 
   const easier = row.direction === "improving";
   return (
     <li className="border-t border-row-line py-4 first:border-t-0 first:pt-0 last:pb-0">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-x-3 gap-y-2 max-sm:flex-col">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 sm:block">
           <h3 className="text-base">
             <Club code={row.club.shortName} name={row.club.name} href={row.club.path} size={26} />
           </h3>
@@ -55,7 +55,7 @@ function SwingRow({ row, windows }: Readonly<{ row: ClubSwing; windows: Windows 
             {easier ? "Easier" : "Harder"} from <b className="text-fg">GW{row.turnsAt}</b>
           </p>
         </div>
-        <dl className="flex shrink-0 gap-4 text-right sm:gap-6">
+        <dl className="flex shrink-0 gap-6 sm:text-right">
           {(["now", "later"] as const).map((w) => (
             <div key={w}>
               <dt className="text-[13px] text-subtle">

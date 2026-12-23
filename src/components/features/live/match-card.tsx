@@ -89,7 +89,7 @@ export function MatchCard({ match }: Readonly<{ match: LiveMatch }>) {
         )}
       </div>
       <h3 id={titleId} className="well grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-2.5 text-base">
-        <Club code={home.short} name={home.name} short={home.short} href={home.path || undefined} size={32} />
+        <Club code={home.short} name={home.name} short={home.short} href={home.path || undefined} size={32} codeOnly />
         <span className="text-[26px] font-[850] tracking-[-0.03em] whitespace-nowrap">
           {home.score !== null && away.score !== null ? (
             <>
@@ -103,7 +103,7 @@ export function MatchCard({ match }: Readonly<{ match: LiveMatch }>) {
           )}
         </span>
         <span className="flex min-w-0 justify-end">
-          <Club code={away.short} name={away.name} short={away.short} href={away.path || undefined} size={32} reverse />
+          <Club code={away.short} name={away.name} short={away.short} href={away.path || undefined} size={32} reverse codeOnly />
         </span>
       </h3>
       {(match.goals.length > 0 || match.assists.length > 0) && (

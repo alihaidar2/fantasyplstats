@@ -76,6 +76,7 @@ export function Club({
   href,
   size = 26,
   reverse,
+  codeOnly,
 }: Readonly<{
   /** The club's FPL short name, for its shirt ("ARS"). */
   code: string;
@@ -87,8 +88,12 @@ export function Club({
   size?: number;
   /** Name first, then the shirt (the home side of a score). */
   reverse?: boolean;
+  /** Show `short` at every width, where there is no room for the name. */
+  codeOnly?: boolean;
 }>) {
-  const text = short ? (
+  const text = short && codeOnly ? (
+    <abbr title={name}>{short}</abbr>
+  ) : short ? (
     <>
       <span className={s.full}>{name}</span>
       <abbr title={name}>{short}</abbr>

@@ -151,7 +151,7 @@ function Results({ page }: Readonly<{ page: ClubPage }>) {
 function TopPlayers({ page }: Readonly<{ page: ClubPage }>) {
   if (page.topPlayers.length === 0) return <EmptyNote>No players listed for this club yet.</EmptyNote>;
   return (
-    <div className={md.scroll} role="group" tabIndex={0} aria-label="Top FPL players">
+    <div>
       <table className={`${md.table} ${md.squad}`}>
         <caption className="sr-only">{page.club.fullName}&apos;s top FPL players by total points</caption>
         <thead>
@@ -216,9 +216,6 @@ function NextFixtures({ page }: Readonly<{ page: ClubPage }>) {
     <section aria-labelledby="next-fixtures" className={`panel ${md.oncard}`}>
       <h2 id="next-fixtures" className="kicker">
         {weeks.length === 1 ? "Next fixture" : `Next ${weeks.length} gameweeks`}
-        {page.nextWeeksDifficulty !== null && (
-          <span className="font-normal text-subtle"> · average difficulty {formatNumber(page.nextWeeksDifficulty, 1)}</span>
-        )}
       </h2>
       {weeks.length > 0 ? (
         <>
@@ -226,8 +223,8 @@ function NextFixtures({ page }: Readonly<{ page: ClubPage }>) {
             {weeks.map((w) => (
               <li key={w.gameweek}>
                 <small>
-                  GW{w.gameweek}
-                  {w.fixtures.length === 1 && `, ${formatMatchDate(w.fixtures[0].kickoff)}`}
+                  <b>GW{w.gameweek}</b>
+                  {w.fixtures.length === 1 ? formatMatchDate(w.fixtures[0].kickoff) : w.fixtures.length ? "Twice" : "No match"}
                 </small>
                 <Fx
                   week={w.fixtures.map((f) => ({ opponent: f.opponent.shortName, home: f.home, difficulty: f.difficulty }))}
@@ -236,7 +233,9 @@ function NextFixtures({ page }: Readonly<{ page: ClubPage }>) {
             ))}
           </ol>
           <div className="mt-3">
-            <FxKey />
+            <FxKey>
+              {page.nextWeeksDifficulty !== null && <span>Average {formatNumber(page.nextWeeksDifficulty, 1)}</span>}
+            </FxKey>
           </div>
         </>
       ) : page.upcoming.length > 0 ? (

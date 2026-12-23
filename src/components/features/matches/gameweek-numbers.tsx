@@ -34,13 +34,13 @@ export function GameweekStrip({ summary }: Readonly<{ summary: GameweekSummary }
       note: summary.topScorer ? `${summary.topScorer.team}, ${summary.topScorer.points} pts` : undefined,
       word: true,
     },
-    { label: "Most captained", value: name(summary.mostCaptained), note: summary.mostCaptained?.team, word: true },
+    { label: "Captain", value: name(summary.mostCaptained), note: summary.mostCaptained?.team, word: true },
     {
       label: "Transfers",
       value: summary.transfersMade === null ? "—" : formatCompact(summary.transfersMade),
       note: "made by managers",
     },
-    { label: "Matches", value: `${summary.matches.played} of ${summary.matches.total}`, note: "played" },
+    { label: "Matches", value: `${summary.matches.played} of ${summary.matches.total}`, note: "played", word: true },
   ];
   return <Strip label="In numbers" figures={figures} lift />;
 }
