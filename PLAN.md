@@ -260,8 +260,7 @@ The owner chose the "dark data dashboard" direction from the mockups, with a lig
 
 Deferred from steps 1–4:
 
-- Make the freshness check off-season-aware, so it doesn't keep an alert open through the summer while FPL's API is down.
-- Per-player sitemap `lastmod`: change a player's date only when that player's data changes, instead of every entry using the snapshot's `generatedAt`.
+- Input and panel border contrast (`--line`, about 1.3:1), to settle with the redesign. Reference stories for GW11 to GW16, so the recap eval's judge can score them. `/players/availability/` (434 KB raw) is the next size target. The favicon is still Next.js's default mark, not the site's logo.
 - Migrate to TanStack Table v9 (Dependabot's v9 PR broke the build; major updates are ignored for now).
 - TypeScript 7: wait until typescript-eslint and Next.js support it (its Dependabot PR failed lint; majors are ignored for now).
 - Per-player Open Graph images: dropped for size (about 53 MB more in `out/`). They would also need a route handler, since Next gives a dynamic `opengraph-image` no file extension.
@@ -286,4 +285,4 @@ Deferred from step 6:
 - Request volume: about 700 `element-summary` calls per full build (about 15 seconds at 5 at once). Match-day runs refetch only players whose teams have played.
 - Players FPL adds mid-season appear after the next scheduled rebuild.
 - Output size: `out/` was about 118 MB at GW11 before step 6, mostly the RSC payload files Next.js writes next to each of the ~670 player pages. Step 6 adds a page per match, gameweek and club; with the duplicate payloads pruned, the estimate for GW38 is about 150 MB. The SWA Free plan allows 250 MB per app, and the build warns from 200 MB.
-- Off-season: the freshness check will keep the issue open during the summer off-season when FPL's API is down (quietly: one daily reminder). Pause it or make it off-season-aware before then.
+- Off-season (done, #109): the freshness check stays quiet while FPL is down after the last gameweek (70 days at most) and recovers with the new season's data; failed deploy runs still show in Actions. Sitemap `lastmod` dates now follow each page's content (#109).
