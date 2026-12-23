@@ -65,7 +65,7 @@ import {
   type ToolTeam,
 } from "../src/lib/stats/tools";
 import { buildToolsData, fixtureRecord, RECENT_MATCHES, recentMinutes, upcomingGameweeks } from "../src/lib/stats/tools-data";
-import { PROJECTION_MODEL, projectSnapshot, publish } from "../src/lib/stats/projections";
+import { HORIZON_WEIGHTS, PROJECTION_MODEL, projectSnapshot, publish } from "../src/lib/stats/projections";
 import { buildFixtureSnapshot } from "./fixture-client";
 
 // ─── A hand-built player pool ───────────────────────────────────────────────
@@ -925,7 +925,7 @@ describe("tools data file", () => {
     expect(file.projections.gameweek).toBe(data.gameweeks[0]);
     expect(file.projections.model).toBe(PROJECTION_MODEL);
     const withFigures = decodeToolsData(file);
-    expect(withFigures.projections).toEqual({ model: PROJECTION_MODEL, gameweek: run.gameweek, gameweeks: run.gameweeks });
+    expect(withFigures.projections).toEqual({ model: PROJECTION_MODEL, gameweek: run.gameweek, gameweeks: run.gameweeks, weights: HORIZON_WEIGHTS.slice(0, run.gameweeks.length) });
     // The same figures as /projections.json, for every player the tools list.
     for (const p of run.players) {
       const published = publish(p);
@@ -933,9 +933,21 @@ describe("tools data file", () => {
       if (!tool) continue;
       expect(tool.xp).toBe(published.points);
       expect(tool.xp3).toBe(published.points3);
+      // Gameweek by gameweek, unweighted: weighted and added up they are the three-gameweek figure, to the rounding.
+      expect(tool.xpWeeks).toHaveLength(run.gameweeks.length);
+      expect(tool.xpWeeks![0]).toBe(published.points);
+      expect(Math.abs(tool.xpWeeks!.reduce((sum, x, w) => sum + HORIZON_WEIGHTS[w] * x, 0) - published.points3)).toBeLessThan(0.02);
       if (published.points > 0 || published.points3 > 0) expect(tool.startChance).toBe(published.startChance);
     }
     expect(withFigures.players.some((p) => (p.xp ?? 0) > 3)).toBe(true);
+
+    // A file from before the later gameweeks were added, as the deadline archive has: the rest reads the same.
+    const older = structuredClone(file);
+    delete older.projections.weights;
+    for (const row of older.projections.players) row.length = 4;
+    const before = decodeToolsData(older);
+    expect(before.projections).toEqual({ model: PROJECTION_MODEL, gameweek: run.gameweek, gameweeks: run.gameweeks });
+    expect(before.players).toEqual(withFigures.players.map((p) => ({ ...p, xpWeeks: undefined })));
 
     // An older file, or one built when no gameweek was next: no figures, and nothing else changes.
     expect(data.projections).toBeNull();

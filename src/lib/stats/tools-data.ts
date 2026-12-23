@@ -5,7 +5,7 @@
 import type { Snapshot } from "../fpl/snapshot-schema";
 import { buildFixtureMatrix, foldForSearch } from "../fpl/transforms";
 import { seasonOf } from "../recap/context";
-import { PROJECTION_MODEL } from "./projections/constants";
+import { HORIZON_WEIGHTS, PROJECTION_MODEL } from "./projections/constants";
 import type { Projections } from "./projections/engine";
 import { publish } from "./projections/file";
 import {
@@ -116,7 +116,8 @@ export function fixtureRecord(fixtures: Fixtures): FixtureRecordTuple[] {
 }
 
 /**
- * The model's published figures for the players the tools list. A player with nothing expected in any
+ * The model's published figures for the players the tools list, with the later gameweeks one by one for
+ * the transfer solver (about 6 KB more, 2 KB gzipped). A player with nothing expected in any
  * of the gameweeks is left out (he reads as 0), which keeps the file about 6 KB smaller.
  */
 export function toolsProjections(projections: Projections, ids: ReadonlySet<number>): ToolsProjectionsFile {
@@ -124,11 +125,12 @@ export function toolsProjections(projections: Projections, ids: ReadonlySet<numb
     model: PROJECTION_MODEL,
     gameweek: projections.gameweek,
     gameweeks: projections.gameweeks,
+    weights: HORIZON_WEIGHTS.slice(0, projections.gameweeks.length),
     players: projections.players
       .filter((p) => ids.has(p.id))
-      .map(publish)
+      .map((p) => ({ ...publish(p), later: p.gameweeks.slice(1).map((week) => round2(week.points)) }))
       .filter((p) => p.points > 0 || p.points3 > 0)
-      .map((p) => [p.id, p.startChance, p.points, p.points3]),
+      .map((p) => [p.id, p.startChance, p.points, p.points3, ...p.later] as ToolsProjectionsFile["players"][number]),
   };
 }
 

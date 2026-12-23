@@ -73,7 +73,9 @@ test.describe("the last gameweek", () => {
     await expect(page.getByRole("region", { name: "Your squad", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).toContainText("no fixtures left to plan for");
     await expect(page.getByText("Your squad is full")).toBeVisible();
-    await expect(page.getByText("Transfer ideas")).toHaveCount(0);
+    for (const name of ["Transfer ideas", "Best plan"]) {
+      await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);
+    }
     await expect(page.getByRole("main")).not.toContainText("undefined");
   });
 });

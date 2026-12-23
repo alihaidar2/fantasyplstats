@@ -241,7 +241,7 @@ Until a gameweek captured after this was merged has been played and settled, the
 
 ## The file
 
-`/projections.json` (`file.ts`): every player's `[id, start, minutes, points, points3]`, with the gameweek, the gameweeks `points3` covers and their weights. About 16 KB, 6 KB gzipped. `/tools/data.json` carries the same published figures for the planner (`projections`: start chance, expected points and the three-gameweek figure, without expected minutes; about 12 KB, 5 KB gzipped), so the tools make one request; the deadline archive's copy of the tools data has them too. `decodeProjectionsFile` returns null for a missing or unknown file: anything that reads it must work without it.
+`/projections.json` (`file.ts`): every player's `[id, start, minutes, points, points3]`, with the gameweek, the gameweeks `points3` covers and their weights. About 16 KB, 6 KB gzipped. `/tools/data.json` carries the same published figures for the planner (`projections`: start chance, expected points and the three-gameweek figure, without expected minutes, plus the second and third gameweeks' own expected points, unweighted, for the transfer solver; about 18 KB, 7 KB gzipped), so the tools make one request; the deadline archive's copy of the tools data has them too. `decodeProjectionsFile` returns null for a missing or unknown file: anything that reads it must work without it.
 
 ## Where the figures are used
 
@@ -250,6 +250,7 @@ Always as "expected points" and "start chance", with a link to `/projections/` o
 - **Player pages**: under the next fixtures, the next gameweek's expected points, the three-gameweek figure and the start chance (`playerExpected` in `src/lib/projection-pages.ts`, from the one run the build makes: `nextProjections`).
 - **The squad planner**: the lineup's expected points in the figure strip (`expectedTotal` in `src/lib/stats/tools.ts`: the XI as picked, the captain twice, three times on a Triple Captain, the bench too on a Bench Boost, no substitutions), each player's figure on the pitch behind the "Shirts show" switch, a starter's start chance beside his shirt when it is under 60% (`LOW_START_CHANCE`), and a sort in the player list.
 - **Transfer ideas**: the expected gain of each idea (in minus out, the three-gameweek figure) as a reason and in the cost line, a marker when it is negative, and a note when it is less than the points a paid transfer costs. They don't choose or order the ideas: `docs/transfer-ideas-evidence.md` has the test.
+- **Best plan** (the planner): the transfers over the next one to three gameweeks with the most expected points. The search is exact; following it hasn't been shown to help ([transfer-solver.md](transfer-solver.md)).
 
 ## Known limits
 
