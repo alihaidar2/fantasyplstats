@@ -17,6 +17,8 @@ name: Data jobs
 # master's own code whatever started it; runs for pull requests are ignored.
 
 on:
+  push:
+    branches: [data-safety] # temporary
   workflow_dispatch:
     inputs:
       dry_run:

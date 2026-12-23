@@ -289,16 +289,17 @@ export function buildPriceDay(bootstrap: PriceBootstrap, now: Date, previous: Pr
   };
 }
 
-/** How much a day holds: its players, then the figures that aren't null. */
-const fullness = (day: PriceDay) => [
-  day.players.length,
-  day.players.reduce((n, p) => n + PLAYERS.fields.filter((field) => p[field] !== null).length, 0),
-];
+const filled = (p: PricePlayer) => PLAYERS.fields.filter((field) => p[field] !== null);
+const figures = (day: PriceDay) => day.players.reduce((n, p) => n + filled(p).length, 0);
 
-/** Whether `next` may replace `kept` for the same day: only when it holds more and nothing less. */
+/** Whether `next` may replace `kept` for the same day: only when it has every figure `kept` has, and more. */
 export function isFullerDay(next: PriceDay, kept: PriceDay): boolean {
-  const [a, b] = [fullness(next), fullness(kept)];
-  return a.every((n, i) => n >= b[i]) && a.some((n, i) => n > b[i]);
+  const players = new Map(next.players.map((p) => [p.id, p]));
+  const losesNothing = kept.players.every((k) => {
+    const n = players.get(k.id);
+    return n !== undefined && filled(k).every((field) => n[field] !== null);
+  });
+  return losesNothing && figures(next) > figures(kept);
 }
 
 /**

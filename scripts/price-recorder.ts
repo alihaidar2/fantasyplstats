@@ -99,7 +99,7 @@ export async function recordPrices(args: PriceRunArgs): Promise<PriceRunResult> 
   let write: PriceWrite | undefined;
   const commit = await commitToDataBranch(branch, (dir) => {
     write = writePriceDay(dir, bootstrap, readAt);
-    return write.text && `Prices ${write.day.date}: ${write.day.since ? `${write.day.changes.length} changes since ${write.day.since}` : "first record"}`;
+    return write.text && `Prices ${write.day.date}: ${write.day.since ? `${write.day.changes.length} change${write.day.changes.length === 1 ? "" : "s"} since ${write.day.since}` : "first record"}`;
   });
   if (!commit) return { status: "skipped", reason: `${write!.day.date} is already recorded, as fully as this read.`, write };
   return { status: "recorded", reason: "", write, commit };
