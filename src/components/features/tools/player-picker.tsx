@@ -31,9 +31,9 @@ const SORTS: { id: PlayerSort; label: string }[] = [
   { id: "price", label: "Price" },
 ];
 
-/** The filter selects: on the panel's colours in both themes, with a brand focus ring. */
+/** The filter selects, as Matchday form fields: 48 px, the field's border and colours in both themes. */
 const trigger =
-  "w-full border-line bg-panel! text-fg shadow-none hover:bg-nav-active! focus-visible:border-brand focus-visible:ring-brand";
+  "h-12! w-full rounded-[14px] border-[1.5px] border-field-line bg-field! px-3.5 text-[15px] font-semibold text-fg shadow-none hover:bg-nav-active! focus-visible:border-fg focus-visible:ring-fg";
 
 /** £4.0m to £15.0m in £0.5m steps, in tenths. */
 const PRICE_STEPS = Array.from({ length: 23 }, (_, i) => 40 + i * 5);
@@ -46,7 +46,7 @@ export function PositionBadge({
   return (
     <span
       className={cn(
-        "inline-flex h-5 w-9 shrink-0 items-center justify-center rounded font-mono text-[10px] font-semibold",
+        "inline-flex h-5 w-[42px] shrink-0 items-center justify-center rounded-[7px] text-xs font-bold",
         getPositionColor(position),
         className,
       )}
@@ -107,7 +107,7 @@ export function PlayerPicker({
       aria-label={headless ? heading : undefined}
       className={cn("@container flex min-w-0 flex-col", !headless && "panel")}
     >
-      <div className="flex flex-col gap-3 px-3.5 pt-3.5 pb-3 md:px-4 md:pt-4">
+      <div className="flex flex-col gap-3 px-4 pt-[18px] pb-3 md:px-6 md:pt-[22px]">
         {!headless && (
           <h2 id={headingId} tabIndex={-1} className="kicker">
             {heading}
@@ -122,7 +122,7 @@ export function PlayerPicker({
             aria-label="Search players by name"
             value={filter.query}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ query: e.target.value })}
-            className="col-span-full border-line bg-panel text-fg placeholder:text-subtle focus-visible:ring-brand focus-visible:ring-offset-panel"
+            className="field col-span-full focus-visible:ring-fg focus-visible:ring-offset-panel"
           />
           <Select
             value={filter.position === null ? "all" : String(filter.position)}
@@ -186,7 +186,7 @@ export function PlayerPicker({
           </Select>
         </div>
 
-        <p className="font-mono text-[11px] text-subtle" aria-live="polite" data-focus-fallback>
+        <p className="text-sm text-subtle" aria-live="polite" data-focus-fallback>
           {results.length === 0
             ? "No players match these filters."
             : `${results.length} player${results.length === 1 ? "" : "s"}, highest ${SORTS.find((s) => s.id === filter.sort)?.label.toLowerCase()} first`}
@@ -196,22 +196,22 @@ export function PlayerPicker({
       {results.length > 0 && (
         <ul className="divide-y divide-row-line border-t border-row-line">
           {results.slice(0, shown).map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 md:px-4">
+            <li key={p.id} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 md:px-6">
               <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
-                <div className="flex min-w-0 items-center gap-1.5">
+                <div className="flex min-w-0 items-center gap-2">
                   <PositionBadge position={p.position} />
                   <Link
                     href={playerPath(p.id)}
                     prefetch={false}
-                    className="truncate text-sm font-medium text-fg hover:underline"
+                    className="truncate text-base font-[650] text-fg hover:underline"
                     title={p.fullName}
                   >
                     {p.name}
                   </Link>
-                  <span className="shrink-0 font-mono text-[11px] text-subtle">{p.team}</span>
+                  <span className="shrink-0 text-sm text-subtle">{p.team}</span>
                   <AvailabilityBadge availability={p.availability} className="shrink-0" />
                 </div>
-                <div className="flex flex-wrap gap-x-3 font-mono text-[11px] text-subtle tabular-nums">
+                <div className="flex flex-wrap gap-x-3 text-[13px] text-subtle tabular-nums">
                   <span className="font-semibold text-fg">{formatTenths(p.price)}</span>
                   <span>{p.points} pts</span>
                   <span>Form {p.form.toFixed(1)}</span>
@@ -226,7 +226,7 @@ export function PlayerPicker({
         </ul>
       )}
       {results.length > shown && (
-        <div className="flex justify-center border-t border-row-line p-3">
+        <div className="flex justify-center border-t border-row-line p-4">
           <button type="button" onClick={() => setShown((n) => n + PAGE)} className="btn">
             Show {Math.min(PAGE, results.length - shown)} more
           </button>

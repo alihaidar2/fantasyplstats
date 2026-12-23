@@ -429,22 +429,24 @@ test("a player's chart shows a gameweek's figures on hover and by keyboard", asy
   await page.goto(playerPath(player.id));
   const chart = page.getByRole("slider", { name: /^points/i }).first();
   await chart.scrollIntoViewIfNeeded();
-  const tooltip = page.getByText(/^Gameweek \d+$/).filter({ visible: true });
-  const before = await tooltip.count();
+  const first = Number(await chart.getAttribute("aria-valuemin"));
+  const last = Number(await chart.getAttribute("aria-valuenow"));
+  // The readout over the chart names the latest gameweek until another is pointed at.
+  const readout = (gameweek: number) =>
+    page.getByRole("region", { name: /^points/i }).getByText(`GW${gameweek}`, { exact: true });
+  await expect(readout(last)).toBeVisible();
 
-  await chart.hover();
-  await expect(tooltip).toHaveCount(before + 1);
+  await chart.hover({ position: { x: 2, y: 20 } });
+  await expect(readout(first)).toBeVisible();
   await page.mouse.move(0, 0);
-  await expect(tooltip).toHaveCount(before);
+  await expect(readout(last)).toBeVisible();
 
   await chart.focus();
-  await expect(tooltip).toHaveCount(before + 1);
-  const last = Number(await chart.getAttribute("aria-valuenow"));
   await chart.press("ArrowLeft");
   await expect(chart).toHaveAttribute("aria-valuenow", String(last - 1));
-  await expect(page.getByText(`Gameweek ${last - 1}`, { exact: true }).filter({ visible: true })).not.toHaveCount(0);
+  await expect(readout(last - 1)).toBeVisible();
   await chart.press("Escape");
-  await expect(tooltip).toHaveCount(before);
+  await expect(readout(last)).toBeVisible();
 });
 
 test("an unknown address shows the 404 page", async ({ page, problems }) => {

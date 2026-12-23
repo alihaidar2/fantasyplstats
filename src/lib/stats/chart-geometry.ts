@@ -105,6 +105,37 @@ export function linePath(points: readonly (Point | null)[]): string {
     .join("");
 }
 
+/**
+ * A dot at every point, as one path: each is a segment too short to see, which
+ * a round line cap draws as a circle the width of the stroke. With a stroke
+ * that doesn't scale (vector-effect), the dots stay round in a chart stretched
+ * to its width, and a point costs about ten characters instead of a <circle>.
+ */
+export function dotsPath(points: readonly (Point | null)[]): string {
+  return points.map((p) => (p ? `M${round1(p[0])} ${round1(p[1])}h.01` : "")).join("");
+}
+
+export interface BarLayout {
+  /** Each bar's height in px (0 for a zero), before its sign. */
+  heights: number[];
+  /** Room under the zero line in px, for values below zero. */
+  below: number;
+}
+
+/**
+ * Bars in a plot `height` px high whose scale runs from `min` (zero or less)
+ * to `max`: whole pixels, and a value that isn't zero always shows (2 px at least).
+ */
+export function barLayout(values: readonly number[], [min, max]: readonly [number, number], height: number): BarLayout {
+  const low = Math.min(0, min);
+  const span = Math.max(0, max) - low;
+  const perUnit = span > 0 ? height / span : 0;
+  return {
+    heights: values.map((v) => (v === 0 ? 0 : Math.max(2, Math.round(Math.abs(v) * perUnit)))),
+    below: Math.round(-low * perUnit) || 0,
+  };
+}
+
 /** The same runs closed down to `base`, for the wash under a line. */
 export function areaPath(points: readonly (Point | null)[], base: number): string {
   return runs(points)

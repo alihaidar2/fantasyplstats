@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelTiers, niceTicks, seriesInWords, smoothPath, stepPath } from "../src/lib/stats/chart-geometry";
+import { barLayout, dotsPath, labelTiers, niceTicks, seriesInWords, smoothPath, stepPath } from "../src/lib/stats/chart-geometry";
 
 describe("niceTicks", () => {
   it("uses the smallest round step that fits the count", () => {
@@ -95,5 +95,30 @@ describe("seriesInWords", () => {
   it("names runs of gameweeks, and starts a new one after a blank", () => {
     const points = [1, 2, 3, 5, 7, 8].map((gameweek) => ({ gameweek, value: gameweek * 2 }));
     expect(seriesInWords(points)).toBe("GW1 to GW3: 2, 4, 6; GW5: 10; GW7 to GW8: 14, 16");
+  });
+});
+
+describe("dotsPath", () => {
+  it("marks each point with a segment too short to see, and skips gaps", () => {
+    expect(dotsPath([[3, 12.34], null, [15, 0]])).toBe("M3 12.3h.01M15 0h.01");
+    expect(dotsPath([])).toBe("");
+  });
+});
+
+describe("barLayout", () => {
+  it("scales bars to the plot in whole pixels, from zero", () => {
+    expect(barLayout([2, 13, 0, 6.5], [0, 13], 130)).toEqual({ heights: [20, 130, 0, 65], below: 0 });
+  });
+
+  it("always shows a value that isn't zero", () => {
+    expect(barLayout([1, 0, 400], [0, 400], 100).heights).toEqual([2, 0, 100]);
+  });
+
+  it("leaves room under the zero line for values below it", () => {
+    expect(barLayout([-2, 8], [-2, 8], 100)).toEqual({ heights: [20, 80], below: 20 });
+  });
+
+  it("draws nothing when there is nothing to scale", () => {
+    expect(barLayout([0, 0], [0, 0], 100)).toEqual({ heights: [0, 0], below: 0 });
   });
 });
