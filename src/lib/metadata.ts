@@ -90,6 +90,13 @@ export const fixturesMetadata: Metadata = pageMetadata({
   path: PATHS.fixtures,
 });
 
+export const swingsMetadata: Metadata = pageMetadata({
+  title: "FPL fixture swings: whose fixtures get easier or harder",
+  description:
+    "Which Premier League clubs' fixtures are about to turn easier or harder, the gameweek each run turns, and every club's best run in the next eight gameweeks.",
+  path: PATHS.swings,
+});
+
 export const playersMetadata: Metadata = pageMetadata({
   title: "FPL player stats",
   description:

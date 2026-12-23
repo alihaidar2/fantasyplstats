@@ -30,6 +30,16 @@ describe("main navigation", () => {
     }
   });
 
+  it("lists the fixture pages, swings included, under Fixtures", () => {
+    expect(nav.find((s) => s.id === "fixtures")!.links.map((l) => l.href)).toEqual([
+      "/fixtures/",
+      "/fixtures/schedule/",
+      "/fixtures/swings/",
+    ]);
+    expect(sectionOf("/fixtures/swings/")).toBe("fixtures");
+    expect(currentHref(nav, "/fixtures/swings")).toBe("/fixtures/swings/");
+  });
+
   it("links the latest gameweek and the latest team of the week", () => {
     const hrefs = nav.find((s) => s.id === "gameweeks")!.links.map((l) => l.href);
     expect(hrefs).toContain("/gameweeks/11/");

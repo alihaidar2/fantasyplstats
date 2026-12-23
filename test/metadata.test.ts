@@ -7,6 +7,7 @@ import {
   notFoundMetadata,
   playerMetadata,
   playersMetadata,
+  swingsMetadata,
   rootMetadata,
 } from "../src/lib/metadata";
 import { FOOTER_DISCLAIMER, PATHS, playerPath, SITE_DESCRIPTION, SITE_OG_IMAGE, SITE_URL } from "../src/lib/site";
@@ -32,6 +33,7 @@ const ogUrl = (m: Metadata) => (m.openGraph as { url?: string } | undefined)?.ur
 const pages: [string, Metadata, string][] = [
   ["home", homeMetadata, PATHS.home],
   ["fixtures", fixturesMetadata, PATHS.fixtures],
+  ["swings", swingsMetadata, PATHS.swings],
   ["players", playersMetadata, PATHS.players],
   ...bootstrap.elements.slice(0, 25).map((e): [string, Metadata, string] => [
     `player ${e.id}`,
