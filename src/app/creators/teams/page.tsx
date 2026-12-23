@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { CountList } from "@/components/features/creators/creator-calls";
 import { GapList, ManagersTable, OwnershipShiftsPanel, OwnershipTable, SaidDidPanel, SeasonTable, TemplatePitch } from "@/components/features/creators/elite-teams";
+import { CaptaincyPanel, SaidDidSeasonPanel } from "@/components/features/creators/elite-records";
 import SquadVsElite from "@/components/features/creators/squad-vs-elite";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
+import { buildCaptaincyPage, buildSaidDidSeason } from "@/lib/elite-records";
 import { buildTeamsPage } from "@/lib/manager-pages";
 import { creatorTeamsMetadata } from "@/lib/metadata";
 
@@ -33,6 +35,8 @@ export default function EliteTeamsPage() {
     );
   }
 
+  const captaincy = buildCaptaincyPage(getSnapshot(), getManagerTeams());
+  const saidDidSeason = buildSaidDidSeason(getSnapshot(), getManagerTeams(), getCreatorCalls());
   const of = `of ${teams.managers}`;
   return (
     <div className="flex flex-col gap-3 md:gap-4">
@@ -60,9 +64,11 @@ export default function EliteTeamsPage() {
       {teams.template && <TemplatePitch template={teams.template} managers={teams.managers} />}
       <SquadVsElite version={getSnapshot().generatedAt} elite={teams.ownership} />
       {teams.saidDid.length > 0 && <SaidDidPanel lines={teams.saidDid} gameweek={teams.gameweek} />}
+      {saidDidSeason && <SaidDidSeasonPanel season={saidDidSeason} />}
       <OwnershipTable players={teams.owned} managers={teams.managers} />
       <ManagersTable lines={teams.lines} />
       {teams.season.length > 0 && <SeasonTable lines={teams.season} trendWeeks={teams.trendWeeks} />}
+      {captaincy && <CaptaincyPanel captaincy={captaincy} />}
 
       <p className="max-w-prose text-xs leading-normal text-subtle">
         Teams are public in the FPL game once a deadline passes; follow a manager&apos;s name to see theirs there.

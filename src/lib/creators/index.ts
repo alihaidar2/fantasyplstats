@@ -12,3 +12,5 @@ export * from "./score";
 export * from "./managers";
 export * from "./teams";
 export * from "./team-stats";
+export * from "./captaincy";
+export * from "./said-did";

@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CallCards, ConsensusPanels, GradedPanel, RecordsPanel } from "@/components/features/creators/creator-calls";
 import { buildCreatorsPage } from "@/lib/creator-pages";
-import { getCreatorCalls, getSnapshot } from "@/lib/data";
+import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
+import { buildSaidDidSeason } from "@/lib/elite-records";
 import { creatorsMetadata } from "@/lib/metadata";
+import { PATHS } from "@/lib/site";
 
 export function generateMetadata(): Metadata {
   return creatorsMetadata(getCreatorCalls().length);
@@ -14,6 +17,7 @@ export function generateMetadata(): Metadata {
 // calls settles, how those calls did and each creator's record follow.
 export default function CreatorsPage() {
   const { latest, earlier, graded, records } = buildCreatorsPage(getSnapshot(), getCreatorCalls());
+  const saidDid = buildSaidDidSeason(getSnapshot(), getManagerTeams(), getCreatorCalls());
 
   return (
     <div className="flex flex-col gap-3 md:gap-4">
@@ -66,6 +70,16 @@ export default function CreatorsPage() {
           {graded && <GradedPanel graded={graded} />}
           {records.length > 0 && <RecordsPanel records={records} />}
         </div>
+      )}
+
+      {saidDid && (
+        <p className="max-w-prose text-[13px] text-subtle">
+          Did they do what they said? {saidDid.total.asSaid} {saidDid.total.compared === 1 ? "call" : "calls"} matched the
+          team fielded exactly, over {saidDid.gameweeks} {saidDid.gameweeks === 1 ? "gameweek" : "gameweeks"} so far.{" "}
+          <Link href={`${PATHS.creatorTeams}#said-did-season`} prefetch={false} className="text-brand hover:underline">
+            Each creator&apos;s record
+          </Link>
+        </p>
       )}
 
       {earlier.length > 0 && (
