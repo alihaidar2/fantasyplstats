@@ -155,6 +155,7 @@ function SetPieceBadges({ duties }: Readonly<{ duties: readonly SetPieceDuty[] }
                 : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
             )}
             title={description}
+            role="img"
             aria-label={description}
           >
             {SET_PIECE_SHORT[duty.kind]} {duty.order}

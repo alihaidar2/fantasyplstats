@@ -14,7 +14,7 @@ import { CARD_CLASS } from "@/components/common/styles";
 
 const OUTCOME_COLOR: { [K in Outcome]: string } = {
   W: "bg-green-600",
-  D: "bg-gray-400 dark:bg-gray-500",
+  D: "bg-gray-500",
   L: "bg-red-600",
 };
 
@@ -40,7 +40,7 @@ const formWrap =
 
 /** The last five results, oldest first (the newest is ringed), read out whole to screen readers. */
 export function FormGuide({ form }: { form: readonly Outcome[] }) {
-  if (form.length === 0) return <span className="text-gray-400 dark:text-gray-500">—</span>;
+  if (form.length === 0) return <span className="text-subtle">—</span>;
   const label = describeForm(form);
   return (
     <span role="img" aria-label={label} title={label} className={formWrap}>
@@ -97,7 +97,7 @@ export function FixtureStrip({ weeks }: { weeks: readonly FixtureWeek[] }) {
                   <span className="text-sm font-semibold">
                     {f.opponent.shortName} ({f.home ? "H" : "A"})
                   </span>
-                  <span className="text-[11px] opacity-80">{formatMatchDate(f.kickoff)}</span>
+                  <span className="text-[11px]">{formatMatchDate(f.kickoff)}</span>
                   <span className="sr-only">, difficulty {f.difficulty}</span>
                 </span>
               ))}

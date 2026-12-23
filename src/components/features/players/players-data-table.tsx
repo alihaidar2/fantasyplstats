@@ -186,7 +186,7 @@ export function PlayersDataTable({ players }: PlayersDataTableProps) {
             width. The table is never narrower than its columns, so on narrow
             screens it scrolls sideways inside the Table component's container.
           */}
-          <Table style={{ tableLayout: "fixed", minWidth: columnsWidth }}>
+          <Table aria-label="Players" style={{ tableLayout: "fixed", minWidth: columnsWidth }}>
             <colgroup>
               {visibleColumns.map((column) => (
                 <col key={column.id} style={{ width: column.getSize() }} />

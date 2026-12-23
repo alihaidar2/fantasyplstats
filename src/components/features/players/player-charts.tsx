@@ -181,7 +181,7 @@ function Swatch({ color, mark }: Readonly<{ color: string; mark: Mark }>) {
 
 function TooltipBox({ gameweek, lines }: Readonly<{ gameweek: number; lines: TooltipLine[] }>) {
   return (
-    <div className="min-w-44 rounded-md border border-line bg-panel px-3 py-2 text-sm text-fg shadow">
+    <div role="status" className="min-w-44 rounded-md border border-line bg-panel px-3 py-2 text-sm text-fg shadow">
       <div className="mb-1 font-semibold">Gameweek {gameweek}</div>
       {lines.map((line) => (
         <div key={line.label} className="flex items-center gap-2">
@@ -306,6 +306,7 @@ function ChartCard({ spec, history }: Readonly<{ spec: ChartSpec; history: Playe
               </ul>
               <ComposedChart
                 responsive
+                aria-label={`${panel.series.map((s) => s.label).join(", ")} by gameweek. The left and right arrow keys read each gameweek; "Show table" below has every figure.`}
                 width="100%"
                 height={panel.height + (isLast ? X_AXIS_HEIGHT : 0)}
                 data={history}
@@ -385,12 +386,12 @@ function GameweekTable({ history }: Readonly<{ history: PlayerGameweek[] }>) {
     { label: "Net transfers", value: (r) => formatSigned(r.transfersBalance) },
   ];
   return (
-    <div className="relative w-full overflow-x-auto">
+    <div className="relative w-full overflow-x-auto" tabIndex={0} role="group" aria-label="Every gameweek's figures">
       <table className={TABLE_CLASS}>
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.label}>{c.label}</th>
+              <th key={c.label} scope="col">{c.label}</th>
             ))}
           </tr>
         </thead>

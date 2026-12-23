@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import PlayerCompare from "@/components/features/tools/player-compare";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
@@ -23,7 +24,7 @@ export default function ComparePage() {
         <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
           Put two to four players side by side, with the better number in each row highlighted. The page link keeps your
           selection, so you can share it. Ready to choose?{" "}
-          <Link href={TOOLS_PATHS.planner} className="text-brand hover:underline">
+          <Link href={TOOLS_PATHS.planner} className={PROSE_LINK_CLASS}>
             Plan your squad
           </Link>
           .

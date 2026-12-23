@@ -187,7 +187,7 @@ export function TransferIdeas({
           Transfer ideas
         </h2>
         {applied && applied.plan === plan && (
-          <p ref={statusRef} tabIndex={-1} role="status" className="mt-2 scroll-mt-24 text-sm font-medium text-brand outline-none">
+          <p ref={statusRef} tabIndex={-1} role="status" className="mt-2 scroll-mt-4 text-sm font-medium text-brand outline-none">
             ✓ {applied.text}
           </p>
         )}

@@ -42,6 +42,9 @@ const baseFormat: Record<ValueMetricId, (n: number) => string> = {
   form: (n) => formatNumber(n, 1),
 };
 
+/** The name's link takes in the cell's top padding and the club sits 4 px lower, so each is a 24 px touch target. */
+const TABLE = "tbl table-fixed [&_td>span:first-child>a]:-mt-1.5 [&_td>span:first-child>a]:pt-1.5 [&_td>span+span]:mt-1";
+
 function PositionList({
   metric,
   label,
@@ -49,12 +52,12 @@ function PositionList({
 }: Readonly<{ metric: ValueMetric; label: string; players: ValueRow[] }>) {
   const headingId = `${metric.id}-${label.toLowerCase()}`;
   return (
-    <section aria-labelledby={headingId} className="min-w-0">
+    <section aria-labelledby={`${metric.id} ${headingId}`} className="min-w-0">
       <SubHeading id={headingId}>{label}</SubHeading>
       {players.length === 0 ? (
         <p className="text-sm text-subtle">No players qualify yet.</p>
       ) : (
-        <table className="tbl table-fixed" aria-labelledby={headingId}>
+        <table className={TABLE} aria-labelledby={headingId}>
           <colgroup>
             <col className="w-7" />
             <col />

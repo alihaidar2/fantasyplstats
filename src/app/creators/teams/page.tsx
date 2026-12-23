@@ -60,8 +60,7 @@ export default function EliteTeamsPage() {
     ["ownership", "Ownership", true],
   ];
   return (
-    // A linked heading stops below the phone's sticky bar.
-    <div className="flex flex-col gap-3 md:gap-4 [&_h2]:scroll-mt-20 md:[&_h2]:scroll-mt-6">
+    <div className="flex flex-col gap-3 md:gap-4 [&_h2]:scroll-mt-6">
       <div>
         <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">Elite teams: Gameweek {teams.gameweek}</h1>
         <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">

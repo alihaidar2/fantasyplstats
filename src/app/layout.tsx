@@ -32,7 +32,7 @@ export default function RootLayout({
           <div className="min-h-dvh md:flex">
             <Header />
             <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
-              <main id="main" className="page">
+              <main id="main" tabIndex={-1} className="page outline-none">
                 {children}
               </main>
               <Footer />

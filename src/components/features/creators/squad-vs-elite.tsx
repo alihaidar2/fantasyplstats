@@ -7,6 +7,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { readSavedPlan } from "@/components/features/tools/planner-storage";
 import { useToolsData } from "@/components/features/tools/use-tools-data";
 import { playerPath } from "@/lib/site";
@@ -52,7 +53,7 @@ function Comparison({ data, elite }: { data: ToolsData; elite: EliteOwnership })
     return (
       <p className="mt-3 text-sm text-fg2">
         No squad is saved in this browser yet.{" "}
-        <Link href={TOOLS_PATHS.planner} className="text-brand hover:underline">
+        <Link href={TOOLS_PATHS.planner} className={PROSE_LINK_CLASS}>
           Build yours in the squad planner
         </Link>
         , then come back.
@@ -85,7 +86,7 @@ function Comparison({ data, elite }: { data: ToolsData; elite: EliteOwnership })
       </div>
       <p className="mt-4 text-xs text-subtle">
         From the squad saved in this browser by the{" "}
-        <Link href={TOOLS_PATHS.planner} className="text-brand hover:underline">
+        <Link href={TOOLS_PATHS.planner} className={PROSE_LINK_CLASS}>
           squad planner
         </Link>
         . Nothing is sent anywhere.

@@ -33,7 +33,7 @@ const SORTS: { id: PlayerSort; label: string }[] = [
 
 /** The filter selects: on the panel's colours in both themes, with a brand focus ring. */
 const trigger =
-  "w-full border-line bg-panel! text-fg shadow-none hover:bg-nav-active! focus-visible:border-brand focus-visible:ring-brand/40";
+  "w-full border-line bg-panel! text-fg shadow-none hover:bg-nav-active! focus-visible:border-brand focus-visible:ring-brand";
 
 /** £4.0m to £15.0m in £0.5m steps, in tenths. */
 const PRICE_STEPS = Array.from({ length: 23 }, (_, i) => 40 + i * 5);

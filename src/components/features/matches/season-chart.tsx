@@ -53,7 +53,7 @@ export default function SeasonChart({ data }: Readonly<{ data: SeasonPoint[] }>)
           </li>
         ))}
       </ul>
-      <LineChart responsive width="100%" height={220} data={data} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
+      <LineChart accessibilityLayer={false} responsive width="100%" height={220} data={data} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--viz-grid)" />
         <XAxis
           dataKey="gameweek"

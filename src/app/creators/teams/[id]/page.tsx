@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { Player } from "@/components/features/creators/creator-calls";
 import { ManagerCaptaincyPanel, SaidDidHistoryPanel } from "@/components/features/creators/elite-records";
 import { SquadPitch, WeeksTable } from "@/components/features/creators/elite-teams";
@@ -50,7 +51,7 @@ export default async function ManagerPage({ params }: PageProps<"/creators/teams
     <div className="flex flex-col gap-3 md:gap-4">
       <div>
         <p className="font-mono text-xs text-subtle">
-          <Link href={PATHS.creatorTeams} className="text-brand hover:underline">
+          <Link href={PATHS.creatorTeams} className={PROSE_LINK_CLASS}>
             elite teams
           </Link>{" "}
           / gameweek {page.gameweek}
@@ -58,7 +59,7 @@ export default async function ManagerPage({ params }: PageProps<"/creators/teams
         <h1 className="mt-1 text-[22px] font-bold tracking-[-0.01em] md:text-2xl">{page.name}</h1>
         <p className="mt-1 text-sm text-subtle">
           Their real team in the FPL game.{" "}
-          <a href={line.url} rel="noopener nofollow" className="text-brand hover:underline">
+          <a href={line.url} rel="noopener nofollow" className={PROSE_LINK_CLASS}>
             See it on the FPL site
           </a>
           .

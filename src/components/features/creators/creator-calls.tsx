@@ -3,6 +3,7 @@
 // hooks: they ship no client JavaScript.
 
 import Link from "next/link";
+import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import type { GradedGameweek, PageCall, PageCount, PageGameweek, PagePlayer, PageRecord, PageStat } from "@/lib/creator-pages";
 import { cn } from "@/lib/utils";
 
@@ -110,7 +111,7 @@ function CallCard({ call }: { call: PageCall }) {
       </dl>
       {call.notes && <p className="mt-3 text-[13px] leading-normal text-fg2">{call.notes}</p>}
       <p className="mt-auto pt-3 text-xs text-subtle">
-        <a href={call.episode.url} rel="noopener nofollow" className="text-brand hover:underline">
+        <a href={call.episode.url} rel="noopener nofollow" className={PROSE_LINK_CLASS}>
           Listen
         </a>{" "}
         · {call.episode.title} · <time dateTime={call.episode.published}>{published(call.episode.published)}</time>
@@ -155,17 +156,17 @@ export function GradedPanel({ graded }: { graded: GradedGameweek }) {
       </h2>
       {graded.consensusCaptain && (
         <p className="mt-2 text-[13px] text-subtle">
-          Consensus captain: <Player player={graded.consensusCaptain} className="text-fg2" /> ({graded.consensusCaptain.points} pts).
+          Consensus captain: <Player player={graded.consensusCaptain} className="text-fg2 underline underline-offset-2" /> ({graded.consensusCaptain.points} pts).
         </p>
       )}
-      <div className="mt-3 overflow-x-auto">
+      <div className="mt-3 overflow-x-auto" tabIndex={0} role="group" aria-labelledby="graded">
         <table className="w-full text-left text-[13px]">
           <thead className="font-mono text-[11px] text-subtle uppercase">
             <tr>
-              <th className={TH}>Creator</th>
-              <th className={TH}>Captain</th>
-              <th className={TH}>vs consensus</th>
-              <th className={TH}>Transfers</th>
+              <th scope="col" className={TH}>Creator</th>
+              <th scope="col" className={TH}>Captain</th>
+              <th scope="col" className={TH}>vs consensus</th>
+              <th scope="col" className={TH}>Transfers</th>
             </tr>
           </thead>
           <tbody>
@@ -206,17 +207,17 @@ export function RecordsPanel({ records }: { records: PageRecord[] }) {
       <h2 id="records" className="kicker">
         Records this season
       </h2>
-      <div className="mt-3 overflow-x-auto">
+      <div className="mt-3 overflow-x-auto" tabIndex={0} role="group" aria-labelledby="records">
         <table className="w-full text-left text-[13px]">
           <thead className="font-mono text-[11px] text-subtle uppercase">
             <tr>
-              <th className={TH}>Creator</th>
-              <th className={TH}>GWs</th>
-              <th className={TH}>Captain avg</th>
-              <th className={TH}>vs consensus</th>
-              <th className={TH}>Transfers 1 GW</th>
-              <th className={TH}>3 GWs</th>
-              <th className={TH}>6 GWs</th>
+              <th scope="col" className={TH}>Creator</th>
+              <th scope="col" className={TH}>GWs</th>
+              <th scope="col" className={TH}>Captain avg</th>
+              <th scope="col" className={TH}>vs consensus</th>
+              <th scope="col" className={TH}>Transfers 1 GW</th>
+              <th scope="col" className={TH}>3 GWs</th>
+              <th scope="col" className={TH}>6 GWs</th>
             </tr>
           </thead>
           <tbody>
