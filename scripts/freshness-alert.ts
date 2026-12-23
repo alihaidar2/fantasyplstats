@@ -5,7 +5,8 @@
 //   - it keeps failing: edit the issue body with the latest status (editing
 //     notifies nobody) and add no comment, except when the reason changes
 //     (new information) or, at most once every 24 h, a "still failing" reminder;
-//   - it passes: comment "Recovered" and close the issue.
+//   - it passes: comment "Recovered" and close the issue (or "Closing", when the
+//     data is old only because the season is over).
 // Kept apart from check-freshness.ts (which makes the GitHub API calls) so
 // tests can import it without side effects.
 //
@@ -180,7 +181,7 @@ export function decideAlert(
     return {
       kind: "close",
       issue: openIssue.number,
-      body: `Recovered: ${result.message}\n\nRun: ${runUrl}`,
+      body: `${result.offSeason ? "Closing" : "Recovered"}: ${result.message}\n\nRun: ${runUrl}`,
     };
   }
 

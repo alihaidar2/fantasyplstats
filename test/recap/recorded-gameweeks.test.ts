@@ -14,6 +14,7 @@ import {
 } from "../../src/lib/fpl";
 import { buildGameweekContext, type GameweekSources } from "../../src/lib/recap/context";
 import { createRecapSession } from "../../src/lib/recap/session";
+import { loadRecording } from "../../scripts/recorded-gameweeks";
 
 // The eval harness (PLAN.md step 5b item 2) will replay the gameweeks
 // recorded in test/fixtures/gameweeks/. That recording is slimmer than a
@@ -46,10 +47,11 @@ function recordedSources(gameweek: number, through = Math.max(...RECORDED)): Gam
     snapshot: {
       bootstrap: {
         ...bootstrap,
+        // As in scripts/recorded-gameweeks.ts: no gameweek is current.
         events: bootstrap.events.map((e) =>
           e.id <= through
-            ? e
-            : { ...e, finished: false, data_checked: false, average_entry_score: 0, highest_score: null, most_captained: null, most_transferred_in: null, top_element_info: null, chip_plays: [], ranked_count: 0 },
+            ? { ...e, is_current: false }
+            : { ...e, is_current: false, finished: false, data_checked: false, average_entry_score: 0, highest_score: null, most_captained: null, most_transferred_in: null, top_element_info: null, chip_plays: [], ranked_count: 0 },
         ),
       },
       fixtures: RECORDED.filter((gw) => gw <= through).flatMap((gw) => fixturesOf.get(gw)!),
@@ -110,6 +112,12 @@ describe("the gameweeks recorded for the evals", () => {
     for (let i = 0; i < fromAll.length; i++) {
       expect(fromAll[i].result, fromAll[i].tool).toEqual(atTheTime[i].result);
     }
+  });
+
+  it("never claim injury news, even for the latest gameweek", () => {
+    const session = createRecapSession(loadRecording().context(Math.max(...RECORDED)));
+    expect(session.context).toMatchObject({ isLatest: false, availability: null });
+    expect(session.call("discipline_and_availability", {}).result).not.toHaveProperty("availability");
   });
 
   it("reproduce the facts in a reference story (GW5)", () => {

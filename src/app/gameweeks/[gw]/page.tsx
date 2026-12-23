@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { JsonLd } from "@/components/common/json-ld";
 import { Empty, GameweekStateBadge, linkClass, SectionCard } from "@/components/features/matches/bits";
 import GameweekNumbers from "@/components/features/matches/gameweek-numbers";
 import ResultsList from "@/components/features/matches/results-list";
@@ -17,6 +18,7 @@ import {
   seasonLabel,
   startedGameweeks,
 } from "@/lib/stats/matches";
+import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 // One page per gameweek that has started; any other URL is a 404.
 export const dynamicParams = false;
@@ -62,6 +64,9 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw
 
   return (
     <div className="flex flex-col gap-6">
+      <JsonLd
+        data={breadcrumbJsonLd(["Gameweeks", MATCHES_PATHS.gameweeks], [`Gameweek ${summary.gameweek}`, gameweekPath(summary.gameweek)])}
+      />
       <Link href={MATCHES_PATHS.gameweeks} className={`inline-flex w-fit items-center gap-1 text-sm ${linkClass}`}>
         <ArrowLeft className="h-4 w-4" aria-hidden />
         All gameweeks

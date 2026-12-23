@@ -26,7 +26,7 @@ import { loadRaw } from "./helpers";
 import { loadRecapRaw } from "./recap/helpers";
 
 const NOW = new Date("2026-11-21T12:00:00Z");
-const RECORDED = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const RECORDED = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 const gwFile = (gw: number, name: string) => `gameweeks/gw${String(gw).padStart(2, "0")}/${name}`;
 
 /** The CI fixture client, with spies on the per-gameweek requests. */

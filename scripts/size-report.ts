@@ -25,6 +25,7 @@ const PAGE_TYPES: [type: string, pattern: RegExp][] = [
   ["club", /^\/teams\/[^/]+\/$/],
   ["recap", /^\/recap\/.+/],
   ["elite teams", /^\/creators\/teams\/$/],
+  ["creator", /^\/creators\/(?!teams\/)[^/]+\/$/],
   ["manager", /^\/creators\/teams\/[^/]+\/$/],
   ["tools", /^\/tools\//],
   ["fixtures", /^\/fixtures\//],

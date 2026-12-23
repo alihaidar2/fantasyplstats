@@ -200,6 +200,8 @@ export interface RecapLink {
 
 export interface RecapPage {
   recap: PublishedRecap;
+  /** The day it was written, in UK time: "22 Dec 2026". */
+  writtenLabel: string;
   /** "2026/27" */
   seasonLabel: string;
   stats: GameweekStats | null;
@@ -230,6 +232,7 @@ export function buildRecapPage(
   const { previous, next } = adjacentRecaps(recaps, recap);
   return {
     recap,
+    writtenLabel: writtenFormat.format(new Date(recap.generatedAt)),
     seasonLabel: formatSeason(recap.season),
     stats: buildGameweekStats(snapshot, recap.season, recap.gameweek),
     entities: buildRecapEntities(snapshot, recap),

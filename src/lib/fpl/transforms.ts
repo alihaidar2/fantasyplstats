@@ -25,6 +25,14 @@ export function currentGameweek(events: readonly FplEvent[]): number | null {
   return events.find((e) => e.is_current)?.id ?? null;
 }
 
+/**
+ * Whether the season is over: every gameweek has finished and FPL names no
+ * next one. False again as soon as FPL publishes the new season's gameweeks.
+ */
+export function isSeasonFinished(events: readonly Pick<FplEvent, "finished" | "is_next">[]): boolean {
+  return events.length > 0 && events.every((e) => e.finished && !e.is_next);
+}
+
 // ─── Fixture matrix ─────────────────────────────────────────────────────────
 
 export interface MatrixFixture {
@@ -538,6 +546,8 @@ export interface Health {
   generatedAt: string;
   currentGameweek: number | null;
   nextGameweek: number | null;
+  /** The season is over, so the freshness check expects FPL to go quiet (scripts/freshness.ts). */
+  seasonFinished: boolean;
   players: number;
 }
 
@@ -547,6 +557,7 @@ export function buildHealth(snapshot: Snapshot): Health {
     generatedAt: snapshot.generatedAt,
     currentGameweek: currentGameweek(events),
     nextGameweek: events.find((e) => e.is_next)?.id ?? null,
+    seasonFinished: isSeasonFinished(events),
     players: elements.length,
   };
 }

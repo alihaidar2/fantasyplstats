@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { areaPath, linePath, linearScale, logScale, rankTicks, spreadLabels } from "../src/lib/creators/chart-geometry";
+import { areaPath, linePath, linearScale, logScale, rankTicks, spreadLabels } from "../src/lib/stats/chart-geometry";
 import { chipTracker, openSet } from "../src/lib/creators/chips";
 import type { ManagerTeams } from "../src/lib/creators/teams";
 import { buildChipSections, buildEliteTrends, buildOwnershipTrends, buildRankChart, chipsLeft, RANK_PLOT, SPARK } from "../src/lib/elite-trends";

@@ -58,11 +58,15 @@ export function loadRecording(dir: string = RECORDED_GAMEWEEKS_DIR): Recording {
       snapshot: {
         bootstrap: {
           ...bootstrap,
+          // No gameweek is "current": a recording has no injury news, and the
+          // context would report none for the current gameweek as nobody being
+          // flagged. It also replays the same once a later one is recorded.
           events: bootstrap.events.map((e) =>
             e.id <= gameweek
-              ? e
+              ? { ...e, is_current: false }
               : {
                   ...e,
+                  is_current: false,
                   finished: false,
                   data_checked: false,
                   average_entry_score: 0,

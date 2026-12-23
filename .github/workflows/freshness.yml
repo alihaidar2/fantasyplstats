@@ -15,6 +15,10 @@ name: Site freshness
 # data is still stale 90 minutes later. An unreachable site opens the issue at
 # once, since a rebuild can't fix it. A daily job also opens a "Domain expires
 # soon" issue when the domain is within 30 days of expiring.
+#
+# Old data is not a problem when the season is over and FPL is down until the
+# next one, nor for a few hours while FPL updates the game. The deploy workflow
+# saves why its data fetch failed, and scripts/freshness.ts holds the limits.
 
 on:
   # GitHub cron is UTC. Schedules only run on the default branch, and runs can
@@ -50,6 +54,14 @@ jobs:
 
       - name: 📦 Install dependencies
         run: npm ci
+
+      # Absent unless a deploy's data fetch has failed in the last few days.
+      - name: ♻️ Restore why the last data fetch failed
+        uses: actions/cache/restore@v6
+        with:
+          path: .data/fetch-failure.json
+          key: fpl-fetch-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fpl-fetch-failure-
 
       # Opens, updates or closes the alert issue if /health.json can't be
       # fetched, is invalid, or its generatedAt is more than MAX_AGE_HOURS old.
