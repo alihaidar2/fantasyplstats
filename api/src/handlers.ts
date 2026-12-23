@@ -204,5 +204,3 @@ export function createHandlers(options: HandlerOptions) {
       answer(caller, () => rivals(entryId, league)),
   };
 }
-
-export type Handlers = ReturnType<typeof createHandlers>;

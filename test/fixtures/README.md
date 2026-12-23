@@ -20,6 +20,8 @@ Unknown fields are kept on purpose: the schemas must strip them. Tests build dou
 
 The recordings are from different days, so the snapshot isn't one real moment: GW4–6 already have results, and season totals run past GW3. It is consistent enough for every page to render real-looking data with no network.
 
+`npm run fetch:fixtures -- --scenario <name>` changes a few fixtures, flags and live totals of this snapshot into a situation the recording doesn't have: a double, a blank, a postponed match, a live match, the hours after a deadline, the end of the season. The scenarios are made up, are listed in `test/scenarios.ts`, and have no JSON of their own.
+
 `gameweeks/` holds a separate, larger recording of whole gameweeks (2026/27 GW1–16) for the recap evals; see its README.
 
 ## The data branch (`deadline-archive/`)

@@ -239,8 +239,6 @@ export const formatCount = (n: number) => COUNT.format(n);
 /** 79.5 -> "79.5%", 9 -> "9.0%": one decimal, as the tools write ownership. */
 export const formatPercent = (n: number) => `${n.toFixed(1)}%`;
 
-export const formatPoints = (n: number) => `${formatCount(n)} ${Math.abs(n) === 1 ? "pt" : "pts"}`;
-
 /**
  * Adds thousands separators to the long whole numbers in free text:
  * "1318707 net transfers" -> "1,318,707 net transfers". Leaves decimals,

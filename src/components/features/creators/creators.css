@@ -323,8 +323,7 @@
 }
 /* Captain: a dark disc. Vice-captain: a white disc with a dark ring. */
 .cr-pitch i,
-.cr-bench i,
-.cr-arm {
+.cr-bench i {
   display: grid;
   width: 24px;
   height: 24px;
@@ -350,11 +349,6 @@
   background: #fff;
   color: #12261b;
   box-shadow: 0 0 0 2px #12261b;
-}
-.cr-arm {
-  flex: none;
-  background: var(--fg);
-  color: var(--panel);
 }
 .cr-bench {
   margin: 12px -8px 0;
@@ -832,9 +826,6 @@
     font-weight: 400;
     color: var(--subtle);
     content: var(--l);
-  }
-  .cr-stack .wide {
-    grid-column: 1 / -1;
   }
   .cr-stack.two tr {
     grid-template-columns: repeat(2, minmax(0, 1fr));

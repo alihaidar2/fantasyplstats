@@ -49,8 +49,6 @@ const TEXT_PAIRS: [string, string][] = [
   // The current menu link, plain chips and hovered rows.
   ...["fg", "fg2", "subtle", "nav-fg"].map((t): [string, string] => [t, "nav-active"]),
   // Brand chips, the settled pill and the best value in a comparison.
-  ["brand", "badge-bg"],
-  ["fg", "badge-bg"],
   ["on-brand", "brand"],
   // The planner's captain mark.
   ["panel", "fg"],

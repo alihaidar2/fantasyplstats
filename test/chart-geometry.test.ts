@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barLayout, dotsPath, labelTiers, niceTicks, seriesInWords, smoothPath, stepPath } from "../src/lib/stats/chart-geometry";
+import { barLayout, dotsPath, niceTicks, seriesInWords, stepPath } from "../src/lib/stats/chart-geometry";
 
 describe("niceTicks", () => {
   it("uses the smallest round step that fits the count", () => {
@@ -37,50 +37,6 @@ describe("niceTicks", () => {
           expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(max);
           expect(ticks).toContain(0);
         }
-  });
-});
-
-describe("labelTiers", () => {
-  it("shows every label when they all fit", () => {
-    expect(labelTiers(4, 20, [232, 400])).toEqual([0, 0, 0, 0]);
-  });
-
-  it("drops labels by halves back from the last on narrower charts", () => {
-    // 16 labels need 320 px: every other one at 232 px, all of them at 400 px.
-    expect(labelTiers(16, 20, [232, 400]).slice(-4)).toEqual([1, 0, 1, 0]);
-    const season = labelTiers(38, 20, [232, 400, 780]);
-    expect([0, 1, 2].map((tier) => season.filter((t) => t !== null && t <= tier).length)).toEqual([10, 19, 38]);
-    expect(season[37]).toBe(0);
-  });
-
-  it("leaves out labels that never fit", () => {
-    expect(labelTiers(4, 20, [40])).toEqual([null, 0, null, 0]);
-  });
-});
-
-describe("smoothPath", () => {
-  it("draws curves with handles a third of the way along", () => {
-    expect(smoothPath([[3, 60], [9, 0], [15, 60]])).toBe("M3 60c2-30 4-60 6-60 2 0 4 30 6 60");
-  });
-
-  it("stays flat through flat stretches and never leaves the points' range", () => {
-    expect(smoothPath([[3, 10], [9, 10], [15, 0]])).toBe("M3 10c2 0 4 0 6 0 2 0 4-5 6-10");
-  });
-
-  it("lands on every point: rounding doesn't add up", () => {
-    const points = Array.from({ length: 38 }, (_, i) => [3 + 6 * i, ((i * 37) % 23) / 7] as const);
-    const numbers = smoothPath(points).split("c")[1].match(/-?(?:\d+\.?\d*|\.\d+)/g)!.map(Number);
-    expect(numbers).toHaveLength(37 * 6);
-    let y = Math.round(points[0][1] * 10) / 10;
-    for (let i = 0; i < 37; i++) {
-      y += numbers[i * 6 + 5];
-      expect(y).toBeCloseTo(Math.round(points[i + 1][1] * 10) / 10, 5);
-    }
-  });
-
-  it("draws two points as a line and one as a dot", () => {
-    expect(smoothPath([[3, 1], [9, 2]])).toBe("M3 1L9 2");
-    expect(smoothPath([[3, 1]])).toBe("M3 1h0");
   });
 });
 
