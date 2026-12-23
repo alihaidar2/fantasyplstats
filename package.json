@@ -35,6 +35,7 @@
     "recap:record": "tsx scripts/record-gameweeks.ts",
     "recap:publish": "tsx scripts/publish-recap.ts",
     "creators:capture": "tsx scripts/capture-creator-calls.ts",
+    "archive:deadline": "tsx scripts/archive-deadline.ts",
     "test:smoke": "playwright test"
   },
   "dependencies": {

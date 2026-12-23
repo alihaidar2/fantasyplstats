@@ -36,6 +36,7 @@ import {
   isOtherSeason,
   linkSeason,
   MAX_BANK,
+  PLAYER_FIELDS,
   per90,
   pointsPerMillion,
   positionCounts,
@@ -59,7 +60,7 @@ import {
   type ToolsData,
   type ToolTeam,
 } from "../src/lib/stats/tools";
-import { buildToolsData, upcomingGameweeks } from "../src/lib/stats/tools-data";
+import { buildToolsData, fixtureRecord, RECENT_MATCHES, recentMinutes, upcomingGameweeks } from "../src/lib/stats/tools-data";
 import { buildFixtureSnapshot } from "./fixture-client";
 
 // ─── A hand-built player pool ───────────────────────────────────────────────
@@ -790,7 +791,84 @@ describe("tools data file", () => {
     }
   });
 
-  it("stays small: about 100 bytes a player", () => {
+  it("carries each player's transfers since the last deadline, in and out", () => {
+    for (const e of snapshot.bootstrap.elements) {
+      const p = data.byId.get(e.id)!;
+      expect(p.transfersIn).toBe(e.transfers_in_event);
+      expect(p.transfersOut).toBe(e.transfers_out_event);
+    }
+    expect(PLAYER_FIELDS.slice(-3)).toEqual(["transfersIn", "transfersOut", "recentMinutes"]);
+  });
+
+  it("counts minutes over each club's latest three finished matches, once every club has three", () => {
+    expect(RECENT_MATCHES).toBe(3);
+    expect(data.recentMatches).toBe(3);
+    const minutes = recentMinutes(snapshot)!;
+    // The recorded histories stop at Gameweek 3 though later results are in: only matches they hold count.
+    const held = new Set(Object.values(snapshot.summaries).flatMap((x) => x.history.map((h) => h.fixture)));
+    const over = snapshot.fixtures.filter((f) => (f.finished || f.finished_provisional) && held.has(f.id));
+    expect(snapshot.fixtures.some((f) => f.finished && !held.has(f.id))).toBe(true);
+    for (const e of snapshot.bootstrap.elements) {
+      const latest = over
+        .filter((f) => f.team_h === e.team || f.team_a === e.team)
+        .sort((a, b) => b.kickoff_time!.localeCompare(a.kickoff_time!))
+        .slice(0, 3)
+        .map((f) => f.id);
+      expect(latest).toHaveLength(3);
+      const expected = (snapshot.summaries[String(e.id)]?.history ?? [])
+        .filter((h) => latest.includes(h.fixture))
+        .reduce((sum, h) => sum + h.minutes, 0);
+      expect(minutes.get(e.id) ?? 0, `player ${e.id}`).toBe(expected);
+      expect(expected).toBeLessThanOrEqual(270);
+      expect(data.byId.get(e.id)!.recentMinutes).toBe(expected);
+    }
+    expect([...minutes.values()].some((m) => m === 270)).toBe(true);
+
+    // Before every club has finished three, there is no figure for anyone.
+    const early = structuredClone(snapshot);
+    const club = early.bootstrap.teams[0].id;
+    let kept = 0;
+    early.fixtures = early.fixtures.map((f) =>
+      (f.finished || f.finished_provisional) && held.has(f.id) && (f.team_h === club || f.team_a === club) && ++kept > 2
+        ? { ...f, finished: false, finished_provisional: false }
+        : f,
+    );
+    expect(recentMinutes(early)).toBeNull();
+    const file = buildToolsData(early);
+    expect(file).not.toHaveProperty("recentMatches");
+    const decoded = decodeToolsData(JSON.parse(JSON.stringify(file)));
+    expect(decoded.recentMatches).toBeNull();
+    expect(decoded.players.every((p) => p.recentMinutes === undefined)).toBe(true);
+  });
+
+  it("records what each difficulty rating has meant in finished matches", () => {
+    const finished = snapshot.fixtures.filter((f) => f.finished);
+    const record = fixtureRecord(snapshot.fixtures);
+    expect(record.reduce((sum, r) => sum + r[1], 0)).toBe(finished.length * 2);
+    expect(record.reduce((sum, r) => sum + r[2], 0)).toBe(
+      finished.reduce((sum, f) => sum + f.team_h_score! + f.team_a_score!, 0),
+    );
+    expect(record.map((r) => r[0])).toEqual([...record.map((r) => r[0])].sort((a, b) => a - b));
+    for (const [difficulty, matches, , cleanSheets] of record) {
+      const sides = finished.flatMap((f) => [
+        [f.team_h_difficulty, f.team_a_score!],
+        [f.team_a_difficulty, f.team_h_score!],
+      ]);
+      const mine = sides.filter(([d]) => d === difficulty);
+      expect(matches).toBe(mine.length);
+      expect(cleanSheets).toBe(mine.filter(([, conceded]) => conceded === 0).length);
+    }
+    expect(data.fixtureRecord).toEqual(
+      record.map(([difficulty, matches, goalsFor, cleanSheets]) => ({ difficulty, matches, goalsFor, cleanSheets })),
+    );
+    // Nothing finished, nothing to say; a broken row is dropped when decoding.
+    expect(fixtureRecord(snapshot.fixtures.map((f) => ({ ...f, finished: false })))).toEqual([]);
+    expect(decodeToolsData({ ...JSON.parse(json), fixtureRecord: [[2, 0, 0, 0], [3, "x", 1, 1], [4, 10, 9, 2]] }).fixtureRecord).toEqual([
+      { difficulty: 4, matches: 10, goalsFor: 9, cleanSheets: 2 },
+    ]);
+  });
+
+  it("stays small: about 115 bytes a player", () => {
     const perPlayer = json.length / data.players.length;
     expect(perPlayer).toBeLessThan(130);
     // A full season has about 850 players: well under 150 KB.

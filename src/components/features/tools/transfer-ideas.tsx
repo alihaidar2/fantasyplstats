@@ -20,6 +20,7 @@ import {
 import {
   applyIdea,
   canSuggest,
+  fixtureRecordLine,
   IDEAS_FIXTURE_WEEKS,
   planIdeas,
   type IdeaReason,
@@ -119,7 +120,7 @@ function ApplyButton({
 type Apply = (suggestion: TransferSuggestion) => void;
 
 /** One idea as a card: who goes out and who comes in, why, what it costs, and the button that makes it. */
-function Idea({ idea, onApply }: Readonly<{ idea: TransferIdea; onApply: Apply }>) {
+function Idea({ idea, record, onApply }: Readonly<{ idea: TransferIdea; record: string | null; onApply: Apply }>) {
   const { alternatives } = idea;
   return (
     <li className="panel flex min-w-0 flex-col gap-3.5 p-4 md:p-6">
@@ -140,6 +141,12 @@ function Idea({ idea, onApply }: Readonly<{ idea: TransferIdea; onApply: Apply }
         <Money suggestion={idea} />
         <ApplyButton suggestion={idea} onApply={onApply} main />
       </div>
+      {idea.fixturesOnly && (
+        <p className="max-w-prose text-[13px] leading-snug text-subtle">
+          A hard run alone hasn&apos;t been a reason to sell this season: this idea rests on what {idea.in.name} offers,
+          so it comes after the others. {record}
+        </p>
+      )}
       {alternatives.length > 0 && (
         <details>
           <summary className="more w-fit cursor-pointer rounded font-medium">
@@ -206,6 +213,7 @@ export function TransferIdeas({
     transferHitCost(summary.made + 1, plan.freeTransfers, plan.chip) > summary.hitCost;
   const weeks = data.gameweeks.slice(0, IDEAS_FIXTURE_WEEKS);
   const window = weeks.length === 1 ? `Gameweek ${weeks[0]}` : `Gameweeks ${weeks[0]} to ${weeks.at(-1)}`;
+  const record = fixtureRecordLine(data.fixtureRecord);
 
   const shown = all ? result.ideas : result.ideas.slice(0, FIRST_IDEAS);
 
@@ -238,7 +246,13 @@ export function TransferIdeas({
           {result.ideas.length > 0 && (
             <ul className="grid gap-3 md:gap-[18px] lg:grid-cols-2">
               {shown.map((idea) => (
-                <Idea key={idea.out.id} idea={idea} onApply={apply} />
+                <Idea
+                  key={idea.out.id}
+                  idea={idea}
+                  // Once is enough: under the first idea that is for a hard run alone.
+                  record={idea === result.ideas.find((i) => i.fixturesOnly) ? record : null}
+                  onApply={apply}
+                />
               ))}
             </ul>
           )}
@@ -266,10 +280,19 @@ export function TransferIdeas({
                 your bench count half, and a reserve goalkeeper only counts when he is unavailable.
               </p>
               <p>
+                A hard run alone comes last, after every idea with another problem. Checked on Gameweeks 5 to 15 of
+                2026/27, players with nothing but a hard run against them went on to score about as much as others at
+                their price, so it hasn&apos;t been a reason to sell. Their suggested replacements did well, though, so
+                those ideas stay, on the replacement&apos;s merits.
+              </p>
+              <p>
                 In: only available players who start regularly and have none of those problems, ranked by form, then
-                fixtures, starts and points per million, with a little extra for a double gameweek.
+                fixtures, {data.elite ? "elite ownership, " : ""}starts and points per million, with a little extra for
+                a double gameweek.
                 {data.elite &&
-                  ` Elite teams are the ${data.elite.managers} managers tracked on this site, as of Gameweek ${data.elite.gameweek}; owning a player doesn't change his rank here.`}
+                  ` Elite teams are the ${data.elite.managers} managers tracked on this site, as of Gameweek ${data.elite.gameweek}: the more of them own a player, the higher he ranks, because in the same check that made the ideas better.`}{" "}
+                How many managers have bought a player and his minutes in recent matches are shown, but don&apos;t
+                change his rank: in the check they didn&apos;t reliably help.
               </p>
             </div>
           </details>

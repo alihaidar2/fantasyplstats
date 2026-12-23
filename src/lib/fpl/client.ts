@@ -12,6 +12,7 @@ import {
   type EntryPicks,
   type LeagueStandings,
 } from "./entry";
+import { archiveBootstrapSchema, type ArchiveBootstrap } from "./deadline-archive";
 import {
   dreamTeamSchema,
   eventLiveSchema,
@@ -79,6 +80,12 @@ export interface FplLeagueClient {
   getEntry(entryId: number): Promise<Entry>;
   /** One page (50 teams) of a classic league's table. */
   getLeagueStandings(leagueId: number, page?: number): Promise<LeagueStandings>;
+}
+
+/** For the deadline archive (deadline-archive.ts). */
+export interface FplArchiveClient {
+  /** `bootstrap-static/` again, keeping the forward-looking fields the site's own schema drops. */
+  getArchiveBootstrap(): Promise<ArchiveBootstrap>;
 }
 
 export class FplRequestError extends Error {
@@ -163,7 +170,7 @@ function checkGameweek(gameweek: number): void {
   }
 }
 
-export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient & FplEntryClient & FplLeagueClient {
+export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient & FplEntryClient & FplLeagueClient & FplArchiveClient {
   const {
     baseUrl = DEFAULT_FPL_BASE_URL,
     concurrency = 5,
@@ -240,6 +247,7 @@ export function createFplClient(options: FplClientOptions = {}): FplClient & Fpl
 
   return {
     getBootstrap: () => getJson("bootstrap-static/", bootstrapSchema),
+    getArchiveBootstrap: () => getJson("bootstrap-static/", archiveBootstrapSchema),
     getFixtures: () => getJson("fixtures/", fixturesSchema),
     getElementSummary: (id) => {
       if (!Number.isInteger(id) || id < 1) {
