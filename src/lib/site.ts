@@ -75,9 +75,6 @@ export const gameweekPath = (gameweek: number) => `${PATHS.gameweeks}${gameweek}
 /** A match page: /matches/123/ (FPL's fixture id, which restarts each season). */
 export const matchPath = (fixtureId: number) => `/matches/${fixtureId}/`;
 
-/** The Premier League's badge image for a club's `code` (stable across seasons). */
-export const badgeUrl = (code: number) => `https://resources.premierleague.com/premierleague/badges/t${code}.png`;
-
 /** A recap's permanent page: /recap/2026-27/gw4/ (the gameweek is not zero-padded). */
 export const recapPath = (season: string, gameweek: number) => `/recap/${season}/gw${gameweek}/`;
 

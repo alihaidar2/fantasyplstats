@@ -19,6 +19,8 @@ export interface PlayersTableView {
   /** Columns shown after the player, position and team columns. */
   columns: readonly PlayerColumnId[];
   defaultSort: ColumnSort & { id: PlayerColumnId };
+  /** The three columns a phone shows beside the player (see phoneColumns). */
+  phone: readonly [PlayerColumnId, PlayerColumnId, PlayerColumnId];
 }
 
 /** Shown on every view. */
@@ -41,6 +43,7 @@ export const PLAYERS_TABLE_VIEWS: readonly PlayersTableView[] = [
       "cleanSheets",
     ],
     defaultSort: { id: "totalPoints", desc: true },
+    phone: ["totalPoints", "form", "selectedByPercent"],
   },
   {
     id: "attack",
@@ -58,6 +61,7 @@ export const PLAYERS_TABLE_VIEWS: readonly PlayersTableView[] = [
       "setPieces",
     ],
     defaultSort: { id: "xgi", desc: true },
+    phone: ["xgi", "goals", "assists"],
   },
   {
     id: "defence",
@@ -73,6 +77,7 @@ export const PLAYERS_TABLE_VIEWS: readonly PlayersTableView[] = [
       "savesPer90",
     ],
     defaultSort: { id: "defensiveContribution", desc: true },
+    phone: ["defensiveContribution", "cleanSheets", "tackles"],
   },
   {
     id: "transfers",
@@ -86,12 +91,14 @@ export const PLAYERS_TABLE_VIEWS: readonly PlayersTableView[] = [
       "priceChangeStart",
     ],
     defaultSort: { id: "netTransfersEvent", desc: true },
+    phone: ["netTransfersEvent", "transfersInEvent", "transfersOutEvent"],
   },
   {
     id: "minutes",
     label: "Minutes and bonus",
     columns: ["minutes", "starts", "bonus", "bps"],
     defaultSort: { id: "minutes", desc: true },
+    phone: ["minutes", "starts", "bonus"],
   },
 ];
 
@@ -132,4 +139,19 @@ export function viewFromHash(hash: string): PlayersTableViewId {
 /** The URL hash for a view; the default view has none. */
 export function hashForView(id: PlayersTableViewId): string {
   return id === DEFAULT_VIEW ? "" : `#${id}`;
+}
+
+/** Columns too wide for a third of a phone's table: they take the room of two. */
+const WIDE_ON_PHONES: readonly string[] = ["setPieces"];
+
+/**
+ * The columns a phone shows beside the player: three of the view's, and always
+ * the sorted one. Sorting by a column outside the view's usual three puts it
+ * in, with the first two of the usual three (one, beside a wide column).
+ * Sorting by the player, position or club keeps the usual three.
+ */
+export function phoneColumns(view: PlayersTableView, sorting: SortingState): readonly PlayerColumnId[] {
+  const sorted = view.columns.find((id) => id === sorting[0]?.id);
+  if (!sorted || view.phone.includes(sorted)) return view.phone;
+  return [sorted, ...view.phone.slice(0, WIDE_ON_PHONES.includes(sorted) ? 1 : 2)];
 }

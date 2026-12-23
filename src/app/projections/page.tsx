@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
-import { EmptyState, Section } from "@/components/features/players-hub/hub-ui";
+import { Strip } from "@/components/common/strip";
+import { formatNumber } from "@/components/features/players/player-format";
+import { BandFigures, EmptyState, HubNav, hubCss, Section, SubHeading } from "@/components/features/players-hub/hub-ui";
+import { Band } from "@/components/layout/band";
 import { ProjectionTable } from "@/components/features/projections/projection-table";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
 import { buildProjectionsPage, FIRST_TESTED_GAMEWEEK, type GradedRecord } from "@/lib/projection-pages";
 import { PATHS } from "@/lib/site";
+import css from "./projections.module.css";
 import {
   BACKTEST,
   EXPECTED_STARTER,
@@ -43,18 +47,8 @@ const signedRange = (i: Interval, digits: number) =>
   i.low === i.high ? signed(i.value, digits) : `${signed(i.value, digits)} (${signed(i.low, digits)} to ${signed(i.high, digits)})`;
 const points = (value: number | null) => (value === null ? "–" : String(value));
 
-function Kpi({ label, value, note }: Readonly<{ label: string; value: string; note: string }>) {
-  return (
-    <div className="kpi">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-      <dd className="whitespace-normal">{note}</dd>
-    </div>
-  );
-}
-
 function Prose({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <div className="max-w-prose space-y-2 text-sm leading-normal text-fg2">{children}</div>;
+  return <div className="max-w-prose space-y-2 text-[15px] leading-normal text-fg2">{children}</div>;
 }
 
 /** This season's walk-forward test: one row per gameweek, then the whole run with intervals. */
@@ -63,37 +57,50 @@ function WalkForwardTable({ test }: Readonly<{ test: WalkForward }>) {
   const last = test.gameweeks[test.gameweeks.length - 1].gameweek;
   return (
     <>
-      <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="This season's test by gameweek">
-        <table className="tbl">
+      <div className="scroll-x" tabIndex={0} role="group" aria-label="This season's test by gameweek">
+        <table className={`tbl ${css.grid}`}>
           <caption className="sr-only">
             The model against form and the most-owned XI, gameweek by gameweek, each projected from what was known before its deadline.
           </caption>
           <thead>
             <tr>
-              <th scope="col">GW</th>
-              <th scope="col" className="num">
+              <th scope="col" rowSpan={2}>
+                <abbr title="Gameweek">GW</abbr>
+              </th>
+              <th scope="col" rowSpan={2} className="num">
                 Players
               </th>
+              <th scope="colgroup" colSpan={2}>
+                Rank correlation
+              </th>
+              <th scope="colgroup" colSpan={2}>
+                Average miss
+              </th>
+              <th scope="colgroup" colSpan={3}>
+                Best XI, points
+              </th>
+            </tr>
+            <tr>
               <th scope="col" className="num">
-                Rank corr. model
+                Model
               </th>
               <th scope="col" className="num">
                 Form
               </th>
               <th scope="col" className="num">
-                Avg miss model
+                Model
               </th>
               <th scope="col" className="num">
                 Form
               </th>
               <th scope="col" className="num">
-                Best XI model
+                Model
               </th>
               <th scope="col" className="num">
                 Form
               </th>
               <th scope="col" className="num">
-                Most-owned XI
+                Most-owned
               </th>
             </tr>
           </thead>
@@ -103,26 +110,26 @@ function WalkForwardTable({ test }: Readonly<{ test: WalkForward }>) {
               const form = week.forecasts[FORM];
               return (
                 <tr key={week.gameweek}>
-                  <th scope="row" className="border-t border-row-line py-1.5 pr-4 font-mono font-normal text-fg normal-case">
-                    {week.gameweek}
-                  </th>
-                  <td className="num text-fg2">{week.relevant}</td>
-                  <td className="num">{fixed(model.spearman, 2)}</td>
-                  <td className="num text-fg2">{fixed(form.spearman, 2)}</td>
-                  <td className="num">{fixed(model.absoluteError / Math.max(1, model.players), 2)}</td>
-                  <td className="num text-fg2">{fixed(form.absoluteError / Math.max(1, form.players), 2)}</td>
-                  <td className="num">{points(model.xiPoints)}</td>
-                  <td className="num text-fg2">{points(form.xiPoints)}</td>
-                  <td className="num text-fg2">{points(week.templateXi)}</td>
+                  <th scope="row">{week.gameweek}</th>
+                  <td>{week.relevant}</td>
+                  <td>{fixed(model.spearman, 2)}</td>
+                  <td>{fixed(form.spearman, 2)}</td>
+                  <td>{fixed(model.absoluteError / Math.max(1, model.players), 2)}</td>
+                  <td>{fixed(form.absoluteError / Math.max(1, form.players), 2)}</td>
+                  <td>{points(model.xiPoints)}</td>
+                  <td>{points(form.xiPoints)}</td>
+                  <td>{points(week.templateXi)}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <h3 className="mt-4 mb-1.5 text-sm font-semibold">
-        Gameweeks {first} to {last} together
-      </h3>
+      <div className="mt-6">
+        <SubHeading>
+          Gameweeks {first} to {last} together
+        </SubHeading>
+      </div>
       <dl className="stats max-w-prose">
         <div>
           <dt>Rank correlation: model</dt>
@@ -193,8 +200,8 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
           {count < 10 && " That is too few gameweeks to say which is better: one gameweek's result is mostly luck."}
         </p>
       </Prose>
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="group" aria-label="Graded gameweeks">
-        <table className="tbl">
+      <div className="scroll-x mt-3" tabIndex={0} role="group" aria-label="Graded gameweeks">
+        <table className={`tbl ${css.record}`}>
           <caption className="sr-only">
             Each graded gameweek: this site&apos;s expected points beside FPL&apos;s expected points and FPL form, all three as they stood before the deadline.
           </caption>
@@ -225,8 +232,8 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
                 const score = grade.forecasts[name];
                 return (
                   <tr key={`${grade.gameweek}-${name}`}>
-                    <td className="font-mono">{name === "model" ? grade.gameweek : ""}</td>
-                    <td className={name === "model" ? "font-medium text-fg" : "text-fg2"}>{GRADED_LABELS[name]}</td>
+                    <td>{name === "model" ? grade.gameweek : ""}</td>
+                    <td className={name === "model" ? "font-[650] text-fg" : "text-fg2"}>{GRADED_LABELS[name]}</td>
                     <td className="num">{fixed(score.spearman, 2)}</td>
                     <td className="num">{fixed(score.absoluteError / Math.max(1, score.players), 2)}</td>
                     <td className="num">{fixed(grade.maeAll[name], 2)}</td>
@@ -248,8 +255,10 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
           </tbody>
         </table>
       </div>
-      <h3 className="mt-4 mb-1.5 text-sm font-semibold">The record so far</h3>
-      {count > 1 && <p className="mb-1.5 max-w-prose text-xs text-subtle">In brackets: 95% intervals from resampling the gameweeks.</p>}
+      <div className="mt-6">
+        <SubHeading>The record so far</SubHeading>
+      </div>
+      {count > 1 && <p className="mb-1.5 max-w-prose text-sm text-subtle">In brackets: 95% intervals from resampling the gameweeks.</p>}
       <dl className="stats max-w-prose">
         {GRADED.map((name) => (
           <div key={`rho-${name}`}>
@@ -300,44 +309,68 @@ export default function ProjectionsPage() {
   const snapshot = getSnapshot();
   const { projections, rows, test, record } = buildProjectionsPage(snapshot);
   const explained = Math.round(BACKTEST.model.explained.value * 100);
+  const top = rows.slice(0, 3);
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
-      <div>
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">Expected points: how they are made and how they have done</h1>
-        <div className="mt-1.5 max-w-prose space-y-1.5 text-sm leading-normal text-subtle">
+    <div className={`${hubCss.hub} gap-(--stack-gap) [--stack-gap:12px] md:[--stack-gap:18px]`}>
+      <Band
+        overlap
+        long
+        title="Expected points: how they are made and how they have done"
+        lead={
           <p>
             An expected-points figure and a start chance for every player, worked out from FPL&apos;s public data before each
             deadline. They are estimates, and this page shows how good they have been.{" "}
-            <strong className="font-medium text-fg">Most of a gameweek&apos;s score is luck:</strong> over {BACKTEST.gameweeks} past
+            <strong className="font-bold">Most of a gameweek&apos;s score is luck:</strong> over {BACKTEST.gameweeks} past
             gameweeks the model explained about {explained}% of the difference between players&apos; scores, and no model on this
             data can explain much more.
           </p>
-        </div>
-      </div>
+        }
+        aside={
+          projections && top.length > 0 ? (
+            <BandFigures
+              label={`Highest expected points in Gameweek ${projections.gameweek}`}
+              caption={`Highest expected points in Gameweek ${projections.gameweek}`}
+              figures={top.map((row) => ({
+                label: row.name,
+                value: formatNumber(row.points, 1),
+                note: `${row.team} · ${row.position}`,
+                href: "#next-gameweek",
+              }))}
+            />
+          ) : undefined
+        }
+      />
 
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <Kpi
-          label="Ranking players"
-          value={fixed(BACKTEST.model.spearman.value, 2)}
-          note={`Rank correlation with real points over ${BACKTEST.gameweeks} gameweeks; picking on form scored ${fixed(BACKTEST.form.spearman.value, 2)}. 1 is perfect, 0 is random.`}
-        />
-        <Kpi
-          label="Score explained"
-          value={`${explained}%`}
-          note={`Of the variation in points. Form explained ${Math.round(BACKTEST.form.explained.value * 100)}%. The rest is luck and things FPL's data doesn't show.`}
-        />
-        <Kpi
-          label="Average miss"
-          value={`${fixed(BACKTEST.model.mae.value, 1)} pts`}
-          note={`Per player per gameweek, against ${fixed(BACKTEST.form.mae.value, 1)} for form.`}
-        />
-        <Kpi
-          label="Best XI test"
-          value={`${signed(BACKTEST.xiVersusTemplate.value, 1)} pts`}
-          note={`A gameweek against the most-owned XI (${fixed(BACKTEST.xiVersusTemplate.low, 1)} to ${fixed(BACKTEST.xiVersusTemplate.high, 1)}), picking a new XI every week.`}
-        />
-      </dl>
+      {/* The four headline figures of the backtest: the page's main thing, straddling the band's lower edge. */}
+      <Strip
+        label={`The model over ${BACKTEST.gameweeks} past gameweeks`}
+        className={css.headline}
+        figures={[
+          {
+            label: "Ranking players",
+            value: fixed(BACKTEST.model.spearman.value, 2),
+            note: `Rank correlation with real points over ${BACKTEST.gameweeks} gameweeks; picking on form scored ${fixed(BACKTEST.form.spearman.value, 2)}. 1 is perfect, 0 is random.`,
+          },
+          {
+            label: "Score explained",
+            value: `${explained}%`,
+            note: `Of the variation in points. Form explained ${Math.round(BACKTEST.form.explained.value * 100)}%. The rest is luck and things FPL's data doesn't show.`,
+          },
+          {
+            label: "Average miss",
+            value: `${fixed(BACKTEST.model.mae.value, 1)} pts`,
+            note: `Per player per gameweek, against ${fixed(BACKTEST.form.mae.value, 1)} for form.`,
+          },
+          {
+            label: "Best XI test",
+            value: `${signed(BACKTEST.xiVersusTemplate.value, 1)} pts`,
+            note: `A gameweek against the most-owned XI (${fixed(BACKTEST.xiVersusTemplate.low, 1)} to ${fixed(BACKTEST.xiVersusTemplate.high, 1)}), picking a new XI every week.`,
+          },
+        ]}
+      />
+
+      <HubNav current={PATHS.projections} />
 
       <Section
         id="next-gameweek"
@@ -362,7 +395,7 @@ export default function ProjectionsPage() {
         {projections && rows.length ? (
           <ProjectionTable rows={rows} gameweek={projections.gameweek} />
         ) : (
-          <p className="max-w-prose text-sm text-fg2">
+          <p className="max-w-prose text-[15px] text-fg2">
             FPL names no next gameweek, so there is nothing to project. Projections return when next season&apos;s fixtures are out.
           </p>
         )}
@@ -409,7 +442,7 @@ export default function ProjectionsPage() {
         {test ? (
           <WalkForwardTable test={test} />
         ) : (
-          <p className="max-w-prose text-sm text-fg2">
+          <p className="max-w-prose text-[15px] text-fg2">
             This test starts at Gameweek {FIRST_TESTED_GAMEWEEK}, when every club has played enough matches to be rated. No gameweek
             from then on has been played and confirmed yet.
           </p>
@@ -455,22 +488,22 @@ export default function ProjectionsPage() {
         <Prose>
           <ol className="list-decimal space-y-1 pl-5">
             <li>
-              <strong className="font-medium text-fg">Will he play?</strong> A start chance and expected minutes from 13 things:
+              <strong className="font-[650] text-fg">Will he play?</strong> A start chance and expected minutes from 13 things:
               whether he started and how long he played in his club&apos;s recent matches, how long since he last started or
               appeared, his ownership, and how many managers are buying or selling him this week.
             </li>
             <li>
-              <strong className="font-medium text-fg">What will his team do?</strong> Every club gets an attack and a defence
+              <strong className="font-[650] text-fg">What will his team do?</strong> Every club gets an attack and a defence
               rating from this season&apos;s results and expected goals, with home advantage. That gives the goals a team is
               expected to score and concede in each fixture, and its chance of a clean sheet.
             </li>
             <li>
-              <strong className="font-medium text-fg">What is his share?</strong> His share of his team&apos;s expected goals and
+              <strong className="font-[650] text-fg">What is his share?</strong> His share of his team&apos;s expected goals and
               assists while he is on the pitch, and his usual rate of bonus points, saves, cards and defensive contributions,
               each pulled towards the average for his position and price until he has played enough to be judged.
             </li>
             <li>
-              <strong className="font-medium text-fg">FPL&apos;s scoring rules.</strong> Appearance points, goals, assists, clean
+              <strong className="font-[650] text-fg">FPL&apos;s scoring rules.</strong> Appearance points, goals, assists, clean
               sheets, goals conceded, saves, bonus, cards and defensive contributions, by position. A double gameweek is the sum
               of its two matches; a blank is zero.
             </li>

@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/common/json-ld";
-import { PROSE_LINK_CLASS } from "@/components/common/styles";
-import { Player } from "@/components/features/creators/creator-calls";
+import { Pitch, PlayerChips, Sec } from "@/components/features/creators/creators-ui";
 import { ManagerCaptaincyPanel, SaidDidHistoryPanel } from "@/components/features/creators/elite-records";
-import { SquadPitch, WeeksTable } from "@/components/features/creators/elite-teams";
+import { WeeksTable } from "@/components/features/creators/elite-teams";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
 import { buildManagerCaptaincy } from "@/lib/elite-records";
 import { chipsLeft } from "@/lib/elite-trends";
@@ -13,6 +12,7 @@ import { buildManagerPage, MANAGER_PLACEHOLDER_ID, managerPageIds } from "@/lib/
 import { managerMetadata, managerNotFoundMetadata } from "@/lib/metadata";
 import { managerPath, PATHS } from "@/lib/site";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { Band } from "@/components/layout/band";
 
 // Every manager's page is generated at build time; any other URL is a 404.
 export const dynamicParams = false;
@@ -32,9 +32,10 @@ export async function generateMetadata({ params }: PageProps<"/creators/teams/[i
   return page ? managerMetadata(page) : managerNotFoundMetadata;
 }
 
-// One tracked manager: this gameweek's team as a pitch, their moves, the
-// season week by week, earlier seasons, who they captained, and for a creator
-// their podcast calls beside what they did.
+// One tracked manager. The band holds their name, rank and key figures beside
+// this gameweek's team as shirts on a pitch, captain and vice-captain marked.
+// Then their moves and chips, the season week by week, who they captained,
+// earlier seasons, and for a creator their podcast calls beside what they did.
 export default async function ManagerPage({ params }: PageProps<"/creators/teams/[id]">) {
   const page = find((await params).id);
   if (!page) notFound();
@@ -50,93 +51,128 @@ export default async function ManagerPage({ params }: PageProps<"/creators/teams
   ];
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
+    <>
       <JsonLd data={breadcrumbJsonLd(["Elite teams", PATHS.creatorTeams], [page.name, managerPath(page.id)])} />
-      <div>
-        <p className="font-mono text-xs text-subtle">
-          <Link href={PATHS.creatorTeams} className={PROSE_LINK_CLASS}>
-            elite teams
-          </Link>{" "}
-          / gameweek {page.gameweek}
-        </p>
-        <h1 className="mt-1 text-[22px] font-bold tracking-[-0.01em] md:text-2xl">{page.name}</h1>
-        <p className="mt-1 text-sm text-subtle">
-          Their real team in the FPL game.{" "}
-          <a href={line.url} rel="noopener nofollow" className={PROSE_LINK_CLASS}>
-            See it on the FPL site
-          </a>
-          .
-        </p>
-      </div>
-
-      <dl className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5">
-        {kpis.map(([label, value, note]) => (
-          <div key={label} className="kpi">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-            {note && <dd>{note}</dd>}
-          </div>
-        ))}
-      </dl>
-
-      <SquadPitch squad={page.squad} bench={page.bench} formation={page.formation} managers={page.managers} />
-
-      <div className="flex flex-wrap gap-3 md:gap-4">
-        <section aria-labelledby="moves" className="panel min-w-0 flex-[1_1_260px] p-4 md:p-5">
-          <h2 id="moves" className="kicker">
-            GW{page.gameweek} transfers
-          </h2>
-          <dl className="stats mt-3">
-            {(["out", "in"] as const).map((side) => (
-              <div key={side}>
-                <dt>{side === "out" ? "Out" : "In"}</dt>
-                <dd className="font-sans!">
-                  {line[side].length
-                    ? line[side].map((p, i) => (
-                        <span key={i}>
-                          {i > 0 && ", "}
-                          <Player player={p} />
-                        </span>
-                      ))
-                    : "—"}
-                </dd>
-              </div>
-            ))}
-            <div>
-              <dt>Captain</dt>
-              <dd className="font-sans!">{line.captain ? <Player player={line.captain} /> : "—"}</dd>
+      <Band
+        title={page.name}
+        crumb={
+          <>
+            <Link href={PATHS.creatorTeams}>Elite teams</Link>
+            <span>/ Gameweek {page.gameweek}</span>
+          </>
+        }
+        lead={
+          <>
+            Their real team in the FPL game.{" "}
+            <a href={line.url} rel="noopener nofollow">
+              See it on the FPL site
+            </a>
+            .
+          </>
+        }
+        aside={
+          <Pitch
+            id="squad"
+            title="Their team"
+            lines={page.squad}
+            bench={page.bench}
+            formation={page.formation}
+            of={page.managers}
+            note={`${page.formation}. Under each name is the club and how many of the ${page.managers} tracked managers own the player. C is the captain, V the vice-captain.`}
+          />
+        }
+      >
+        <dl className="cr-facts">
+          {kpis.map(([label, value, note]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+              {note && <dd>{note}</dd>}
             </div>
-            <div>
-              <dt>Chips played</dt>
-              <dd>{season?.chips ?? "none"}</dd>
-            </div>
-            {left && (
-              <div>
-                <dt>Chips left</dt>
-                <dd>{left}</dd>
-              </div>
-            )}
-          </dl>
-          {page.past.length > 0 && (
-            <>
-              <h3 className="mt-4 font-mono text-[11px] text-subtle uppercase">Earlier seasons</h3>
-              <p className="mt-1.5 text-xs text-subtle">{season?.record}</p>
-              <dl className="stats mt-2">
-                {page.past.slice(0, 8).map((p) => (
-                  <div key={p.season}>
-                    <dt>{p.season}</dt>
-                    <dd>{p.rank ?? "—"}</dd>
-                  </div>
-                ))}
+          ))}
+        </dl>
+      </Band>
+
+      <div className="cr">
+        <Sec id="moves" title={`Gameweek ${page.gameweek}: transfers and chips`}>
+          <div className="cr-two">
+            <section aria-labelledby="transfers" className="panel cr-card">
+              <h3 id="transfers" className="kicker">
+                GW{page.gameweek} transfers
+              </h3>
+              <dl className="cr-dl cr-moves mt-2">
+                <div>
+                  <dt>
+                    <span className="cr-dn" aria-hidden="true">
+                      ▼{" "}
+                    </span>
+                    Out
+                  </dt>
+                  <dd>
+                    <PlayerChips players={line.out} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>
+                    <span className="cr-up" aria-hidden="true">
+                      ▲{" "}
+                    </span>
+                    In
+                  </dt>
+                  <dd>
+                    <PlayerChips players={line.in} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Captain</dt>
+                  <dd>{line.captain ? <PlayerChips players={[line.captain]} /> : "—"}</dd>
+                </div>
               </dl>
-            </>
-          )}
-        </section>
-        {page.weeks.length > 0 && <WeeksTable weeks={page.weeks} />}
-        {captaincy && <ManagerCaptaincyPanel captaincy={captaincy} />}
-      </div>
+            </section>
+            <section aria-labelledby="chips" className="panel cr-card">
+              <h3 id="chips" className="kicker">
+                Chips
+              </h3>
+              <dl className="cr-dl mt-2">
+                <div>
+                  <dt>Chips played</dt>
+                  <dd>{season?.chips ?? "none"}</dd>
+                </div>
+                {left && (
+                  <div>
+                    <dt>Chips left</dt>
+                    <dd>{left}</dd>
+                  </div>
+                )}
+              </dl>
+            </section>
+          </div>
+        </Sec>
 
-      {page.saidDid && <SaidDidHistoryPanel history={page.saidDid} />}
-    </div>
+        {(page.weeks.length > 0 || captaincy) && (
+          <Sec id="season" title="Their season">
+            <div className="cr-two">
+              {page.weeks.length > 0 && <WeeksTable weeks={page.weeks} />}
+              {captaincy && <ManagerCaptaincyPanel captaincy={captaincy} />}
+            </div>
+          </Sec>
+        )}
+
+        {page.saidDid && <SaidDidHistoryPanel history={page.saidDid} />}
+
+        {page.past.length > 0 && (
+          <Sec id="past" title="Earlier seasons" note={season?.record}>
+            <dl className="strip cr-past">
+              {page.past.slice(0, 8).map((p) => (
+                <div key={p.season}>
+                  <dt>{p.season}</dt>
+                  <dd>{p.rank ?? "—"}</dd>
+                </div>
+              ))}
+            </dl>
+          </Sec>
+        )}
+      </div>
+    </>
   );
 }

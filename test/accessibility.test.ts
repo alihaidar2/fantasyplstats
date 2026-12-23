@@ -9,6 +9,10 @@ const SRC = join(__dirname, "..", "src");
 const read = (file: string) => readFileSync(join(SRC, file), "utf8");
 const css = read("app/globals.css");
 
+/** Every component, page and stylesheet under src/, as paths. */
+const sourceFiles = () =>
+  (readdirSync(SRC, { recursive: true, encoding: "utf8" }) as string[]).filter((f) => /\.(tsx?|css)$/.test(f)).map((f) => join(SRC, f));
+
 /** The --name: #hex pairs of the first rule that starts with `selector`. */
 function colours(selector: string): Record<string, string> {
   const start = css.indexOf(`${selector} {`);
@@ -50,7 +54,20 @@ const TEXT_PAIRS: [string, string][] = [
   ["on-brand", "brand"],
   // The planner's captain mark.
   ["panel", "fg"],
+  // Wells and small player chips (text on sunk), quiet buttons and initials (on soft).
+  ...["fg", "fg2", "subtle"].map((t): [string, string] => [t, "sunk"]),
+  ["fg", "soft"],
+  // A recap's transfers (the rise or fall, in a well) and the mark on the rival analysis's error card.
+  ["brand", "sunk"],
+  ["danger", "sunk"],
+  ["panel", "gold"],
   ...["d2", "d3", "d4", "gk", "def", "mid", "fwd"].map((c): [string, string] => [`${c}-fg`, `${c}-bg`]),
+  // The players table and hub: hovered rows, the pager and quiet buttons on the sunk fill,
+  // the "?" availability flag, the template pitch's name plates and the players pages' links row.
+  ...["fg", "fg2", "subtle", "brand", "danger"].map((t): [string, string] => [t, "sunk"]),
+  ["fg", "gk-tint"],
+  ["fg", "field"],
+  ["fg2", "track"],
 ];
 
 describe("colour contrast", () => {
@@ -82,11 +99,18 @@ describe("colour contrast", () => {
     expect(colours(":root:not(.light)")).toEqual(dark);
   });
 
-  it("keeps white readable on the scale colours used as fills", () => {
-    const scale = colours("@theme");
-    for (const name of ["emerald-600", "emerald-700", "green-600", "orange-600", "gray-500"]) {
-      expect(contrast(channels("#ffffff"), channels(scale[`color-${name}`])), name).toBeGreaterThanOrEqual(TEXT);
-    }
+  it("uses the design tokens, never Tailwind's raw palette", () => {
+    // The redesign is finished: nothing is left on gray-*, emerald-* and the like, and globals.css no longer remaps them.
+    const raw = /\b(?:bg|text|border|ring|fill|stroke|from|to|via|decoration|outline|divide|accent|shadow)-(?:gray|slate|zinc|neutral|stone|emerald|green|lime|teal|orange|amber|yellow|red|rose|pink|blue|sky|indigo|purple)-\d{2,3}\b/;
+    const offenders = sourceFiles().filter((file) => raw.test(readFileSync(file, "utf8")));
+    expect(offenders).toEqual([]);
+    expect(css).not.toMatch(/--color-(?:gray|emerald|green|orange)-\d/);
+  });
+
+  it("sets nothing under 12 px", () => {
+    const small = /text-\[(?:\d|1[01])(?:\.\d+)?px\]|font-size:\s*(?:\d|1[01])(?:\.\d+)?px/;
+    const offenders = sourceFiles().filter((file) => small.test(readFileSync(file, "utf8")));
+    expect(offenders).toEqual([]);
   });
 });
 
@@ -101,15 +125,20 @@ describe("the shell", () => {
     expect(layout).toMatch(/<html lang="en"/);
   });
 
-  it("puts the sidebar and the phone's top bar in <header>, and names every <nav>", () => {
-    expect(nav.match(/<header\b/g)).toHaveLength(2);
+  it("puts the top bar in one <header>, and names every <nav>", () => {
+    expect(nav.match(/<header\b/g)).toHaveLength(1);
     const navs = [...nav.matchAll(/<nav\b([\s\S]*?)>\s*[<{]/g)];
     expect(navs).toHaveLength(3);
     for (const [, attributes] of navs) expect(attributes).toMatch(/aria-label="\w+"/);
   });
 
   it("keeps the focused control clear of the phone's fixed bars", () => {
-    expect(css).toMatch(/@media \(width < 48rem\) \{\s*html \{\s*scroll-padding:/);
+    expect(css).toMatch(/@media \(width < 77\.5rem\) \{\s*html \{\s*scroll-padding:/);
+  });
+
+  it("gives each page one <h1>, in its band", () => {
+    const files = (readdirSync(SRC, { recursive: true, encoding: "utf8" }) as string[]).filter((f) => f.endsWith(".tsx"));
+    expect(files.filter((f) => /<h1\b/.test(read(f)))).toEqual(["components/layout/band.tsx"]);
   });
 });
 

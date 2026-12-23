@@ -9,8 +9,15 @@ import { formatNumber, formatSigned } from "./player-format";
 type Stats = PlayerDetail["stats"];
 export type StatValue = string | number;
 
-/** A KPI tile: label, value, note and the value's colour class. */
-export type PlayerKpi = [label: string, value: StatValue, note: string, className?: string];
+/**
+ * A key figure: label, value and the note under it. `lead` is the start of the
+ * note set in bold ("▲ £0.4m"), in the rise or fall colour when `tone` says so
+ * (the arrow carries the meaning; the colour only repeats it).
+ */
+export type PlayerKpi = [label: string, value: StatValue, note: string, lead?: string, tone?: "up" | "dn"];
+
+/** One of the next fixtures in the band: gameweek, opponent's short name, 1 at home, difficulty, "26 Dec". */
+export type PlayerFixture = [gameweek: number, opponent: string, home: 0 | 1, difficulty: number, date?: string];
 
 export interface StatRow {
   label: string;
@@ -30,7 +37,7 @@ export const STAT_GROUPS: { title: string; rows: StatRow[] }[] = [
       { label: "xG", abbr: "Expected goals", value: (s) => s.expected_goals },
       { label: "xA", abbr: "Expected assists", value: (s) => s.expected_assists },
       { label: "xGI", abbr: "Expected goal involvements", value: (s) => s.expected_goal_involvements },
-      { prefix: "Goals − ", label: "xG", abbr: "expected goals", value: (s) => formatSigned(s.goalsMinusXg, 2) },
+      { prefix: "Goals minus ", label: "xG", abbr: "expected goals", value: (s) => formatSigned(s.goalsMinusXg, 2) },
     ],
   },
   {
@@ -40,8 +47,8 @@ export const STAT_GROUPS: { title: string; rows: StatRow[] }[] = [
       { label: "Conceded", value: (s) => s.goals_conceded },
       { label: "xGC", abbr: "Expected goals conceded", value: (s) => s.expected_goals_conceded },
       { label: "Saves", value: (s) => s.saves },
-      { label: "Def. contribution", value: (s) => s.defensive_contribution },
-      { label: "Def. contr. per 90", value: (s) => formatNumber(s.defensive_contribution_per_90, 2) },
+      { label: "Defensive contribution", value: (s) => s.defensive_contribution },
+      { label: "Per 90 minutes", value: (s) => formatNumber(s.defensive_contribution_per_90, 2) },
     ],
   },
   {
@@ -63,7 +70,7 @@ export const STAT_GROUPS: { title: string; rows: StatRow[] }[] = [
       { label: "Yellow cards", value: (s) => s.yellow_cards },
       { label: "Red cards", value: (s) => s.red_cards },
       { label: "Own goals", value: (s) => s.own_goals },
-      { label: "Pens missed", value: (s) => s.penalties_missed },
+      { label: "Penalties missed", value: (s) => s.penalties_missed },
     ],
   },
 ];

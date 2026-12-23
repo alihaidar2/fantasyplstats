@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/common/json-ld";
-import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { CreatorRecord, CreatorWeeks } from "@/components/features/creators/creator-calls";
+import { Player, Sec, Tile } from "@/components/features/creators/creators-ui";
 import { buildCreatorPage, CREATOR_PLACEHOLDER_ID, creatorPageIds } from "@/lib/creator-pages";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
 import { buildSaidDidHistory } from "@/lib/elite-records";
@@ -11,6 +11,7 @@ import { managerPageIds } from "@/lib/manager-pages";
 import { creatorMetadata, creatorNotFoundMetadata } from "@/lib/metadata";
 import { creatorPath, PATHS } from "@/lib/site";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { Band } from "@/components/layout/band";
 
 // Every creator with a call has a page, generated at build time; any other URL is a 404.
 export const dynamicParams = false;
@@ -39,56 +40,94 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[id]"
   if (!page) notFound();
   const { name, show, team, weeks } = page;
   const saidDid = team && buildSaidDidHistory(getSnapshot(), getManagerTeams(), getCreatorCalls(), team.id);
+  // The band's main thing: their newest call, as shirt cards.
+  const newest = weeks[0];
+  const picks = [
+    ["Captain", newest.call.captain],
+    ["Bought", newest.call.in[0]],
+    ["Sold", newest.call.out[0]],
+  ] as const;
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
+    <>
       <JsonLd data={breadcrumbJsonLd(["Creator calls", PATHS.creators], [name, creatorPath(page.id)])} />
-      <div>
-        <p className="font-mono text-xs text-subtle">
-          <Link href={PATHS.creators} className={PROSE_LINK_CLASS}>
-            creator calls
-          </Link>{" "}
-          / {weeks.length} {weeks.length === 1 ? "gameweek" : "gameweeks"}
-        </p>
-        <h1 className="mt-1 text-[22px] font-bold tracking-[-0.01em] md:text-2xl">{name}</h1>
-        <p className="mt-1 max-w-prose text-sm leading-normal text-subtle">
-          What they said they were doing before each deadline
-          {show ? (
-            <>
-              , from {show.name ? `the ${show.name} podcast` : "their free podcast"} (
-              <a href={show.feedUrl} rel="noopener nofollow" className={PROSE_LINK_CLASS}>
-                RSS feed
-              </a>
-              ).
-            </>
-          ) : (
-            ", from their free podcast."
-          )}
-        </p>
-        {team && (
-          <p className="mt-1 max-w-prose text-sm leading-normal text-subtle">
-            {saidDid && <>Calls that matched the team they fielded exactly: {saidDid.record.asSaid}.{" "}</>}
-            <Link href={team.path} prefetch={false} className={PROSE_LINK_CLASS}>
+      <Band
+        title={name}
+        crumb={
+          <>
+            <Link href={PATHS.creators}>Creator calls</Link>
+            <span>
+              / {weeks.length} {weeks.length === 1 ? "gameweek" : "gameweeks"}
+            </span>
+          </>
+        }
+        lead={
+          <>
+            <p>
+              What they said they were doing before each deadline
+              {show ? (
+                <>
+                  , from {show.name ? `the ${show.name} podcast` : "their free podcast"} (
+                  <a href={show.feedUrl} rel="noopener nofollow">
+                    RSS feed
+                  </a>
+                  ).
+                </>
+              ) : (
+                ", from their free podcast."
+              )}
+            </p>
+            {team && saidDid && <p>Calls that matched the team they fielded exactly: {saidDid.record.asSaid}.</p>}
+          </>
+        }
+        actions={
+          team && (
+            <Link href={team.path} prefetch={false} className="btn btn-brand">
               See their real team
             </Link>
-          </p>
-        )}
+          )
+        }
+        aside={
+          picks.some(([, player]) => player) && (
+            <section aria-labelledby="newest">
+              <h2 id="newest" className="mb-3 text-[19px] font-[750] tracking-[-0.02em]">
+                Gameweek {newest.gameweek}: {newest.call.status === "final" ? "their final team" : "early thoughts"}
+              </h2>
+              <ul className="cr-picks">
+                {picks.map(
+                  ([label, player]) =>
+                    player && (
+                      <li key={label} className="panel">
+                        <Tile player={player} size={34} />
+                        <span>
+                          <small>{label}</small>
+                          <b>
+                            <Player player={player} />
+                          </b>
+                          {player.club && <small>{player.club}</small>}
+                        </span>
+                      </li>
+                    ),
+                )}
+              </ul>
+            </section>
+          )
+        }
+      />
+
+      <div className="cr">
+        <CreatorRecord record={page.record} />
+
+        <Sec id="calls" title="Calls by gameweek">
+          <CreatorWeeks weeks={weeks} />
+        </Sec>
+
+        <p className="cr-note">
+          Calls are read from the podcast by an AI model and checked against the episode before they&apos;re published;
+          follow the Listen link to hear it in their own words. Early thoughts can change before the deadline. FPL Stats
+          isn&apos;t affiliated with {name}.
+        </p>
       </div>
-
-      <CreatorRecord record={page.record} />
-
-      <section aria-labelledby="calls" className="flex flex-col gap-2 md:gap-2.5">
-        <h2 id="calls" className="kicker">
-          Calls by gameweek
-        </h2>
-        <CreatorWeeks weeks={weeks} />
-      </section>
-
-      <p className="max-w-prose text-xs leading-normal text-subtle">
-        Calls are read from the podcast by an AI model and checked against the episode before they&apos;re published;
-        follow the Listen link to hear it in their own words. Early thoughts can change before the deadline. FPL Stats
-        isn&apos;t affiliated with {name}.
-      </p>
-    </div>
+    </>
   );
 }

@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Fx } from "@/components/common/fx";
+import { POS_CLASS } from "@/components/common/pos";
+import { Shirt } from "@/components/common/shirt";
 import { formatNumber, formatPrice } from "@/components/features/players/player-format";
 import type { ProjectionRow } from "@/lib/projection-pages";
 import { playerPath } from "@/lib/site";
+import css from "./projection-table.module.css";
 
 type SortKey = "points" | "points3" | "startChance" | "minutes" | "price";
 
@@ -16,7 +20,46 @@ const COLUMNS: readonly { key: SortKey; label: string; title: string }[] = [
   { key: "price", label: "Price", title: "Price now" },
 ];
 
+/** The three figures a phone shows beside the player; the sorted column takes the last place when it isn't one of them. */
+const ON_PHONES: readonly SortKey[] = ["points", "startChance", "points3"];
+const phoneColumns = (sorted: SortKey): readonly SortKey[] => (ON_PHONES.includes(sorted) ? ON_PHONES : [ON_PHONES[0], ON_PHONES[1], sorted]);
+
 const percent = (share: number | null) => (share === null ? "–" : `${Math.round(share * 100)}%`);
+
+function figure(row: ProjectionRow, key: SortKey) {
+  switch (key) {
+    case "points":
+      return formatNumber(row.points, 1);
+    case "points3":
+      return formatNumber(row.points3, 1);
+    case "minutes":
+      return row.minutes;
+    case "price":
+      return formatPrice(row.price / 10);
+    case "startChance":
+      // A small neutral bar beside the figure; the figure is the text, so the bar is decoration.
+      return (
+        <span className="ob">
+          {row.startChance !== null && (
+            <span className="bar" aria-hidden>
+              <span style={{ width: `${Math.round(row.startChance * 100)}%` }} />
+            </span>
+          )}
+          <b>{percent(row.startChance)}</b>
+        </span>
+      );
+  }
+}
+
+/** FPL's chance of playing as the site's round flag: "?" for a doubt, "!" for out. */
+function ChanceFlag({ chance }: Readonly<{ chance: number }>) {
+  const label = `FPL gives him a ${chance}% chance of playing, already counted in these figures`;
+  return (
+    <span className={chance > 0 ? "flag" : "flag flag-out"} role="img" aria-label={label} title={label}>
+      {chance > 0 ? "?" : "!"}
+    </span>
+  );
+}
 
 /** The next gameweek's projections, sortable by any figure. Sorting happens in the browser on the rows it is given. */
 export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly ProjectionRow[]; gameweek: number }>) {
@@ -26,69 +69,108 @@ export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly Pr
     return [...rows].sort((a, b) => (sort.desc ? value(b) - value(a) : value(a) - value(b)) || b.points - a.points || a.id - b.id);
   }, [rows, sort]);
   const toggle = (key: SortKey) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }));
+  const onPhones = phoneColumns(sort.key);
+  const cellClass = (key: SortKey) => [onPhones.includes(key) && "on", key === sort.key && "sorted"].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="overflow-x-auto">
-      <table className="tbl">
-        <caption className="sr-only">
-          Expected points for Gameweek {gameweek}: the {rows.length} highest. Column headers with a button sort the table.
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col" className="num">
-              #
-            </th>
-            <th scope="col">Player</th>
-            {COLUMNS.map((column) => {
-              const active = sort.key === column.key;
-              return (
-                <th key={column.key} scope="col" className="num" aria-sort={active ? (sort.desc ? "descending" : "ascending") : undefined}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(column.key)}
-                    title={column.title}
-                    className="-my-1.5 inline-flex min-h-9 items-center gap-1 uppercase hover:text-fg aria-pressed:text-fg"
-                    aria-pressed={active}
+    <div className={css.root}>
+      {/* Phones show three figures, so the rest are sorted from this menu. */}
+      <label className={css.sort}>
+        Sort by
+        <select
+          className="field"
+          value={`${sort.key}:${sort.desc ? "desc" : "asc"}`}
+          onChange={(event) => {
+            const [key, direction] = event.target.value.split(":");
+            setSort({ key: key as SortKey, desc: direction === "desc" });
+          }}
+        >
+          {COLUMNS.flatMap((column) => [
+            <option key={`${column.key}:desc`} value={`${column.key}:desc`}>
+              {column.label}, highest first
+            </option>,
+            <option key={`${column.key}:asc`} value={`${column.key}:asc`}>
+              {column.label}, lowest first
+            </option>,
+          ])}
+        </select>
+      </label>
+      <div className={`${css.wrap} fx-dense`}>
+        <table>
+          <caption className="sr-only">
+            Expected points for Gameweek {gameweek}: the {rows.length} highest. Column headers with a button sort the table.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" className="rk">
+                <span className="sr-only">Rank</span>
+                <span aria-hidden>#</span>
+              </th>
+              <th scope="col" className="n1">
+                Player
+              </th>
+              <th scope="col" className="tx">
+                Pos
+              </th>
+              <th scope="col" className="tx">
+                Club
+              </th>
+              {COLUMNS.map((column) => {
+                const active = sort.key === column.key;
+                return (
+                  <th
+                    key={column.key}
+                    scope="col"
+                    className={onPhones.includes(column.key) ? "on" : undefined}
+                    aria-sort={active ? (sort.desc ? "descending" : "ascending") : undefined}
                   >
-                    {column.label}
-                    <span aria-hidden className="w-2 text-brand">
-                      {active ? (sort.desc ? "↓" : "↑") : ""}
-                    </span>
-                  </button>
-                </th>
-              );
-            })}
-            <th scope="col">Club</th>
-            <th scope="col">Pos</th>
-            <th scope="col">Gameweek {gameweek}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((row, index) => (
-            <tr key={row.id}>
-              <td className="num text-subtle">{index + 1}</td>
-              <td>
-                <Link href={playerPath(row.id)} prefetch={false} className="font-medium text-fg hover:underline">
-                  {row.name}
-                </Link>
-                {row.flag !== null && (
-                  <span className="chip chip-plain ml-1.5" title="FPL's chance of playing, already counted in these figures">
-                    {row.flag}%<span className="sr-only"> chance of playing, says FPL</span>
-                  </span>
-                )}
-              </td>
-              <td className="num font-bold text-fg">{formatNumber(row.points, 1)}</td>
-              <td className="num">{percent(row.startChance)}</td>
-              <td className="num">{formatNumber(row.points3, 1)}</td>
-              <td className="num">{row.minutes}</td>
-              <td className="num">{formatPrice(row.price / 10)}</td>
-              <td className="text-fg2">{row.team}</td>
-              <td className="text-fg2">{row.position}</td>
-              <td className="text-fg2">{row.fixtures}</td>
+                    <button type="button" onClick={() => toggle(column.key)} title={column.title}>
+                      {column.label}
+                    </button>
+                  </th>
+                );
+              })}
+              <th scope="col" className="fxh">
+                Gameweek {gameweek}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {sorted.map((row, index) => (
+              <tr key={row.id} className={POS_CLASS[row.positionId]}>
+                <td className="rk">{index + 1}</td>
+                <th scope="row" className="n1">
+                  <span className="pn">
+                    <span className="shirt-tile">
+                      <Shirt club={row.team} />
+                    </span>
+                    <Link href={playerPath(row.id)} prefetch={false}>
+                      {row.name}
+                    </Link>
+                    {/* The phone's second line: the club, the position and the match, which have no column there. */}
+                    <span className="s">
+                      {row.team} {row.position} · {row.fixtures}
+                    </span>
+                    {row.flag !== null && <ChanceFlag chance={row.flag} />}
+                  </span>
+                </th>
+                <td className="tx">
+                  <span className="pos">{row.position}</span>
+                </td>
+                <td className="tx">{row.team}</td>
+                {COLUMNS.map((column) => (
+                  <td key={column.key} className={cellClass(column.key)}>
+                    {figure(row, column.key)}
+                  </td>
+                ))}
+                <td className="fxc">
+                  <Fx week={row.week} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

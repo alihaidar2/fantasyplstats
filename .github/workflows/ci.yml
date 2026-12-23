@@ -71,7 +71,7 @@ jobs:
       # Player 1 (Raya) is in test/fixtures/bootstrap-static.json.
       - name: ✅ Check build output
         run: |
-          for file in out/index.html out/health.json out/players/1/index.html out/recap/index.html out/creators/index.html; do
+          for file in out/index.html out/health.json out/shirts.svg out/players/1/index.html out/recap/index.html out/creators/index.html; do
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
           grep -q 'aria-label="Points, GW1 to GW' out/players/1/index.html || { echo "::error::Player 1's charts aren't in the HTML"; exit 1; }

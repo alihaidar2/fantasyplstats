@@ -1,0 +1,51 @@
+/* Pieces of the rival analysis (rival-results.tsx) the shared classes don't cover. Colours are the tokens in globals.css. */
+
+/*
+ * A table of players with two or three figures: the player's cell takes the
+ * room that is left and shortens a long name, so the table never scrolls
+ * sideways, on a phone either.
+ */
+.table {
+  table-layout: auto;
+}
+.table td:first-child {
+  width: 100%;
+  max-width: 0;
+}
+.table :is(th, td) {
+  padding-right: 14px;
+}
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
+.table td {
+  height: 52px;
+  padding-block: 6px;
+}
+@media (width >= 43.75rem) {
+  .table :is(th, td) {
+    padding-right: 20px;
+  }
+}
+
+/* The two shares as bars: beside the figures on wide screens only. */
+.bars {
+  display: none;
+}
+@media (width >= 30rem) {
+  .table .bars {
+    display: table-cell;
+    width: 120px;
+    min-width: 120px;
+    padding-right: 0;
+    vertical-align: middle;
+  }
+}
+
+/* A rival's row opens: no marker, the chip's arrow shows it. */
+.summary {
+  list-style: none;
+}
+.summary::-webkit-details-marker {
+  display: none;
+}

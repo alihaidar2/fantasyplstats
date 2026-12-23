@@ -1,15 +1,12 @@
 // Playwright's `test`, with the site served and watched: every test fails on a
 // console error, a page error, a failed request to the site, or a request to
-// another host (the browser must never call FPL).
+// another host (the browser must never call FPL, and the site has no images
+// from anywhere else: clubs are drawn as shirts from its own /shirts.svg).
 
 import { expect, test as base } from "@playwright/test";
 import { serveSite } from "./site";
 
 export { expect };
-
-/** Club badges come from the Premier League's site: tests get a placeholder, so they need no network. */
-const BADGES = "https://resources.premierleague.com/";
-const PLACEHOLDER = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
 
 export interface Problems {
   /** What has gone wrong since the last call. */
@@ -41,7 +38,6 @@ export const test = base.extend<{ problems: Problems }, { siteUrl: string }>({
         (url) => /^https?:$/.test(url.protocol) && !ours(url.href),
         (route) => {
           const url = route.request().url();
-          if (url.startsWith(BADGES)) return route.fulfill({ contentType: "image/svg+xml", body: PLACEHOLDER });
           found.push(`request to another host: ${url}`);
           return route.abort();
         },

@@ -1,9 +1,13 @@
 "use client";
 
+import { POS_CLASS } from "@/components/common/pos";
+import "./player-compare.css";
 import * as React from "react";
 import Link from "next/link";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
-import { getPositionColor } from "@/hooks/use-player-utils";
+import { Shirt } from "@/components/common/shirt";
+import { Fx } from "@/components/common/fx";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
+import { Band } from "@/components/layout/band";
 import { playerPath } from "@/lib/site";
 import {
   compareRows,
@@ -16,21 +20,18 @@ import {
   MIN_COMPARE,
   MIN_MINUTES_PER_90,
   positionRule,
+  TOOLS_PATHS,
   type CompareRow,
   type MetricFormat,
   type PlayerFilter,
   type ToolPlayer,
   type ToolsData,
 } from "@/lib/stats/tools";
-import { cn } from "@/lib/utils";
-import { FixtureRun } from "./fixture-run";
 import { keepFocus } from "./keep-focus";
 import { PlayerPicker } from "./player-picker";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
-// The stat column stays put while the players scroll sideways on a phone.
-const STAT = "sticky left-0 z-10 bg-panel py-2 pr-2 pl-4 text-left md:pl-5";
-const CELL = "px-3 py-2 last:pr-4 md:last:pr-5";
+/** The pos-* class (globals.css) by position: it tints the tile behind a shirt. */
 
 function format(value: number | null, kind: MetricFormat): string {
   if (value === null) return "—";
@@ -48,9 +49,32 @@ function format(value: number | null, kind: MetricFormat): string {
   }
 }
 
+/** The band every state of the page starts with; `aside` is the players picked. */
+function CompareBand({ aside }: Readonly<{ aside?: React.ReactNode }>) {
+  return (
+    <Band
+      title="Compare players"
+      lead={
+        <>
+          Put two to four players side by side, with the better number in each row marked. The page link keeps your
+          selection, so you can share it. Ready to choose? <Link href={TOOLS_PATHS.planner}>Plan your squad</Link>.
+        </>
+      }
+      aside={aside}
+    />
+  );
+}
+
 export default function PlayerCompare({ version }: Readonly<{ version: string }>) {
   const state = useToolsData(version);
-  if (state.status !== "ready") return <ToolsDataStatus state={state} />;
+  if (state.status !== "ready") {
+    return (
+      <div className="cmp">
+        <CompareBand />
+        <ToolsDataStatus state={state} />
+      </div>
+    );
+  }
   return <Compare data={state.data} />;
 }
 
@@ -85,152 +109,165 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
   const add = (p: ToolPlayer) =>
     setIds((current) => (current.length < MAX_COMPARE && !current.includes(p.id) ? [...current, p.id] : current));
   const remove = (id: number) => setIds((current) => current.filter((x) => x !== id));
+  const positions = [...new Set(players.map((p) => positionRule(p.position).plural.toLowerCase()))];
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4" onClick={keepFocus}>
+    <div className="cmp" onClick={keepFocus}>
+      <CompareBand
+        aside={
+          <ol aria-label="Players picked" className="picks">
+            {players.map((p) => (
+              <li key={p.id} className={POS_CLASS[p.position]}>
+                <span className="tile">
+                  <span className="pos">{positionRule(p.position).short}</span>
+                  <Shirt club={p.team} />
+                </span>
+                <Link href={playerPath(p.id)} prefetch={false} title={p.fullName}>
+                  {p.name}
+                </Link>
+                <span>
+                  {p.team}, {formatTenths(p.price)}
+                </span>
+                <button type="button" onClick={() => remove(p.id)} aria-label={`Remove ${p.name} from the comparison`}>
+                  ✕
+                </button>
+              </li>
+            ))}
+            {Array.from({ length: MAX_COMPARE - players.length }, (_, i) => (
+              <li key={`empty-${i}`} className="empty" aria-hidden={i > 0 || undefined}>
+                {i === 0 ? (
+                  <button type="button" onClick={() => searchRef.current?.focus()}>
+                    <b aria-hidden>+</b>
+                    Add a player
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        }
+      />
       {otherSeason && (
-        <p role="status" className="panel border-gold p-3 text-sm text-fg2">
+        <p role="status" className="panel note">
           That link is from another season, so its players aren&apos;t loaded: player ids change every season.
         </p>
       )}
-      <section aria-labelledby="comparison-heading" className="panel min-w-0">
-        <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 px-4 py-2 md:px-5">
+      <section aria-labelledby="comparison-heading" className="panel">
+        <div className="head">
           <h2 id="comparison-heading" className="kicker">
             Comparison
           </h2>
           {players.length > 0 && (
-            <button type="button" onClick={() => setIds([])} className="btn min-h-8 px-2.5 text-[13px] md:min-h-8">
+            <button type="button" onClick={() => setIds([])} className="btn">
               Clear all
             </button>
           )}
         </div>
 
         {players.length < MIN_COMPARE ? (
-          <div className="mx-4 mb-4 rounded-lg border border-dashed border-line p-6 text-center text-sm text-subtle md:mx-5 md:mb-5">
-            <p className="font-medium text-fg">
+          <div className="well start">
+            <p>
               {players.length === 0
                 ? "Pick players to compare."
                 : `${players[0].name} is picked: add at least one more.`}
             </p>
-            <p className="mt-1">
+            <p>
               Choose {MIN_COMPARE} to {MAX_COMPARE} players from the list below. The link updates as you go, so you can
               share the comparison.
             </p>
             {players.length === 1 && (
-              <button type="button" onClick={() => remove(players[0].id)} className="btn mt-3">
+              <button type="button" onClick={() => remove(players[0].id)} className="btn">
                 Remove {players[0].name}
               </button>
             )}
           </div>
         ) : (
-          <div className="relative overflow-x-auto border-t border-line">
-            <table className="w-full border-collapse text-[13px]">
-              <caption className="sr-only">
-                Season stats for {players.map((p) => p.name).join(", ")}. The best value in each row is highlighted.
-              </caption>
-              <thead>
-                <tr>
-                  <th
-                    scope="col"
-                    className={cn(STAT, "w-[7.5rem] min-w-[7.5rem] align-bottom font-mono text-[11px] font-normal text-subtle uppercase sm:w-48")}
-                  >
-                    Stat
+          // On a phone the rows become stacked blocks (player-compare.css), so every part states its role.
+          <table role="table" style={{ "--n": players.length } as React.CSSProperties}>
+            <caption className="sr-only">
+              Season stats for {players.map((p) => p.name).join(", ")}. The best value in each row is marked.
+            </caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">
+                  Stat
+                </th>
+                {players.map((p) => (
+                  <th key={p.id} role="columnheader" scope="col" className={POS_CLASS[p.position]}>
+                    <span className="shirt-tile">
+                      <Shirt club={p.team} />
+                    </span>
+                    <Link href={playerPath(p.id)} prefetch={false} title={p.fullName}>
+                      {p.name}
+                    </Link>
+                    <small>
+                      {positionRule(p.position).short}, {p.team}
+                    </small>
+                    <AvailabilityFlag availability={p.availability} />
                   </th>
-                  {players.map((p) => (
-                    <th key={p.id} scope="col" className={cn(CELL, "min-w-[7rem] py-3 text-left align-top font-normal")}>
-                      <div className="flex items-start justify-between gap-1">
-                        <div className="flex min-w-0 flex-col items-start gap-1">
-                          <Link
-                            href={playerPath(p.id)}
-                            prefetch={false}
-                            className="max-w-full truncate text-sm font-semibold text-fg hover:underline"
-                            title={p.fullName}
-                          >
-                            {p.name}
-                          </Link>
-                          <span className="flex items-center gap-1.5 font-mono text-[11px] text-subtle">
-                            <span className={cn("chip py-px text-[10px] md:text-[11px]", getPositionColor(p.position))}>
-                              {positionRule(p.position).short}
-                            </span>
-                            {p.team}
-                          </span>
-                          <AvailabilityBadge availability={p.availability} />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => remove(p.id)}
-                          aria-label={`Remove ${p.name} from the comparison`}
-                          className="-mt-1 -mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-subtle hover:bg-nav-active hover:text-fg"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    </th>
-                  ))}
+                ))}
+              </tr>
+            </thead>
+            {[...groups.entries()].map(([group, groupRows]) => (
+              <tbody key={group} role="rowgroup">
+                <tr role="row" className="group">
+                  <th role="columnheader" scope="colgroup" colSpan={players.length + 1}>
+                    {group === "Fixtures" && data.gameweeks.length > 0
+                      ? `Fixtures, next ${data.gameweeks.length} gameweeks`
+                      : group}
+                  </th>
                 </tr>
-              </thead>
-              {[...groups.entries()].map(([group, groupRows]) => (
-                <tbody key={group} className="border-t border-line">
-                  <tr>
-                    <th scope="colgroup" colSpan={players.length + 1} className="p-0 text-left font-normal">
-                      <span className="kicker sticky left-0 inline-block px-4 pt-3.5 pb-1.5 text-brand! md:px-5">{group}</span>
+                {group === "Fixtures" && data.gameweeks.length === 0 && (
+                  <tr role="row">
+                    <th role="rowheader" scope="row">
+                      Upcoming
                     </th>
+                    {players.map((p) => (
+                      <td key={p.id} role="cell">
+                        None left this season
+                      </td>
+                    ))}
                   </tr>
-                  {group === "Fixtures" && (
-                    <tr>
-                      <th scope="row" className={cn(STAT, "align-top font-normal text-nav-fg")}>
-                        {data.gameweeks.length > 0 ? `Next ${data.gameweeks.length} gameweeks` : "Upcoming"}
+                )}
+                {group === "Fixtures" &&
+                  data.gameweeks.map((gameweek, i) => (
+                    <tr key={gameweek} role="row" className="fixtures">
+                      <th role="rowheader" scope="row">
+                        Gameweek {gameweek}
                       </th>
                       {players.map((p) => (
-                        <td key={p.id} className={cn(CELL, "pb-4 align-top")}>
-                          {data.gameweeks.length === 0 ? (
-                            <span className="text-xs text-subtle">No more fixtures this season</span>
-                          ) : (
-                            <FixtureRun
-                              vertical
-                              gameweeks={data.gameweeks}
-                              fixtures={data.teams.get(p.teamId)?.fixtures ?? []}
-                            />
-                          )}
+                        <td key={p.id} role="cell">
+                          <Fx week={data.teams.get(p.teamId)?.fixtures[i] ?? []} />
                         </td>
                       ))}
                     </tr>
-                  )}
-                  {groupRows.map(({ metric, values, best }) => (
-                    <tr key={metric.id} className="border-t border-row-line">
-                      <th scope="row" className={cn(STAT, "font-normal text-nav-fg")}>
-                        {metric.label}
-                        {metric.hint && (
-                          <span className="mt-0.5 block text-[11px] leading-tight text-subtle">{metric.hint}</span>
-                        )}
-                      </th>
-                      {values.map((v, i) => {
-                        const isBest = best.includes(i);
-                        return (
-                          <td
-                            key={players[i].id}
-                            className={cn(CELL, "font-mono tabular-nums", isBest && "bg-badge-bg font-bold text-brand")}
-                          >
-                            {format(v, metric.format)}
-                            {isBest && <span className="sr-only"> (best)</span>}
-                          </td>
-                        );
-                      })}
-                    </tr>
                   ))}
-                </tbody>
-              ))}
-            </table>
-          </div>
+                {groupRows.map(({ metric, values, best }) => (
+                  <tr key={metric.id} role="row">
+                    <th role="rowheader" scope="row">
+                      {metric.label}
+                      {metric.hint && <small>{metric.hint}</small>}
+                    </th>
+                    {values.map((v, i) => {
+                      const isBest = best.includes(i);
+                      return (
+                        <td key={players[i].id} role="cell" className={isBest ? "best" : undefined}>
+                          <span>{format(v, metric.format)}</span>
+                          {isBest && <span className="sr-only"> (best)</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
         )}
         {players.length >= MIN_COMPARE && (
-          <p className="max-w-prose border-t border-line px-4 py-3 text-xs leading-normal text-subtle md:px-5">
-            Highlighted: the best value in each row (lowest for price and fixture difficulty; ownership isn&apos;t
-            better or worse). Season totals; per-90 figures need at least {MIN_MINUTES_PER_90} minutes. Compare players
-            in the same position for the fairest read
-            {new Set(players.map((p) => p.position)).size > 1 &&
-              `: these are ${[...new Set(players.map((p) => positionRule(p.position).plural.toLowerCase()))].join(" and ")}`}
-            .
+          <p className="foot">
+            Marked: the best value in each row (lowest for price and fixture difficulty; ownership isn&apos;t better or
+            worse). Season totals; per-90 figures need at least {MIN_MINUTES_PER_90} minutes. Compare players in the
+            same position for the fairest read
+            {positions.length > 1 && `: these are ${positions.join(" and ")}`}.
           </p>
         )}
       </section>
@@ -243,7 +280,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
         headingId="compare-picker-heading"
         searchRef={searchRef}
         note={
-          <p className="text-xs text-subtle" aria-live="polite">
+          <p className="text-sm text-subtle" aria-live="polite">
             {players.length >= MAX_COMPARE
               ? `You're comparing ${MAX_COMPARE} players, the most at once: remove one to add another.`
               : `${players.length} of ${MAX_COMPARE} picked.`}
@@ -251,14 +288,14 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
         }
         action={(p) =>
           ids.includes(p.id) ? (
-            <span className="font-mono text-[11px] text-subtle">Added</span>
+            <span className="pill">Added</span>
           ) : (
             <button
               type="button"
               disabled={ids.length >= MAX_COMPARE}
               onClick={() => add(p)}
               aria-label={`Compare ${p.name}`}
-              className="btn btn-brand min-h-8 px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 md:min-h-8 md:text-xs"
+              className="btn disabled:cursor-not-allowed disabled:opacity-40"
             >
               Compare
             </button>

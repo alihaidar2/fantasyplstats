@@ -14,7 +14,6 @@ const PANELS: ChartPanel<SeasonPoint>[] = [
     ],
     height: 180,
     ticks: { count: 5, minStep: 1 },
-    dotsUpTo: 12,
   },
 ];
 

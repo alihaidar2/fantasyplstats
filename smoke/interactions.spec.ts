@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { matchesPlayerSearch } from "../src/lib/fpl/transforms";
-import { FEED_PATH, PATHS, playerPath } from "../src/lib/site";
+import { FEED_PATH, gameweekPath, PATHS, playerPath } from "../src/lib/site";
 import {
   addBlockReason,
   addPlayer,
@@ -8,10 +8,12 @@ import {
   encodePlannerState,
   MAX_PER_CLUB,
   SQUAD_SIZE,
+  startTransfers,
+  swapBlockReason,
   type PlannerState,
   type ToolPlayer,
 } from "../src/lib/stats/tools";
-import { loadTools, player } from "./site";
+import { gameweek, loadTools, player } from "./site";
 import { expect, test } from "./test";
 
 /** The player data the planner and the comparison load. */
@@ -25,20 +27,49 @@ const sameWindow = (page: Page) => page.evaluate(() => (window as { smoke?: bool
 
 // ─── Navigation and theme ───────────────────────────────────────────────────
 
-test("the sidebar opens a page without a full reload", async ({ page }) => {
+/** Opens one of the top bar's menus ("Players") and returns the link in it. */
+const menuLink = async (page: Page, section: string, link: string) => {
+  const found = mainMenu(page).getByRole("link", { name: link });
+  if (!(await found.isVisible())) await mainMenu(page).getByText(new RegExp(`^${section}`)).click();
+  return found;
+};
+
+test("the top bar's menus open a page without a full reload", async ({ page }) => {
   await page.goto(PATHS.home);
   await markWindow(page);
-  for (const [link, path] of [
-    ["All players", PATHS.players],
-    ["Squad planner", PATHS.planner],
-    ["Elite teams", PATHS.creatorTeams],
+  for (const [section, link, path] of [
+    ["Players", "All players", PATHS.players],
+    ["Tools", "Squad planner", PATHS.planner],
+    ["Creators", "Elite teams", PATHS.creatorTeams],
   ]) {
-    await mainMenu(page).getByRole("link", { name: link }).click();
+    await (await menuLink(page, section, link)).click();
     await expect(page).toHaveURL(path);
-    await expect(mainMenu(page).getByRole("link", { name: link })).toHaveAttribute("aria-current", "page");
+    // Following a link closes its menu.
+    await expect(mainMenu(page).getByRole("link", { name: link })).toBeHidden();
+    await expect(await menuLink(page, section, link)).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   }
   expect(await sameWindow(page), "the page was reloaded").toBe(true);
+});
+
+test("a menu in the top bar closes on Escape and gives focus back", async ({ page }) => {
+  await page.goto(PATHS.home);
+  const players = mainMenu(page).getByText(/^Players/);
+  const link = mainMenu(page).getByRole("link", { name: "All players" });
+  await players.click();
+  await expect(link).toBeVisible();
+  await link.focus();
+  await page.keyboard.press("Escape");
+  await expect(link).toBeHidden();
+  await expect(players).toBeFocused();
+
+  // Opening another menu closes the first, and so does a click outside.
+  await players.click();
+  await mainMenu(page).getByText(/^Tools/).click();
+  await expect(link).toBeHidden();
+  await expect(mainMenu(page).getByRole("link", { name: "Squad planner" })).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(mainMenu(page).getByRole("link", { name: "Squad planner" })).toBeHidden();
 });
 
 test("a link to a player page works without a full reload", async ({ page }) => {
@@ -77,28 +108,35 @@ test.describe("on a phone", () => {
 
 test("the theme changes and is kept after a reload", async ({ page }) => {
   await page.goto(PATHS.home);
-  /** How light the main heading's text is, 0 to 255: dark text on the light theme, light text on the dark one. */
-  const textLightness = () =>
-    page.getByRole("heading", { level: 1 }).evaluate((h1) => {
+  /** How light the page's background is, 0 to 255: light on the light theme, dark on the dark one. (The heading is white on the green band in both.) */
+  const pageLightness = () =>
+    page.evaluate(() => {
       const context = document.createElement("canvas").getContext("2d")!;
-      context.fillStyle = getComputedStyle(h1).color;
+      context.fillStyle = getComputedStyle(document.body).backgroundColor;
       context.fillRect(0, 0, 1, 1);
       const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
       return (r + g + b) / 3;
     });
+  const opener = page.getByRole("button", { name: "Colour theme" });
   const button = (name: string) => page.getByRole("group", { name: "Colour theme" }).getByRole("button", { name });
 
-  await expect.poll(textLightness).toBeLessThan(100);
+  await expect.poll(pageLightness).toBeGreaterThan(155);
+  await opener.click();
   await button("Dark").click();
   await expect(button("Dark")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(textLightness).toBeGreaterThan(155);
+  await expect.poll(pageLightness).toBeLessThan(100);
+
+  await page.keyboard.press("Escape");
+  await expect(button("Dark")).toBeHidden();
+  await expect(opener).toBeFocused();
 
   await page.reload();
+  await expect.poll(pageLightness).toBeLessThan(100);
+  await opener.click();
   await expect(button("Dark")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(textLightness).toBeGreaterThan(155);
 
   await button("Light").click();
-  await expect.poll(textLightness).toBeLessThan(100);
+  await expect.poll(pageLightness).toBeGreaterThan(155);
 });
 
 // ─── Players table ──────────────────────────────────────────────────────────
@@ -132,8 +170,8 @@ test.describe("the players table", () => {
   });
 
   test("filters by position", async ({ page }) => {
-    await page.getByRole("combobox", { name: "Filter by position" }).click();
-    await page.getByRole("option", { name: /^(GKP|Goalkeepers)$/ }).click();
+    // Filter chips: each is a button named by the position and how many players it has.
+    await page.getByRole("group", { name: "Filter by position" }).getByRole("button", { name: /^Goalkeepers/ }).click();
     await expect.poll(async () => [...new Set(await column(page, /^pos/i))]).toEqual(["GKP"]);
   });
 
@@ -178,10 +216,18 @@ function fullSquad(order: (a: ToolPlayer, b: ToolPlayer) => number): { state: Pl
 const cheapest = fullSquad((a, b) => a.price - b.price);
 const dearest = fullSquad((a, b) => b.price - a.price);
 
-const picker = (page: Page) => page.getByRole("region", { name: /add (a player|players)/i });
+const picker = (page: Page) => page.getByRole("region", { name: /^(add (a player|players)|replace .+)$/i });
 const search = (page: Page) => picker(page).getByLabel("Search players by name");
 const squad = (page: Page) => page.getByRole("region", { name: "Your squad", exact: true });
-const inSquad = (page: Page, p: ToolPlayer): Locator => squad(page).getByRole("link", { name: p.name, exact: true });
+/** The same section once transfers are being planned. */
+const squad2 = (page: Page) => page.getByRole("region", { name: "Your squad after transfers", exact: true });
+/** A player's shirt on the planner's pitch: a button whose name starts with his. */
+const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const onPitch = (page: Page, p: ToolPlayer): Locator =>
+  page.getByRole("region", { name: /^Your squad( after transfers)?$/ }).getByRole("button", { name: new RegExp(`^${escaped(p.name)},`) });
+const inSquad = onPitch;
+/** The planner's one bar of actions, for the player selected on the pitch. */
+const actions = (page: Page, p: ToolPlayer) => page.getByRole("group", { name: `Actions for ${p.name}`, exact: true });
 
 async function pick(page: Page, p: ToolPlayer, action: "Add" | "Compare") {
   await search(page).fill(p.name);
@@ -190,8 +236,10 @@ async function pick(page: Page, p: ToolPlayer, action: "Add" | "Compare") {
 
 test("the squad planner fills a squad, keeps it after a reload and suggests transfers", async ({ page }) => {
   await page.goto(PATHS.planner);
-  const ideas = page.getByRole("button", { name: "Transfer ideas" });
-  await expect(ideas).toBeDisabled();
+  const panel = page.getByRole("region", { name: "Transfer ideas" });
+  // An empty squad is fifteen places to fill, and there is nothing to suggest yet.
+  await expect(squad(page).getByRole("button", { name: /^Add a / })).toHaveCount(SQUAD_SIZE);
+  await expect(panel).toHaveCount(0);
   for (const p of cheapest.players) {
     await pick(page, p, "Add");
     await expect(inSquad(page, p)).toBeVisible();
@@ -202,8 +250,6 @@ test("the squad planner fills a squad, keeps it after a reload and suggests tran
   await page.goto(PATHS.planner);
   for (const p of cheapest.players) await expect(inSquad(page, p)).toBeVisible();
 
-  await ideas.click();
-  const panel = page.getByRole("region", { name: "Transfer ideas" });
   await expect(panel).toBeVisible();
   await expect(panel.getByText("How these are chosen")).toBeVisible();
 });
@@ -222,6 +268,133 @@ test("the squad planner enforces the budget and the club limit", async ({ page }
   await search(page).fill(four[MAX_PER_CLUB].name);
   await expect(picker(page)).toContainText(`${MAX_PER_CLUB} ${four[0].team} players already`);
   await expect(picker(page).getByRole("button", { name: `Add ${four[MAX_PER_CLUB].name}`, exact: true })).toHaveCount(0);
+});
+
+test("the squad planner acts on the player selected on the pitch", async ({ page }) => {
+  await page.goto(`${PATHS.planner}?${encodePlannerState(cheapest.state, tools.season)}`);
+  const [first, second] = cheapest.state.starters.map((id) => tools.byId.get(id)!);
+
+  // An empty place opens the player list instead (none here), a player is selected.
+  await onPitch(page, first).click();
+  await expect(onPitch(page, first)).toHaveAttribute("aria-pressed", "true");
+  await expect(squad(page).getByRole("status")).toContainText(first.name);
+  await expect(actions(page, first).getByRole("link", { name: first.name, exact: true })).toHaveAttribute(
+    "href",
+    playerPath(first.id),
+  );
+  await actions(page, first).getByRole("button", { name: "Captain", exact: true }).click();
+  await expect(onPitch(page, first)).toHaveAccessibleName(/, captain/);
+
+  // By keyboard: the pitch is one Tab stop, arrows move, Enter selects, Escape lets go.
+  await onPitch(page, first).focus();
+  await page.keyboard.press("Escape");
+  await expect(onPitch(page, first)).toHaveAttribute("aria-pressed", "false");
+  await expect(onPitch(page, first)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(onPitch(page, first)).not.toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(onPitch(page, first)).toBeFocused();
+
+  await onPitch(page, second).focus();
+  await page.keyboard.press("Enter");
+  await actions(page, second).getByRole("button", { name: "Vice-captain" }).click();
+  await expect(onPitch(page, second)).toHaveAccessibleName(/, vice-captain/);
+  // Making the vice-captain captain swaps the two armbands.
+  await actions(page, second).getByRole("button", { name: "Captain", exact: true }).click();
+  await expect(onPitch(page, second)).toHaveAccessibleName(/, captain/);
+  await expect(onPitch(page, first)).toHaveAccessibleName(/, vice-captain/);
+});
+
+test("the squad planner swaps a starter with a bench player in two taps, and says why when it can't", async ({ page }) => {
+  const { state } = cheapest;
+  await page.goto(`${PATHS.planner}?${encodePlannerState(state, tools.season)}`);
+  const starters = state.starters.map((id) => tools.byId.get(id)!);
+  const bench = cheapest.players.filter((p) => !state.starters.includes(p.id));
+  const pairs = starters.flatMap((s) => bench.map((b) => [s, b, swapBlockReason(state, s.id, b.id, tools.byId)] as const));
+  const [off, on] = pairs.find(([, , reason]) => reason === null)!;
+  const [stays, blocked, reason] = pairs.find(([, , why]) => why !== null)!;
+  const xi = squad(page).getByRole("group", { name: /^(Goalkeepers|Defenders|Midfielders|Forwards)$/ });
+  const substitutes = squad(page).getByRole("group", { name: "Bench" });
+  const named = (p: ToolPlayer) => ({ name: new RegExp(`^${escaped(p.name)},`) });
+
+  // A swap that breaks the formation changes nothing and is explained.
+  await onPitch(page, stays).click();
+  await expect(onPitch(page, blocked)).toHaveAccessibleName(/Can't swap with/);
+  await onPitch(page, blocked).click();
+  await expect(squad(page).getByRole("status")).toContainText(reason!);
+  await expect(xi.getByRole("button", named(stays))).toHaveCount(1);
+  await expect(substitutes.getByRole("button", named(blocked))).toHaveCount(1);
+  await onPitch(page, stays).click();
+  await expect(onPitch(page, stays)).toHaveAttribute("aria-pressed", "false");
+
+  // Select, then tap the other player.
+  await onPitch(page, off).click();
+  await expect(onPitch(page, on)).toHaveAccessibleName(/Press to swap with/);
+  await onPitch(page, on).click();
+  await expect(xi.getByRole("button", named(on))).toHaveCount(1);
+  await expect(substitutes.getByRole("button", named(off))).toHaveCount(1);
+  await expect(onPitch(page, on)).toBeFocused();
+  await squad(page).getByRole("button", { name: "Undo" }).click();
+  await expect(xi.getByRole("button", named(off))).toHaveCount(1);
+
+  // The action bar does it too: Bench, then Start, on the same button.
+  await onPitch(page, off).click();
+  await actions(page, off).getByRole("button", { name: "Bench" }).click();
+  await expect(substitutes.getByRole("button", named(off))).toHaveCount(1);
+  await actions(page, off).getByRole("button", { name: "Start" }).click();
+  await expect(xi.getByRole("button", named(off))).toHaveCount(1);
+});
+
+test("the squad planner sells a player and lists the replacements that fit", async ({ page }) => {
+  const state = startTransfers(cheapest.state, tools.byId);
+  await page.goto(`${PATHS.planner}?${encodePlannerState(state, tools.season)}`);
+  const out = tools.byId.get(state.starters[0])!;
+  await onPitch(page, out).click();
+  await actions(page, out).getByRole("button", { name: "Sell" }).click();
+
+  const list = page.getByRole("region", { name: `Replace ${out.name}`, exact: true });
+  await expect(list.getByLabel("Search players by name")).toBeFocused();
+  await expect(list.getByRole("checkbox", { name: "Only players I can buy" })).toBeChecked();
+  // Everyone listed can be bought: every player (one link each) has an Add button.
+  const listed = list.getByRole("link");
+  await expect(listed.first()).toBeVisible();
+  expect(await list.getByRole("button", { name: /^Add / }).count()).toBe(await listed.count());
+
+  const add = list.getByRole("button", { name: /^Add / }).first();
+  const incoming = (await add.getAttribute("aria-label"))!.slice("Add ".length);
+  await add.click();
+  const bought = squad2(page).getByRole("button", { name: new RegExp(`^${escaped(incoming)},.*, new`) });
+  await expect(bought).toBeFocused();
+  await expect(page.getByRole("region", { name: "Your transfer", exact: true })).toContainText(out.name);
+  await expect(page.getByRole("region", { name: "Your transfer", exact: true })).toContainText(incoming);
+});
+
+test.describe("the squad planner on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("opens the player list as a sheet, from an empty place and from Sell", async ({ page }) => {
+    await page.goto(PATHS.planner);
+    await squad(page).getByRole("button", { name: /^Add a goalkeeper/ }).first().tap();
+    const sheet = page.getByRole("dialog", { name: "Add players" });
+    await expect(sheet).toBeVisible();
+    const keeper = cheapest.players.find((p) => p.position === 1)!;
+    await sheet.getByLabel("Search players by name").fill(keeper.name);
+    await sheet.getByRole("button", { name: `Add ${keeper.name}`, exact: true }).tap();
+    await sheet.getByRole("button", { name: "Done" }).tap();
+    await expect(sheet).toBeHidden();
+    await expect(onPitch(page, keeper)).toBeVisible();
+
+    const state = startTransfers(cheapest.state, tools.byId);
+    await page.goto(`${PATHS.planner}?${encodePlannerState(state, tools.season)}`);
+    const out = tools.byId.get(state.starters[0])!;
+    await onPitch(page, out).tap();
+    await actions(page, out).getByRole("button", { name: "Sell" }).tap();
+    const replace = page.getByRole("dialog", { name: `Replace ${out.name}` });
+    await expect(replace).toBeVisible();
+    await replace.getByRole("button", { name: /^Add / }).first().tap();
+    await expect(replace).toBeHidden();
+    await expect(squad2(page).getByRole("button", { name: /, new/ })).toBeFocused();
+  });
 });
 
 test("the comparison puts two players side by side", async ({ page }) => {
@@ -245,7 +418,7 @@ test("Elite teams compares the squad saved by the planner", async ({ page }) => 
   for (const p of dearest.players.slice(0, 2)) await pick(page, p, "Add");
   await expect(inSquad(page, dearest.players[1])).toBeVisible();
 
-  await mainMenu(page).getByRole("link", { name: "Elite teams" }).click();
+  await (await menuLink(page, "Creators", "Elite teams")).click();
   await section.getByRole("button", { name: "Compare my squad" }).click();
   await expect(section).toContainText("of your 2 players are in most of these teams");
 });
@@ -256,22 +429,55 @@ test("a player's chart shows a gameweek's figures on hover and by keyboard", asy
   await page.goto(playerPath(player.id));
   const chart = page.getByRole("slider", { name: /^points/i }).first();
   await chart.scrollIntoViewIfNeeded();
-  const tooltip = page.getByText(/^Gameweek \d+$/).filter({ visible: true });
-  const before = await tooltip.count();
+  const first = Number(await chart.getAttribute("aria-valuemin"));
+  const last = Number(await chart.getAttribute("aria-valuenow"));
+  // The readout over the chart names the latest gameweek until another is pointed at.
+  const readout = (gameweek: number) =>
+    page.getByRole("region", { name: /^points/i }).getByText(`GW${gameweek}`, { exact: true });
+  await expect(readout(last)).toBeVisible();
 
-  await chart.hover();
-  await expect(tooltip).toHaveCount(before + 1);
+  await chart.hover({ position: { x: 2, y: 20 } });
+  await expect(readout(first)).toBeVisible();
   await page.mouse.move(0, 0);
-  await expect(tooltip).toHaveCount(before);
+  await expect(readout(last)).toBeVisible();
 
   await chart.focus();
-  await expect(tooltip).toHaveCount(before + 1);
-  const last = Number(await chart.getAttribute("aria-valuenow"));
   await chart.press("ArrowLeft");
   await expect(chart).toHaveAttribute("aria-valuenow", String(last - 1));
-  await expect(page.getByText(`Gameweek ${last - 1}`, { exact: true }).filter({ visible: true })).not.toHaveCount(0);
+  await expect(readout(last - 1)).toBeVisible();
   await chart.press("Escape");
-  await expect(tooltip).toHaveCount(before);
+  await expect(readout(last)).toBeVisible();
+});
+
+// ─── The band and the figure strip ──────────────────────────────────────────
+
+test("the figure strip straddles the band's lower edge, on a phone too", async ({ page }) => {
+  const pages: [string, RegExp][] = [
+    [PATHS.home, /^Average$/],
+    [gameweekPath(gameweek), /^Average$/],
+    [playerPath(player.id), /^Per game$/],
+  ];
+  for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    for (const [path, label] of pages) {
+      await page.goto(path);
+      // The strip is the list that holds this label; the band is the part of the page that holds the h1 and not the strip.
+      const overlap = await page
+        .getByRole("term")
+        .filter({ hasText: label })
+        .first()
+        .evaluate((term) => {
+          const strip = term.closest("dl")!;
+          let band: Element = document.querySelector("h1")!;
+          while (band.parentElement && !band.parentElement.contains(strip)) band = band.parentElement;
+          const [top, bottom] = [strip.getBoundingClientRect(), band.getBoundingClientRect()].map((box, i) => (i ? box.bottom : box.top));
+          return { into: bottom - top, below: strip.getBoundingClientRect().bottom - bottom };
+        });
+      // Part of it on the grass, part of it on the page.
+      expect(overlap.into, `${path} at ${size.width}: on the band`).toBeGreaterThan(40);
+      expect(overlap.below, `${path} at ${size.width}: below the band`).toBeGreaterThan(10);
+    }
+  }
 });
 
 test("an unknown address shows the 404 page", async ({ page, problems }) => {
@@ -311,7 +517,7 @@ test("the expected points table sorts by a column", async ({ page }) => {
   const table = page.getByRole("table", { name: /Expected points for Gameweek/ });
   const rows = table.locator("tbody tr");
   await expect(rows).toHaveCount(50);
-  const chances = async () => (await rows.locator("td:nth-child(4)").allTextContents()).map((text) => parseInt(text, 10));
+  const chances = async () => (await rows.locator("td:nth-child(6)").allTextContents()).map((text) => parseInt(text, 10));
   await table.getByRole("button", { name: "Start chance" }).click();
   await expect(table.getByRole("columnheader", { name: "Start chance" })).toHaveAttribute("aria-sort", "descending");
   const down = await chances();

@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { JsonLd } from "@/components/common/json-ld";
-import { linkClass } from "@/components/features/matches/bits";
-import { MatchStats, PlayerTable, Scoreboard } from "@/components/features/matches/match-view";
+import { MatchStats, PlayerTable, ProvisionalNote, ScoreDetails, ScoreTitle } from "@/components/features/matches/match-view";
+import { md } from "@/components/features/matches/md";
 import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
 import {
@@ -19,6 +19,7 @@ import {
   seasonLabel,
 } from "@/lib/stats/matches";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { Band } from "@/components/layout/band";
 
 // One page per fixture that has kicked off; any other URL is a 404.
 export const dynamicParams = false;
@@ -47,31 +48,33 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const season = seasonLabel(snapshot);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={md.stack}>
       <JsonLd
         data={breadcrumbJsonLd(
           match.gameweek ? [`Gameweek ${match.gameweek}`, gameweekPath(match.gameweek)] : ["Gameweeks", MATCHES_PATHS.gameweeks],
           [matchTitle(match), matchPath(match.id)],
         )}
       />
-      <Link
-        href={match.gameweek ? gameweekPath(match.gameweek) : MATCHES_PATHS.gameweeks}
-        className={`inline-flex w-fit items-center gap-1 text-sm ${linkClass}`}
+      <Band
+        title={<ScoreTitle match={match} />}
+        crumb={
+          <>
+            <Link href={match.gameweek ? gameweekPath(match.gameweek) : MATCHES_PATHS.gameweeks} className="inline-flex items-center gap-1">
+              <ArrowLeft className="h-4 w-4" aria-hidden />
+              {match.gameweek ? `Gameweek ${match.gameweek}` : "All gameweeks"}
+            </Link>
+            {season && <span>· {season}</span>}
+          </>
+        }
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        {match.gameweek ? `Gameweek ${match.gameweek}` : "All gameweeks"}
-      </Link>
+        <ScoreDetails match={match} />
+      </Band>
 
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-          {[season, match.gameweek ? `Gameweek ${match.gameweek}` : null].filter(Boolean).join(" · ")}
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">{matchTitle(match)}</h1>
-      </header>
-
-      <Scoreboard match={match} updated={formatUpdatedAt(snapshot.generatedAt)} />
-      <MatchStats match={match} />
-      <PlayerTable match={match} />
+      <ProvisionalNote match={match} updated={formatUpdatedAt(snapshot.generatedAt)} />
+      <div className="grid gap-3.5 md:gap-[18px] lg:grid-cols-2 lg:items-start">
+        <MatchStats match={match} />
+        <PlayerTable match={match} />
+      </div>
     </div>
   );
 }

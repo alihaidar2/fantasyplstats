@@ -4,7 +4,7 @@
 // creators/captaincy.ts and creators/said-did.ts. Relative imports, not `@/`,
 // so the Vitest tests can import it.
 
-import { scoreInputs, signed, type PagePlayer } from "./creator-pages";
+import { playerKits, scoreInputs, signed, type PagePlayer } from "./creator-pages";
 import type { CreatorCallsFile } from "./creators/calls";
 import { captaincyRecords, captaincyWeeks, type CaptainChoice, type CaptaincyRecord, type CaptaincyWeek, type Differed, type Differential } from "./creators/captaincy";
 import { managerById, MANAGERS } from "./creators/managers";
@@ -21,9 +21,10 @@ type Sign = -1 | 0 | 1;
 
 function playerLinks(snapshot: Pick<Snapshot, "bootstrap">): (id: number) => PagePlayer {
   const names = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e.web_name]));
+  const kit = playerKits(snapshot);
   return (id) => {
     const name = names.get(id);
-    return name === undefined ? { name: `Player ${id}`, path: null } : { name, path: playerPath(id) };
+    return name === undefined ? { name: `Player ${id}`, path: null } : { name, path: playerPath(id), ...kit(id) };
   };
 }
 

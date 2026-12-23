@@ -4,8 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
-import { getPositionColor } from "@/hooks/use-player-utils";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
+import { POS_CLASS } from "@/components/common/pos";
 import { matchesPlayerSearch } from "@/lib/fpl/transforms";
 import { playerPath } from "@/lib/site";
 import {
@@ -24,37 +24,19 @@ import { FixtureRun } from "./fixture-run";
 const PAGE = 25;
 
 const SORTS: { id: PlayerSort; label: string }[] = [
-  { id: "points", label: "Total points" },
+  { id: "points", label: "Points" },
   { id: "form", label: "Form" },
   { id: "xgi", label: "xGI" },
-  { id: "selected", label: "Ownership" },
+  { id: "selected", label: "Owned by" },
   { id: "price", label: "Price" },
 ];
 
-/** The filter selects: on the panel's colours in both themes, with a brand focus ring. */
+/** The filter selects, as Matchday form fields: 48 px, the field's border and colours in both themes. */
 const trigger =
-  "w-full border-line bg-panel! text-fg shadow-none hover:bg-nav-active! focus-visible:border-brand focus-visible:ring-brand";
+  "h-12! w-full rounded-[14px] border-[1.5px] border-field-line bg-field! px-3.5 text-[15px] font-semibold text-fg shadow-none hover:bg-nav-active! focus-visible:border-fg focus-visible:ring-fg";
 
 /** £4.0m to £15.0m in £0.5m steps, in tenths. */
 const PRICE_STEPS = Array.from({ length: 23 }, (_, i) => 40 + i * 5);
-
-/** Position badge in the players table's colours. */
-export function PositionBadge({
-  position,
-  className,
-}: Readonly<{ position: ToolPlayer["position"]; className?: string }>) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-5 w-9 shrink-0 items-center justify-center rounded font-mono text-[10px] font-semibold",
-        getPositionColor(position),
-        className,
-      )}
-    >
-      {positionRule(position).short}
-    </span>
-  );
-}
 
 /**
  * Search, filter and sort every player, with an action per row (add to the
@@ -70,6 +52,8 @@ export function PlayerPicker({
   headingId,
   note,
   searchRef,
+  pool,
+  headless = false,
 }: Readonly<{
   data: ToolsData;
   filter: PlayerFilter;
@@ -79,9 +63,16 @@ export function PlayerPicker({
   headingId: string;
   note?: React.ReactNode;
   searchRef?: React.Ref<HTMLInputElement>;
+  /** The players to choose from, when not all of them (the planner's "ones I can buy"). */
+  pool?: readonly ToolPlayer[];
+  /** Leave the heading out: whatever holds the list (a sheet) shows it. The list is still named by it. */
+  headless?: boolean;
 }>) {
   const [shown, setShown] = React.useState(PAGE);
-  const results = React.useMemo(() => filterPlayers(data.players, filter, matchesPlayerSearch), [data.players, filter]);
+  const results = React.useMemo(
+    () => filterPlayers(pool ?? data.players, filter, matchesPlayerSearch),
+    [pool, data.players, filter],
+  );
   const teams = React.useMemo(
     () => [...data.teams.values()].sort((a, b) => a.name.localeCompare(b.name)),
     [data.teams],
@@ -93,11 +84,17 @@ export function PlayerPicker({
   };
 
   return (
-    <section aria-labelledby={headingId} className="panel @container flex min-w-0 flex-col">
-      <div className="flex flex-col gap-3 px-3.5 pt-3.5 pb-3 md:px-4 md:pt-4">
-        <h2 id={headingId} className="kicker">
-          {heading}
-        </h2>
+    <section
+      aria-labelledby={headless ? undefined : headingId}
+      aria-label={headless ? heading : undefined}
+      className={cn("@container flex min-w-0 flex-col", !headless && "panel")}
+    >
+      <div className="flex flex-col gap-3 px-4 pt-[18px] pb-3 md:px-6 md:pt-[22px]">
+        {!headless && (
+          <h2 id={headingId} tabIndex={-1} className="kicker">
+            {heading}
+          </h2>
+        )}
         {note}
         <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
           <Input
@@ -107,7 +104,7 @@ export function PlayerPicker({
             aria-label="Search players by name"
             value={filter.query}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ query: e.target.value })}
-            className="col-span-full border-line bg-panel text-fg placeholder:text-subtle focus-visible:ring-brand focus-visible:ring-offset-panel"
+            className="field col-span-full focus-visible:ring-fg focus-visible:ring-offset-panel"
           />
           <Select
             value={filter.position === null ? "all" : String(filter.position)}
@@ -129,11 +126,11 @@ export function PlayerPicker({
             value={filter.teamId === null ? "all" : String(filter.teamId)}
             onValueChange={(v) => update({ teamId: v === "all" ? null : Number(v) })}
           >
-            <SelectTrigger className={trigger} aria-label="Filter by team">
+            <SelectTrigger className={trigger} aria-label="Filter by club">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All teams</SelectItem>
+              <SelectItem value="all">All clubs</SelectItem>
               {teams.map((t) => (
                 <SelectItem key={t.id} value={String(t.id)}>
                   {t.name}
@@ -171,32 +168,32 @@ export function PlayerPicker({
           </Select>
         </div>
 
-        <p className="font-mono text-[11px] text-subtle" aria-live="polite">
+        <p className="text-sm text-subtle" aria-live="polite" data-focus-fallback>
           {results.length === 0
             ? "No players match these filters."
-            : `${results.length} player${results.length === 1 ? "" : "s"}, highest ${SORTS.find((s) => s.id === filter.sort)?.label.toLowerCase()} first`}
+            : `${results.length} player${results.length === 1 ? "" : "s"}, ${filter.sort === "selected" ? "most owned" : `highest ${SORTS.find((s) => s.id === filter.sort)?.label.toLowerCase()}`} first`}
         </p>
       </div>
 
       {results.length > 0 && (
         <ul className="divide-y divide-row-line border-t border-row-line">
           {results.slice(0, shown).map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 md:px-4">
+            <li key={p.id} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 md:px-6">
               <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <PositionBadge position={p.position} />
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className={`pos ${POS_CLASS[p.position]}`}>{positionRule(p.position).short}</span>
                   <Link
                     href={playerPath(p.id)}
                     prefetch={false}
-                    className="truncate text-sm font-medium text-fg hover:underline"
+                    className="truncate text-base font-[650] text-fg hover:underline"
                     title={p.fullName}
                   >
                     {p.name}
                   </Link>
-                  <span className="shrink-0 font-mono text-[11px] text-subtle">{p.team}</span>
-                  <AvailabilityBadge availability={p.availability} className="shrink-0" />
+                  <span className="shrink-0 text-sm text-subtle">{p.team}</span>
+                  <AvailabilityFlag availability={p.availability} />
                 </div>
-                <div className="flex flex-wrap gap-x-3 font-mono text-[11px] text-subtle tabular-nums">
+                <div className="flex flex-wrap gap-x-3 text-[13px] text-subtle tabular-nums">
                   <span className="font-semibold text-fg">{formatTenths(p.price)}</span>
                   <span>{p.points} pts</span>
                   <span>Form {p.form.toFixed(1)}</span>
@@ -211,7 +208,7 @@ export function PlayerPicker({
         </ul>
       )}
       {results.length > shown && (
-        <div className="flex justify-center border-t border-row-line p-3">
+        <div className="flex justify-center border-t border-row-line p-4">
           <button type="button" onClick={() => setShown((n) => n + PAGE)} className="btn">
             Show {Math.min(PAGE, results.length - shown)} more
           </button>

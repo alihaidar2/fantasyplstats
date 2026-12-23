@@ -421,6 +421,12 @@ describe("the Expected points page", () => {
     expect(rows).toHaveLength(10);
     for (let i = 1; i < rows.length; i++) expect(rows[i - 1].points).toBeGreaterThanOrEqual(rows[i].points);
     expect(rows[0].fixtures).toMatch(/^[A-Z]{3} \((H|A)\)/);
+    for (const row of rows) {
+      expect(row.positionId).toBeGreaterThanOrEqual(1);
+      expect(row.positionId).toBeLessThanOrEqual(4);
+      expect(row.fixtures).toBe(row.week.map((f) => `${f.opponent} (${f.home ? "H" : "A"})`).join(", "));
+      expect(row.week.every((f) => f.difficulty >= 1 && f.difficulty <= 5)).toBe(true);
+    }
     expect(rows[0].points).toBe(Math.max(...projections.players.map((p) => publish(p).points)));
     expect(rows.every((r) => r.startChance !== null && r.startChance > 0.5)).toBe(true);
   });

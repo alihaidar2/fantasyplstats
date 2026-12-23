@@ -1,24 +1,53 @@
 "use client";
 
-// The player page's KPI tiles and season stat panels. Client components only
-// to keep the pages small: there's a page per player (~700), and Next.js
-// writes server-rendered elements into each page's payloads several times
-// over, so the figures come in as short lists and are drawn here. They're
-// still in the HTML.
+// The player page's key figures, next fixtures and season stat cards. Client
+// components only to keep the pages small: there's a page per player (~700),
+// and Next.js writes server-rendered elements into each page's payloads
+// several times over, so the figures come in as short lists and are drawn
+// here. They're still in the HTML. The elements carry almost no classes: the
+// styles are on the containers (the shared .strip, and .nx and .sg in src/app/player-page.css).
 
-import { STAT_GROUPS, type PlayerKpi, type StatRow, type StatValue } from "./player-stat-groups";
+import { Fx, FxKey } from "@/components/common/fx";
+import { STAT_GROUPS, type PlayerFixture, type PlayerKpi, type StatRow, type StatValue } from "./player-stat-groups";
 
+/** The six key figures: the figure strip, which overlaps the band (`<Band overlap>`). */
 export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
   return (
-    <dl className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(140px,1fr))] md:gap-2.5">
-      {kpis.map(([label, value, note, className]) => (
-        <div key={label} className="kpi">
+    <dl className="strip">
+      {kpis.map(([label, value, note, lead, tone]) => (
+        <div key={label}>
           <dt>{label}</dt>
-          <dd className={className}>{value}</dd>
-          <dd>{note}</dd>
+          <dd>{value}</dd>
+          <dd>
+            {lead && <b className={tone}>{lead}</b>}
+            {note}
+          </dd>
         </div>
       ))}
     </dl>
+  );
+}
+
+/** The band's "one main thing": the club's next fixtures in the difficulty colours, each saying home or away. */
+export function PlayerFixtures({ fixtures }: Readonly<{ fixtures: PlayerFixture[] }>) {
+  return (
+    <section aria-labelledby="next-fixtures" className="nx panel">
+      <h2 id="next-fixtures" className="kicker">
+        {fixtures.length === 6 ? "Next six fixtures" : "Next fixtures"}
+      </h2>
+      <ol className="fx-weeks">
+        {fixtures.map(([gameweek, opponent, home, difficulty, date], i) => (
+          <li key={i}>
+            <small>
+              <b>GW{gameweek}</b>
+              {date}
+            </small>
+            <Fx week={[{ opponent, home: home === 1, difficulty }]} />
+          </li>
+        ))}
+      </ol>
+      <FxKey />
+    </section>
   );
 }
 
@@ -27,31 +56,34 @@ function Label({ prefix, label, abbr }: Readonly<StatRow>) {
   return (
     <>
       {prefix}
-      <abbr title={abbr} className="no-underline">
-        {label}
-      </abbr>
+      <abbr title={abbr}>{label}</abbr>
     </>
   );
 }
 
 export function PlayerStatGroups({ values }: Readonly<{ values: StatValue[][] }>) {
   return (
-    <div className="grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(230px,1fr))] md:gap-4">
-      {STAT_GROUPS.map((g, i) => (
-        <section key={g.title} className="panel px-4 py-3.5 md:px-5 md:py-[18px]">
-          <h2 className="kicker">{g.title}</h2>
-          <dl className="stats mt-1.5 grid grid-cols-2 gap-x-4 md:mt-2.5 md:grid-cols-1">
-            {g.rows.map((row, j) => (
-              <div key={j}>
-                <dt>
-                  <Label {...row} />
-                </dt>
-                <dd>{values[i][j]}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
-    </div>
+    <section aria-labelledby="season-numbers">
+      <h2 id="season-numbers" className="sec-title">
+        The season in numbers
+      </h2>
+      <div className="sg">
+        {STAT_GROUPS.map((g, i) => (
+          <div key={g.title} className="panel">
+            <h3 className="kicker">{g.title}</h3>
+            <dl className="stats">
+              {g.rows.map((row, j) => (
+                <div key={j}>
+                  <dt>
+                    <Label {...row} />
+                  </dt>
+                  <dd>{values[i][j]}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

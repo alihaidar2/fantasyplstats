@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import {
+  BandFigures,
   HubPage,
   HubTable,
-  PlayerName,
-  PositionBadge,
+  PlayerCell,
   Section,
   type Column,
   TeamName,
@@ -34,17 +34,15 @@ export const metadata: Metadata = pageMetadata({
 
 const matches = (n: number) => `${n} ${n === 1 ? "match" : "matches"}`;
 
-// The columns that matter most come first, so phones show them without scrolling.
-
-/** Player, team and position, which every list starts with. */
+/** Player, club and position, which every list starts with. */
 const identity = (showAvailability: boolean): Column<HubPlayer>[] => [
-  { header: "Player", cell: (p) => <PlayerName player={p} showAvailability={showAvailability} /> },
-  { header: "Team", className: "text-subtle", cell: (p) => <TeamName player={p} /> },
-  { header: "Pos", title: "Position", cell: (p) => <PositionBadge player={p} /> },
+  { header: "Player", cell: (p) => <PlayerCell player={p} showAvailability={showAvailability} /> },
+  { header: "Club", tone: "muted", bare: true, cell: (p) => <TeamName player={p} /> },
+  { header: "Pos", title: "Position", bare: true, cell: (p) => <span className="pos">{p.position}</span> },
 ];
 
 const owned: Column<HubPlayer> = {
-  header: "Owned",
+  header: "Owned by",
   title: "Percentage of FPL managers who own the player",
   numeric: true,
   cell: (p) => formatOwnership(p.ownership),
@@ -59,7 +57,7 @@ const yellows: Column<{ yellowCards: number }> = {
 
 const BOOKINGS: Column<BookingRow>[] = [
   ...identity(true),
-  yellows,
+  { ...yellows, strong: true, phone: "key" },
   {
     header: "Left",
     title: "The club's league matches left before the cut-off",
@@ -74,7 +72,7 @@ const BOOKINGS: Column<BookingRow>[] = [
       f ? (
         <>
           {f.opponent} ({f.home ? "H" : "A"})
-          {f.gameweek !== null && <span className="ml-1.5 font-mono text-xs text-subtle">GW{f.gameweek}</span>}
+          {f.gameweek !== null && <span className="z ml-1.5 text-sm">GW{f.gameweek}</span>}
         </>
       ) : (
         "—"
@@ -83,21 +81,21 @@ const BOOKINGS: Column<BookingRow>[] = [
   {
     header: "Ban",
     title: "The ban the player would get, and the yellow card that brings it",
-    className: "text-fg2",
+    tone: "prose",
     cell: (p) => `${matches(p.threshold.banMatches)} at ${p.threshold.cards}`,
   },
 ];
 
 const SUSPENDED: Column<SuspendedRow>[] = [
   ...identity(false),
-  { header: "News", className: "min-w-28 whitespace-normal text-fg2", cell: (p) => p.news || "—" },
+  { header: "News", tone: "prose", wrap: true, phone: "block", bare: true, cell: (p) => p.news || "—" },
   yellows,
   { header: "Reds", title: "Premier League red cards this season", numeric: true, cell: (p) => p.redCards },
-  owned,
+  { ...owned, strong: true, phone: "key" },
 ];
 
 const Empty = ({ children }: Readonly<{ children: React.ReactNode }>) => (
-  <p className="max-w-prose text-sm text-subtle">{children}</p>
+  <p className="max-w-prose text-[15px] text-subtle">{children}</p>
 );
 
 export default function SuspensionsPage() {
@@ -114,11 +112,23 @@ export default function SuspensionsPage() {
             Players one yellow card away from a ban, and everyone suspended now, most-owned first. A ban for yellow
             cards means missing the club&apos;s next league match, or more.
           </p>
-          <p className="text-xs">
-            As of <time dateTime={generatedAt}>{formatUpdatedAt(generatedAt)}</time>. This page counts the league
-            yellow cards in FPL&apos;s data; the FA confirms bans.
-          </p>
         </>
+      }
+      note={
+        <>
+          As of <time dateTime={generatedAt}>{formatUpdatedAt(generatedAt)}</time>. This page counts the league
+          yellow cards in FPL&apos;s data; the FA confirms bans.
+        </>
+      }
+      aside={
+        <BandFigures
+          label="Lists"
+          figures={[
+            { label: "One booking away", value: oneAway.length, href: "#one-booking" },
+            { label: "Suspended now", value: suspended.length, href: "#suspended" },
+            { label: "Two bookings away", value: twoAwayTotal, href: "#two-bookings" },
+          ]}
+        />
       }
     >
       <Section
@@ -162,7 +172,7 @@ export default function SuspensionsPage() {
       </Section>
 
       <Section id="rules" title="How yellow-card bans work">
-        <div className="max-w-prose space-y-2.5 text-sm leading-normal text-fg2">
+        <div className="max-w-prose space-y-2.5 text-[15px] leading-normal text-fg2">
           <ul className="list-disc space-y-1 pl-5">
             {BOOKING_THRESHOLDS.map((t) => (
               <li key={t.cards}>

@@ -19,21 +19,19 @@ export default function PlannerPage() {
   const { generatedAt } = getSnapshot();
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
-      <div>
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">Squad and transfer planner</h1>
-        <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
-          Build a 15-player squad within FPL&apos;s rules, pick your starting XI and captain, and plan transfers against
-          the fixtures ahead. It checks the rules, adds up the money and points hits, and suggests transfers by clear
-          rules such as injuries, fixtures and form; it doesn&apos;t predict points.
-          Your squad is saved in this browser and in the page link, so you can share it.{" "}
-          <Link href={TOOLS_PATHS.compare} className={PROSE_LINK_CLASS}>
-            Compare players
-          </Link>{" "}
-          before you decide.
-        </p>
-      </div>
+    <>
+      {/* The planner draws the page's band itself: the pitch is the band's main thing. */}
       <SquadPlanner version={generatedAt} />
-    </div>
+      <p className="mt-10 max-w-prose text-[15px] leading-normal text-fg2 md:mt-[52px]">
+        Build a 15-player squad within FPL&apos;s rules, pick your starting XI and captain, and plan transfers against the
+        fixtures ahead. The planner checks the rules, adds up the money and points hits, and suggests transfers by clear
+        rules such as injuries, fixtures and form; it doesn&apos;t predict points. Your squad is saved in this browser
+        and in the page link, so you can share it.{" "}
+        <Link href={TOOLS_PATHS.compare} className={PROSE_LINK_CLASS}>
+          Compare players
+        </Link>{" "}
+        before you decide.
+      </p>
+    </>
   );
 }
