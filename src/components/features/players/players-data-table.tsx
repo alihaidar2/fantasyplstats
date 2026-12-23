@@ -134,10 +134,12 @@ interface PlayersDataTableProps {
   packed: PackedPlayers;
   /** Clubs' full names by short name ("ARS"), for the club filter. */
   clubs: Readonly<Record<string, string>>;
+  /** Whether the Second opinions page is linked. */
+  opinions: boolean;
 }
 
 /** The whole players page: the band with the search, the players pages' links, the position chips and the table. */
-export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
+export function PlayersDataTable({ packed, clubs, opinions }: PlayersDataTableProps) {
   const players = React.useMemo(() => unpackPlayers(packed), [packed]);
   const [viewId, selectView] = useSelectedView();
   const view = getView(viewId);
@@ -255,7 +257,7 @@ export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
           </div>
         }
       />
-      <HubNav current={PATHS.players} />
+      <HubNav current={PATHS.players} opinions={opinions} />
 
       <div role="group" aria-label="Filter by position" className={css.chips}>
         <button

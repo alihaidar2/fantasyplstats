@@ -225,6 +225,17 @@ export function creatorTeamsMetadata(hasTeams: boolean): Metadata {
   return hasTeams ? metadata : { ...metadata, robots: { index: false } };
 }
 
+/** The Second opinions page. With fewer than two sources it is a short explanation, so keep it out of search results. */
+export function opinionsMetadata(gameweek: number | null): Metadata {
+  const metadata = pageMetadata({
+    title: gameweek ? `FPL second opinions: Gameweek ${gameweek} players, source by source` : "FPL second opinions",
+    description:
+      "Expected points, elite managers, creators and the crowd side by side for the Fantasy Premier League players worth discussing before the next deadline, and where they disagree.",
+    path: PATHS.opinions,
+  });
+  return gameweek ? metadata : { ...metadata, robots: { index: false } };
+}
+
 /** A tracked manager's page: their name and gameweek in the title. */
 export function managerMetadata(manager: { id: string; name: string; gameweek: number }): Metadata {
   return pageMetadata({

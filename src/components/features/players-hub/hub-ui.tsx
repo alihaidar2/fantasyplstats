@@ -6,7 +6,8 @@ import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { playerPath } from "@/lib/site";
 import type { HubPlayer } from "@/lib/stats/players-hub";
 import { Band } from "@/components/layout/band";
-import { HubNav } from "./hub-nav";
+import { getOpinions } from "@/lib/data";
+import { HubNav as HubLinks } from "./hub-nav";
 import css from "./hub.module.css";
 
 // Server-rendered building blocks shared by the players hub pages, in the
@@ -14,7 +15,10 @@ import css from "./hub.module.css";
 // hub.module.css for what only these pages need). No hooks or state: the only
 // JavaScript is the links row's (hub-nav.tsx).
 
-export { HubNav };
+/** The links row, with the optional pages this build has. */
+export function HubNav({ current }: Readonly<{ current: string }>) {
+  return <HubLinks current={current} opinions={getOpinions() !== null} />;
+}
 /** The hub pages' own classes, for the pieces a page builds itself (the pitch, the club cards). */
 export { css as hubCss };
 
