@@ -131,6 +131,11 @@ jobs:
           # stays out of the numbers. Unset secret = no beacon.
           NEXT_PUBLIC_CF_ANALYTICS_TOKEN: ${{ github.event_name != 'pull_request' && secrets.CF_ANALYTICS_TOKEN || '' }}
 
+      # The rival analysis API (api/), bundled with the parts of src/lib/ it uses.
+      - name: 🧩 Build API
+        if: steps.plan.outputs.run == 'true'
+        run: npm run build:api
+
       - name: 💾 Save FPL snapshot
         if: steps.plan.outputs.run == 'true'
         uses: actions/cache/save@v6
@@ -154,7 +159,9 @@ jobs:
           action: "upload"
           # Deploy the prebuilt static export as-is.
           app_location: "out"
-          api_location: ""
+          # Plain JavaScript already: the action only installs its one
+          # dependency. Set back to "" to deploy the site without the API.
+          api_location: "api/dist"
           output_location: ""
           skip_app_build: true
 
