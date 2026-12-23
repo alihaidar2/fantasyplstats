@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "season": "2026-27",
+  "gameweek": 16,
+  "deadline": "2026-12-19T11:00:00.000Z",
+  "updatedAt": "2026-12-22T23:46:32.967Z",
+  "model": "claude-sonnet-5-5",
+  "calls": [
+    {
+      "creatorId": "fpl-general",
+      "status": "provisional",
+      "episode": {
+        "title": "GW16: FPL General's Team Reveal | Transfer out Jackson? 🤔",
+        "url": "https://traffic.megaphone.fm/COMG9258961819.mp3",
+        "published": "2026-12-14T18:35:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 31,
+          "name": "Konsa"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 566,
+          "name": "Silva"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Has 2 FTs, £4m ITB. Likely one move: Bournemouth defender (leans Silva over Hill) for Konsa, rolling the other FT. Tempted by Evanilson but would cause a bench headache. Keeping Jackson and Raya for now. No chip mentioned.",
+      "evidence": [
+        {
+          "at": "14:44",
+          "text": "Konsie's in the 11 just now, because he's going to become a"
+        },
+        {
+          "at": "37:08",
+          "text": "So I think I'm going to side towards Silver,"
+        },
+        {
+          "at": "15:00",
+          "text": "Holland has the armband, a home to Hull City."
+        }
+      ]
+    },
+    {
+      "creatorId": "joe-lepper",
+      "status": "provisional",
+      "episode": {
+        "title": "GW16: FPL Expert Team Reveal | Best Differentials 🔥",
+        "url": "https://traffic.megaphone.fm/COMG9958328328.mp3",
+        "published": "2026-12-15T17:00:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 112,
+          "name": "Van Hecke"
+        }
+      ],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": null,
+      "notes": "Joe plans one defender move (two free transfers, may roll). He leans towards a Bournemouth defender, \"Silver\" in the transcript, who has four yellow cards. I couldn't match that name to a player. Hill is too expensive, and Brentford's Ajer is the alternative. If Van Dijk is still doubtful after Iraola's presser, Joe might sell him instead. Konsa is the other sell candidate.",
+      "evidence": [
+        {
+          "at": "12:40",
+          "text": "If Virgil is OK, I'll probably still maybe look to take out Van Hek or Kansa."
+        },
+        {
+          "at": "12:03",
+          "text": "Harland at home against Hull is my captain"
+        }
+      ]
+    },
+    {
+      "creatorId": "ltfpl-andy",
+      "status": "provisional",
+      "episode": {
+        "title": "🚨 Calvert-Lewin FLAGGED ⚠️ Will he start? 🤔 FPL GW16 Final Thoughts 🔥",
+        "url": "https://traffic.megaphone.fm/COMG3232441230.mp3",
+        "published": "2026-12-18T16:03:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Andy has 3 free transfers and is \"pretty confident I'm going to roll\" (aiming for 4 FTs in GW17). He considered Van Hecke to Senesi/Silver plus Jackson to Barry (two transfers to bench Jake), but doesn't like it. Might still change before the deadline (e.g. selling Van Hecke as he drops in price). Bench: Kinsky, Jackson, Van Hecke, Konsa. Bench boost already used.",
+      "evidence": [
+        {
+          "at": "43:00",
+          "text": "Then Harlan captain against Hollatt home"
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-focal",
+      "status": "final",
+      "episode": {
+        "title": "TRANSFER MADE! ✅ MY FPL GW16 TEAM SELECTION! 💥",
+        "url": "https://traffic.megaphone.fm/COMG2725141065.mp3",
+        "published": "2026-12-17T12:38:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 346,
+          "name": "Calvert-Lewin"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": {
+        "id": 115,
+        "name": "De Cuyper"
+      },
+      "chip": "none",
+      "notes": "Made one early transfer: Jackson to Calvert-Lewin (transcript says \"Cavallouin\"). Considering Vuskovic to Gabriel in GW17, and possibly Mendy to Van Dijk or Pedro Porro/Jacques; these are for later. Vice-captain is De Cuyper (Brighton). He says Haaland is the best triple captain chip option for this week, but he doesn't say he's using a chip himself.",
+      "evidence": [
+        {
+          "at": "10:08",
+          "text": "I've solved Jackson for Cavallouin."
+        },
+        {
+          "at": "10:08",
+          "text": "I've solved Jackson for Cavallouin."
+        },
+        {
+          "at": "11:41",
+          "text": "Just quickly, Harlan captain this week."
+        },
+        {
+          "at": "06:35",
+          "text": "I've given him the vice caps and C."
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-raptor",
+      "status": "final",
+      "episode": {
+        "title": "DE CUYPER CAPTAIN? 🚀 | FPL GW16 FINAL DECISIONS 🚨 | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG1158991439.mp3",
+        "published": "2026-12-18T16:45:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Raptor names no transfers for his own team; he points to a separate team selection video. His captain quote is cut off in the transcript but he says he'll most probably captain Haaland, and he finds De Cuyper tempting. He still has the free hit and says most people should save their chips. He says he's benching Muric/Mujremovic-type picks (Mukiele-style \"Muhrumovic\") and Jackson.",
+      "evidence": [
+        {
+          "at": "25:22",
+          "text": "Captain Harlan most probably, but hopefully I can live vicariously through some of you that want"
+        }
+      ]
+    }
+  ]
+}
