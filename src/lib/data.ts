@@ -9,9 +9,11 @@ import { creatorCallsContentDir, loadCreatorCalls } from "@/lib/creator-calls";
 import type { CreatorCallsFile } from "@/lib/creators/calls";
 import type { ManagerTeams } from "@/lib/creators/teams";
 import { eliteStandings } from "@/lib/manager-pages";
+import { buildOpinionsPage, type OpinionsPage } from "@/lib/opinion-pages";
 import { loadManagerTeams, managerTeamsFile } from "@/lib/manager-teams";
 import { buildTopManagersPage, loadTopManagersFiles, provenOwnership, type TopManagersPage } from "@/lib/top-managers";
 import type { TopManagersFile } from "@/lib/creators/top-managers";
+import { loadDeadlineRecord, projectionArchiveDir } from "@/lib/projection-pages";
 import { seasonOf } from "@/lib/recap/context";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
 
@@ -95,4 +97,20 @@ export function getTopManagersPage(): TopManagersPage | null {
 export function getProvenOwnership(): ReturnType<typeof provenOwnership> {
   if (cachedProven === undefined) cachedProven = provenOwnership(getSnapshot(), getTopManagersFiles());
   return cachedProven;
+}
+
+let cachedOpinions: OpinionsPage | null | undefined;
+
+/** The Second opinions page's data, worked out once per process; null with fewer than two sources for the next gameweek. */
+export function getOpinions(): OpinionsPage | null {
+  if (cachedOpinions === undefined) {
+    const snapshot = getSnapshot();
+    const next = snapshot.bootstrap.events.find((e) => e.is_next)?.id;
+    cachedOpinions = buildOpinionsPage(snapshot, {
+      managerTeams: getManagerTeams(),
+      creatorCalls: getCreatorCalls(),
+      deadlineRecord: next === undefined ? null : loadDeadlineRecord(projectionArchiveDir(), seasonOf(snapshot), next),
+    });
+  }
+  return cachedOpinions;
 }

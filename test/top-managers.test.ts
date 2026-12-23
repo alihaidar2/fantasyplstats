@@ -311,7 +311,7 @@ describe("the page", () => {
     const nav = buildNav({ ...base, teams: true, topManagers: true });
     expect(currentHref(nav, PATHS.topManagers)).toBe(PATHS.topManagers);
     expect(currentHref(nav, PATHS.creatorTeams)).toBe(PATHS.creatorTeams);
-    const listed = (at: string | null) => buildSitemap(snapshot, [], [], null, [], NOW, at).find((e) => e.url.endsWith(PATHS.topManagers));
+    const listed = (at: string | null) => buildSitemap(snapshot, [], [], null, [], NOW, true, at).find((e) => e.url.endsWith(PATHS.topManagers));
     expect(listed(null)).toBeUndefined();
     expect(listed("2026-09-04T18:30:00.000Z")?.lastModified).toBe("2026-09-04T18:30:00.000Z");
     expect(topManagersMetadata(false).robots).toEqual({ index: false });

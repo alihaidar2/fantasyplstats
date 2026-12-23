@@ -1,5 +1,5 @@
 import SiteNav, { type NavDeadline } from "@/components/layout/site-nav";
-import { getCreatorCalls, getManagerTeams, getRecaps, getSnapshot, getTopManagersPage } from "@/lib/data";
+import { getCreatorCalls, getManagerTeams, getOpinions, getRecaps, getSnapshot, getTopManagersPage } from "@/lib/data";
 import { teamsOfTheWeek } from "@/lib/fpl";
 import { nextDeadline } from "@/lib/home";
 import { buildTeamsPage } from "@/lib/manager-pages";
@@ -16,6 +16,7 @@ function navGameweeks(): NavGameweeks {
     creators: getCreatorCalls().length > 0,
     teams: buildTeamsPage(snapshot, getManagerTeams()) !== null,
     topManagers: getTopManagersPage() !== null,
+    opinions: getOpinions() !== null,
   };
 }
 

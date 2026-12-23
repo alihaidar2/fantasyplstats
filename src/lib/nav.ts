@@ -34,13 +34,15 @@ export interface NavGameweeks {
   teams: boolean;
   /** Whether the top managers' group counts are there; the Top managers item is left out until they are. */
   topManagers?: boolean;
+  /** Whether at least two sources have a view on the next gameweek; the Second opinions item is left out otherwise. */
+  opinions?: boolean;
 }
 
 /**
  * The navigation's sections, in order (the top bar's items). The gameweek links depend on the snapshot,
  * so they are passed in (and left out before the season starts).
  */
-export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams, topManagers = false }: NavGameweeks): NavSection[] {
+export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams, opinions, topManagers = false }: NavGameweeks): NavSection[] {
   return [
     {
       id: "fixtures",
@@ -65,6 +67,7 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams, topMa
         { label: "Set pieces", href: PATHS.setPieces },
         { label: "Template team", href: PATHS.template },
         { label: "Expected points", href: PATHS.projections },
+        ...(opinions ? [{ label: "Second opinions", href: PATHS.opinions }] : []),
       ],
     },
     { id: "teams", label: "Clubs", href: PATHS.teams, links: [{ label: "Table and clubs", href: PATHS.teams }] },

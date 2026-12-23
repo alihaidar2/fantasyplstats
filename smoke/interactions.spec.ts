@@ -558,3 +558,29 @@ test("the expected points table sorts by a column", async ({ page }) => {
   expect(up).toEqual([...up].sort((a, b) => a - b));
   await expect(page.getByRole("heading", { name: "The record so far" })).toBeVisible();
 });
+
+test("Second opinions narrows to the players its sources disagree on, and sorts by one source", async ({ page }) => {
+  await page.goto(PATHS.opinions);
+  const table = page.getByRole("table", { name: /How each source reads players/ });
+  const rows = table.locator("tbody tr");
+  const all = await rows.count();
+  const filter = page.getByRole("button", { name: "Sources disagree" });
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status")).toContainText(`of ${all} players`);
+  const kept = await rows.count();
+  expect(kept).toBeGreaterThan(0);
+  expect(kept).toBeLessThan(all);
+  // Each row left has a source on each side (the level is in the cell's text for screen readers).
+  for (const text of await rows.allTextContents()) {
+    expect(text).toContain(", high");
+    expect(text).toContain(", low");
+  }
+  await filter.click();
+  await expect(rows).toHaveCount(all);
+
+  await table.getByRole("button", { name: "Crowd" }).click();
+  await expect(table.getByRole("columnheader", { name: "Crowd" })).toHaveAttribute("aria-sort", "descending");
+  const owned = (await rows.locator("td:last-child").allTextContents()).map(parseFloat);
+  expect(owned).toEqual([...owned].sort((a, b) => b - a));
+});
