@@ -401,7 +401,7 @@ test("a visitor's own figures replace the site's in the planner, and can be take
   await plans.getByRole("button", { name: "Find the best plan" }).click();
   await expect(plans.getByRole("link", { name: wanted.name, exact: true })).toBeVisible();
   // Never in the link that is shared.
-  expect(new URL(page.url()).search).not.toContain("25");
+  expect(new URL(page.url()).search).toBe(`?${link}`);
 
   // Kept in this browser, taken back one at a time or all at once.
   await page.reload();
@@ -554,6 +554,22 @@ test.describe("the squad planner on a phone", () => {
     await replace.getByRole("button", { name: /^Add / }).first().tap();
     await expect(replace).toBeHidden();
     await expect(squad2(page).getByRole("button", { name: /, new/ })).toBeFocused();
+  });
+
+  test("opens a player's figures over the list, and goes back to it", async ({ page }) => {
+    await page.goto(PATHS.planner);
+    await squad(page).getByRole("button", { name: /^Add a midfielder/ }).first().tap();
+    const sheet = page.getByRole("dialog", { name: "Add players" });
+    const p = named.filter((q) => q.position === 3 && canHaveView(q, tools)).sort((a, b) => b.points - a.points)[0];
+    await sheet.getByLabel("Search players by name").fill(p.name);
+    const open = sheet.getByRole("button", { name: `Your view of ${p.name}`, exact: true });
+    await open.tap();
+    const form = page.getByRole("dialog", { name: `Your view of ${p.name}` });
+    await form.getByLabel("Expected points", { exact: true }).fill("9.5");
+    await form.getByRole("button", { name: "Use my figures" }).tap();
+    await expect(form).toBeHidden();
+    await expect(sheet).toContainText(`9.5 expected (yours, site ${p.xp!.toFixed(1)})`);
+    await expect(open).toBeFocused();
   });
 });
 
