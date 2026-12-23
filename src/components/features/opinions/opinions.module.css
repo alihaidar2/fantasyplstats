@@ -342,7 +342,7 @@
   .wrap :global(.pn) {
     gap: 5px;
   }
-  .wrap :global(.pn) > span:first-of-type {
+  .wrap :global(.pn) > span:nth-child(2) {
     min-width: 0;
   }
   .wrap :global(.pn) a {
