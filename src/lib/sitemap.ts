@@ -4,8 +4,9 @@
 
 import type { MetadataRoute } from "next";
 import { settledGameweeks, type Snapshot } from "./fpl";
+import { creatorPageIds } from "./creator-pages";
 import type { PublishedRecap } from "./recaps";
-import { absoluteUrl, gameweekPath, managerPath, matchPath, PATHS, playerPath, SITE_URL } from "./site";
+import { absoluteUrl, creatorPath, gameweekPath, managerPath, matchPath, PATHS, playerPath, SITE_URL } from "./site";
 import { hasMatchPage, startedGameweeks } from "./stats/matches/shared";
 import { buildClubs } from "./stats/teams";
 
@@ -67,12 +68,13 @@ function gameweekDates(snapshot: Pick<Snapshot, "generatedAt" | "bootstrap">) {
  * pages of settled gameweeks (see gameweekDates). Recap pages don't change
  * once published, so each is dated from its recap; the archive is listed only
  * once there is a recap (until then it is an empty, noindex page). The same
- * goes for the Creator calls page, dated from its newest calls file.
+ * goes for the Creator calls page, dated from its newest calls file, and each
+ * creator's page, dated from the newest file with a call of theirs.
  */
 export function buildSitemap(
   snapshot: Pick<Snapshot, "generatedAt" | "bootstrap" | "fixtures">,
   recaps: readonly Pick<PublishedRecap, "path" | "generatedAt">[] = [],
-  creatorCalls: readonly { updatedAt: string }[] = [],
+  creatorCalls: readonly { updatedAt: string; calls: readonly { creatorId: string }[] }[] = [],
   /** When the tracked managers' teams were fetched; null when the Elite teams page has nothing to show. */
   managerTeamsAt: string | null = null,
   /** The tracked managers who have a page (their ids), listed with the same date. */
@@ -109,6 +111,12 @@ export function buildSitemap(
     ...(newestCalls
       ? [{ url: absoluteUrl(PATHS.creators), lastModified: newestCalls, changeFrequency: "daily" as const, priority: 0.8 }]
       : []),
+    ...creatorPageIds(creatorCalls).map((id) => ({
+      url: absoluteUrl(creatorPath(id)),
+      lastModified: creatorCalls.filter((f) => f.calls.some((c) => c.creatorId === id)).map((f) => f.updatedAt).sort().at(-1)!,
+      changeFrequency: "daily" as const,
+      priority: 0.5,
+    })),
     ...(managerTeamsAt
       ? [
           { url: absoluteUrl(PATHS.creatorTeams), lastModified: managerTeamsAt, changeFrequency: "daily" as const, priority: 0.8 },
