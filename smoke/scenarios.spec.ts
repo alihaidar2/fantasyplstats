@@ -68,10 +68,13 @@ test.describe("the last gameweek", () => {
     await expect(page.getByRole("region", { name: "Next fixtures", exact: true })).toContainText("No fixtures left this season.");
   });
 
-  test("the planner still checks a squad, without fixtures", async ({ page }) => {
+  test("the planner still checks a squad, without fixtures or transfer ideas", async ({ page }) => {
     await page.goto(plannerWith());
     await expect(page.getByRole("region", { name: "Your squad", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).toContainText("no fixtures left to plan for");
     await expect(page.getByText("Your squad is full")).toBeVisible();
+    // It used to say "a hard run of fixtures (Gameweeks undefined to undefined ...)".
+    await expect(page.getByText("Transfer ideas")).toHaveCount(0);
+    await expect(page.getByRole("main")).not.toContainText("undefined");
   });
 });
