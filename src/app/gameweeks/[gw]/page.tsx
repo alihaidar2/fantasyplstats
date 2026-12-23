@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { JsonLd } from "@/components/common/json-ld";
-import { Empty, GameweekStateBadge, linkClass, SectionCard } from "@/components/features/matches/bits";
+import { Empty, linkClass, SectionCard } from "@/components/features/matches/bits";
 import GameweekNumbers from "@/components/features/matches/gameweek-numbers";
 import ResultsList from "@/components/features/matches/results-list";
 import TeamOfTheWeek from "@/components/features/matches/team-of-the-week";
@@ -11,6 +11,7 @@ import { getSnapshot } from "@/lib/data";
 import { PATHS } from "@/lib/site";
 import {
   buildGameweekPage,
+  GAMEWEEK_STATE_LABELS,
   gameweekMetadata,
   gameweekPath,
   matchesNotFoundMetadata,
@@ -90,7 +91,7 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw
         }
       >
         <p className="mt-3">
-          <GameweekStateBadge state={summary.state} />
+          <span className="pill">{GAMEWEEK_STATE_LABELS[summary.state]}</span>
         </p>
       </Band>
 

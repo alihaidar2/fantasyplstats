@@ -222,7 +222,7 @@
   --font-mono: var(--font-geist), var(--font-geist-ext), ui-sans-serif, system-ui, sans-serif;
 
   /* The desktop top bar's menus need this much room; below it the phone bars show. */
-  --breakpoint-nav: 73.75rem;
+  --breakpoint-nav: 77.5rem;
 
   --color-canvas: var(--bg);
   --color-panel: var(--panel);
@@ -328,7 +328,7 @@
 }
 
 /* Room for the phone's sticky top bar and floating tab bar, so neither covers a linked heading or the focused control. */
-@media (width < 73.75rem) {
+@media (width < 77.5rem) {
   html {
     scroll-padding: 5rem 0 calc(6rem + env(safe-area-inset-bottom));
   }
@@ -632,7 +632,8 @@
   details[open] > .nav-item {
     background: rgb(0 0 0 / 0.2);
   }
-  .nav-item:is([aria-current], [data-active]) {
+  .nav-item:is([aria-current], [data-active]),
+  details[open] > .nav-item[data-active] {
     background: #fff;
     color: #0c5a33;
   }
@@ -712,7 +713,7 @@
   }
   /* The phone's floating tab bar. The icons go by place: Home, Fixtures, Players, Live, More (TAB_BAR in src/lib/nav.ts). */
   .tabs {
-    @apply fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-5 rounded-[26px] bg-panel p-1.5 shadow-[0_0_0_1px_var(--row-line),0_14px_34px_-8px_rgb(11_43_26/0.5)] nav:hidden;
+    @apply fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto grid max-w-[520px] grid-cols-5 rounded-[26px] bg-panel p-1.5 shadow-[0_0_0_1px_var(--row-line),0_14px_34px_-8px_rgb(11_43_26/0.5)] nav:hidden;
   }
   .tab {
     @apply flex h-[54px] flex-col items-center justify-center gap-[3px] rounded-[20px] text-xs font-[650] text-subtle;

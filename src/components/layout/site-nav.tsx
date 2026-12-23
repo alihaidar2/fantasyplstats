@@ -7,9 +7,9 @@ import { ThemeToggle } from "@/components/common/theme-toggle";
 import { activeTab, buildNav, currentTopLink, navState, normalisePath, TAB_BAR, TOP_LINKS, type NavGameweeks, type NavSection } from "@/lib/nav";
 import { PATHS, SITE_NAME } from "@/lib/site";
 
-// The site's navigation, on every page: one <header> on the grass.
+// The site's navigation, on every page: one header bar on the grass.
 //
-// From the `nav` breakpoint (1180 px) up: the logo, Home, one item per section
+// From the `nav` breakpoint (1240 px) up: the logo, Home, one item per section
 // (src/lib/nav.ts), the next deadline (a link to its briefing) and the theme
 // button. A section with several pages is a <details> menu, so its links are
 // in the HTML and open without JavaScript; the browser keeps one open at a
