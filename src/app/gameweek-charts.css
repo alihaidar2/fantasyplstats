@@ -103,13 +103,14 @@
     margin-left: var(--gut);
     container-type: inline-size;
   }
-  /* The gameweek the readout is showing, shaded in every plot. */
+  /* The gameweek the readout is showing, shaded in every plot (--i counts from 0). */
   .plot::before {
     content: "";
     position: absolute;
     inset-block: 0;
-    left: calc(var(--i) * 100% / var(--n));
-    width: calc(100% / var(--n));
+    left: calc((var(--i) + 0.5) * 100% / var(--n));
+    width: min(100% / var(--n), 72px);
+    translate: -50%;
     border-radius: 10px;
     background: var(--fg);
     opacity: 0.07;

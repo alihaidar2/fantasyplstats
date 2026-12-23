@@ -108,22 +108,26 @@ const bonusReadout: Readout = (r) => [
   { label: "Defensive contribution", value: formatNumber(r.defensiveContribution) },
 ];
 
-/** Columns after `CORE` are left out on a phone until "All figures" is pressed; `unit` follows the figure there. */
+/** Each column's `unit` follows the figure on a phone. Columns after `CORE` are left out there until "All figures" is pressed. */
 const COLUMNS: { label: string; unit: string; value: (r: PlayerGameweek) => number; format: (r: PlayerGameweek) => string }[] = [
   { label: "Points", unit: "", value: (r) => r.points, format: (r) => formatNumber(r.points) },
-  { label: "Mins", unit: "mins", value: (r) => r.minutes, format: (r) => formatNumber(r.minutes) },
-  { label: "Goals", unit: "goals", value: (r) => r.goals, format: (r) => formatNumber(r.goals) },
-  { label: "Assists", unit: "assists", value: (r) => r.assists, format: (r) => formatNumber(r.assists) },
+  { label: "Mins", unit: "min", value: (r) => r.minutes, format: (r) => formatNumber(r.minutes) },
+  { label: "Goals", unit: "goal", value: (r) => r.goals, format: (r) => formatNumber(r.goals) },
+  { label: "Assists", unit: "assist", value: (r) => r.assists, format: (r) => formatNumber(r.assists) },
   { label: "xG", unit: "xG", value: (r) => r.xg, format: (r) => formatNumber(r.xg, 2) },
   { label: "xA", unit: "xA", value: (r) => r.xa, format: (r) => formatNumber(r.xa, 2) },
   { label: "Bonus", unit: "bonus", value: (r) => r.bonus, format: (r) => formatNumber(r.bonus) },
   { label: "BPS", unit: "BPS", value: (r) => r.bps, format: (r) => formatNumber(r.bps) },
   { label: "Def. con.", unit: "def. con.", value: (r) => r.defensiveContribution, format: (r) => formatNumber(r.defensiveContribution) },
   { label: "Price", unit: "", value: (r) => r.price, format: (r) => formatPrice(r.price) },
-  { label: "Owned by", unit: "owners", value: (r) => r.selected, format: (r) => formatNumber(r.selected) },
+  { label: "Owned by", unit: "owner", value: (r) => r.selected, format: (r) => formatNumber(r.selected) },
   { label: "Net transfers", unit: "net transfers", value: (r) => r.transfersBalance, format: (r) => formatSigned(r.transfersBalance) },
 ];
 const CORE = 7;
+
+/** A unit that is a word the figure counts ("goal") takes an "s" unless the figure is 1. */
+const COUNTED = new Set(["min", "goal", "assist", "owner"]);
+const unitOf = (unit: string, value: number) => (COUNTED.has(unit) && value !== 1 ? `${unit}s` : unit);
 
 /**
  * Every gameweek field as a table, latest first. Rendered only on request, in
@@ -154,7 +158,7 @@ function GameweekTable({ history }: Readonly<{ history: PlayerGameweek[] }>) {
                 <b>{r.gameweek}</b>
               </th>
               {COLUMNS.map((c, i) => (
-                <td key={c.label} data-u={c.unit} className={[c.value(r) === 0 && "z", i >= CORE && "x"].filter(Boolean).join(" ") || undefined}>
+                <td key={c.label} data-u={unitOf(c.unit, c.value(r))} className={[c.value(r) === 0 && "z", i >= CORE && "x"].filter(Boolean).join(" ") || undefined}>
                   {c.format(r)}
                 </td>
               ))}

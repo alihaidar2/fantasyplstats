@@ -427,14 +427,15 @@
     padding-right: 0;
   }
   .gwt tbody b {
-    display: inline-grid;
-    place-items: center;
+    display: inline-block;
     min-width: 30px;
-    height: 28px;
+    padding: 0 6px;
     border-radius: 9px;
     background: var(--sunk);
     font-size: 14px;
+    line-height: 28px;
     font-weight: 700;
+    text-align: center;
   }
   .gwt td:nth-child(2) {
     font-size: 18px;
@@ -478,10 +479,6 @@
     }
     .gwt tbody b::before {
       content: "GW";
-      margin-left: 8px;
-    }
-    .gwt tbody b {
-      padding-right: 8px;
     }
     .gwt td:nth-child(2) {
       font-size: 21px;
