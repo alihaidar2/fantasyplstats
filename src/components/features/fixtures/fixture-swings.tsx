@@ -49,7 +49,7 @@ function SwingRow({ row, windows }: Readonly<{ row: ClubSwing; windows: Windows 
       <div className="flex items-start justify-between gap-x-3 gap-y-2 max-sm:flex-col">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 sm:block">
           <h3 className="text-base">
-            <Club code={row.club.shortName} name={row.club.name} href={row.club.path} size={26} />
+            <Club code={row.club.shortName} name={row.club.name} href={row.club.path} />
           </h3>
           <p className={md.note}>
             {easier ? "Easier" : "Harder"} from <b className="text-fg">GW{row.turnsAt}</b>
@@ -75,7 +75,7 @@ function SwingRow({ row, windows }: Readonly<{ row: ClubSwing; windows: Windows 
           </div>
         </dl>
       </div>
-      <ol className={`mt-2.5 grid gap-[3px] md:gap-1.5 ${md.fxs} ${md.dense} ${md.tight}`} style={{ gridTemplateColumns: `repeat(${row.weeks.length}, minmax(0, 1fr))` }}>
+      <ol className={`mt-2.5 grid gap-[3px] md:gap-1.5 fx-tight`} style={{ gridTemplateColumns: `repeat(${row.weeks.length}, minmax(0, 1fr))` }}>
         {row.weeks.map((week, i) => {
           const gw = windows.now.from + i;
           return (
@@ -134,8 +134,8 @@ export function RunsPanel({ runs, horizon, minRun }: Readonly<{ runs: ClubRun[];
       note={`Each club's easiest stretch of at least ${minRun} gameweeks in ${span(horizon)}, by when it starts. The run is in colour, with its average difficulty at the end.`}
       className="max-md:px-2.5!"
     >
-      <div className={md.scroll} role="group" tabIndex={0} aria-label="Best runs by club and gameweek">
-        <table className={`${md.grid} ${md.matrix} ${md.fxs} ${md.dense} ${md.tight}`} style={{ "--weeks": gameweeks.length } as CSSProperties}>
+      <div className="scroll-x" role="group" tabIndex={0} aria-label="Best runs by club and gameweek">
+        <table className={`${md.grid} ${md.matrix} fx-tight`} style={{ "--weeks": gameweeks.length } as CSSProperties}>
           <caption className="sr-only">Each club&apos;s easiest run of fixtures by average FPL difficulty (lower is easier)</caption>
           <thead>
             <tr>

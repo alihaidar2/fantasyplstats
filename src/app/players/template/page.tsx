@@ -99,7 +99,7 @@ const SQUAD: Column<SquadRow>[] = [
   },
   { header: "Price", numeric: true, cell: (p) => formatPrice(p.price) },
   {
-    header: "Owned",
+    header: "Owned by",
     title: "Percentage of FPL managers who own the player",
     numeric: true,
     strong: true,
@@ -149,7 +149,7 @@ export default function TemplatePage() {
         </EmptyState>
       ) : (
         <>
-          <dl className={`panel ${hubCss.strip}`}>
+          <dl className="strip">
             <Stat label="Formation" value={team.formation} />
             <Stat
               label="Squad cost"

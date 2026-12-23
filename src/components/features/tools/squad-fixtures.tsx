@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fx, FxKey } from "@/components/common/fx";
 import type { MatrixFixture } from "@/lib/fpl/transforms";
 import { playerPath } from "@/lib/site";
 import {
@@ -109,7 +110,7 @@ export function SquadFixtures({
                     <span className="sm:hidden">{figure}</span>
                   </div>
                   <div className="flex items-center gap-3 max-sm:w-full">
-                    <ol aria-label="Next fixtures" className="flex gap-[3px] max-sm:w-full">
+                    <ol aria-label="Next fixtures" className="fx-dense flex items-center gap-[3px] max-sm:w-full">
                       {data.gameweeks.map((gw, i) => (
                         <Week key={gw} gameweek={gw} week={team?.fixtures[i] ?? []} />
                       ))}
@@ -122,17 +123,7 @@ export function SquadFixtures({
           </ul>
         </div>
       ))}
-      <p className="flex flex-wrap gap-x-4 gap-y-1 px-1.5 pt-3 text-sm text-subtle sm:px-1">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="fdr-2 size-3.5 rounded" /> 1 to 2, easy
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="fdr-3 size-3.5 rounded" /> 3, medium
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="fdr-4 size-3.5 rounded" /> 4 to 5, hard
-        </span>
-      </p>
+      <FxKey className="px-1.5 pt-3 sm:px-1" />
     </section>
   );
 }
@@ -140,37 +131,12 @@ export function SquadFixtures({
 /** One gameweek's column: fixed on wide screens, a share of the row on a phone. */
 const CELL = "w-[3.25rem] shrink-0 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1";
 
-const difficultyClass = (d: number) => (d <= 2 ? "fdr-2" : d === 3 ? "fdr-3" : "fdr-4");
-
-/** A gameweek's cell in the difficulty colours: opponent over "home" or "away", a dash for a blank, two halves for a double. */
+/** A gameweek's cell: the shared difficulty cell, with the gameweek read out before it. */
 function Week({ gameweek, week }: Readonly<{ gameweek: number; week: readonly MatrixFixture[] }>) {
-  const words =
-    week.length === 0
-      ? `Gameweek ${gameweek}: no fixture`
-      : `Gameweek ${gameweek}: ${week.map((f) => `${f.opponent} ${f.home ? "home" : "away"}, difficulty ${f.difficulty}`).join("; ")}`;
   return (
-    <li className={cn(CELL, "flex h-[42px] flex-col gap-px overflow-hidden rounded-[11px] text-center")} title={words}>
-      <span className="sr-only">{words}</span>
-      {week.length === 0 ? (
-        <span aria-hidden className="fdr-3 grid flex-1 place-items-center text-sm">
-          —
-        </span>
-      ) : (
-        week.map((f, i) => (
-          <span
-            key={i}
-            aria-hidden
-            className={cn(
-              "flex min-w-0 flex-1 items-center justify-center leading-[1.1] font-[650]",
-              week.length > 1 ? "gap-1 text-xs" : "flex-col text-sm",
-              difficultyClass(f.difficulty),
-            )}
-          >
-            {f.opponent}
-            <small className="text-xs font-normal">{week.length > 1 ? (f.home ? "H" : "A") : f.home ? "home" : "away"}</small>
-          </span>
-        ))
-      )}
+    <li className={CELL}>
+      <span className="sr-only">Gameweek {gameweek}: </span>
+      <Fx week={week} />
     </li>
   );
 }

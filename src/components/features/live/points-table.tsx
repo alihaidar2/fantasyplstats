@@ -36,7 +36,7 @@ function seenText(cell: RuleCell): string | null {
 /** The rules table: one row per action, one column per position. */
 export function PointsTable({ rows }: Readonly<{ rows: RuleRow[] }>) {
   return (
-    <div className={md.scroll} tabIndex={0} role="group" aria-label="Points per action and position">
+    <div className="scroll-x" tabIndex={0} role="group" aria-label="Points per action and position">
       <table className={md.rules}>
         <caption className="sr-only">
           Points per action and position, worked out from the points FPL awarded. Each cell also says how many times

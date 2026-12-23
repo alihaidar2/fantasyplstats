@@ -6,7 +6,7 @@
 import type { Bootstrap, Fixture, FplEvent } from "../../fpl";
 import { formatDeadline } from "../../deadline";
 import { playerRefs, type PlayerRef } from "../../recap-pages";
-import { badgeUrl, gameweekPath, matchPath, PATHS } from "../../site";
+import { gameweekPath, matchPath, PATHS } from "../../site";
 import { buildClubs } from "../teams";
 
 export type { PlayerRef };
@@ -17,7 +17,7 @@ export const MATCHES_PATHS = {
   schedule: PATHS.schedule,
 } as const;
 
-export { badgeUrl, gameweekPath, matchPath };
+export { gameweekPath, matchPath };
 
 /** "Sat 12 Sep, 15:00 UK time" (fixed to UK time, so the static page is the same wherever it's built). */
 export const formatKickoff = formatDeadline;

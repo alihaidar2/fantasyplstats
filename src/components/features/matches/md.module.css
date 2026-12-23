@@ -9,15 +9,18 @@
 
 /* ─── Page frame ─── */
 
-/* A page: its band, then cards 14 px apart (18 px from md). */
+/* A page: its band, then cards 14 px apart (18 px from md). The band reads --stack-gap and takes it off its own margin. */
 .stack {
+  --stack-gap: 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--stack-gap);
 }
+
 /* A titled group of cards on the page gets more air above it. */
+/* With the stack's gap: 40 px over a section title (52 px from md), as on every page. */
 .group {
-  margin-top: 22px;
+  margin-top: 26px;
 }
 .group > header {
   margin-bottom: 14px;
@@ -71,66 +74,6 @@
   color: var(--panel);
   font-size: 14px;
   font-weight: 800;
-}
-
-/* ─── The figure strip: one card divided into columns, lifted into the band ─── */
-
-.strip {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  row-gap: 16px;
-  overflow: hidden;
-  padding: 16px 0;
-  border-radius: 22px;
-  background: var(--panel);
-  box-shadow: var(--shadow);
-}
-.strip[data-n="2"],
-.strip[data-n="4"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-/* The band's bottom margin and the stack's gap, then 12 px into the grass (16 px from md). */
-.lift {
-  margin-top: -50px;
-}
-.strip > div {
-  min-width: 0;
-  padding: 0 8px 0 16px;
-  box-shadow: -1px 0 0 var(--row-line);
-}
-.strip dt {
-  color: var(--subtle);
-  font-size: 14px;
-  line-height: 1.3;
-}
-.strip dd {
-  overflow: hidden;
-  font-size: 29px;
-  font-weight: 850;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.strip dd + dd {
-  white-space: normal;
-  color: var(--subtle);
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.35;
-}
-.strip dd a {
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
-}
-/* A figure that is a name, not a number. */
-.strip dd.word {
-  font-size: 22px;
-  letter-spacing: -0.03em;
-  line-height: 1.5;
 }
 
 /* ─── On the grass ─── */
@@ -188,18 +131,15 @@
 /* A white card on the band (the next fixtures). */
 .oncard {
   padding: 16px;
-  color: var(--fg);
 }
 .oncard h2 {
   margin-bottom: 10px;
-}
-.oncard :focus-visible {
-  outline-color: var(--fg);
 }
 
 /* ─── A club: its shirt and its name ─── */
 
 .club {
+  --shirt: 26px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -224,93 +164,13 @@ a.club:hover,
   display: none;
 }
 
-/* ─── Fixture cells ─── */
+/* ─── Fixture cells (the cells themselves are `fx` in globals.css) ─── */
 
-.fxs :global(.fx) b,
 .cell b {
   font-weight: 650;
 }
-.fxs :global(.fx) small {
-  font-size: 13px;
-}
-/* A blank gameweek: no fill, a dashed edge. */
-.blank {
-  border: 1.5px dashed var(--line);
-  color: var(--subtle);
-}
-/* A double gameweek stacks its two cells. */
-.double {
-  display: grid;
-  gap: 3px;
-}
-/* Dense cells for a table of many rows. */
-.dense :global(.fx) {
-  height: 42px;
-  border-radius: 11px;
-  font-size: 14px;
-  line-height: 1.15;
-}
-.dense :global(.fx) small {
-  font-size: 12px;
-}
-/* Eight cells across a phone: a size smaller still. */
-.tight :global(.fx) {
-  height: 40px;
-  border-radius: 10px;
-  font-size: 13px;
-}
-/* A cell outside the run a row is about. */
-.muted {
-  background: none !important;
-  color: var(--subtle) !important;
-}
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  color: var(--subtle);
-  font-size: 14px;
-}
-.key i {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  margin-right: 7px;
-  border-radius: 5px;
-  vertical-align: -2px;
-}
-/* A week's label over its cell. */
-.weeks {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 6px;
-}
-.weeks > li > small {
-  display: block;
-  overflow: hidden;
-  margin-bottom: 4px;
-  color: var(--subtle);
-  font-size: 13px;
-  line-height: 1.3;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.weeks > li > small b {
-  display: block;
-  color: var(--fg);
-  font-weight: 650;
-}
-
 /* ─── The fixture matrix and the other grids of cells ─── */
 
-/* Positioned, so the visually hidden text inside a wide table is clipped with it. */
-.scroll {
-  position: relative;
-  overflow-x: auto;
-  margin: 0 -8px;
-  padding: 0 8px;
-}
 .grid {
   width: 100%;
   border-collapse: separate;
@@ -320,13 +180,19 @@ a.club:hover,
 .grid th {
   color: var(--subtle);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   text-align: center;
   white-space: nowrap;
 }
 .grid td {
   padding: 0;
   vertical-align: middle;
+}
+/* With only a gameweek or two left, a cell doesn't stretch across the card. */
+.grid td > :global(.fx),
+.grid td > :global(.fx-double) {
+  max-width: 10rem;
+  margin-inline: auto;
 }
 /* The first column: the club, pinned when the grid scrolls sideways. */
 .grid tr > :first-child {
@@ -468,6 +334,9 @@ a.club:hover,
 
 /* ─── Match rows: shirt, club, score, club, shirt ─── */
 
+.matches {
+  --shirt: 30px;
+}
 .matches > li + li {
   border-top: 1px solid var(--row-line);
 }
@@ -729,6 +598,7 @@ a.club:hover,
   text-decoration: none;
 }
 .bps :global(.shirt-tile) {
+  --shirt: 24px;
   width: 34px;
   height: 34px;
   border-radius: 11px;
@@ -964,6 +834,9 @@ a.club:hover,
 
 /* ─── A club's results and fixtures: rows of two lines on a phone, one from md ─── */
 
+.rows {
+  --shirt: 22px;
+}
 .rows > li {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
@@ -1296,41 +1169,24 @@ a.club:hover,
   .league tr > :nth-child(n + 4):nth-child(-n + 8) {
     display: table-cell;
   }
-  .weeks {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
 }
 
 @media (min-width: 48rem) {
   .stack {
-    gap: 18px;
+    --stack-gap: 18px;
+  }
+  /* A long name is cut short in its cell rather than running over the next one (phones show the code, which must not be cut). */
+  .club {
+    max-width: 100%;
   }
   .group {
-    margin-top: 30px;
+    margin-top: 34px;
   }
   .card {
     padding: 24px;
   }
   .card > header {
     margin-bottom: 14px;
-  }
-  .lift {
-    margin-top: -66px;
-  }
-  .strip {
-    border-radius: 24px;
-    padding: 20px 0;
-  }
-  .strip > div {
-    padding: 0 12px 0 22px;
-  }
-  .strip dd {
-    font-size: 38px;
-    line-height: 1.1;
-  }
-  .strip dd.word {
-    font-size: 26px;
-    line-height: 1.6;
   }
   .turf {
     padding: 18px 22px;
@@ -1353,11 +1209,6 @@ a.club:hover,
   }
   .matrix {
     min-width: calc(250px + var(--weeks, 6) * 80px);
-  }
-  .tight :global(.fx) {
-    height: 42px;
-    border-radius: 11px;
-    font-size: 14px;
   }
   .matches > li > * {
     grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr) 12.5rem;
@@ -1463,9 +1314,6 @@ a.club:hover,
 }
 
 @media (min-width: 64rem) {
-  .strip {
-    grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)) !important;
-  }
   .turfs {
     grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   }

@@ -13,7 +13,15 @@ import type { ReactNode } from "react";
  *   page); the others are quiet.
  * - `aside`: the page's "one main thing" on the right (a search field, the
  *   next fixtures, a pitch). It drops under the title on narrow screens.
+ * - `after`: more for the left column that belongs after the main thing on a
+ *   narrow screen (the planner's rules and share buttons go under its pitch).
+ *   Beside the slot on wide screens, under it on narrow ones.
  * - `children`: anything else under the lead (chips, a status line).
+ * - `overlap`: the element after the band (the figure strip, `<Strip>`) starts
+ *   on the grass and straddles the band's lower edge.
+ *
+ * A white card on the grass is a `panel`: inside one, text, buttons, chips and
+ * focus rings are a card's, not the band's.
  *
  * A title of more than 30 characters is set a size smaller; `long` forces
  * that either way.
@@ -24,7 +32,9 @@ export function Band({
   crumb,
   actions,
   aside,
+  after,
   long,
+  overlap,
   children,
 }: Readonly<{
   title: ReactNode;
@@ -32,12 +42,14 @@ export function Band({
   crumb?: ReactNode;
   actions?: ReactNode;
   aside?: ReactNode;
+  after?: ReactNode;
   long?: boolean;
+  overlap?: boolean;
   children?: ReactNode;
 }>) {
   const isLong = long ?? (typeof title === "string" && title.length > 30);
   return (
-    <div className="band">
+    <div className={overlap ? "band band-overlap" : "band"}>
       <div>
         {crumb && <div className="crumb">{crumb}</div>}
         <h1 className={isLong ? "long" : undefined}>{title}</h1>
@@ -46,6 +58,7 @@ export function Band({
         {actions && <div className="actions">{actions}</div>}
       </div>
       {aside && <div className="band-aside">{aside}</div>}
+      {after && <div className="band-after">{after}</div>}
     </div>
   );
 }

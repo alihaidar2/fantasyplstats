@@ -1,3 +1,4 @@
+import { POS_CLASS } from "@/components/common/pos";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Shirt } from "@/components/common/shirt";
@@ -48,7 +49,6 @@ function summary(page: LivePage): Figure[] {
   ];
 }
 
-const POSITION_CLASS: Record<number, string> = { 1: "pos-gk", 2: "pos-def", 3: "pos-mid", 4: "pos-fwd" };
 
 function TopScorers({ page }: Readonly<{ page: LivePage }>) {
   const top = page.players.slice(0, TOP_SCORERS);
@@ -56,10 +56,10 @@ function TopScorers({ page }: Readonly<{ page: LivePage }>) {
     <Card id="top-scorers" title="Top scorers so far">
       <ol className={md.top}>
         {top.map((p, i) => (
-          <li key={p.id} className={POSITION_CLASS[p.positionId]}>
+          <li key={p.id} className={POS_CLASS[p.positionId]}>
             <span>{i + 1}</span>
             <span className="shirt-tile">
-              <Shirt club={p.team} size={28} />
+              <Shirt club={p.team} />
             </span>
             <span>
               <PlayerLink id={p.id} name={p.name} />
@@ -115,6 +115,7 @@ export default function LivePointsPage() {
   return (
     <div className={md.stack}>
       <Band
+        overlap={Boolean(page)}
         title="Live gameweek points"
         crumb={
           page &&
@@ -141,7 +142,7 @@ export default function LivePointsPage() {
         <NoGameweek />
       ) : (
         <>
-          <Strip label={`Gameweek ${page.gameweek} so far`} figures={summary(page)} lift />
+          <Strip label={`Gameweek ${page.gameweek} so far`} figures={summary(page)} />
 
           {started === 0 && (
             <Message title={`Gameweek ${page.gameweek} hasn't kicked off yet.`}>

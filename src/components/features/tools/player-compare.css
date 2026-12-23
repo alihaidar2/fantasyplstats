@@ -5,9 +5,10 @@
  * well, kicker, pos, shirt-tile, fx, btn) are in globals.css.
  */
 .cmp {
+  --stack-gap: 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--stack-gap);
 
   /* ── The band's main thing: the players picked, as stickers, and the places left. ── */
   .picks {
@@ -115,7 +116,7 @@
     line-height: 1;
   }
   @media (width >= 48rem) {
-    gap: 18px;
+    --stack-gap: 18px;
     .picks {
       gap: 12px;
     }
@@ -284,6 +285,7 @@
     min-width: 0;
   }
   thead .shirt-tile {
+    --shirt: 24px;
     width: 34px;
     height: 34px;
     margin-bottom: 3px;
@@ -308,19 +310,10 @@
     font-size: 13px;
     color: var(--subtle);
   }
-  /* Fixture cells: opponent over home or away; two in a double gameweek. */
-  .fixtures td {
-    display: grid;
-    gap: 3px;
-  }
+  /* Fixture cells (the shared Fx): opponent over home or away; two in a double gameweek. */
   .fixtures .fx {
     height: 46px;
     border-radius: 12px;
-    font-size: 15px;
-  }
-  .fixtures small {
-    font-size: 12px;
-    line-height: 1.2;
   }
 
   @media (width >= 48rem) {
@@ -409,16 +402,13 @@
     thead a {
       font-size: 16px;
     }
-    .fixtures td {
-      display: table-cell;
+    .fixtures .fx,
+    .fixtures .fx-double {
+      width: min(100%, 120px);
+      margin-left: auto;
     }
     .fixtures .fx {
-      display: inline-flex;
-      width: min(100%, 120px);
       height: 44px;
-    }
-    .fixtures .fx + .fx {
-      margin-left: 4px;
     }
   }
 }

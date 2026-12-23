@@ -13,7 +13,7 @@ import {
 } from "@tanstack/react-table";
 
 import { Shirt } from "@/components/common/shirt";
-import { AvailabilityFlag } from "@/components/features/players/availability-flag";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { HubNav } from "@/components/features/players-hub/hub-nav";
 import { Band } from "@/components/layout/band";
 import { matchesPlayerSearch, type PlayerRow } from "@/lib/fpl/transforms";
@@ -370,7 +370,7 @@ export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
                     <th scope="row" className="n1">
                       <span className="pn">
                         <span className="shirt-tile">
-                          <Shirt club={player.team} size={24} />
+                          <Shirt club={player.team} />
                         </span>
                         <Link href={playerPath(player.id)} prefetch={false} title={player.fullName}>
                           {player.name}

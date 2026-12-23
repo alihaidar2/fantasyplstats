@@ -5,14 +5,15 @@
 // and Next.js writes server-rendered elements into each page's payloads
 // several times over, so the figures come in as short lists and are drawn
 // here. They're still in the HTML. The elements carry almost no classes: the
-// styles are on the containers (.kps, .nx and .sg in src/app/player-page.css).
+// styles are on the containers (the shared .strip, and .nx and .sg in src/app/player-page.css).
 
+import { Fx, FxKey } from "@/components/common/fx";
 import { STAT_GROUPS, type PlayerFixture, type PlayerKpi, type StatRow, type StatValue } from "./player-stat-groups";
 
-/** The six key figures: one divided strip that overlaps the band. */
+/** The six key figures: the figure strip, which overlaps the band (`<Band overlap>`). */
 export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
   return (
-    <dl className="kps panel">
+    <dl className="strip">
       {kpis.map(([label, value, note, lead, tone]) => (
         <div key={label}>
           <dt>{label}</dt>
@@ -34,20 +35,18 @@ export function PlayerFixtures({ fixtures }: Readonly<{ fixtures: PlayerFixture[
       <h2 id="next-fixtures" className="kicker">
         {fixtures.length === 6 ? "Next six fixtures" : "Next fixtures"}
       </h2>
-      <ol>
+      <ol className="fx-weeks">
         {fixtures.map(([gameweek, opponent, home, difficulty, date], i) => (
-          <li key={i} className={`fx fdr-${difficulty <= 2 ? 2 : difficulty === 3 ? 3 : 4}`}>
-            <small>{date ? `GW${gameweek}, ${date}` : `GW${gameweek}`}</small>
-            <b>{opponent}</b>
-            <small>{home ? "home" : "away"}</small>
+          <li key={i}>
+            <small>
+              <b>GW{gameweek}</b>
+              {date}
+            </small>
+            <Fx week={[{ opponent, home: home === 1, difficulty }]} />
           </li>
         ))}
       </ol>
-      <p>
-        <span className="fdr-2">1 to 2, easy</span>
-        <span className="fdr-3">3, medium</span>
-        <span className="fdr-4">4 to 5, hard</span>
-      </p>
+      <FxKey />
     </section>
   );
 }

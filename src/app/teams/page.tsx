@@ -124,7 +124,7 @@ export default function TeamsPage() {
           <ul className="mt-4 grid grid-cols-2 gap-x-4 text-fg sm:grid-cols-3">
             {table.rows.map(({ club }) => (
               <li key={club.id} className="flex min-h-11 items-center">
-                <Club code={club.shortName} name={club.name} href={club.path} size={26} />
+                <Club code={club.shortName} name={club.name} href={club.path} />
               </li>
             ))}
           </ul>

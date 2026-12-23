@@ -53,7 +53,7 @@ function WeekCard({ week }: Readonly<{ week: PlannerWeek }>) {
       {quiet ? (
         <p className={md.note}>Every club plays once.</p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 [&_li]:min-w-0 [&>div]:min-w-0">
           <div>
             <h4 className="kicker mb-1.5">Plays twice ({week.doubles.length})</h4>
             {week.doubles.length === 0 ? (
@@ -116,7 +116,7 @@ export function PlannerGrid({ planner }: Readonly<{ planner: SchedulePlanner }>)
         </>
       }
     >
-      <div className={md.scroll} role="group" tabIndex={0} aria-label="Matches per club and gameweek">
+      <div className="scroll-x" role="group" tabIndex={0} aria-label="Matches per club and gameweek">
         <table className={`${md.grid} ${md.count}`} style={{ "--weeks": planner.gameweeks.length + 1 } as CSSProperties}>
           <caption className="sr-only">Number of matches each club plays in each gameweek still to come</caption>
           <thead>

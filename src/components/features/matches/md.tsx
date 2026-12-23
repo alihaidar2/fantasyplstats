@@ -3,66 +3,14 @@
 // client components can both use them and they ship no JavaScript of their
 // own. Their styles are in md.module.css.
 
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Shirt } from "@/components/common/shirt";
 import s from "./md.module.css";
 
 export { s as md };
-
-/** FPL difficulty (1 to 5) as one of the three difficulty classes in globals.css. */
-export const fdr = (difficulty: number) => (difficulty <= 2 ? "fdr-2" : difficulty === 3 ? "fdr-3" : "fdr-4");
-
-export interface FxFixture {
-  /** The opponent's short name ("CRY"). */
-  opponent: string;
-  home: boolean;
-  difficulty: number;
-}
-
-/**
- * One gameweek's fixtures as difficulty cells: the opponent's code over "home"
- * or "away", so the colour never stands alone. A blank gameweek is a dashed
- * cell, a double gameweek two cells, one above the other. Put it inside an
- * element with `md.fxs` (and `md.dense` in a long table). `muted` leaves the
- * colour out (a gameweek outside the run a row is about).
- */
-export function Fx({ week, muted }: Readonly<{ week: readonly FxFixture[]; muted?: boolean }>) {
-  if (week.length === 0) {
-    return (
-      <span className={`fx ${s.blank}`}>
-        <span aria-hidden>—</span>
-        <span className="sr-only">no match</span>
-      </span>
-    );
-  }
-  const cells = week.map((f, i) => (
-    <span key={i} className={`fx ${fdr(f.difficulty)}${muted ? ` ${s.muted}` : ""}`} title={`Difficulty ${f.difficulty}`}>
-      <b>{f.opponent}</b>
-      <small>{f.home ? "home" : "away"}</small>
-      <span className="sr-only">, difficulty {f.difficulty}</span>
-    </span>
-  ));
-  return week.length === 1 ? cells[0] : <span className={s.double}>{cells}</span>;
-}
-
-/** The key to the three difficulty colours. */
-export function FxKey({ children }: Readonly<{ children?: ReactNode }>) {
-  return (
-    <p className={s.key}>
-      <span>
-        <i className="fdr-2" />1 to 2, easy
-      </span>
-      <span>
-        <i className="fdr-3" />
-        3, medium
-      </span>
-      <span>
-        <i className="fdr-4" />4 to 5, hard
-      </span>
-      {children}
-    </p>
-  );
-}
+// The fixture cells and the figure strip are the whole site's (src/components/common).
+export { Fx, FxKey, fdr, type FxFixture } from "@/components/common/fx";
+export { Strip, type Figure } from "@/components/common/strip";
 
 /**
  * A club as its shirt and its name. The shirt is decoration, so the name (or
@@ -74,7 +22,7 @@ export function Club({
   name,
   short,
   href,
-  size = 26,
+  size,
   reverse,
   codeOnly,
 }: Readonly<{
@@ -168,39 +116,6 @@ export function Message({ title, children }: Readonly<{ title: string; children?
       <p className="text-[19px] leading-tight font-[750] tracking-[-0.02em]">{title}</p>
       {children && <div className="mt-2 max-w-prose text-base leading-normal text-fg2">{children}</div>}
     </div>
-  );
-}
-
-export interface Figure {
-  label: ReactNode;
-  value: ReactNode;
-  /** A line under the figure. */
-  note?: ReactNode;
-  /** The figure is a name, set smaller than a number. */
-  word?: boolean;
-}
-
-/**
- * The page's key figures as one divided card. With `lift` it rises into the
- * band, as on the home page; it must then be the element right after the band
- * inside an `md.stack`.
- */
-export function Strip({ label, figures, lift }: Readonly<{ label: string; figures: readonly Figure[]; lift?: boolean }>) {
-  return (
-    <dl
-      aria-label={label}
-      className={lift ? `${s.strip} ${s.lift}` : s.strip}
-      data-n={figures.length}
-      style={{ "--n": figures.length } as CSSProperties}
-    >
-      {figures.map((f, i) => (
-        <div key={i}>
-          <dt>{f.label}</dt>
-          <dd className={f.word ? s.word : undefined}>{f.value}</dd>
-          {f.note && <dd>{f.note}</dd>}
-        </div>
-      ))}
-    </dl>
   );
 }
 

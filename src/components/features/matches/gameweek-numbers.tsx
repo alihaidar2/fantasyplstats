@@ -26,8 +26,16 @@ export function GameweekStrip({ summary }: Readonly<{ summary: GameweekSummary }
       "—"
     );
   const figures: Figure[] = [
-    { label: "Average", value: summary.averageScore === null ? "—" : formatNumber(summary.averageScore), note: "points" },
-    { label: "Highest", value: summary.highestScore === null ? "—" : formatNumber(summary.highestScore), note: "points" },
+    {
+      label: "Average",
+      value: summary.averageScore === null ? "—" : formatNumber(summary.averageScore),
+      note: summary.averageScore === null ? undefined : "points",
+    },
+    {
+      label: "Highest",
+      value: summary.highestScore === null ? "—" : formatNumber(summary.highestScore),
+      note: summary.highestScore === null ? "not known yet" : "points",
+    },
     {
       label: "Top scorer",
       value: name(summary.topScorer),
@@ -42,7 +50,7 @@ export function GameweekStrip({ summary }: Readonly<{ summary: GameweekSummary }
     },
     { label: "Matches", value: `${summary.matches.played} of ${summary.matches.total}`, note: "played", word: true },
   ];
-  return <Strip label="In numbers" figures={figures} lift />;
+  return <Strip label="In numbers" figures={figures} />;
 }
 
 /** The rest of the gameweek's numbers: who managers picked, and the chips they played. */

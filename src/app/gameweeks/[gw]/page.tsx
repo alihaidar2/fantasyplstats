@@ -68,6 +68,7 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw
         data={breadcrumbJsonLd(["Gameweeks", MATCHES_PATHS.gameweeks], [`Gameweek ${summary.gameweek}`, gameweekPath(summary.gameweek)])}
       />
       <Band
+        overlap
         title={`Gameweek ${summary.gameweek}`}
         long={Boolean(teamOfTheWeek)}
         crumb={

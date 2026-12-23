@@ -162,7 +162,7 @@ export default async function ManagerPage({ params }: PageProps<"/creators/teams
 
         {page.past.length > 0 && (
           <Sec id="past" title="Earlier seasons" note={season?.record}>
-            <dl className="panel cr-strip cr-past">
+            <dl className="strip cr-past">
               {page.past.slice(0, 8).map((p) => (
                 <div key={p.season}>
                   <dt>{p.season}</dt>

@@ -13,7 +13,7 @@ Fantasy Premier League stats site at [fantasyplstats.com](https://fantasyplstats
 - **Live**: the current gameweek's points with provisional bonus from BPS, and how FPL points work, worked out from the points FPL awarded.
 - **Tools**: a squad and transfer planner and a player comparison, running in the browser from a small static data file.
 - **Recaps**: AI-written gameweek recaps, checked against the data before they're published.
-- **Design**: the Matchday look, in Geist: a green band at the top of each page with white rounded cards under it, a top bar with menus on desktop and a top bar, menu and floating tab bar on phones. Light and dark themes follow the system setting, and a toggle overrides it. The colours are CSS variables (`src/app/globals.css`).
+- **Design**: the Matchday look, in Geist: a green band at the top of each page with white rounded cards under it, a top bar with menus on desktop and a top bar, menu and floating tab bar on phones. Light and dark themes follow the system setting, and a toggle overrides it. The colours are CSS variables, and the pieces every page shares (the band, the figure strip, club shirts, fixture difficulty cells, the availability flag, position chips) are written once, in `src/app/globals.css`, `src/components/layout/band.tsx` and `src/components/common/`.
 
 ## Tech stack
 

@@ -32,7 +32,7 @@ export function HubNav({ current }: Readonly<{ current: string }>) {
     <nav
       ref={track}
       aria-label="Player tools"
-      className="seg relative mb-4 self-start overflow-x-auto bg-track [scrollbar-width:none] md:mb-5"
+      className="seg seg-page relative mb-4 self-start overflow-x-auto [scrollbar-width:none] md:mb-5"
     >
       {HUB_LINKS.map((l) => (
         <Link key={l.href} href={l.href} prefetch={false} aria-current={l.href === current ? "page" : undefined}>

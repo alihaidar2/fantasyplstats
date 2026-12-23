@@ -39,7 +39,7 @@ function XgcCells({ row }: Readonly<{ row: TableRow }>) {
 
 export default function LeagueTable({ rows }: Readonly<{ rows: readonly TableRow[] }>) {
   return (
-    <div className={md.scroll} role="group" tabIndex={0} aria-label="Premier League table">
+    <div className="scroll-x" role="group" tabIndex={0} aria-label="Premier League table">
       <table className={`${md.table} ${md.league}`}>
         <caption className="sr-only">
           Premier League table: position, club, played, won, drawn, lost, goals for and against, goal difference,

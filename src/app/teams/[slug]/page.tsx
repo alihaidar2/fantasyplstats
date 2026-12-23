@@ -1,3 +1,4 @@
+import { POS_CLASS } from "@/components/common/pos";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,7 +7,7 @@ import { JsonLd } from "@/components/common/json-ld";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { Shirt } from "@/components/common/shirt";
 import { Card, Fx, FxKey, Strip, Wdl, fdr, md, type Figure } from "@/components/features/matches/md";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { formatNumber, formatPrice, formatSigned } from "@/components/features/players/player-format";
 import { FormGuide } from "@/components/features/teams/team-bits";
 import { getSnapshot } from "@/lib/data";
@@ -59,7 +60,6 @@ export async function generateMetadata({ params }: PageProps<"/teams/[slug]">): 
 // carry no classes: lists and tables are styled from their container
 // (md.module.css), and links to clubs, matches and players are plain <a> tags.
 
-const POSITION_CLASS: Record<number, string> = { 1: "pos-gk", 2: "pos-def", 3: "pos-mid", 4: "pos-fwd" };
 
 const EmptyNote = ({ children }: Readonly<{ children: React.ReactNode }>) => <p className={md.note}>{children}</p>;
 
@@ -67,7 +67,7 @@ const EmptyNote = ({ children }: Readonly<{ children: React.ReactNode }>) => <p 
 function Opponent({ club }: Readonly<{ club: { name: string; shortName: string; path: string } }>) {
   return (
     <>
-      <Shirt club={club.shortName} size={22} />
+      <Shirt club={club.shortName} />
       <a href={club.path}>{club.name}</a>
     </>
   );
@@ -161,7 +161,7 @@ function TopPlayers({ page }: Readonly<{ page: ClubPage }>) {
             <th scope="col"><abbr title="Total points">Pts</abbr></th>
             <th scope="col">Form</th>
             <th scope="col">Price</th>
-            <th scope="col"><abbr title="Selected by (share of FPL managers)">Owned</abbr></th>
+            <th scope="col"><abbr title="Share of FPL managers who own the player">Owned by</abbr></th>
           </tr>
         </thead>
         <tbody>
@@ -171,10 +171,10 @@ function TopPlayers({ page }: Readonly<{ page: ClubPage }>) {
                 <a href={playerPath(p.id)} title={p.fullName}>
                   {p.name}
                 </a>{" "}
-                <AvailabilityBadge availability={p.availability} />
+                <AvailabilityFlag availability={p.availability} />
               </th>
               <td>
-                <span className={`pos ${POSITION_CLASS[p.positionId] ?? ""}`}>{p.position}</span>
+                <span className={`pos ${POS_CLASS[p.positionId] ?? ""}`}>{p.position}</span>
               </td>
               <td>{p.totalPoints}</td>
               <td>{formatNumber(p.form, 1)}</td>
@@ -219,7 +219,7 @@ function NextFixtures({ page }: Readonly<{ page: ClubPage }>) {
       </h2>
       {weeks.length > 0 ? (
         <>
-          <ol className={`${md.weeks} ${md.fxs}`}>
+          <ol className="fx-weeks sm:grid-cols-6">
             {weeks.map((w) => (
               <li key={w.gameweek}>
                 <small>
@@ -281,8 +281,9 @@ export default async function ClubPageView({ params }: PageProps<"/teams/[slug]"
 
   return (
     <div className={md.stack}>
-      <JsonLd data={breadcrumbJsonLd(["Teams", TEAMS_PATH], [club.fullName, club.path])} />
+      <JsonLd data={breadcrumbJsonLd(["Clubs", TEAMS_PATH], [club.fullName, club.path])} />
       <Band
+        overlap={played}
         title={
           <span className="flex items-center gap-3 md:gap-5">
             <Shirt club={club.shortName} size={72} />
@@ -317,7 +318,7 @@ export default async function ClubPageView({ params }: PageProps<"/teams/[slug]"
         </p>
       </Band>
 
-      {played && <Strip label={`${club.name} in numbers`} figures={figures(page)} lift />}
+      {played && <Strip label={`${club.name} in numbers`} figures={figures(page)} />}
 
       {page.inProgress.length > 0 && (
         <p className={`panel ${md.notice}`}>

@@ -79,14 +79,14 @@ describe("buildGameweekStats", () => {
 describe("buildRecapEntities", () => {
   it("links and badges every player and club the cards name, from the snapshot", () => {
     const entities = buildRecapEntities(loadSnapshot(), toPublishedRecap(sample()));
-    expect(entities.players.p411).toEqual({ path: "/players/411/", team: "MCI", badge: 43, position: "fwd" });
+    expect(entities.players.p411).toEqual({ path: "/players/411/", team: "MCI", position: "fwd" });
     expect(entities.players.p1.position).toBe("gk");
     expect(entities.players.p94).toMatchObject({ path: "/players/94/", team: "BRE" });
     // Every ref on the sample's cards.
     expect(Object.keys(entities.players).sort()).toEqual(
       ["p1", "p165", "p286", "p330", "p40", "p411", "p426", "p8", "p94"].sort(),
     );
-    expect(entities.clubs["Coventry City"]).toMatchObject({ short: expect.any(String), badge: expect.any(Number) });
+    expect(entities.clubs["Coventry City"]).toEqual({ short: expect.any(String) });
     expect(Object.keys(entities.clubs).sort()).toEqual(["Brighton", "Coventry City", "Leeds", "Newcastle"]);
   });
 

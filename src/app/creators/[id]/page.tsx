@@ -97,7 +97,7 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[id]"
                 {picks.map(
                   ([label, player]) =>
                     player && (
-                      <li key={label}>
+                      <li key={label} className="panel">
                         <Tile player={player} size={34} />
                         <span>
                           <small>{label}</small>

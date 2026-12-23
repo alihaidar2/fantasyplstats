@@ -1,17 +1,18 @@
+import { POS_CLASS } from "@/components/common/pos";
 import { Shirt } from "@/components/common/shirt";
 import type { PositionId } from "@/lib/stats/tools";
 import { cn } from "@/lib/utils";
 
 /** The shared classes that set a position's colours (`pos-*` in globals.css). */
-export const POSITION_CLASS: Record<PositionId, string> = { 1: "pos-gk", 2: "pos-def", 3: "pos-mid", 4: "pos-fwd" };
+export const POSITION_CLASS = POS_CLASS;
 
 const TILES = {
   /** A dense row: the player list. */
-  sm: { tile: "size-[34px] rounded-[11px]", shirt: 24 },
+  sm: "shirt-tile-sm",
   /** A list row: the squad's fixtures, a transfer. */
-  md: { tile: "size-[38px] rounded-xl", shirt: 26 },
+  md: "size-[38px] rounded-xl [--shirt:26px]",
   /** The selected player, a transfer idea. */
-  lg: { tile: "size-[52px] rounded-2xl", shirt: 36 },
+  lg: "size-[52px] rounded-2xl [--shirt:36px]",
 } as const;
 
 /**
@@ -43,8 +44,8 @@ export function PlannerShirt({
     );
   }
   return (
-    <span className={cn("shirt-tile", TILES[tile].tile, position && POSITION_CLASS[position], className)}>
-      <Shirt club={team} size={TILES[tile].shirt} />
+    <span className={cn("shirt-tile", TILES[tile], position && POSITION_CLASS[position], className)}>
+      <Shirt club={team} />
     </span>
   );
 }

@@ -1,12 +1,10 @@
+import { POS_CLASS } from "@/components/common/pos";
 import Link from "next/link";
 import type * as React from "react";
 import { Shirt } from "@/components/common/shirt";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
-import { AvailabilityFlag } from "@/components/features/players/availability-flag";
-import { getPositionColor } from "@/hooks/use-player-utils";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { playerPath } from "@/lib/site";
 import type { HubPlayer } from "@/lib/stats/players-hub";
-import { cn } from "@/lib/utils";
 import { Band } from "@/components/layout/band";
 import { HubNav } from "./hub-nav";
 import css from "./hub.module.css";
@@ -21,7 +19,7 @@ export { HubNav };
 export { css as hubCss };
 
 /** The row class that carries a position's colours (the chip, the tile behind a shirt, a bar). */
-export const POSITION_CLASS: Readonly<Record<number, string>> = { 1: "pos-gk", 2: "pos-def", 3: "pos-mid", 4: "pos-fwd" };
+export const POSITION_CLASS = POS_CLASS;
 
 /**
  * Page frame: the band (the h1, an intro, a note such as "As of ..." and the
@@ -46,7 +44,7 @@ export function HubPage({
   children: React.ReactNode;
 }>) {
   return (
-    <div className={`${css.hub} gap-3 md:gap-[18px]`}>
+    <div className={`${css.hub} gap-(--stack-gap) [--stack-gap:12px] md:[--stack-gap:18px]`}>
       <Band title={title} lead={intro} aside={aside}>
         {note && <p className={css.note}>{note}</p>}
       </Band>
@@ -150,32 +148,6 @@ export function TeamName({ player }: Readonly<{ player: Pick<HubPlayer, "team" |
   return player.teamPath ? <a href={player.teamPath}>{player.team}</a> : player.team;
 }
 
-/** A position chip. Inside a row with the position's class (HubTable's rows), `<span className="pos">` is enough. */
-export function PositionBadge({ player }: Readonly<{ player: Pick<HubPlayer, "position" | "positionId"> }>) {
-  return <span className={cn("chip", getPositionColor(player.positionId))}>{player.position}</span>;
-}
-
-/** The player's name linking to their page, with an availability badge when they're flagged. */
-export function PlayerName({
-  player,
-  showAvailability = true,
-  className,
-}: Readonly<{ player: HubPlayer; showAvailability?: boolean; className?: string }>) {
-  return (
-    <span className={cn("inline-flex min-w-0 items-center gap-1.5", className)}>
-      <Link
-        href={playerPath(player.id)}
-        prefetch={false}
-        title={player.fullName}
-        className="truncate font-medium text-fg hover:underline"
-      >
-        {player.name}
-      </Link>
-      {showAvailability && <AvailabilityBadge availability={player.availability} className="shrink-0" />}
-    </span>
-  );
-}
-
 /**
  * A player as the hub's lists show one: the club's shirt on the position's
  * tint, the name linking to the player's page, and a round flag when FPL has
@@ -196,7 +168,7 @@ export function PlayerCell({
   return (
     <span className="pn">
       <span className="shirt-tile">
-        <Shirt club={player.team} size={24} />
+        <Shirt club={player.team} />
       </span>
       {children ? (
         <span>

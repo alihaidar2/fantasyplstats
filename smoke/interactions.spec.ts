@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { matchesPlayerSearch } from "../src/lib/fpl/transforms";
-import { FEED_PATH, PATHS, playerPath } from "../src/lib/site";
+import { FEED_PATH, gameweekPath, PATHS, playerPath } from "../src/lib/site";
 import {
   addBlockReason,
   addPlayer,
@@ -13,7 +13,7 @@ import {
   type PlannerState,
   type ToolPlayer,
 } from "../src/lib/stats/tools";
-import { loadTools, player } from "./site";
+import { gameweek, loadTools, player } from "./site";
 import { expect, test } from "./test";
 
 /** The player data the planner and the comparison load. */
@@ -447,6 +447,37 @@ test("a player's chart shows a gameweek's figures on hover and by keyboard", asy
   await expect(readout(last - 1)).toBeVisible();
   await chart.press("Escape");
   await expect(readout(last)).toBeVisible();
+});
+
+// ─── The band and the figure strip ──────────────────────────────────────────
+
+test("the figure strip straddles the band's lower edge, on a phone too", async ({ page }) => {
+  const pages: [string, RegExp][] = [
+    [PATHS.home, /^Average$/],
+    [gameweekPath(gameweek), /^Average$/],
+    [playerPath(player.id), /^Per game$/],
+  ];
+  for (const size of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    for (const [path, label] of pages) {
+      await page.goto(path);
+      // The strip is the list that holds this label; the band is the part of the page that holds the h1 and not the strip.
+      const overlap = await page
+        .getByRole("term")
+        .filter({ hasText: label })
+        .first()
+        .evaluate((term) => {
+          const strip = term.closest("dl")!;
+          let band: Element = document.querySelector("h1")!;
+          while (band.parentElement && !band.parentElement.contains(strip)) band = band.parentElement;
+          const [top, bottom] = [strip.getBoundingClientRect(), band.getBoundingClientRect()].map((box, i) => (i ? box.bottom : box.top));
+          return { into: bottom - top, below: strip.getBoundingClientRect().bottom - bottom };
+        });
+      // Part of it on the grass, part of it on the page.
+      expect(overlap.into, `${path} at ${size.width}: on the band`).toBeGreaterThan(40);
+      expect(overlap.below, `${path} at ${size.width}: below the band`).toBeGreaterThan(10);
+    }
+  }
 });
 
 test("an unknown address shows the 404 page", async ({ page, problems }) => {

@@ -60,7 +60,7 @@ export default function EliteTeamsPage() {
     ["ranks", "Ranks", Boolean(trends?.ranks)],
     ["season", "Season", teams.season.length > 0],
     ["captaincy", "Captaincy", captaincy !== null],
-    ["ownership", "Ownership", true],
+    ["ownership", "Who they own", true],
   ];
   return (
     <>
@@ -95,7 +95,7 @@ export default function EliteTeamsPage() {
           </a>
         </div>
         {captain && (
-          <p className={`cr-call ${posClass(captain) ?? ""}`}>
+          <p className={`panel cr-call ${posClass(captain) ?? ""}`}>
             <Tile player={captain} />
             <span>
               <b>{`${captain.count} ${of} captained ${captain.name}`}</b>

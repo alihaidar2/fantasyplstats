@@ -10,8 +10,7 @@
  * who never touched the toggle gets their system's theme with no flash and
  * no JavaScript.
  *
- * `dark:` utilities follow the same rule, so the older pages' dark: classes
- * keep working.
+ * `dark:` utilities follow the same rule.
  */
 @custom-variant dark {
   &:where(.dark, .dark *) {
@@ -289,44 +288,6 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/*
- * Tailwind's gray and emerald scales, moved onto Matchday's green-tinted
- * neutrals and its greens. Pages not yet redesigned use gray-* and emerald-*
- * classes; with these they pick up the palette without a rewrite. Each step
- * keeps roughly Tailwind's lightness, so text contrast is unchanged or better
- * (gray-500 on white 5.1:1, white on emerald-600 5.4:1). gray-900 is the dark
- * card and gray-950 the dark page, as the older pages use them.
- */
-@theme {
-  --color-gray-50: #f2f6f3;
-  --color-gray-100: #e6ece8;
-  --color-gray-200: #d9e4dc;
-  --color-gray-300: #cbd9cf;
-  --color-gray-400: #a5bbae;
-  --color-gray-500: #617368;
-  --color-gray-600: #56685e;
-  --color-gray-700: #3a4f44;
-  --color-gray-800: #21392d;
-  --color-gray-900: #193026;
-  --color-gray-950: #0f2018;
-
-  --color-emerald-50: #e9f5ed;
-  --color-emerald-100: #dff0e4;
-  --color-emerald-200: #b9dcc4;
-  --color-emerald-300: #8fe0b3;
-  --color-emerald-400: #6fdc9f;
-  --color-emerald-500: #2fa866;
-  --color-emerald-600: #0f7a45;
-  --color-emerald-700: #0d6b3c;
-  --color-emerald-800: #084a29;
-  --color-emerald-900: #0d4a2c;
-  --color-emerald-950: #0c3220;
-
-  /* A shade darker than Tailwind's, so white text on them (and they on white) is 4.5:1. */
-  --color-green-600: #008834;
-  --color-orange-600: #d13e00;
-}
-
 /* Room for the phone's sticky top bar and floating tab bar, so neither covers a linked heading or the focused control. */
 @media (width < 77.5rem) {
   html {
@@ -465,9 +426,9 @@
   .chip-plain {
     @apply bg-nav-active text-fg2;
   }
-  /* A position chip: <span class="pos pos-mid">MID</span>. pos-* alone sets --pos, --pos-on and --pos-tint for a tile or a bar. */
+  /* A position chip, 42 px wide at least so chips line up down a list: <span class="pos pos-mid">MID</span>. pos-* alone (POS_CLASS in src/components/common/pos.ts) sets --pos, --pos-on and --pos-tint for a tile or a bar. */
   .pos {
-    @apply inline-block rounded-[7px] px-2 text-xs leading-5 font-bold;
+    @apply inline-block min-w-[42px] rounded-[7px] px-2 text-center text-xs leading-5 font-bold;
     background: var(--pos);
     color: var(--pos-on);
   }
@@ -496,10 +457,21 @@
     @apply grid size-[42px] shrink-0 place-items-center rounded-[13px];
     background: var(--pos-tint, var(--sunk));
   }
-  /* A club's shirt (src/components/common/shirt.tsx): its outline is currentColor, lighter in the dark theme. */
+  /*
+   * A club's shirt (src/components/common/shirt.tsx): its outline is currentColor, lighter in the dark theme.
+   * Its width is --shirt (28 px by default; the height follows), so a list sets the size once on its container
+   * and each shirt stays a bare <svg><use>.
+   */
   .shirt {
     @apply block shrink-0;
+    width: var(--shirt, 28px);
+    aspect-ratio: 48 / 46;
     color: var(--kit-edge);
+  }
+  /* The tile of a dense row: 34 px, with a 24 px shirt. */
+  .shirt-tile-sm {
+    @apply size-[34px] rounded-[11px];
+    --shirt: 24px;
   }
   /* A status pill ("settled"). */
   .pill {
@@ -551,6 +523,68 @@
   .fx {
     @apply flex h-[52px] flex-col items-center justify-center rounded-[14px] text-[15px] leading-tight whitespace-nowrap;
   }
+  .fx b {
+    @apply font-[650];
+  }
+  .fx small {
+    @apply text-[13px];
+  }
+  /* A blank gameweek: no fill, a dashed edge. */
+  .fx-blank {
+    @apply border-[1.5px] border-dashed border-line text-subtle;
+  }
+  /* A double gameweek stacks its two cells. */
+  .fx-double {
+    @apply grid gap-[3px];
+  }
+  /* A cell outside the run a row is about: no colour. */
+  .fx-muted {
+    background: none;
+    color: var(--subtle);
+  }
+  /* Smaller cells: `fx-dense` on the container of a long table (42 px), `fx-tight` where eight sit across a phone (40 px). */
+  .fx-dense .fx {
+    @apply h-[42px] rounded-[11px] text-sm leading-[1.15];
+  }
+  .fx-dense .fx small {
+    @apply text-xs;
+  }
+  .fx-tight .fx {
+    @apply h-10 rounded-[10px] text-[13px] leading-[1.15] md:h-[42px] md:rounded-[11px] md:text-sm;
+  }
+  .fx-tight .fx small {
+    @apply text-xs;
+  }
+  /* A club's next fixtures with each gameweek's label over its cell: <ol class="fx-weeks"><li><small><b>GW17</b>Sat 26 Dec</small><Fx/></li>. */
+  .fx-weeks {
+    @apply grid grid-cols-3 gap-x-1.5 gap-y-2;
+  }
+  .fx-weeks > li > small {
+    @apply mb-1 block truncate text-center text-[13px] leading-[1.3] text-subtle;
+  }
+  .fx-weeks > li > small b {
+    @apply block font-[650] text-fg;
+  }
+  /* Six or more across a phone (the home page's easiest runs, the briefing's matches): a size smaller there only. */
+  @media (width < 48rem) {
+    .fx-fit .fx {
+      @apply h-12 rounded-[11px] text-[13px];
+    }
+    .fx-fit .fx small {
+      @apply text-xs;
+    }
+  }
+  /* The two cells of a double gameweek are shorter, so the row grows less. */
+  .fx-double .fx {
+    @apply h-10 leading-[1.1];
+  }
+  /* The key to the three colours (FxKey). */
+  .fx-key {
+    @apply flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-subtle;
+  }
+  .fx-key i {
+    @apply mr-[7px] inline-block size-3.5 rounded-[5px] align-[-2px];
+  }
   .fdr-2 {
     background: var(--d2-bg);
     color: var(--d2-fg);
@@ -586,6 +620,81 @@
   /* A form field: 48 px, 16 px text so iPhones don't zoom in. */
   .field {
     @apply h-12 w-full min-w-0 rounded-[14px] border-[1.5px] border-field-line bg-field px-3.5 text-base font-semibold text-fg placeholder:font-normal placeholder:text-subtle;
+  }
+  /* Tabs straight on the page, not in a card: the sunk track would vanish into the canvas, so it is a shade darker. */
+  .seg-page {
+    @apply bg-track;
+  }
+  /*
+   * The figure strip: a page's key figures as one card divided into cells
+   * (src/components/common/strip.tsx). Three across on phones (two for two or
+   * four figures, or with `strip-2`), one line from lg. After a
+   * <Band overlap> it straddles the band's lower edge.
+   *   <dl class="strip"><div><dt>Points</dt><dd>114</dd><dd>1st of 80</dd></div>...</dl>
+   */
+  .strip {
+    @apply grid grid-cols-3 gap-y-3.5 overflow-hidden rounded-[22px] bg-panel py-4 text-fg shadow-card md:rounded-card md:py-5;
+  }
+  .strip:where(.strip-2, :has(> :nth-child(2):last-child), :has(> :nth-child(4):last-child)) {
+    @apply grid-cols-2;
+  }
+  @media (width >= 64rem) {
+    .strip {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+    }
+  }
+  /* Each cell draws the hairline on its left; the first one's falls outside the card. */
+  .strip > div {
+    @apply min-w-0 pr-2 pl-4 shadow-[-1px_0_0_var(--row-line)] md:pr-3 md:pl-[22px];
+  }
+  /* Three figures across a phone, or six across a small laptop, shrink a little so "£15.9m" still fits. */
+  .strip dd {
+    @apply truncate text-[clamp(22px,6.6vw,29px)] leading-[1.15] font-[850] tracking-[-0.04em] md:text-[clamp(30px,2.9vw,38px)] md:leading-[1.1];
+  }
+  .strip:where(.strip-2, :has(> :nth-child(2):last-child), :has(> :nth-child(4):last-child)) dd {
+    @apply text-[29px] md:text-[clamp(30px,2.9vw,38px)];
+  }
+  .strip dd + dd.truncate {
+    @apply whitespace-nowrap;
+  }
+  .strip dt,
+  .strip dd + dd {
+    @apply text-sm leading-[1.35] font-normal tracking-normal whitespace-normal text-subtle;
+  }
+  /* A figure that is a name, not a number. */
+  .strip dd.word {
+    @apply text-[22px] leading-[1.5] tracking-[-0.03em] md:text-[26px] md:leading-[1.6];
+  }
+  .strip dd a {
+    @apply underline decoration-[1.5px] underline-offset-[3px];
+  }
+  /* The label under its figure (a recap's numbers). */
+  .strip-rev > div {
+    @apply flex flex-col-reverse justify-end;
+  }
+  /*
+   * The availability flag beside a player's name (src/components/common/availability-flag.tsx):
+   * a 20 px disc, "?" for a doubt on the amber tint and "!" for out on the hard
+   * red, with FPL's news in its label. Never colour alone.
+   */
+  .flag {
+    @apply relative z-[1] inline-flex size-5 flex-none cursor-help items-center justify-center rounded-full bg-gk-tint align-[-3px] text-[13px] leading-none font-extrabold text-fg;
+  }
+  .flag-out {
+    background: var(--d4-bg);
+    color: var(--d4-fg);
+  }
+  /*
+   * Anything wider than its card (a long table) scrolls inside its own
+   * labelled region, never the page: <div class="scroll-x" role="group"
+   * tabindex="0" aria-label="...">. Positioned, so visually hidden text inside
+   * is clipped with it instead of widening the page; the 8 px each side keep
+   * a focus ring at the edge from being cut off.
+   */
+  .scroll-x {
+    @apply relative -mx-2 overflow-x-auto px-2;
   }
 }
 
@@ -765,6 +874,13 @@
    */
   .page {
     @apply wrap flex flex-1 flex-col pb-10 md:pb-14;
+    /* How far the figure strip rises into a <Band overlap>: 58 px, 64 px from md. */
+    --band-lift: 58px;
+  }
+  @media (width >= 48rem) {
+    .page {
+      --band-lift: 64px;
+    }
   }
   .page:not(:has(.band)) {
     @apply pt-6;
@@ -775,18 +891,68 @@
    * the window, behind the centred column (the shell clips the overflow).
    */
   .band {
-    @apply relative isolate mb-6 grid items-center gap-x-12 gap-y-6 pt-3 pb-7 text-white md:mb-8 md:pt-6 md:pb-10;
+    @apply relative isolate grid items-center gap-x-12 gap-y-6 pt-3 pb-7 text-white md:pt-6 md:pb-10;
+    --band-gap: 1.5rem;
+    /* A parent that spaces its children with a gap says so in --stack-gap, so every page starts the same distance under its band. */
+    margin-bottom: calc(var(--band-gap) - var(--stack-gap, 0px));
+  }
+  @media (width >= 48rem) {
+    .band {
+      --band-gap: 2rem;
+    }
   }
   .band::before {
     @apply absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 content-[''];
+  }
+  /* The band's columns may shrink below their content's natural width (a pitch, a long name). */
+  .band > * {
+    @apply min-w-0;
   }
   @media (width >= 62.5rem) {
     .band:has(> .band-aside) {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
     }
+    /*
+     * With `after`, the left column is the title block and the `after` block,
+     * centred together beside the right-hand slot. On narrow screens they
+     * simply follow each other: title, slot, after.
+     */
+    .band:has(> .band-after) {
+      grid-template-rows: 1fr auto auto 1fr;
+      row-gap: 0;
+    }
+    .band:has(> .band-after) > :first-child {
+      grid-area: 2 / 1;
+    }
+    .band > .band-after {
+      grid-area: 3 / 1;
+      margin-top: 1.25rem;
+    }
+    .band:has(> .band-after) > .band-aside {
+      grid-area: 1 / 2 / -1 / 2;
+    }
   }
+  /*
+   * <Band overlap>: whatever follows the band (the figure strip) starts on the
+   * grass and straddles its lower edge, 58 px in (64 px from md).
+   */
+  .band-overlap {
+    --band-gap: 0px;
+    padding-bottom: calc(1.75rem + var(--band-lift));
+  }
+  .band-overlap + * {
+    position: relative;
+    z-index: 1;
+    margin-top: calc(-1 * var(--band-lift));
+  }
+  @media (width >= 48rem) {
+    .band-overlap {
+      padding-bottom: calc(2.5rem + var(--band-lift));
+    }
+  }
+  /* A word too long for its column (a very long surname) breaks rather than running under the right-hand slot or off the screen. */
   .band h1 {
-    @apply text-[42px] leading-none font-[850] tracking-[-0.045em] text-balance md:text-[64px];
+    @apply text-[42px] leading-none font-[850] tracking-[-0.045em] text-balance wrap-anywhere md:text-[64px];
   }
   /* A long title (a match, a long name) steps down so it doesn't fill the screen. */
   .band h1.long {
@@ -809,17 +975,27 @@
   .band .actions {
     @apply mt-5 flex flex-wrap items-center gap-3 md:mt-7;
   }
-  /* On grass the main button is white, and the others are a darker green. */
-  .band .btn {
+  /*
+   * On grass the main button is white, and the others are a darker green.
+   * A card on the grass (anything in a `panel`) is a card: its text, buttons,
+   * chips, links and focus rings are the page's own, not the band's.
+   */
+  .band .panel {
+    color: var(--fg);
+  }
+  .band .panel :focus-visible {
+    outline-color: var(--fg);
+  }
+  .band .btn:not(.panel *) {
     @apply min-h-[50px] bg-black/20 px-6 text-base font-bold text-white hover:bg-black/30 hover:brightness-100;
   }
-  .band .btn-brand {
+  .band .btn-brand:not(.panel *) {
     @apply bg-white text-[#0c5a33] shadow-[0_3px_0_rgb(0_0_0/0.3)] hover:bg-white hover:brightness-105;
   }
-  .band :is(.chip, .pill) {
+  .band :is(.chip, .pill):not(.panel *) {
     @apply rounded-[10px] bg-black/20 px-2.5 py-1 text-[15px] leading-normal font-[650] text-white;
   }
-  .band .more {
+  .band .more:not(.panel *) {
     @apply text-white;
   }
   .band .lead .more {

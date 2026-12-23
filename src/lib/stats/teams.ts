@@ -15,7 +15,7 @@ import {
   type Snapshot,
   type Team,
 } from "../fpl";
-import { badgeUrl, PATHS, teamPath } from "../site";
+import { PATHS, teamPath } from "../site";
 
 type SnapshotParts = Pick<Snapshot, "bootstrap" | "fixtures">;
 
@@ -23,7 +23,7 @@ type SnapshotParts = Pick<Snapshot, "bootstrap" | "fixtures">;
 
 export const TEAMS_PATH = PATHS.teams;
 
-export { badgeUrl, teamPath };
+export { teamPath };
 
 /**
  * Full names and slugs for clubs whose FPL name is abbreviated, keyed by the

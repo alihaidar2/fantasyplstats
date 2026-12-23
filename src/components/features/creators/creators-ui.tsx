@@ -54,7 +54,7 @@ function Chips({ players }: { players: PagePlayer[] }) {
     <span className="cr-chips">
       {players.map((p, i) => (
         <span key={i}>
-          <Shirt club={p.club ?? ""} size={20} />
+          <Shirt club={p.club ?? ""} />
           <Player player={p} />
         </span>
       ))}
@@ -91,7 +91,7 @@ export interface PitchPlayer extends PagePlayer {
 function PitchShirt({ player, of, mark }: { player: PitchPlayer; of: number; mark: "captain" | "most captained" }) {
   const body = (
     <>
-      <Shirt club={player.club ?? ""} size={66} />
+      <Shirt club={player.club ?? ""} />
       <b>{player.name}</b>
       <small>
         {`${player.club ?? ""} ${player.count}`}

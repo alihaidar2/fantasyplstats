@@ -1,37 +1,5 @@
 /* Pieces of the rival analysis (rival-results.tsx) the shared classes don't cover. Colours are the tokens in globals.css. */
 
-/* The key figures as one divided strip: two across on phones, four from 700 px. */
-.figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  row-gap: 14px;
-}
-.figures > * {
-  min-width: 0;
-  padding: 0 14px;
-  border-left: 1px solid var(--row-line);
-}
-.figures > :nth-child(odd) {
-  border-left: 0;
-  padding-left: 0;
-}
-@media (width >= 43.75rem) {
-  .figures {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .figures > * {
-    padding: 0 22px;
-  }
-  .figures > :nth-child(odd) {
-    border-left: 1px solid var(--row-line);
-    padding-left: 22px;
-  }
-  .figures > :first-child {
-    border-left: 0;
-    padding-left: 0;
-  }
-}
-
 /*
  * A table of players with two or three figures: the player's cell takes the
  * room that is left and shortens a long name, so the table never scrolls

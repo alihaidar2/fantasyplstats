@@ -99,13 +99,11 @@ export function buildGameweekStats(
   };
 }
 
-/** A player on a recap card, as the page links and badges them. */
+/** A player on a recap card, as the page links to them and draws their shirt. */
 export interface RecapPlayer {
   path: string;
   /** The club's short name ("MCI"). */
   team: string;
-  /** The club's code, for its badge. */
-  badge: number;
   /** For the tint behind the player's shirt and the bar's colour. */
   position?: RecapPosition;
 }
@@ -119,14 +117,13 @@ const POSITIONS: Record<number, RecapPosition> = { 1: "gk", 2: "def", 3: "mid", 
 export interface RecapClub {
   /** "MCI" */
   short: string;
-  badge: number;
 }
 
 /**
- * Links and badges for the players (by ref, "p411") and clubs (by name) a
+ * Links and shirts for the players (by ref, "p411") and clubs (by name) a
  * recap's cards name, from the snapshot. Empty when the snapshot is from
  * another season than the recap (player ids and clubs change between
- * seasons): the cards then show names without links or badges.
+ * seasons): the cards then show names without links or shirts.
  */
 export interface RecapEntities {
   players: Record<string, RecapPlayer>;
@@ -184,12 +181,12 @@ export function buildRecapEntities(snapshot: SnapshotParts, recap: PublishedReca
     const team = element ? teams.get(element.team) : undefined;
     if (element && team) {
       const position = POSITIONS[element.element_type];
-      entities.players[ref] = { path: playerPath(element.id), team: team.short_name, badge: team.code, ...(position && { position }) };
+      entities.players[ref] = { path: playerPath(element.id), team: team.short_name, ...(position && { position }) };
     }
   }
   for (const name of named.clubs) {
     const team = bootstrap.teams.find((t) => t.name === name);
-    if (team) entities.clubs[name] = { short: team.short_name, badge: team.code };
+    if (team) entities.clubs[name] = { short: team.short_name };
   }
   return entities;
 }

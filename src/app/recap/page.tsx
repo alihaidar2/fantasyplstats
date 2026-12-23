@@ -20,9 +20,9 @@ function Captain({ captain }: { captain: ArchiveCaptain }) {
     <div className="well flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5">
       {captain.team && (
         <span
-          className={`shirt-tile size-[34px] rounded-[11px] bg-panel! ${captain.position ? `pos-${captain.position}` : ""}`}
+          className={`shirt-tile shirt-tile-sm bg-panel! ${captain.position ? `pos-${captain.position}` : ""}`}
         >
-          <Shirt club={captain.team} size={24} />
+          <Shirt club={captain.team} />
         </span>
       )}
       <div className="min-w-0">

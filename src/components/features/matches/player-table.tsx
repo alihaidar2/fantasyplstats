@@ -47,7 +47,7 @@ export default function PlayerTable({
               <td>
                 <span>
                   <i className="shirt-tile">
-                    <Shirt club={clubs[side]} size={24} />
+                    <Shirt club={clubs[side]} />
                   </i>
                   <a href={playerPath(id)}>{name}</a>
                   <small>{clubs[side]}</small>

@@ -64,7 +64,7 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
         { label: "Template team", href: PATHS.template },
       ],
     },
-    { id: "teams", label: "Teams", href: PATHS.teams, links: [{ label: "Table and clubs", href: PATHS.teams }] },
+    { id: "teams", label: "Clubs", href: PATHS.teams, links: [{ label: "Table and clubs", href: PATHS.teams }] },
     {
       id: "gameweeks",
       label: "Gameweeks",

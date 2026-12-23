@@ -80,7 +80,7 @@ export function CaptaincyGridTable({
   );
 
   return (
-    <div className="cr-scroll cr-gridwrap" tabIndex={0} role="group" aria-label="Captains by gameweek" data-ready={hydrated && collapsible ? "" : undefined}>
+    <div className="scroll-x cr-gridwrap" tabIndex={0} role="group" aria-label="Captains by gameweek" data-ready={hydrated && collapsible ? "" : undefined}>
       <table className="cr-grid" data-counted={collapsible ? "" : undefined} style={{ "--gw": (gameweeks[0] ?? 0) + 1 } as React.CSSProperties}>
         <caption className="sr-only">Each manager&apos;s captain and his points by gameweek, newest first</caption>
         <thead>

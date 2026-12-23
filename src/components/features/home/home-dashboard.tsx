@@ -10,11 +10,11 @@
 
 import Link from "next/link";
 import { IntentLink } from "@/components/common/intent-link";
+import { Fx, FxKey } from "@/components/common/fx";
 import { Shirt } from "@/components/common/shirt";
 import { formatNumber, formatPrice } from "@/components/features/players/player-format";
 import { Band } from "@/components/layout/band";
 import type {
-  EasyRun,
   HomeCaptain,
   HomeGameweek,
   HomeKpi,
@@ -102,7 +102,7 @@ export function PlayerLink({ player, className }: { player: { name: string; path
 }
 
 /** A rise or a fall: an arrow and a colour, never the colour alone. */
-export function Trend({ up, children, className }: { up: boolean; children: React.ReactNode; className?: string }) {
+function Trend({ up, children, className }: { up: boolean; children: React.ReactNode; className?: string }) {
   return (
     <span className={cn("whitespace-nowrap", up ? "text-brand" : "text-danger", className)}>
       <span aria-hidden>{up ? "▲" : "▼"} </span>
@@ -211,6 +211,7 @@ function Clock() {
 export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | null; deadline: ThisWeek["deadline"] }) {
   return (
     <Band
+      overlap={Boolean(gameweek?.kpis.length)}
       title={
         gameweek ? (
           <>
@@ -273,28 +274,23 @@ function Kpi({ kpi }: { kpi: HomeKpi }) {
     <PlayerLink player={kpi.player} className={nameIsValue ? undefined : "font-[650] text-fg underline decoration-edge hover:decoration-current"} />
   );
   return (
-    <div className="min-w-0 border-row-line px-3 md:px-5 [&:not(:nth-child(3n+1))]:border-l lg:[&:not(:first-child)]:border-l">
-      <dt className="text-[13px] text-subtle md:text-sm">{kpi.label}</dt>
-      <dd className={cn("leading-[1.1] font-[850] tracking-[-0.04em]", nameIsValue ? "truncate py-1 text-[22px] md:text-[26px]" : "text-[29px] md:text-[38px]")}>
-        {nameIsValue ? name : kpi.value}
-      </dd>
-      {kpi.note && <dd className="truncate text-[13px] leading-6 text-subtle md:text-sm">{kpi.player ? name : kpi.note}</dd>}
+    <div>
+      <dt>{kpi.label}</dt>
+      <dd className={nameIsValue ? "word" : undefined}>{nameIsValue ? name : kpi.value}</dd>
+      {kpi.note && <dd className="truncate">{kpi.player ? name : kpi.note}</dd>}
     </div>
   );
 }
 
-/** FPL's numbers for the gameweek as one divided strip that overlaps the band: three across on phones, all in a row from lg. */
+/** FPL's numbers for the gameweek as the figure strip that overlaps the band (the shared `strip`; the band is told with `overlap`). */
 export function KpiTiles({ gameweek }: { gameweek: HomeGameweek }) {
   if (!gameweek.kpis.length) return null;
   return (
-    <section aria-labelledby="gw-numbers" className={styles.strip}>
+    <section aria-labelledby="gw-numbers">
       <h2 id="gw-numbers" className="sr-only">
         Gameweek {gameweek.gameweek} in numbers
       </h2>
-      <dl
-        className="panel grid grid-cols-3 gap-y-3.5 px-1 py-4 md:gap-y-4 md:px-2 md:py-5 lg:grid-cols-[repeat(var(--n),minmax(0,1fr))]"
-        style={{ "--n": gameweek.kpis.length } as React.CSSProperties}
-      >
+      <dl className="strip">
         {gameweek.kpis.map((k) => (
           <Kpi key={k.label} kpi={k} />
         ))}
@@ -547,105 +543,6 @@ export function TransfersPanel({ players, data }: { players: TransferTarget[]; d
 
 // ─── Easiest fixtures ───────────────────────────────────────────────────────
 
-/** The colour of a difficulty from 1 to 5. */
-export const difficultyClass = (d: number) => (d <= 2 ? "fdr-2" : d === 3 ? "fdr-3" : "fdr-4");
-
-// FixtureCell and DifficultyKey are the Fixture swings page's (it imports them
-// from here); they are kept as they were until that page is restyled. The home
-// page and the briefing use Fx and FixtureKey below.
-
-/** One gameweek's fixtures as difficulty chips; `muted` leaves the colour out (the Fixture swings page, outside a run). */
-export function FixtureCell({ week, muted }: { week: EasyRun["weeks"][number]; muted?: boolean }) {
-  const cell = "block rounded py-1.5 text-[9px] leading-tight md:py-[7px] md:text-[11px]";
-  if (!week.length) {
-    return (
-      <span className={cn(cell, "border border-dashed border-line text-subtle")}>
-        <span aria-hidden>—</span>
-        <span className="sr-only">no match</span>
-      </span>
-    );
-  }
-  return (
-    <span className="flex flex-col gap-0.5">
-      {week.map((f, i) => (
-        <span key={i} className={cn(cell, muted ? "text-subtle" : difficultyClass(f.difficulty))} title={`Difficulty ${f.difficulty}`}>
-          {f.opponent}
-          <span aria-hidden className="max-md:block md:ml-1">
-            {f.home ? "H" : "A"}
-          </span>
-          <span className="sr-only">
-            {f.home ? " home" : " away"}, difficulty {f.difficulty}
-          </span>
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** The key to the chips' three colours. */
-export function DifficultyKey() {
-  return (
-    <>
-      <Swatch className="fdr-2">1–2 easy</Swatch>
-      <Swatch className="fdr-3">3 medium</Swatch>
-      <Swatch className="fdr-4">4–5 hard</Swatch>
-    </>
-  );
-}
-
-function Swatch({ className, children }: { className: string; children: React.ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className={cn("inline-block size-2.5 rounded-sm", className)} />
-      {children}
-    </span>
-  );
-}
-
-/** One gameweek's fixtures for a club as `fx` cells: the opponent, home or away in words, coloured by difficulty. */
-function Fx({ week }: { week: EasyRun["weeks"][number] }) {
-  const cell = "fx max-md:h-12 max-md:rounded-[11px] max-md:text-[13px]";
-  if (!week.length) {
-    return (
-      <span className={cn(cell, "border border-dashed border-line text-subtle")}>
-        <span aria-hidden>—</span>
-        <span className="sr-only">no match</span>
-      </span>
-    );
-  }
-  return (
-    <span className="flex flex-col gap-1">
-      {week.map((f, i) => (
-        <span key={i} className={cn(cell, difficultyClass(f.difficulty), week.length > 1 && "h-[42px]! leading-none")}>
-          <b>{f.opponent}</b>
-          <small className="text-xs md:text-[13px]">
-            {f.home ? "home" : "away"}
-            <span className="sr-only">, difficulty {f.difficulty}</span>
-          </small>
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** The key to the cells' three colours, in words. */
-export function FixtureKey({ children }: { children?: React.ReactNode }) {
-  const swatch = (className: string, label: string) => (
-    <span className="inline-flex items-center gap-2">
-      <span aria-hidden className={cn("inline-block size-4 rounded-[5px]", className)} />
-      {label}
-    </span>
-  );
-  return (
-    <p className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-subtle">
-      {swatch("fdr-2", "1 to 2, easy")}
-      {swatch("fdr-3", "3, medium")}
-      {swatch("fdr-4", "4 to 5, hard")}
-      {children}
-    </p>
-  );
-}
-
 /** The clubs with the easiest runs: a shirt and a name, a difficulty cell per gameweek, and the average. */
 export function FixturesPanel({ data }: { data: ThisWeek }) {
   const range = data.fixtureRange;
@@ -660,7 +557,7 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
       </CardHead>
       {data.easiestFixtures.length && range ? (
         <>
-          <table className="w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-[5px] md:border-spacing-y-1.5">
+          <table className="fx-fit w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-[5px] md:border-spacing-y-1.5 [&_td>.fx]:mx-auto [&_td>.fx]:max-w-40">
             <caption className="sr-only">
               The easiest runs of fixtures, {rangeLabel}, by average FPL difficulty (lower is easier)
             </caption>
@@ -708,7 +605,7 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
             </tbody>
           </table>
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-            <FixtureKey />
+            <FxKey />
             <IntentLink href={PATHS.swings} className={MORE}>
               Fixture swings
             </IntentLink>

@@ -1,5 +1,6 @@
 "use client";
 
+import { POS_CLASS } from "@/components/common/pos";
 import { useMemo, useState } from "react";
 import { GameweekCharts, type ChartPanel, type TooltipLine } from "@/components/common/gameweek-charts";
 import {
@@ -24,7 +25,6 @@ const S3 = "var(--viz-s3)";
 const POSITION = "var(--pos,var(--viz-s2))";
 
 /** The pos-* class (globals.css) by FPL's element_type; none for a manager (type 5). */
-const POSITION_CLASSES = ["", "pos-gk", "pos-def", "pos-mid", "pos-fwd"];
 
 type Panels = ChartPanel<PlayerGameweek>[];
 type Readout = (row: PlayerGameweek) => TooltipLine[];
@@ -186,7 +186,7 @@ export default function PlayerCharts({
 }: Readonly<{ packed: PackedPlayerGameweek[]; position: number; owned?: [elite: number, managers: number, everyone: number] }>) {
   const history = useMemo(() => unpackPlayerGameweeks(packed), [packed]);
   const [showTable, setShowTable] = useState(false);
-  const positionClass = POSITION_CLASSES[position];
+  const positionClass = POS_CLASS[position];
   // The page only draws this with at least one gameweek.
   const prices = history.map((r) => r.price);
   const latest = history[history.length - 1];

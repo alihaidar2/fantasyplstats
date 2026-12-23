@@ -6,14 +6,14 @@
 // countdown aside): they ship no client JavaScript.
 
 import Link from "next/link";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
+import { fdr, FxKey } from "@/components/common/fx";
 import { IntentLink } from "@/components/common/intent-link";
 import { Shirt } from "@/components/common/shirt";
 import { Countdown } from "@/components/features/home/countdown";
 import {
   CARD,
   CardHead,
-  difficultyClass,
-  FixtureKey,
   MORE,
   NAME,
   PlayerLink,
@@ -27,6 +27,7 @@ import {
 } from "@/components/features/home/home-dashboard";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import { Band } from "@/components/layout/band";
+import type { Availability } from "@/lib/fpl/transforms";
 import type {
   Briefing,
   BriefingAbsences,
@@ -301,12 +302,12 @@ function Side({ side, away = false }: { side: BriefingSide; away?: boolean }) {
         </abbr>
         <Shirt club={team.short} size={26} />
       </Link>
-      <span className={cn("fx w-12 shrink-0 max-md:h-12 max-md:rounded-[11px] md:w-16", difficultyClass(difficulty))}>
+      <span className={cn("fx w-12 shrink-0 md:w-16", fdr(difficulty))}>
         <b>
           <span className="sr-only">difficulty </span>
           {difficulty}
         </b>
-        <small className="text-xs md:text-[13px]">{DIFFICULTY_WORD(difficulty)}</small>
+        <small>{DIFFICULTY_WORD(difficulty)}</small>
       </span>
     </span>
   );
@@ -386,9 +387,9 @@ export function FixturesBlock({ fixtures, gameweek }: { fixtures: BriefingFixtur
             ))}
           </ul>
           <div className="mt-2.5">
-            <FixtureKey>
+            <FxKey>
               <span>for each club; UK time</span>
-            </FixtureKey>
+            </FxKey>
           </div>
         </div>
         {(schedule || windows) && (
@@ -444,7 +445,7 @@ export function FixturesBlock({ fixtures, gameweek }: { fixtures: BriefingFixtur
 }
 
 /** A flagged or booked player: shirt, name, a line of news, and how many own them as a figure and a bar. */
-function AbsenceRow({ player, flag, children }: { player: HubPlayer; flag?: { mark: "!" | "?"; label: string }; children: React.ReactNode }) {
+function AbsenceRow({ player, flag, children }: { player: HubPlayer; flag?: Availability; children: React.ReactNode }) {
   return (
     <li className={cn("flex gap-3 border-t border-row-line py-2.5 first:border-t-0", posClass(player.position))}>
       <Tile club={player.team} position={player.position} />
@@ -454,16 +455,7 @@ function AbsenceRow({ player, flag, children }: { player: HubPlayer; flag?: { ma
             <Link href={playerPath(player.id)} prefetch={false} title={player.fullName} className={cn(NAME, UNDERLINE)}>
               {player.name}
             </Link>
-            {flag && (
-              <span
-                role="img"
-                aria-label={flag.label}
-                title={flag.label}
-                className={cn("grid size-5 shrink-0 place-items-center rounded-full text-xs font-extrabold", flag.mark === "!" ? "bg-fg text-panel" : "bg-nav-active text-fg")}
-              >
-                {flag.mark}
-              </span>
-            )}
+            <AvailabilityFlag availability={flag} />
           </span>
           <span className={FIGURE}>
             {formatOwnership(player.ownership)} <span className="text-sm font-normal tracking-normal text-subtle">own</span>
@@ -499,7 +491,7 @@ export function AbsencesBlock({ absences }: { absences: BriefingAbsences }) {
                 const status = AVAILABILITY_LABELS[p.status];
                 const label = p.status === "doubtful" && p.chance != null ? `${status}, ${p.chance}% chance of playing` : status;
                 return (
-                  <AbsenceRow key={p.id} player={p} flag={{ mark: p.status === "doubtful" ? "?" : "!", label }}>
+                  <AbsenceRow key={p.id} player={p} flag={{ status: p.status, chance: p.chance ?? null, news: p.news ?? "" }}>
                     {p.team} · {p.news ? `${status}. ${p.news}` : label}
                   </AbsenceRow>
                 );
