@@ -141,6 +141,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                         <div className="flex min-w-0 flex-col items-start gap-1">
                           <Link
                             href={playerPath(p.id)}
+                            prefetch={false}
                             className="max-w-full truncate text-sm font-semibold text-fg hover:underline"
                             title={p.fullName}
                           >

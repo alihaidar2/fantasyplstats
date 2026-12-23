@@ -14,6 +14,7 @@ export const FOOTER_DISCLAIMER =
 /** Every fixed page on the site. The feature areas' own path constants point here. */
 export const PATHS = {
   home: "/",
+  briefing: "/briefing/",
   fixtures: "/fixtures/",
   schedule: "/fixtures/schedule/",
   swings: "/fixtures/swings/",
@@ -35,6 +36,10 @@ export const PATHS = {
   creators: "/creators/",
   creatorTeams: "/creators/teams/",
 } as const;
+
+/** The RSS feed (src/app/feed.xml): a file, not a page, so it isn't in PATHS. */
+export const FEED_PATH = "/feed.xml";
+export const FEED_TITLE = `${SITE_NAME}: recaps and creator calls`;
 
 /**
  * The site-wide share image, rendered by src/app/opengraph-image.tsx. Its

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { pruneExport } from "../scripts/prune-export";
+import { prefetchedLinks, pruneExport } from "../scripts/prune-export";
 import { packPlayerGameweeks, unpackPlayerGameweeks, type PlayerGameweek } from "../src/lib/fpl";
 
 describe("pruneExport", () => {
@@ -27,6 +27,61 @@ describe("pruneExport", () => {
     expect(existsSync(join(dir, "odd/__next._full.txt"))).toBe(true);
     expect(result.kept).toEqual([join(dir, "odd/__next._full.txt")]);
     expect(result.files).toBe(7);
+  });
+});
+
+describe("prefetch files", () => {
+  const link = (href: string, props = "") => `["$","$Lc",null,{"href":"${href}"${props},"className":"x","children":"X"}]`;
+  const site = (home: string) => {
+    const dir = mkdtempSync(join(tmpdir(), "prune-"));
+    for (const [path, segment, payload] of [
+      ["", "__next.__PAGE__.txt", home],
+      ["players", "__next.players.__PAGE__.txt", "table"],
+      ["players/1", "__next.players.$d$id.__PAGE__.txt", "one"],
+      ["players/value", "__next.players.value.__PAGE__.txt", "value"],
+      ["matches/7", "__next.matches.$d$id.__PAGE__.txt", "seven"],
+      ["gameweeks/3", "__next.gameweeks.$d$gw.__PAGE__.txt", "three"],
+    ]) {
+      mkdirSync(join(dir, path), { recursive: true });
+      writeFileSync(join(dir, path, "index.txt"), payload);
+      writeFileSync(join(dir, path, "__next._tree.txt"), "tree");
+      writeFileSync(join(dir, path, segment), payload);
+    }
+    return dir;
+  };
+
+  it("finds the links that prefetch, and not plain links or prefetch={false}", () => {
+    const payload = [
+      link("/players/"),
+      link("/players/1/", ',"prefetch":false'),
+      link("/teams/arsenal/?x=1"),
+      '["$","a",null,{"href":"/matches/2/","children":"2"}]',
+      '["$","$Lc","a \\"key\\"",{"className":"x","href":"/matches/3/","children":["$","b",null,{}]}]',
+    ].join(",");
+    expect(prefetchedLinks(payload)).toEqual(["/players/", "/teams/arsenal/", "/matches/3/"]);
+  });
+
+  it("removes them for players and matches, and keeps index.txt and other pages' files", () => {
+    const dir = site(link("/players/1/", ',"prefetch":false') + link("/gameweeks/3/"));
+    const result = pruneExport(dir);
+    expect(result.prefetchRemoved).toBe(4);
+    expect(result.prefetchRemovedBytes).toBe(4 + 3 + 4 + 5);
+    expect(result.prefetched).toEqual([]);
+    expect(result.files).toBe(14);
+    expect(existsSync(join(dir, "players/1/index.txt"))).toBe(true);
+    expect(existsSync(join(dir, "players/1/__next._tree.txt"))).toBe(false);
+    expect(existsSync(join(dir, "players/__next._tree.txt"))).toBe(true);
+    expect(existsSync(join(dir, "players/value/__next._tree.txt"))).toBe(true);
+    expect(existsSync(join(dir, "gameweeks/3/__next._tree.txt"))).toBe(true);
+  });
+
+  it("keeps a kind's files when a page has a prefetching link to one", () => {
+    const dir = site(link("/players/1/"));
+    const result = pruneExport(dir);
+    expect(result.prefetchRemoved).toBe(2);
+    expect(existsSync(join(dir, "players/1/__next._tree.txt"))).toBe(true);
+    expect(existsSync(join(dir, "matches/7/__next._tree.txt"))).toBe(false);
+    expect(result.prefetched).toEqual([`player: /players/1/ is prefetched by ${join(dir, "index.txt")}`]);
   });
 });
 

@@ -345,7 +345,7 @@ describe("metadata", () => {
     const match = buildMatchPage(snapshot, 1)!;
     const meta = matchMetadata(match, season);
     expect(meta.title).toBe("Arsenal 3–0 Coventry City (GW1, 2026/27): FPL match stats");
-    expect(meta.alternates).toEqual({ canonical: "/matches/1/" });
+    expect(meta.alternates?.canonical).toBe("/matches/1/");
     expect(String(meta.description).length).toBeLessThanOrEqual(160);
     const live = buildMatch(snapshot, { ...fixture(1), finished: false, finished_provisional: false });
     expect(matchMetadata(live, season).title).toBe("Arsenal 3–0 Coventry City (GW1, 2026/27, in progress): FPL match stats");
@@ -354,7 +354,7 @@ describe("metadata", () => {
   it("describes a gameweek from its numbers", () => {
     const meta = gameweekMetadata(buildGameweekPage(snapshot, 2)!.summary, "2026/27");
     expect(meta.title).toBe("FPL Gameweek 2 stats, results and team of the week");
-    expect(meta.alternates).toEqual({ canonical: "/gameweeks/2/" });
+    expect(meta.alternates?.canonical).toBe("/gameweeks/2/");
     expect(String(meta.description)).toMatch(/^FPL 2026\/27 Gameweek 2 stats: average 81, highest 161/);
     expect(String(meta.description).length).toBeLessThanOrEqual(160);
   });

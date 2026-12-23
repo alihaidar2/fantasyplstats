@@ -186,6 +186,7 @@ export const PLAYER_COLUMNS: ColumnDef<PlayerRow>[] = [
         <div className="flex items-center gap-2 pl-2 min-w-0">
           <Link
             href={`/players/${player.id}`}
+            prefetch={false}
             title={player.fullName}
             className={cn(
               "font-medium truncate min-w-0 hover:text-blue-600 dark:hover:text-blue-400 transition-colors",

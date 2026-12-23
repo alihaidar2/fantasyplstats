@@ -25,6 +25,7 @@
     "fetch:fixtures": "tsx scripts/fixture-snapshot.ts",
     "fetch:managers": "tsx scripts/fetch-managers.ts",
     "build": "next build && tsx scripts/prune-export.ts",
+    "size:report": "tsx scripts/size-report.ts",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",

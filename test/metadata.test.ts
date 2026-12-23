@@ -123,7 +123,7 @@ describe("player metadata", () => {
 describe("layout and not-found metadata", () => {
   it("sets the site defaults, with the share image and no canonical", () => {
     expect(rootMetadata.title).toMatchObject({ template: "%s | FPL Stats" });
-    expect(rootMetadata.alternates).toBeUndefined();
+    expect(rootMetadata.alternates?.canonical).toBeUndefined();
     expect(rootMetadata.openGraph).toMatchObject({ type: "website", siteName: "FPL Stats", locale: "en_GB" });
     expect(rootMetadata.openGraph).toMatchObject({ images: [SITE_OG_IMAGE] });
     expect(rootMetadata.openGraph).not.toHaveProperty("url");

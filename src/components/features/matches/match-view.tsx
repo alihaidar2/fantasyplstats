@@ -1,5 +1,5 @@
-// The match page's sections, server-rendered except the player table's rows
-// (see player-table.tsx).
+// The match page's sections, server-rendered except the rows of the stats and
+// player tables (see match-stats.tsx and player-table.tsx).
 //
 // There is a page per match (up to 380), and Next.js writes every page's
 // content about four times (the HTML, its inline payload and the .txt
@@ -7,32 +7,15 @@
 // styled from their container, and table cells take their classes from the table.
 
 import { Info } from "lucide-react";
+import { INNER_LINKS_CLASS } from "@/components/common/styles";
 import type { GoalLine, MatchPageData, MatchPlayer, MatchSide } from "@/lib/stats/matches";
 import { playerPath } from "@/lib/site";
 import { MatchStateBadge, SectionCard, TeamBadge } from "./bits";
+import MatchStatsTable, { type StatPlayer, type StatRow } from "./match-stats";
 import PlayerTableRows, { type PlayerTuple } from "./player-table";
-
-/** Styles every player link inside the element it's on. */
-export const LINKS =
-  "[&_a]:font-medium [&_a]:text-emerald-700 [&_a:hover]:underline dark:[&_a]:text-emerald-300";
 
 function A({ id, name }: { id: number; name: string }) {
   return <a href={playerPath(id)}>{name}</a>;
-}
-
-/** "Saka, Havertz (2)": a count only when it's more than one. */
-function Players({ players, empty = "—" }: { players: MatchPlayer[]; empty?: string }) {
-  if (players.length === 0) return <span className="text-gray-400">{empty}</span>;
-  return (
-    <ul>
-      {players.map((p) => (
-        <li key={p.id}>
-          <A id={p.id} name={p.name} />
-          {p.value > 1 && ` (${p.value})`}
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 function Scorers({ goals }: { goals: GoalLine[] }) {
@@ -74,7 +57,7 @@ export function Scoreboard({ match, updated }: { match: MatchPageData; updated: 
   return (
     <section
       aria-label="Score"
-      className={`rounded-xl border border-line bg-panel p-4 text-gray-900 shadow-sm sm:p-6 dark:text-white ${LINKS}`}
+      className={`rounded-xl border border-line bg-panel p-4 text-gray-900 shadow-sm sm:p-6 dark:text-white ${INNER_LINKS_CLASS}`}
     >
       <div className="flex items-start gap-3 sm:gap-6">
         <TeamName side={home} align="right" />
@@ -115,6 +98,8 @@ export function Scoreboard({ match, updated }: { match: MatchPageData; updated: 
 
 type ListKey = { [K in keyof MatchSide]: MatchSide[K] extends MatchPlayer[] ? K : never }[keyof MatchSide];
 
+const BONUS_LABEL = "Bonus";
+
 const STAT_ROWS: { key: ListKey; label: string; top?: number }[] = [
   { key: "assists", label: "Assists" },
   { key: "ownGoals", label: "Own goals" },
@@ -123,60 +108,25 @@ const STAT_ROWS: { key: ListKey; label: string; top?: number }[] = [
   { key: "saves", label: "Saves" },
   { key: "yellowCards", label: "Yellow cards" },
   { key: "redCards", label: "Red cards" },
-  { key: "bonus", label: "Bonus" },
+  { key: "bonus", label: BONUS_LABEL },
   { key: "defensiveContributions", label: "Defensive contributions (top 3)", top: 3 },
 ];
 
+/** The stats as compact lists for match-stats.tsx, leaving out the rows nobody is in (bonus always shows). */
 export function MatchStats({ match }: { match: MatchPageData }) {
   const { home, away } = match;
-  const rows = STAT_ROWS.filter((r) => home[r.key].length + away[r.key].length > 0 || r.key === "bonus");
-  const provisional = match.bonusSource === "provisional";
+  const pack = (players: MatchPlayer[]): StatPlayer[] => players.map((p) => (p.value > 1 ? [p.id, p.name, p.value] : [p.id, p.name]));
+  const rows = STAT_ROWS.filter((r) => home[r.key].length + away[r.key].length > 0 || r.key === "bonus").map(
+    (r): StatRow => [r.label, pack(home[r.key].slice(0, r.top)), pack(away[r.key].slice(0, r.top))],
+  );
   return (
     <SectionCard id="match-stats" title="Match stats">
-      <table
-        className={`w-full table-fixed text-sm text-gray-900 dark:text-white [&_td]:py-2 [&_td]:align-top [&_td:first-child]:pr-2 [&_td:first-child]:text-right [&_td:last-child]:pl-2 ${LINKS}`}
-      >
-        <caption className="sr-only">Players with each stat, by side. A number in brackets is a count above one.</caption>
-        <colgroup>
-          <col />
-          <col className="w-28 sm:w-40" />
-          <col />
-        </colgroup>
-        <thead>
-          <tr className="border-b border-gray-200 dark:border-gray-700">
-            <th scope="col" className="py-2 pr-2 text-right">
-              {home.team.short}
-            </th>
-            <th scope="col">
-              <span className="sr-only">Stat</span>
-            </th>
-            <th scope="col" className="py-2 pl-2 text-left">
-              {away.team.short}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-100 dark:divide-gray-700 [&_th]:px-1 [&_th]:py-2 [&_th]:text-center [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-500 dark:[&_th]:text-gray-400">
-          {rows.map((r) => (
-            <tr key={r.key}>
-              <td>
-                <Players players={home[r.key].slice(0, r.top)} />
-              </td>
-              <th scope="row">
-                {r.label}
-                {r.key === "bonus" && provisional && (
-                  <span className="block font-normal text-amber-700 dark:text-amber-300">provisional</span>
-                )}
-              </th>
-              <td>
-                <Players
-                  players={away[r.key].slice(0, r.top)}
-                  empty={r.key === "bonus" && match.bonusSource === "none" ? "Not added yet" : "—"}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <MatchStatsTable
+        rows={rows}
+        clubs={[home.team.short, away.team.short]}
+        bonusRow={rows.findIndex(([label]) => label === BONUS_LABEL)}
+        bonusSource={match.bonusSource}
+      />
     </SectionCard>
   );
 }
