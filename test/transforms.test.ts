@@ -190,6 +190,7 @@ describe("site metadata", () => {
       generatedAt: "2026-11-21T17:00:00.000Z",
       currentGameweek: 3,
       nextGameweek: 4,
+      seasonFinished: false,
       players: bootstrap.elements.length,
     });
   });

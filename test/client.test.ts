@@ -67,6 +67,15 @@ describe("createFplClient", () => {
     await expect(client.getFixtures()).resolves.toHaveLength(60);
   });
 
+  it("tells FPL's updating notice apart from a plain failure", async () => {
+    const failsWith = (reply: () => Response) => clientWith([reply, reply, reply]).client.getFixtures();
+    const updating = { name: "FplRequestError", updating: true, retryable: true };
+    await expect(failsWith(() => json("The game is being updated.", 503))).rejects.toMatchObject(updating);
+    await expect(failsWith(() => json("The game is being updated."))).rejects.toMatchObject(updating);
+    await expect(failsWith(() => new Response("<html></html>", { status: 200 }))).rejects.toMatchObject(updating);
+    await expect(failsWith(() => json({}, 503))).rejects.toMatchObject({ updating: false, retryable: true });
+  });
+
   it("fails validation without retrying", async () => {
     const { client, fetch } = clientWith([() => json({ elements: [] })]);
     await expect(client.getBootstrap()).rejects.toBeInstanceOf(FplValidationError);
