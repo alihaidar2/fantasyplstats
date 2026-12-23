@@ -7,7 +7,7 @@ Fantasy Premier League stats site at [fantasyplstats.com](https://fantasyplstats
 - **Fixture difficulty matrix**: every team's opponents over a gameweek range you pick with a slider, coloured by FPL's difficulty rating, with a sortable average difficulty column.
 - **Players table**: every player, with sorting, a name filter, a position filter and pagination.
 - **Player pages**: key figures, set-piece duties, charts of points, xG, price, ownership and bonus by gameweek, and attacking, defensive, bonus and discipline stats, with links to compare the player or add him to the planner.
-- **Players hub**: injuries and availability, price changes, value per £m, set-piece takers and the template team.
+- **Players hub**: injuries and availability, suspension watch, price changes, value per £m, set-piece takers and the template team.
 - **Teams**: the Premier League table from results, and a page per club with results, form, xGC, fixtures and top FPL players.
 - **Gameweeks and matches**: a season dashboard, a page per gameweek with its results and team of the week, a page per match with scorers, BPS and bonus, and a double and blank gameweek planner.
 - **Live**: the current gameweek's points with provisional bonus from BPS, and how FPL points work, worked out from the points FPL awarded.

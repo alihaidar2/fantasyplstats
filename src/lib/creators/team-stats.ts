@@ -57,9 +57,16 @@ export interface TeamStats {
 
 const squad = (gw: ManagerGameweek) => new Set(gw.picks.map((p) => p.element));
 
-/** The team this week's is compared with: last week's, or the week before when last week was a Free Hit. */
-export function comparisonGameweek(gameweeks: Readonly<Record<string, ManagerGameweek>>, gameweek: number): number | null {
-  for (let gw = gameweek - 1; gw >= 1 && gw >= gameweek - 2; gw--) {
+type Gameweeks = Readonly<Record<string, ManagerGameweek>>;
+
+/**
+ * The gameweek whose squad a manager really held in this one: this one, or the
+ * last before it that wasn't a Free Hit, since a Free Hit team is handed back
+ * a week later. Null when a team on the way is missing: an older squad would
+ * be a guess.
+ */
+export function standingGameweek(gameweeks: Gameweeks, gameweek: number): number | null {
+  for (let gw = gameweek; gw >= 1; gw--) {
     const team = gameweeks[gw];
     if (!team) return null;
     if (team.chip !== "freehit") return gw;
@@ -67,7 +74,18 @@ export function comparisonGameweek(gameweeks: Readonly<Record<string, ManagerGam
   return null;
 }
 
-export function movesOf(gameweeks: Readonly<Record<string, ManagerGameweek>>, gameweek: number): ManagerMoves {
+/** The squad a manager really held in a gameweek (see standingGameweek), or null when it isn't known. */
+export function standingSquad(gameweeks: Gameweeks, gameweek: number): Set<number> | null {
+  const gw = standingGameweek(gameweeks, gameweek);
+  return gw === null ? null : squad(gameweeks[gw]);
+}
+
+/** The team this week's is compared with: last week's, or the last one before it that wasn't a Free Hit. */
+export function comparisonGameweek(gameweeks: Gameweeks, gameweek: number): number | null {
+  return standingGameweek(gameweeks, gameweek - 1);
+}
+
+export function movesOf(gameweeks: Gameweeks, gameweek: number): ManagerMoves {
   const now = gameweeks[gameweek];
   const against = comparisonGameweek(gameweeks, gameweek);
   if (!now || against === null) return { in: [], out: [], against: null };
@@ -89,6 +107,21 @@ function tally(lists: readonly (readonly number[])[]): TransferCount[] {
   return [...counts].map(([element, count]) => ({ element, count })).sort(byCount((r) => r.count));
 }
 
+/** Adds one fielded team to the counts. */
+function countTeam(rows: Map<number, OwnershipRow>, team: ManagerGameweek): void {
+  for (const pick of team.picks) {
+    const row = rows.get(pick.element) ?? { element: pick.element, owned: 0, started: 0, captained: 0 };
+    row.owned += 1;
+    if (pick.multiplier > 0) row.started += 1;
+    // The armband moves to the vice when the captain doesn't play: the multiplier says who really had it.
+    if (pick.multiplier >= 2) row.captained += 1;
+    rows.set(pick.element, row);
+  }
+}
+
+const byOwnership = (a: OwnershipRow, b: OwnershipRow) =>
+  b.owned - a.owned || b.started - a.started || b.captained - a.captained || a.element - b.element;
+
 export function teamStats(teams: ManagerTeams): TeamStats {
   const { gameweek } = teams;
   const rows: ManagerRow[] = [];
@@ -97,14 +130,7 @@ export function teamStats(teams: ManagerTeams): TeamStats {
   for (const manager of teams.managers) {
     const team = manager.gameweeks[gameweek];
     if (!team) continue;
-    for (const pick of team.picks) {
-      const row = ownership.get(pick.element) ?? { element: pick.element, owned: 0, started: 0, captained: 0 };
-      row.owned += 1;
-      if (pick.multiplier > 0) row.started += 1;
-      // The armband moves to the vice when the captain doesn't play: the multiplier says who really had it.
-      if (pick.multiplier >= 2) row.captained += 1;
-      ownership.set(pick.element, row);
-    }
+    countTeam(ownership, team);
     rows.push({
       id: manager.id,
       entryId: manager.entryId,
@@ -124,11 +150,154 @@ export function teamStats(teams: ManagerTeams): TeamStats {
     gameweek,
     managers: rows.length,
     rows,
-    ownership: [...ownership.values()].sort((a, b) => b.owned - a.owned || b.started - a.started || b.captained - a.captained || a.element - b.element),
+    ownership: [...ownership.values()].sort(byOwnership),
     bought: tally(movers.map((r) => r.moves.in)),
     sold: tally(movers.map((r) => r.moves.out)),
     movers: movers.length,
   };
+}
+
+// ─── Ownership over the season ──────────────────────────────────────────────
+
+export interface OwnershipWeek {
+  gameweek: number;
+  /** Managers with a team that week. */
+  managers: number;
+  /** The teams as fielded, Free Hits included, most owned first. */
+  rows: OwnershipRow[];
+  /** Managers whose standing squad is known: `managers`, less any Free Hit with no known squad under it. */
+  holders: number;
+  /** How many of those hold each player, a Free Hit counting as the squad it is handed back for. */
+  held: ReadonlyMap<number, number>;
+}
+
+/**
+ * Every gameweek anyone has a team for, oldest first. `rows` is what was
+ * fielded that week (who started, who had the armband); `held` is what the
+ * managers own from week to week, which is the one to follow over time.
+ */
+export function ownershipHistory(teams: ManagerTeams): OwnershipWeek[] {
+  const weeks: OwnershipWeek[] = [];
+  for (let gameweek = 1; gameweek <= teams.gameweek; gameweek++) {
+    const rows = new Map<number, OwnershipRow>();
+    const held = new Map<number, number>();
+    let managers = 0;
+    let holders = 0;
+    for (const manager of teams.managers) {
+      const team = manager.gameweeks[gameweek];
+      if (!team) continue;
+      managers += 1;
+      countTeam(rows, team);
+      const standing = standingSquad(manager.gameweeks, gameweek);
+      if (!standing) continue;
+      holders += 1;
+      for (const element of standing) held.set(element, (held.get(element) ?? 0) + 1);
+    }
+    if (managers > 0) weeks.push({ gameweek, managers, rows: [...rows.values()].sort(byOwnership), holders, held });
+  }
+  return weeks;
+}
+
+export interface OwnershipMover {
+  element: number;
+  /** Managers with the player at each end. */
+  before: number;
+  after: number;
+}
+
+export interface OwnershipMovers {
+  /** The gameweeks compared. */
+  from: number;
+  to: number;
+  /** Managers counted: those whose squad is known at both ends. */
+  managers: number;
+  /** Biggest change first. */
+  rising: OwnershipMover[];
+  falling: OwnershipMover[];
+}
+
+/** How far back the movers look. */
+export const MOVERS_WEEKS = 4;
+
+/**
+ * The players whose ownership among the managers changed most between the
+ * newest gameweek and `weeks` earlier (Gameweek 1 when the season is younger
+ * than that). Null when there is nothing to compare.
+ *
+ * A Free Hit team lasts one week, so counting it would show a dozen players
+ * leaving and coming back that nobody sold. A manager on a Free Hit at either
+ * end counts with the squad they held before it. Only managers known at both
+ * ends count, so someone joining late doesn't look like a rise.
+ */
+export function ownershipMovers(teams: ManagerTeams, weeks: number = MOVERS_WEEKS): OwnershipMovers | null {
+  const to = teams.gameweek;
+  const from = Math.max(1, to - weeks);
+  if (from >= to) return null;
+  const counts = new Map<number, OwnershipMover>();
+  const add = (elements: Set<number>, end: "before" | "after") => {
+    for (const element of elements) {
+      const row = counts.get(element) ?? { element, before: 0, after: 0 };
+      row[end] += 1;
+      counts.set(element, row);
+    }
+  };
+  let managers = 0;
+  for (const manager of teams.managers) {
+    // A manager with no team this week isn't counted, as in teamStats.
+    const before = standingSquad(manager.gameweeks, from);
+    const after = standingSquad(manager.gameweeks, to);
+    if (!before || !after) continue;
+    managers += 1;
+    add(before, "before");
+    add(after, "after");
+  }
+  if (managers === 0) return null;
+  const change = (m: OwnershipMover) => m.after - m.before;
+  const rows = [...counts.values()];
+  return {
+    from,
+    to,
+    managers,
+    rising: rows.filter((m) => change(m) > 0).sort((a, b) => change(b) - change(a) || b.after - a.after || a.element - b.element),
+    falling: rows.filter((m) => change(m) < 0).sort((a, b) => change(a) - change(b) || b.before - a.before || a.element - b.element),
+  };
+}
+
+export interface FirstMover {
+  /** The manager's id. */
+  id: string;
+  /** The gameweek they first had the player. */
+  first: number;
+  /** The gameweek they last brought the player in, if they still own them: later than `first` if they sold and bought back. Null when they've since sold. */
+  since: number | null;
+}
+
+/**
+ * Every manager who has held a player this season and when they first did,
+ * earliest first (equal weeks in the file's order). A Free Hit doesn't count as
+ * buying or selling. A week with no known squad is skipped over, so a player
+ * held on both sides of it was held throughout.
+ *
+ * It answers for any player, but means most for one that many of them now own:
+ * check ownershipMovers or teamStats first.
+ */
+export function firstMovers(teams: ManagerTeams, element: number): FirstMover[] {
+  return teams.managers
+    .flatMap((manager): FirstMover[] => {
+      let first: number | null = null;
+      let since: number | null = null;
+      for (let gw = 1; gw <= teams.gameweek; gw++) {
+        const held = standingSquad(manager.gameweeks, gw);
+        if (!held) continue;
+        if (!held.has(element)) since = null;
+        else {
+          first ??= gw;
+          since ??= gw;
+        }
+      }
+      return first === null ? [] : [{ id: manager.id, first, since }];
+    })
+    .sort((a, b) => a.first - b.first);
 }
 
 export interface SaidAndDid {

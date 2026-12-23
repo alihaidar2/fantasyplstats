@@ -3,6 +3,10 @@
 //   npm run fetch:managers             # skips when the file is still fresh
 //   npm run fetch:managers -- --force  # fetch anyway
 //
+// The first run fetches every gameweek so far for every manager (about one
+// request per manager per gameweek); later runs reuse the settled gameweeks in
+// the previous file, so --force costs about two requests a manager.
+//
 // Options: --out <file> (default .data/managers.json), --snapshot <file>
 // (default .data/snapshot.json: its gameweeks say which deadline has passed;
 // without it, bootstrap-static is fetched). FPL_BASE_URL overrides the API
@@ -12,7 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { buildManagerTeams, DEFAULT_MANAGER_TEAMS_FILE, isFresh, latestStartedGameweek, managerTeamsSchema, MANAGERS, type ManagerTeams } from "../src/lib/creators";
+import { buildManagerTeams, DEFAULT_MANAGER_TEAMS_FILE, isFresh, latestStartedGameweek, managerTeamsSchema, MANAGERS, serializeManagerTeams, type ManagerTeams } from "../src/lib/creators";
 import { DEFAULT_FPL_BASE_URL, DEFAULT_SNAPSHOT_FILE, createFplClient, type Bootstrap } from "../src/lib/fpl";
 import { seasonOf } from "../src/lib/recap/context";
 
@@ -75,10 +79,11 @@ async function main() {
 
   mkdirSync(dirname(out), { recursive: true });
   const tmp = `${out}.tmp`;
-  writeFileSync(tmp, JSON.stringify(managerTeamsSchema.parse(teams)));
+  const text = serializeManagerTeams(teams);
+  writeFileSync(tmp, text);
   renameSync(tmp, out);
   console.log(
-    `Wrote ${out}: Gameweek ${teams.gameweek}, ${teams.managers.length} of ${MANAGERS.length} managers, ${requests} requests` +
+    `Wrote ${out}: Gameweek ${teams.gameweek}, ${teams.managers.length} of ${MANAGERS.length} managers, ${requests} requests, ${Math.round(Buffer.byteLength(text) / 1024)} KB` +
       (failed.length ? `, ${failed.length} skipped (${failed.join(", ")})` : "") +
       ".",
   );

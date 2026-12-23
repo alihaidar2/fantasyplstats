@@ -1,4 +1,4 @@
-// Shared pieces of the players hub (availability, prices, value, set pieces,
+// Shared pieces of the players hub (availability, suspensions, prices, value, set pieces,
 // template team). Pure functions of the snapshot's bootstrap data. Relative
 // imports only, and no Next.js or React, like src/lib/fpl/.
 
@@ -10,6 +10,7 @@ import { buildClubs } from "../teams";
 /** The hub's pages, as site paths ending in "/" (trailingSlash: true). */
 export const PLAYERS_HUB_PATHS = {
   availability: PATHS.availability,
+  suspensions: PATHS.suspensions,
   prices: PATHS.prices,
   value: PATHS.value,
   setPieces: PATHS.setPieces,

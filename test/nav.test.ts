@@ -46,6 +46,12 @@ describe("main navigation", () => {
     expect(hrefs).toContain("/gameweeks/10/#team-of-the-week");
   });
 
+  it("lists Suspension watch under Players, after Injuries", () => {
+    const hrefs = nav.find((s) => s.id === "players")!.links.map((l) => l.href);
+    expect(hrefs.indexOf("/players/suspensions/")).toBe(hrefs.indexOf("/players/availability/") + 1);
+    expect(currentHref(nav, "/players/suspensions")).toBe("/players/suspensions/");
+  });
+
   it("leaves the gameweek links out before the season starts", () => {
     const pre = buildNav({ latest: null, teamOfTheWeek: null, recaps: true, creators: false, teams: false });
     const hrefs = pre.find((s) => s.id === "gameweeks")!.links.map((l) => l.href);
