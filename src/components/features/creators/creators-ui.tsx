@@ -23,12 +23,14 @@ export function Tile({ player, size }: { player: Pick<PagePlayer, "club">; size?
 
 /** A player's name, linked to their page when they have one. */
 export function Player({ player, className }: { player: PagePlayer; className?: string }) {
+  // No className prop at all when there is none: an undefined one is still written into the page's data.
+  const props = className ? { className } : null;
   return player.path ? (
-    <Link href={player.path} prefetch={false} className={className}>
+    <Link href={player.path} prefetch={false} {...props}>
       {player.name}
     </Link>
   ) : (
-    <span className={className}>{player.name}</span>
+    <span {...props}>{player.name}</span>
   );
 }
 
@@ -91,7 +93,10 @@ function PitchShirt({ player, of, mark }: { player: PitchPlayer; of: number; mar
     <>
       <Shirt club={player.club ?? ""} size={66} />
       <b>{player.name}</b>
-      <small>{`${player.club ?? ""} ${player.count} of ${of}`}</small>
+      <small>
+        {`${player.club ?? ""} ${player.count}`}
+        <span>{` of ${of}`}</span>
+      </small>
     </>
   );
   return (

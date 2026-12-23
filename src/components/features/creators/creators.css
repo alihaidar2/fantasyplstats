@@ -256,6 +256,11 @@
   }
 }
 
+/* The band's columns may shrink below the pitch's natural width, so five shirts across fit a phone. */
+.band:has(.cr-pitch) > * {
+  min-width: 0;
+}
+
 /* The pitch: lines of shirts on the grass, then the bench. */
 .cr-pitch {
   position: relative;
@@ -391,6 +396,12 @@
   text-align: center;
   font-size: 15px;
   font-weight: 700;
+}
+/* Five across on a phone leaves about 70 px each: the count stays, "of 18" goes (the note under the pitch says it). */
+@media (width < 48rem) {
+  .cr-pitch ul:has(> :nth-child(5)) small span {
+    display: none;
+  }
 }
 .cr-pitch-note {
   margin-top: 12px;
@@ -1337,16 +1348,16 @@
   text-decoration: underline;
 }
 @media (width < 48rem) {
-  .cr-gridwrap {
+  .cr-gridwrap:has([data-counted]) {
     overflow: visible;
   }
-  .cr-grid,
-  .cr-grid :is(tbody, tfoot) {
+  .cr-grid[data-counted],
+  .cr-grid[data-counted] :is(tbody, tfoot) {
     display: block;
     width: auto;
     white-space: normal;
   }
-  .cr-grid thead {
+  .cr-grid[data-counted] thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1354,7 +1365,7 @@
     clip-path: inset(50%);
   }
   /* The cells run newest first, so the gameweek counts down from the table's --gw. */
-  .cr-grid tr {
+  .cr-grid[data-counted] tr {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
@@ -1362,11 +1373,11 @@
     border-top: 1px solid var(--row-line);
     counter-reset: gw var(--gw);
   }
-  .cr-grid tbody tr:first-child {
+  .cr-grid[data-counted] tbody tr:first-child {
     border-top: 0;
     padding-top: 2px;
   }
-  .cr-grid tr > :first-child {
+  .cr-grid[data-counted] tr > :first-child {
     position: static;
     display: flex;
     width: 100%;
@@ -1376,27 +1387,27 @@
     gap: 10px;
     font-size: 16px;
   }
-  .cr-grid tfoot th {
+  .cr-grid[data-counted] tfoot th {
     font-weight: 650;
     color: var(--fg);
   }
-  .cr-grid td {
+  .cr-grid[data-counted] td {
     counter-increment: gw -1;
   }
-  .cr-grid td:not([data-d]) {
+  .cr-grid[data-counted] td:not([data-d]) {
     background: var(--sunk);
   }
-  .cr-grid td::before {
+  .cr-grid[data-counted] td::before {
     margin-right: 5px;
     font-size: 12px;
     color: var(--subtle);
     content: "GW" counter(gw);
   }
-  .cr-grid td[data-d="1"]::before,
-  .cr-grid td[data-d="-1"]::before {
+  .cr-grid[data-counted] td[data-d="1"]::before,
+  .cr-grid[data-counted] td[data-d="-1"]::before {
     color: inherit;
   }
-  .cr-grid button {
+  .cr-grid[data-counted] button {
     display: inline-flex;
     min-height: 36px;
     flex: none;
@@ -1408,11 +1419,11 @@
     font-weight: 650;
     cursor: pointer;
   }
-  .cr-grid button::after {
+  .cr-grid[data-counted] button::after {
     margin-left: 6px;
     content: "▾";
   }
-  .cr-grid button[aria-expanded="true"]::after {
+  .cr-grid[data-counted] button[aria-expanded="true"]::after {
     content: "▴";
   }
   /* Until the script runs every gameweek shows; with it, a row starts with its newest three. */

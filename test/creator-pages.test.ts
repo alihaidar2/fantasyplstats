@@ -73,8 +73,8 @@ describe("the Creator calls page", () => {
     expect(latest!.sold.map((p) => `${p.name} ${p.count}`)).toEqual(["J.Timber 2", "Mount 2"]);
     // Captains are a share of the creators who named one (3), not of all 4.
     expect(latest!.captains).toEqual([
-      { name: "Saka", path: "/players/12/", count: 2, percent: 67 },
-      { name: "Gabriel", path: "/players/4/", count: 1, percent: 33 },
+      { name: "Saka", path: "/players/12/", club: "ARS", pos: "mid", count: 2, percent: 67 },
+      { name: "Gabriel", path: "/players/4/", club: "ARS", pos: "def", count: 1, percent: 33 },
     ]);
     expect(latest!.calls[1].chip).toBe("Wildcard");
     expect(latest!.calls[3]).toMatchObject({ captain: null, chip: null });

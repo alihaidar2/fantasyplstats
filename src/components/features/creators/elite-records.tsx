@@ -7,72 +7,36 @@ import type { CaptaincyLine, CaptaincyPage, DifferedStat, ManagerCaptaincy, Said
 import { Shirt } from "@/components/common/shirt";
 import { Arrow, Player, Sec, signClass } from "./creators-ui";
 import { SaidDidRows } from "./elite-teams";
-import { RowToggle } from "./row-toggle";
+import { CaptaincyGridTable, type GridRow } from "./captaincy-grid";
 
 const DASH = <span className="cr-mut">—</span>;
 
 /** "+12" as "12": the arrow beside it carries the direction. */
 const unsigned = (text: string) => text.replace(/^[+−-]/, "");
 
-const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-const esc = (text: string) => text.replace(/[&<>"]/g, (c) => ESCAPES[c]);
+const MARKS = { [-1]: "-", 0: "=", 1: "+" } as const;
 
-// The grid has a cell per manager per gameweek (over 600 by May). In the page's
-// RSC payload a React element costs about three times its HTML, so each row is
-// written as one HTML string (every value escaped) and a plain cell carries no
-// class: the styles live on the table (.cr-grid in creators.css). data-d marks
-// a captain who wasn't the group's choice: 1 gained, -1 cost, 0 level or no
-// result yet. On a phone each row becomes the manager's name over their
-// gameweeks as chips, newest first, and opens from three to all.
+// The grid is drawn by a client component (captaincy-grid.tsx), which takes
+// each row as short strings: see GridRow there for the format.
 function CaptaincyGrid({ captaincy }: { captaincy: CaptaincyPage }) {
   const { gameweeks, lines, key } = captaincy;
   // The phone layout numbers the cells by counting down from the newest gameweek, which needs them to be consecutive.
   const newest = gameweeks[0]?.gameweek ?? 0;
   const counted = gameweeks.every((gw, i) => gw.gameweek === newest - i);
-  const all = (name: string) =>
-    counted ? `<button type="button" aria-expanded="true" aria-label="${esc(`All gameweeks: ${name}`)}">All ${gameweeks.length}</button>` : "";
-  const row = (head: string, name: string, cells: string[]) => ({ __html: `<th scope="row">${head}${all(name)}</th>${cells.join("")}` });
-  const plain = (text: string | null) => `<td>${esc(text ?? "—")}</td>`;
-  const table = (
-    <table className="cr-grid" style={{ "--gw": newest + 1 } as React.CSSProperties}>
-      <caption className="sr-only">Each manager&apos;s captain and his points by gameweek, newest first</caption>
-      <thead>
-        <tr>
-          <th scope="col">Manager</th>
-          {gameweeks.map((gw) => (
-            <th key={gw.gameweek} scope="col">{`GW${gw.gameweek}`}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((line) => (
-          <tr
-            key={line.id}
-            dangerouslySetInnerHTML={row(
-              `<a href="${esc(line.path)}">${esc(line.name)}</a>`,
-              line.name,
-              line.cells.map((cell) =>
-                cell ? `<td${cell.differed === null ? "" : ` data-d="${cell.differed}"`}>${esc(cell.text)}${cell.triple ? "<sup>TC</sup>" : ""}</td>` : plain(null),
-              ),
-            )}
-          />
-        ))}
-      </tbody>
-      <tfoot>
-        <tr dangerouslySetInnerHTML={row("Group’s choice", "the group’s choice", gameweeks.map((gw) => plain(gw.cohort)))} />
-        <tr dangerouslySetInnerHTML={row("Whole game", "the whole game", gameweeks.map((gw) => plain(gw.game)))} />
-      </tfoot>
-    </table>
+  const rows = lines.map(
+    (line): GridRow => [
+      line.name,
+      line.path,
+      line.cells.map((cell) => (cell ? `${cell.differed === null ? "" : MARKS[cell.differed]}${cell.text}${cell.triple ? "*" : ""}` : "")),
+    ],
   );
+  const summary: GridRow[] = [
+    ["Group’s choice", null, gameweeks.map((gw) => gw.cohort)],
+    ["Whole game", null, gameweeks.map((gw) => gw.game ?? "")],
+  ];
   return (
     <>
-      {counted ? (
-        <RowToggle label="Captains by gameweek">{table}</RowToggle>
-      ) : (
-        <div className="cr-scroll" tabIndex={0} role="group" aria-label="Captains by gameweek">
-          {table}
-        </div>
-      )}
+      <CaptaincyGridTable gameweeks={gameweeks.map((gw) => gw.gameweek)} rows={rows} summary={summary} collapsible={counted} />
       <ul className="cr-codes" aria-label="Player codes">
         {key.map((p) => (
           <li key={p.code}>

@@ -204,8 +204,17 @@
   color: var(--subtle);
 }
 @media (width < 48rem) {
+  .cells {
+    table-layout: fixed;
+  }
+  .cells th:first-child {
+    width: 30%;
+  }
   .cells td {
     font-size: 13px;
+  }
+  .cells td:first-child {
+    white-space: normal;
   }
   .cells td:first-child {
     font-size: 14px;
