@@ -256,7 +256,7 @@ export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | nu
                 </IntentLink>
               </span>
             ) : (
-              "No upcoming deadline: the season is over."
+              "The season's last deadline has passed."
             )}
           </p>
         </>
@@ -612,7 +612,7 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
           </div>
         </>
       ) : (
-        <p className="text-subtle">No fixtures left this season.</p>
+        <p className="text-subtle">No fixtures left to plan for this season.</p>
       )}
     </section>
   );

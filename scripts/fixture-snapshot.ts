@@ -7,21 +7,28 @@
 //
 //   npm run fetch:fixtures
 //
-// Options: --out <file> (default .data/snapshot.json, which it overwrites).
+// Options: --out <file> (default .data/snapshot.json, which it overwrites);
+// --scenario <name> for one of the made-up situations in test/scenarios.ts
+// (a double gameweek, a live match, the end of the season ...).
 
 import { appendFileSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_SNAPSHOT_FILE, snapshotSizes } from "../src/lib/fpl";
 import { buildFixtureSnapshot } from "../test/fixture-client";
+import { buildScenario, SCENARIO_NAMES, SCENARIOS, type ScenarioName } from "../test/scenarios";
 
 async function main() {
   const { values } = parseArgs({
-    options: { out: { type: "string", default: DEFAULT_SNAPSHOT_FILE } },
+    options: { out: { type: "string", default: DEFAULT_SNAPSHOT_FILE }, scenario: { type: "string" } },
   });
+  const scenario = values.scenario as ScenarioName | undefined;
+  if (scenario !== undefined && !SCENARIO_NAMES.includes(scenario)) {
+    throw new Error(`No scenario "${scenario}". There are: ${SCENARIO_NAMES.join(", ")}.`);
+  }
   const out = resolve(values.out!);
 
-  const { snapshot } = await buildFixtureSnapshot();
+  const snapshot = scenario ? await buildScenario(scenario) : (await buildFixtureSnapshot()).snapshot;
 
   mkdirSync(dirname(out), { recursive: true });
   const tmp = `${out}.tmp`;
@@ -29,6 +36,7 @@ async function main() {
   renameSync(tmp, out);
 
   const summary =
+    (scenario ? `Made-up scenario "${scenario}" (${SCENARIOS[scenario].about}). ` : "") +
     `Fixture snapshot ${snapshot.generatedAt} from test/fixtures/ (no FPL requests): ` +
     `${snapshot.bootstrap.elements.length} players, ${snapshot.fixtures.length} fixtures ` +
     `(${snapshot.fixtures.filter((f) => f.stats.some((s) => s.h.length || s.a.length)).length} with match stats), ` +
