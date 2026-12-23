@@ -1,10 +1,21 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { kitId, KITS, NEUTRAL_KIT_ID, shirtSprite } from "../src/lib/shirts";
+import { kitId, KITS, NEUTRAL_KIT_ID, SHIRT_VIEW_BOX, shirtSprite } from "../src/lib/shirts";
 
 const sprite = shirtSprite();
 const symbol = (id: string) => sprite.match(new RegExp(`<symbol id="${id}"[^>]*>(.*?)</symbol>`))?.[1];
+
+/** sRGB to CIELAB (D65). */
+function lab(...rgb: [number, number, number]): [number, number, number] {
+  const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
 
 describe("the clubs' shirts", () => {
   it("has a shirt for every club in the sample data", () => {
@@ -27,19 +38,29 @@ describe("the clubs' shirts", () => {
     expect(new Set(drawings).size).toBe(drawings.length);
   });
 
-  it("tells look-alike clubs apart by more than a shade", () => {
-    const shape = (id: string) => `${KITS[id].pattern}/${KITS[id].second ?? ""}/${KITS[id].sleeves ?? ""}`;
-    for (const [a, b] of [
-      ["CHE", "EVE"],
-      ["CHE", "IPS"],
-      ["LIV", "NFO"],
-      ["LIV", "MUN"],
-      ["MCI", "COV"],
-      ["BRE", "SUN"],
-      ["FUL", "TOT"],
-    ]) {
-      expect(shape(a), `${a} and ${b}`).not.toBe(shape(b));
-    }
+  // Drawn at 24 px, the size of a dense row, and compared pixel by pixel: the
+  // average distance in CIELAB, where about 2 is the least an eye can see on
+  // large flat areas. The closest pair before December 2026 (Fulham and Leeds)
+  // was 4.5. sharp comes with Next.js.
+  it("tells every pair of clubs apart at 24 px", async () => {
+    const ids = Object.keys(KITS);
+    const pixels = await Promise.all(
+      ids.map(async (id) => {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SHIRT_VIEW_BOX}" width="24" height="23">${symbol(id)}</svg>`;
+        const data = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer();
+        return Array.from({ length: data.length / 4 }, (_, i) => (data[i * 4 + 3] < 200 ? null : lab(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])));
+      }),
+    );
+    const distance = (a: number, b: number) => {
+      const gaps = pixels[a].flatMap((p, i) => {
+        const q = pixels[b][i];
+        return p && q ? [Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])] : [];
+      });
+      expect(gaps.length).toBeGreaterThan(200);
+      return gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+    };
+    const tooClose = ids.flatMap((a, i) => ids.slice(i + 1).map((b, j) => ({ pair: `${a} and ${b}`, distance: distance(i, i + 1 + j) }))).filter((p) => p.distance < 15);
+    expect(tooClose).toEqual([]);
   });
 
   it("is plain shapes only: no images, text, links or scripts, and an outline the page can colour", () => {

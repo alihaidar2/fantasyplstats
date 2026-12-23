@@ -1,6 +1,6 @@
 // The clubs' generic shirts: one SVG sprite, served once at /shirts.svg
 // (src/app/shirts.svg/route.ts) and drawn with <Shirt> (src/components/common/shirt.tsx).
-// Plain colours with sleeves, stripes, a trim or one centre stripe: never a
+// Plain colours with sleeves, stripes, a trim (collar, cuffs and a band above the hem) or one centre stripe: never a
 // crest, a sponsor or a real kit's design. Pure data and strings; no imports,
 // so the tests can read it.
 
@@ -17,14 +17,18 @@ export interface Kit {
 }
 
 /**
- * A kit per club, by FPL short name. Clubs whose plain shirts would look
- * alike differ by a second colour: Chelsea (white trim), Everton (a white
- * centre stripe) and Ipswich (white sleeves); Liverpool (plain), Man Utd
- * (black trim) and Nott'm Forest (a white centre stripe); Man City (white
- * trim) and Coventry (navy sleeves); Brentford (red sleeves) and Sunderland
- * (black sleeves); Fulham (black trim), Spurs (navy sleeves) and Leeds
- * (yellow trim). Add a club here when one is promoted: an unknown club gets
- * the neutral shirt.
+ * A kit per club, by FPL short name. Clubs that share a colour are told apart
+ * by where a second colour sits, in areas big enough to see at 24 px, and then
+ * by shade. Reds: Arsenal (white sleeves), Liverpool (plain and deep), Man Utd
+ * (black sleeves), Nott'm Forest (a white centre stripe) and Bournemouth
+ * (black stripes). Blues: Chelsea (plain and deep, white trim), Everton (a
+ * lighter blue, a white centre stripe), Ipswich (white sleeves) and Palace (red
+ * stripes). Whites: Fulham (a black centre stripe), Leeds (yellow sleeves),
+ * Spurs (navy sleeves), Brighton (blue stripes) and Newcastle (black sleeves
+ * and stripes). Sky blues: Man City (white trim) and Coventry (navy sleeves).
+ * Red and white stripes: Brentford (red sleeves) and Sunderland (black
+ * sleeves). test/shirts.test.ts measures every pair at 24 px. Add a club here
+ * when one is promoted: an unknown club gets the neutral shirt.
  */
 export const KITS: Readonly<Record<string, Kit>> = {
   ARS: { base: "#e02020", pattern: "sleeves", second: "#fff" },
@@ -32,18 +36,18 @@ export const KITS: Readonly<Record<string, Kit>> = {
   BOU: { base: "#d81f2a", pattern: "stripes", second: "#151515" },
   BRE: { base: "#fff", pattern: "stripes", second: "#d9242c", sleeves: "#d9242c" },
   BHA: { base: "#fff", pattern: "stripes", second: "#1557b8" },
-  CHE: { base: "#1746b5", pattern: "trim", second: "#fff" },
+  CHE: { base: "#12338f", pattern: "trim", second: "#fff" },
   COV: { base: "#79c5ee", pattern: "sleeves", second: "#1c2a55" },
   CRY: { base: "#1b4fa8", pattern: "stripes", second: "#c8283a" },
-  EVE: { base: "#1b4bb0", pattern: "centre", second: "#fff" },
-  FUL: { base: "#fff", pattern: "trim", second: "#1b1b1b" },
+  EVE: { base: "#2f6fdd", pattern: "centre", second: "#fff" },
+  FUL: { base: "#fff", pattern: "centre", second: "#1b1b1b" },
   HUL: { base: "#f39a1f", pattern: "stripes", second: "#1b1b1b" },
   IPS: { base: "#2456c8", pattern: "sleeves", second: "#fff" },
-  LEE: { base: "#fff", pattern: "trim", second: "#f2c51d" },
-  LIV: { base: "#c8102e", pattern: "plain" },
+  LEE: { base: "#fff", pattern: "sleeves", second: "#f2c51d" },
+  LIV: { base: "#a80f2a", pattern: "plain" },
   MCI: { base: "#8fc6ec", pattern: "trim", second: "#fff" },
-  MUN: { base: "#d4241c", pattern: "trim", second: "#1b1b1b" },
-  NEW: { base: "#fff", pattern: "stripes", second: "#1b1b1b" },
+  MUN: { base: "#e0311f", pattern: "sleeves", second: "#1b1b1b" },
+  NEW: { base: "#fff", pattern: "stripes", second: "#1b1b1b", sleeves: "#1b1b1b" },
   NFO: { base: "#d8232a", pattern: "centre", second: "#fff" },
   SUN: { base: "#fff", pattern: "stripes", second: "#e0232d", sleeves: "#1b1b1b" },
   TOT: { base: "#fff", pattern: "sleeves", second: "#1c2a55" },
@@ -80,11 +84,12 @@ function kitSymbol(id: string, kit: Kit): string {
   } else if (kit.pattern === "sleeves") {
     parts.push(`<path d="${SLEEVES}" fill="${second}"/>`);
   } else if (kit.pattern === "centre") {
-    parts.push(`<path d="M20 7h8V44h-8z" fill="${second}"/>`);
+    parts.push(`<path d="M19 7h10V44H19z" fill="${second}"/>`);
   } else if (kit.pattern === "trim") {
     parts.push(
-      `<path d="M15 4Q24 11 33 4" fill="none" stroke="${second}" stroke-width="3"/>`,
-      `<path d="M1.6 17.8 8.8 22.2M46.4 17.8 39.2 22.2" stroke="${second}" stroke-width="2.5"/>`,
+      `<path d="M14.7 5.4Q24 13 33.3 5.4" fill="none" stroke="${second}" stroke-width="4"/>`,
+      `<path d="M1.6 17.8 8.8 22.2M46.4 17.8 39.2 22.2" stroke="${second}" stroke-width="3.5"/>`,
+      `<path d="M12 35h24v4H12z" fill="${second}"/>`,
     );
   }
   // The outline is currentColor: <Shirt> sets it, dark on the light theme and light on the dark one.

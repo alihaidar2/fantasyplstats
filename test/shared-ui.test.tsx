@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AvailabilityFlag, availabilityDescription, isDoubt } from "@/components/common/availability-flag";
+import { EmptyCard } from "@/components/common/empty-card";
 import { fdr, Fx, FxKey } from "@/components/common/fx";
 import { POS_CLASS } from "@/components/common/pos";
 import { Shirt } from "@/components/common/shirt";
@@ -151,5 +152,19 @@ describe("position classes", () => {
   it("go by FPL's element type", () => {
     expect(POS_CLASS.slice(1)).toEqual(["pos-gk", "pos-def", "pos-mid", "pos-fwd"]);
     for (const name of POS_CLASS.slice(1)) expect(css).toContain(`.${name} {`);
+  });
+});
+
+describe("EmptyCard", () => {
+  it("says what is missing and where to go, with its shirts hidden from screen readers", () => {
+    const card = html(
+      <EmptyCard title="No calls yet." actions={<a href="/briefing/">Briefing</a>}>
+        They come before the deadline.
+      </EmptyCard>,
+    );
+    expect(card).toContain("No calls yet.");
+    expect(card).toContain("They come before the deadline.");
+    expect(card).toContain('href="/briefing/"');
+    expect(card).toMatch(/<span aria-hidden="true"[^>]*>(?:<span[^>]*><svg[^>]*><use href="\/shirts\.svg#none"><\/use><\/svg><\/span>){3}<\/span>/);
   });
 });

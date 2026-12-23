@@ -51,13 +51,84 @@ function Prose({ children }: Readonly<{ children: React.ReactNode }>) {
   return <div className="max-w-prose space-y-2 text-[15px] leading-normal text-fg2">{children}</div>;
 }
 
+/** Names short enough to stay on one line beside five figures on a phone; the text over the table gives the full ones. */
+const PHONE_LABELS: Partial<Record<Graded, string>> = { fpl: "FPL's own" };
+
+interface PhoneGroup {
+  gameweek: number;
+  /** One row per forecast: its name, then a figure per column. */
+  rows: { label: string; figures: string[] }[];
+}
+
+/**
+ * The two test tables on a phone, where their seven or eight columns don't
+ * fit: a block per gameweek with a short row per forecast, so nothing scrolls
+ * sideways. From md the wide tables show instead; only one is ever displayed,
+ * so a screen reader meets one too.
+ */
+function PhoneTable({ caption, columns, groups }: Readonly<{ caption: string; columns: { label: string; title: string }[]; groups: PhoneGroup[] }>) {
+  return (
+    <table className={css.phone}>
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Forecast</th>
+          {columns.map((column) => (
+            <th key={column.title} scope="col">
+              <abbr title={column.title}>{column.label}</abbr>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      {groups.map((group) => (
+        <tbody key={group.gameweek}>
+          <tr>
+            <th scope="rowgroup" colSpan={columns.length + 1}>
+              Gameweek {group.gameweek}
+            </th>
+          </tr>
+          {group.rows.map((row) => (
+            <tr key={row.label}>
+              <th scope="row">{row.label}</th>
+              {row.figures.map((figure, i) => (
+                <td key={columns[i].title}>{figure}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      ))}
+    </table>
+  );
+}
+
 /** This season's walk-forward test: one row per gameweek, then the whole run with intervals. */
 function WalkForwardTable({ test }: Readonly<{ test: WalkForward }>) {
   const first = test.gameweeks[0].gameweek;
   const last = test.gameweeks[test.gameweeks.length - 1].gameweek;
   return (
     <>
-      <div className="scroll-x" tabIndex={0} role="group" aria-label="This season's test by gameweek">
+      <PhoneTable
+        caption="The model against form and the most-owned XI, gameweek by gameweek, each projected from what was known before its deadline."
+        columns={[
+          { label: "Rank corr.", title: "Rank correlation" },
+          { label: "Avg miss", title: "Average miss" },
+          { label: "Best XI", title: "Best XI, points" },
+        ]}
+        groups={test.gameweeks.map((week) => ({
+          gameweek: week.gameweek,
+          rows: [
+            ...([["Model", MODEL], ["Form", FORM]] as const).map(([label, name]) => {
+              const score = week.forecasts[name];
+              return {
+                label,
+                figures: [fixed(score.spearman, 2), fixed(score.absoluteError / Math.max(1, score.players), 2), points(score.xiPoints)],
+              };
+            }),
+            { label: "Most-owned XI", figures: ["–", "–", points(week.templateXi)] },
+          ],
+        }))}
+      />
+      <div className="scroll-x hidden md:block" tabIndex={0} role="group" aria-label="This season's test by gameweek">
         <table className={`tbl ${css.grid}`}>
           <caption className="sr-only">
             The model against form and the most-owned XI, gameweek by gameweek, each projected from what was known before its deadline.
@@ -200,7 +271,36 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
           {count < 10 && " That is too few gameweeks to say which is better: one gameweek's result is mostly luck."}
         </p>
       </Prose>
-      <div className="scroll-x mt-3" tabIndex={0} role="group" aria-label="Graded gameweeks">
+      <PhoneTable
+        caption="Each graded gameweek: this site's expected points beside FPL's expected points and FPL form, all three as they stood before the deadline."
+        columns={[
+          { label: "Rank corr.", title: "Rank correlation" },
+          { label: "Miss, starters", title: "Average miss, starters" },
+          { label: "Miss, all", title: "Average miss, everyone" },
+          { label: "Top 15", title: "Hits in the top 15, of 15" },
+          { label: "Best XI", title: "Best XI, points" },
+        ]}
+        groups={[...record.grades].reverse().map((grade) => ({
+          gameweek: grade.gameweek,
+          rows: [
+            ...GRADED.map((name) => {
+              const score = grade.forecasts[name];
+              return {
+                label: PHONE_LABELS[name] ?? GRADED_LABELS[name],
+                figures: [
+                  fixed(score.spearman, 2),
+                  fixed(score.absoluteError / Math.max(1, score.players), 2),
+                  fixed(grade.maeAll[name], 2),
+                  String(score.topFifteen),
+                  points(score.xiPoints),
+                ],
+              };
+            }),
+            { label: "Most-owned", figures: ["–", "–", "–", "–", points(grade.templateXi)] },
+          ],
+        }))}
+      />
+      <div className="scroll-x mt-3 hidden md:block" tabIndex={0} role="group" aria-label="Graded gameweeks">
         <table className={`tbl ${css.record}`}>
           <caption className="sr-only">
             Each graded gameweek: this site&apos;s expected points beside FPL&apos;s expected points and FPL form, all three as they stood before the deadline.
