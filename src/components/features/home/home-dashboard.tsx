@@ -1,9 +1,11 @@
 // The home page's panels in the dashboard design: the gameweek's header row
 // and KPI tiles, the AI recap, chips played, easiest fixtures, price moves and
 // transfers in. Server components with no hooks: they ship no client
-// JavaScript.
+// JavaScript. Links to big pages are IntentLinks, so opening the home page
+// doesn't download them all.
 
 import Link from "next/link";
+import { IntentLink } from "@/components/common/intent-link";
 import { formatNumber, formatPrice } from "@/components/features/players/player-format";
 import type { EasyRun, HomeGameweek, HomeKpi, HomeRecap, PriceMove, ThisWeek, TransferTarget } from "@/lib/home";
 import type { EliteMoves } from "@/lib/manager-pages";
@@ -58,9 +60,9 @@ export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | nu
           )}
         </p>
         {deadline && (
-          <Link href={PATHS.briefing} className="btn btn-brand max-md:w-full">
+          <IntentLink href={PATHS.briefing} className="btn btn-brand max-md:w-full">
             Gameweek {deadline.gameweek} briefing →
-          </Link>
+          </IntentLink>
         )}
       </div>
     </div>
@@ -104,14 +106,14 @@ export function RecapPanel({ latest }: { latest: HomeRecap }) {
         <p className="kicker text-brand!">
           AI recap · {latest.seasonLabel} GW{recap.gameweek}
         </p>
-        <Link href={recap.path} className="more max-md:hidden">
+        <IntentLink href={recap.path} className="more max-md:hidden">
           Read it →
-        </Link>
+        </IntentLink>
       </div>
       <h2 id="latest-recap" className="mt-1.5 mb-2.5 text-[19px] leading-tight font-bold tracking-[-0.01em] md:mt-2 md:mb-3.5 md:text-2xl">
-        <Link href={recap.path} className="hover:underline">
+        <IntentLink href={recap.path} className="hover:underline">
           {recap.headline}
-        </Link>
+        </IntentLink>
       </h2>
       {figures.length > 0 && <p className="mb-3 font-mono text-xs text-subtle">{figures.join(" · ")}</p>}
       <dl className="flex flex-col gap-2.5">
@@ -123,12 +125,12 @@ export function RecapPanel({ latest }: { latest: HomeRecap }) {
         ))}
       </dl>
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Link href={recap.path} className="btn btn-brand w-full md:hidden">
+        <IntentLink href={recap.path} className="btn btn-brand w-full md:hidden">
           Read the recap
-        </Link>
-        <Link href={PATHS.recaps} className="more">
+        </IntentLink>
+        <IntentLink href={PATHS.recaps} className="more">
           All recaps
-        </Link>
+        </IntentLink>
       </div>
     </section>
   );
@@ -225,9 +227,9 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
         <h2 id="easy-fixtures" className="kicker">
           Easiest fixtures{rangeLabel && ` · ${rangeLabel}`}
         </h2>
-        <Link href={PATHS.fixtures} className="more">
+        <IntentLink href={PATHS.fixtures} className="more">
           Matrix →
-        </Link>
+        </IntentLink>
       </div>
       {data.easiestFixtures.length && range ? (
         <>
@@ -276,9 +278,9 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
             <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-subtle">
               <DifficultyKey />
             </p>
-            <Link href={PATHS.swings} className="more">
+            <IntentLink href={PATHS.swings} className="more">
               Fixture swings →
-            </Link>
+            </IntentLink>
           </div>
         </>
       ) : (
@@ -328,9 +330,9 @@ export function PricesPanel({ data }: { data: Pick<ThisWeek, "sinceGameweek" | "
           <p className="text-sm text-subtle">No price changes yet.</p>
         )}
       </div>
-      <Link href={PATHS.prices} className="more mt-3">
+      <IntentLink href={PATHS.prices} className="more mt-3">
         All price changes →
-      </Link>
+      </IntentLink>
     </section>
   );
 }
@@ -364,9 +366,9 @@ export function TransfersPanel({ players, data }: { players: TransferTarget[]; d
           <p className="text-sm text-subtle">No transfers yet.</p>
         )}
       </div>
-      <Link href={`${PATHS.prices}#transfers`} className="more mt-3">
+      <IntentLink href={`${PATHS.prices}#transfers`} className="more mt-3">
         All transfers →
-      </Link>
+      </IntentLink>
     </section>
   );
 }
@@ -400,9 +402,9 @@ export function EliteMovesPanel({ moves }: { moves: EliteMoves }) {
         {side("Bought", moves.bought)}
         {side("Sold", moves.sold)}
       </div>
-      <Link href={PATHS.creatorTeams} className="more mt-3">
+      <IntentLink href={PATHS.creatorTeams} className="more mt-3">
         Their teams →
-      </Link>
+      </IntentLink>
     </section>
   );
 }

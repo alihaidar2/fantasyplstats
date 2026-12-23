@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./gameweek-charts.css";
 
 /*
  * Theme. The site follows the operating system's light or dark setting; the
@@ -465,13 +466,6 @@
 @layer components {
   .bar-gold > span {
     @apply bg-gold;
-  }
-}
-
-@layer components {
-  /* Chart text (axis ticks and labels) in the mono face. */
-  .viz text {
-    font-family: var(--font-mono);
   }
 }
 

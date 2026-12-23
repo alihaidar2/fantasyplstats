@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
-import type { GradedGameweek, PageCall, PageCount, PageGameweek, PagePlayer, PageRecord, PageStat } from "@/lib/creator-pages";
+import type { CreatorPage, CreatorWeek, GradedGameweek, PageCall, PageCount, PageGameweek, PagePlayer, PageRecord, PageStat } from "@/lib/creator-pages";
 import { cn } from "@/lib/utils";
 
 export function Player({ player, className }: { player: PagePlayer; className?: string }) {
@@ -71,12 +71,22 @@ export function ConsensusPanels({ gameweek }: { gameweek: PageGameweek }) {
 const published = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }).format(new Date(iso));
 
-function CallCard({ call }: { call: PageCall }) {
+/** A creator's name, linked to their page. */
+function Creator({ name, path }: { name: string; path: string }) {
+  return (
+    <Link href={path} prefetch={false} className="underline decoration-line underline-offset-4 hover:decoration-current">
+      {name}
+    </Link>
+  );
+}
+
+/** One call. Its heading is the creator, or `title`; `result` adds rows on how it did. */
+function CallCard({ call, title, result }: { call: PageCall; title?: string; result?: React.ReactNode }) {
   const moves = call.out.length > 0 || call.in.length > 0;
   return (
     <li className="panel flex min-w-0 flex-col p-4 md:p-5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="truncate text-base font-bold">{call.creator}</h3>
+        <h3 className="truncate text-base font-bold">{title ?? <Creator name={call.creator} path={call.path} />}</h3>
         <span className={cn("chip flex-none", call.status === "final" ? "chip-brand" : "chip-plain")}>
           {call.status === "final" ? "final team" : "early thoughts"}
         </span>
@@ -108,6 +118,7 @@ function CallCard({ call }: { call: PageCall }) {
             <dd className="font-sans! text-gold">{call.chip}</dd>
           </div>
         )}
+        {result}
       </dl>
       {call.notes && <p className="mt-3 text-[13px] leading-normal text-fg2">{call.notes}</p>}
       <p className="mt-auto pt-3 text-xs text-subtle">
@@ -173,7 +184,7 @@ export function GradedPanel({ graded }: { graded: GradedGameweek }) {
             {graded.calls.map((call) => (
               <tr key={call.creator} className="border-t border-row-line">
                 <td className="py-1.5 pr-4 whitespace-nowrap">
-                  {call.creator}
+                  <Creator name={call.creator} path={call.path} />
                   {call.status === "provisional" && <span className="text-subtle"> (early)</span>}
                 </td>
                 <td className="py-1.5 pr-4 whitespace-nowrap">
@@ -223,7 +234,9 @@ export function RecordsPanel({ records }: { records: PageRecord[] }) {
           <tbody>
             {records.map((r) => (
               <tr key={r.creator} className="border-t border-row-line">
-                <td className="py-1.5 pr-4 whitespace-nowrap">{r.creator}</td>
+                <td className="py-1.5 pr-4 whitespace-nowrap">
+                  <Creator name={r.creator} path={r.path} />
+                </td>
                 <td className={TD}>{r.gameweeks}</td>
                 <td className={TD}>{r.captainAverage ? r.captainAverage.text : <span className="text-subtle">—</span>}</td>
                 <td className={TD}>
@@ -250,6 +263,127 @@ export function RecordsPanel({ records }: { records: PageRecord[] }) {
         sold per call, with the number of calls in brackets. Wildcard and Free Hit weeks and hits aren&apos;t counted.
         These are small samples: a few gameweeks say little about skill.
       </p>
+    </section>
+  );
+}
+
+// ─── One creator's page ─────────────────────────────────────────────────────
+
+const inGameweeks = (n: number) => `${n} ${n === 1 ? "GW" : "GWs"}`;
+
+/** The rows a card gains once its gameweek settles. */
+function ResultRows({ result }: { result: CreatorWeek["result"] }) {
+  if (result === null) return null;
+  if (result === "pending") {
+    return (
+      <div>
+        <dt>How it went</dt>
+        <dd className="font-sans! text-subtle">after the gameweek</dd>
+      </div>
+    );
+  }
+  const { captain, transfers, transferNote } = result;
+  return (
+    <>
+      {captain && (
+        <div>
+          <dt>Captain&apos;s points</dt>
+          <dd>
+            {captain.points}
+            {captain.delta && (
+              <span className="text-subtle">
+                {" "}
+                (<Stat stat={captain.delta} /> vs consensus)
+              </span>
+            )}
+          </dd>
+        </div>
+      )}
+      {transfers.map(({ horizon, gain }) => (
+        <div key={horizon}>
+          <dt>Transfers, {inGameweeks(horizon)}</dt>
+          <dd>
+            <Stat stat={gain} />
+          </dd>
+        </div>
+      ))}
+      {transferNote && (
+        <div>
+          <dt>Transfers</dt>
+          <dd className="font-sans! text-subtle">{transferNote}</dd>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Every gameweek's call by one creator, newest first. */
+export function CreatorWeeks({ weeks }: { weeks: CreatorWeek[] }) {
+  // The season is in the heading only once there is more than one.
+  const seasons = new Set(weeks.map((w) => w.seasonLabel)).size > 1;
+  return (
+    <ul className="grid gap-3 md:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] md:gap-4">
+      {weeks.map((w) => (
+        <CallCard
+          key={`${w.seasonLabel}-${w.gameweek}`}
+          call={w.call}
+          title={`${seasons ? `${w.seasonLabel} ` : ""}Gameweek ${w.gameweek}`}
+          result={<ResultRows result={w.result} />}
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** One creator's record this season as tiles, or why there isn't one yet. */
+export function CreatorRecord({ record }: { record: CreatorPage["record"] }) {
+  const calls = (n: number) => `${n} ${n === 1 ? "call" : "calls"}`;
+  return (
+    <section aria-labelledby="record" className="flex flex-col gap-2 md:gap-2.5">
+      <h2 id="record" className="kicker">
+        Record this season
+      </h2>
+      {record ? (
+        <>
+          <dl className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] md:gap-2.5">
+            <div className="kpi">
+              <dt>Captain average</dt>
+              <dd>{record.captainAverage?.text ?? "—"}</dd>
+              <dd>{record.captainAverage ? `points, ${calls(record.captainAverage.n)}` : "no captain graded"}</dd>
+            </div>
+            <div className="kpi">
+              <dt>vs consensus captain</dt>
+              <dd>
+                <Stat stat={record.captainDelta} />
+              </dd>
+              <dd>{record.captainDelta ? `${record.captainDelta.split}, ${calls(record.captainDelta.n)}` : "no captain graded"}</dd>
+            </div>
+            {([1, 3, 6] as const).map((horizon) => {
+              const gain = record.transfers[horizon];
+              return (
+                <div key={horizon} className="kpi">
+                  <dt>Transfers, {inGameweeks(horizon)}</dt>
+                  <dd>
+                    <Stat stat={gain} />
+                  </dd>
+                  <dd>{gain ? `points a call, ${calls(gain.n)}` : "none graded yet"}</dd>
+                </div>
+              );
+            })}
+          </dl>
+          <p className="max-w-prose text-xs leading-normal text-subtle">
+            Final teams only, over {record.gameweeks} {record.gameweeks === 1 ? "gameweek" : "gameweeks"}. Captain points
+            aren&apos;t doubled, and the consensus captain is the one most creators named that week: the three figures are the weeks they beat, matched
+            and lost to it. Transfers are the
+            points bought minus sold; Wildcard and Free Hit weeks and hits aren&apos;t counted. A few gameweeks say little
+            about skill.
+          </p>
+        </>
+      ) : (
+        <p className="max-w-prose text-sm text-subtle">
+          No record yet. It counts final teams only, once their gameweek is settled, and none of theirs has been graded.
+        </p>
+      )}
     </section>
   );
 }

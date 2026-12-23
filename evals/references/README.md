@@ -18,5 +18,5 @@ Paths are relative to `test/fixtures/gameweeks/`. For gameweek N:
 
 - Ownership is `history.selected`, the number of managers who owned the player that gameweek. A percentage divides it by `events[N].ranked_count` and is approximate.
 - Prices are `history.value` in tenths of a million (`value: 155` is £15.5m).
-- "GW1–10 high" or "most of GW1–10" means compared across all ten recorded gameweeks.
+- "GW1–10 high" or "most of GW1–10" means compared across those ten gameweeks.
 - Player names are FPL's `web_name`, with the player id in brackets.

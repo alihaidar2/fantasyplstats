@@ -12,7 +12,7 @@
 import type { Metadata } from "next";
 import type { PlayerDetail } from "./fpl";
 import { formatSeason, type PublishedRecap } from "./recaps";
-import { absoluteUrl, FEED_PATH, FEED_TITLE, managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
+import { absoluteUrl, creatorPath, FEED_PATH, FEED_TITLE, managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
 
 type OpenGraph = NonNullable<Metadata["openGraph"]>;
 
@@ -199,6 +199,20 @@ export function creatorsMetadata(gameweeks: number): Metadata {
   });
   return gameweeks > 0 ? metadata : { ...metadata, robots: { index: false } };
 }
+
+/** A creator's page, named after the newest gameweek they have a call for. */
+export function creatorMetadata(creator: { id: string; name: string; gameweek: number }): Metadata {
+  return pageMetadata({
+    title: `${creator.name}: FPL transfers and captain picks, Gameweek ${creator.gameweek}`,
+    description: `The transfers, captains and chips ${creator.name} said they were going with before each Fantasy Premier League deadline, taken from their free podcast, and how those calls turned out.`,
+    path: creatorPath(creator.id),
+  });
+}
+
+export const creatorNotFoundMetadata: Metadata = {
+  title: "Creator not found",
+  robots: { index: false },
+};
 
 /** The Elite teams page. Without the managers' teams it is a short explanation, so keep it out of search results. */
 export function creatorTeamsMetadata(hasTeams: boolean): Metadata {

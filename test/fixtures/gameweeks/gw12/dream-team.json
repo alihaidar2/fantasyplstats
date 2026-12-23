@@ -1,0 +1,63 @@
+{
+  "top_player": {
+    "id": 339,
+    "points": 19
+  },
+  "team": [
+    {
+      "element": 567,
+      "points": 11,
+      "position": 1
+    },
+    {
+      "element": 87,
+      "points": 14,
+      "position": 2
+    },
+    {
+      "element": 331,
+      "points": 11,
+      "position": 3
+    },
+    {
+      "element": 502,
+      "points": 11,
+      "position": 4
+    },
+    {
+      "element": 339,
+      "points": 19,
+      "position": 5
+    },
+    {
+      "element": 515,
+      "points": 16,
+      "position": 6
+    },
+    {
+      "element": 95,
+      "points": 14,
+      "position": 7
+    },
+    {
+      "element": 290,
+      "points": 13,
+      "position": 8
+    },
+    {
+      "element": 480,
+      "points": 13,
+      "position": 9
+    },
+    {
+      "element": 108,
+      "points": 12,
+      "position": 10
+    },
+    {
+      "element": 170,
+      "points": 12,
+      "position": 11
+    }
+  ]
+}
