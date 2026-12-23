@@ -142,7 +142,7 @@
 /* ─── The table ─── */
 
 .wrap {
-  --row: 44px;
+  --row: 45px; /* 44 px and its hairline */
 }
 .wrap table {
   width: 100%;
@@ -529,7 +529,7 @@
 
   /* The player plus three columns ("on"), the sorted one among them. No sideways scroll. */
   .wrap {
-    --row: 56px;
+    --row: 57px;
     overflow-x: visible;
   }
   .wrap table {
