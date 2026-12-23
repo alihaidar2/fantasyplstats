@@ -79,6 +79,9 @@ jobs:
           if grep -q 'elite teams' out/players/1/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi
           if grep -q '"elite":' out/tools/data.json; then echo "::error::The tools data has elite ownership with no manager teams"; exit 1; fi
           if grep -q 'href="/creators/teams/"' out/index.html; then echo "::error::The build with no manager teams links to them"; exit 1; fi
+          if ls out/creators | grep -qvE '^(index\.|teams$|none$|__next)'; then echo "::error::A creator page was built with no creator calls"; exit 1; fi
+          if grep -rqE 'href="/creators/[a-z0-9-]+/"' --include=index.html out/creators/index.html out/index.html out/briefing; then echo "::error::The build with no creator calls links to a creator page"; exit 1; fi
+          if grep -qE '/creators/[a-z0-9-]+/' out/sitemap.xml; then echo "::error::The sitemap lists creator pages with no creator calls"; exit 1; fi
           if grep -q 'href="/creators/"' out/index.html; then echo "::error::The build with no creator calls links to them"; exit 1; fi
           if grep -q 'Latest recap' out/index.html; then echo "::error::The no-recap build shows a recap"; exit 1; fi
           echo "Build output looks complete."
@@ -137,4 +140,22 @@ jobs:
           grep -q 'type="application/rss+xml"' out/index.html || { echo "::error::The home page doesn't announce the RSS feed"; exit 1; }
           python3 -c 'import sys, xml.etree.ElementTree as E; sys.exit(len(E.parse("out/feed.xml").findall("channel/item")) != 4)' || { echo "::error::out/feed.xml isn't valid XML with the sample recap and three sample calls"; exit 1; }
           if grep -q 'never shown on the site' out/creators/index.html; then echo "::error::The creators page shows transcript quotes"; exit 1; fi
+          test -s out/creators/fpl-harry/index.html || { echo "::error::Missing the sample creator page out/creators/fpl-harry/index.html"; exit 1; }
+          grep -q 'Calls by gameweek' out/creators/fpl-harry/index.html || { echo "::error::The creator page has no calls"; exit 1; }
+          grep -q 'vs consensus captain' out/creators/fpl-harry/index.html || { echo "::error::The creator page has no record"; exit 1; }
+          grep -q 'href="/creators/teams/fpl-harry/"' out/creators/fpl-harry/index.html || { echo "::error::The creator page doesn't link to their real team"; exit 1; }
+          grep -q 'href="/creators/fpl-harry/"' out/creators/index.html || { echo "::error::The creators page doesn't link to creator pages"; exit 1; }
+          grep -q '/creators/fpl-harry/' out/sitemap.xml || { echo "::error::The sitemap doesn't list creator pages"; exit 1; }
+          if grep -rq 'never shown on the site' --include=index.html out/creators; then echo "::error::A creator page shows transcript quotes"; exit 1; fi
+          # The structured data for search engines (src/lib/structured-data.ts) must parse, with these types.
+          python3 - <<'PY' || { echo "::error::A page's structured data is missing or isn't what it should be"; exit 1; }
+          import json, re
+          for page, want in {"": ["WebSite", "Organization"], "recap/2026-27/gw4/": ["Article", "BreadcrumbList"], "players/1/": ["BreadcrumbList"], "creators/fpl-harry/": ["BreadcrumbList"]}.items():
+              html = open(f"out/{page}index.html", encoding="utf-8").read()
+              blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+              assert len(blocks) == 1, f"{page}: {len(blocks)} JSON-LD blocks"
+              data = json.loads(blocks[0])
+              types = [item["@type"] for item in data.get("@graph", [data])]
+              assert data["@context"] == "https://schema.org" and types == want, f"{page}: {types}"
+          PY
           echo "Recap and creator pages built."

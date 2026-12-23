@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Info } from "lucide-react";
+import { JsonLd } from "@/components/common/json-ld";
 import GameweekStatsBox from "@/components/features/recap/gameweek-stats-box";
 import RecapCards from "@/components/features/recap/recap-cards";
 import { getRecaps, getSnapshot } from "@/lib/data";
@@ -9,6 +10,7 @@ import { recapMetadata, recapNotFoundMetadata } from "@/lib/metadata";
 import { buildRecapPage, RECAP_PLACEHOLDER_PARAMS, recapParams, type RecapLink } from "@/lib/recap-pages";
 import { parseGameweekParam } from "@/lib/recaps";
 import { PATHS } from "@/lib/site";
+import { recapJsonLd } from "@/lib/structured-data";
 
 // Every recap page is generated at build time; any other URL is a 404.
 export const dynamicParams = false;
@@ -57,11 +59,12 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
   const { season, gameweek } = await params;
   const page = findPage(season, gameweek);
   if (!page) notFound();
-  const { recap, stats, entities, note, previous, next, seasonLabel } = page;
+  const { recap, writtenLabel, stats, entities, note, previous, next, seasonLabel } = page;
   const { body } = recap;
 
   return (
     <div className="flex flex-col">
+      <JsonLd data={recapJsonLd(recap)} />
       <Link
         href={PATHS.recaps}
         className="mb-4 inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300"
@@ -73,7 +76,7 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
       <article>
         <header className="mb-6">
           <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-            {seasonLabel} · Gameweek {recap.gameweek} recap
+            {seasonLabel} · Gameweek {recap.gameweek} recap · <time dateTime={recap.generatedAt}>{writtenLabel}</time>
           </p>
           <h1 className="mt-2 text-2xl font-bold leading-tight text-gray-900 sm:text-3xl dark:text-white">
             {recap.headline}
