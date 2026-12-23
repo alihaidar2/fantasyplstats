@@ -12,6 +12,7 @@ const HUB_LINKS = [
   { href: PATHS.value, label: "Value" },
   { href: PATHS.setPieces, label: "Set pieces" },
   { href: PATHS.template, label: "Template team" },
+  { href: PATHS.projections, label: "Expected points" },
 ] as const;
 
 /**

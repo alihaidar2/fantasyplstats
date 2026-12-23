@@ -517,7 +517,7 @@ test("the expected points table sorts by a column", async ({ page }) => {
   const table = page.getByRole("table", { name: /Expected points for Gameweek/ });
   const rows = table.locator("tbody tr");
   await expect(rows).toHaveCount(50);
-  const chances = async () => (await rows.locator("td:nth-child(4)").allTextContents()).map((text) => parseInt(text, 10));
+  const chances = async () => (await rows.locator("td:nth-child(6)").allTextContents()).map((text) => parseInt(text, 10));
   await table.getByRole("button", { name: "Start chance" }).click();
   await expect(table.getByRole("columnheader", { name: "Start chance" })).toHaveAttribute("aria-sort", "descending");
   const down = await chances();

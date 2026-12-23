@@ -99,10 +99,14 @@ export interface ProjectionRow {
   /** Club short name, position short name. */
   team: string;
   position: string;
+  /** FPL's element type, 1 (goalkeeper) to 4 (forward): the position's colour. */
+  positionId: number;
   /** Tenths of £1m. */
   price: number;
   /** "ARS (H)", two in a double, "No match" in a blank. */
   fixtures: string;
+  /** The same matches as difficulty cells: none in a blank, two in a double. */
+  week: { opponent: string; home: boolean; difficulty: number }[];
   /** 0 to 1; null in a blank. */
   startChance: number | null;
   minutes: number;
@@ -117,12 +121,15 @@ export function projectionRows(snapshot: Pick<Snapshot, "bootstrap" | "fixtures"
   const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
   const teams = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
   const positions = new Map(snapshot.bootstrap.element_types.map((t) => [t.id, t.singular_name_short]));
-  const fixturesOf = (team: number) =>
+  const weekOf = (team: number) =>
     snapshot.fixtures
       .filter((f) => f.event === projections.gameweek && (f.team_h === team || f.team_a === team))
       .sort((a, b) => (a.kickoff_time ?? "").localeCompare(b.kickoff_time ?? "") || a.id - b.id)
-      .map((f) => (f.team_h === team ? `${teams.get(f.team_a) ?? "?"} (H)` : `${teams.get(f.team_h) ?? "?"} (A)`))
-      .join(", ");
+      .map((f) =>
+        f.team_h === team
+          ? { opponent: teams.get(f.team_a) ?? "?", home: true, difficulty: f.team_h_difficulty }
+          : { opponent: teams.get(f.team_h) ?? "?", home: false, difficulty: f.team_a_difficulty },
+      );
   return projections.players
     .map(publish)
     .sort((a, b) => b.points - a.points || b.points3 - a.points3 || a.id - b.id)
@@ -130,14 +137,17 @@ export function projectionRows(snapshot: Pick<Snapshot, "bootstrap" | "fixtures"
     .flatMap((p) => {
       const element = elements.get(p.id);
       if (!element) return [];
+      const week = weekOf(element.team);
       return [
         {
           id: p.id,
           name: element.web_name,
           team: teams.get(element.team) ?? "",
           position: positions.get(element.element_type) ?? "",
+          positionId: element.element_type,
           price: element.now_cost,
-          fixtures: fixturesOf(element.team) || "No match",
+          fixtures: week.map((f) => `${f.opponent} (${f.home ? "H" : "A"})`).join(", ") || "No match",
+          week,
           startChance: p.startChance,
           minutes: Math.round(p.minutes),
           points: p.points,
