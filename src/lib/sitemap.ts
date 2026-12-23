@@ -31,6 +31,7 @@ const FIXED_PAGES: readonly [path: string, priority: number, changeFrequency: Ch
   [PATHS.suspensions, 0.8, "daily"],
   [PATHS.prices, 0.8, "daily"],
   [PATHS.template, 0.8, "daily"],
+  [PATHS.projections, 0.8, "daily"],
   [PATHS.planner, 0.8, "daily"],
   [PATHS.value, 0.7, "daily"],
   [PATHS.setPieces, 0.7, "daily"],

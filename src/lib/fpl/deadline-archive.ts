@@ -194,6 +194,17 @@ const PLAYERS = table({
   cornersOrder: nInt,
   /** `scout_risks[].property`, such as "suspension_risk". */
   risks: z.array(z.string()).nullable(),
+  /**
+   * The site's own projection for this gameweek (docs/projections.md), frozen
+   * here so it can be graded afterwards: chance of starting (0 to 1; null in
+   * a blank), expected minutes, expected points, and the weighted expected
+   * points of this gameweek and the two after. Null in records from before
+   * they were added, and when a capture couldn't work them out.
+   */
+  startChance: nNum,
+  xMins: nNum,
+  xPts: nNum,
+  xPts3: nNum,
 });
 
 const TEAMS = table({
@@ -318,6 +329,23 @@ export interface DeadlineArchive {
   creators: ArchivedCreators | null;
   /** Earlier captures of the fast-moving figures, oldest first. */
   series: SeriesCapture[];
+  /** Which model made the players' `startChance`, `xMins`, `xPts` and `xPts3`; null or absent when they are null. */
+  projections?: ArchivedProjectionInfo | null;
+}
+
+export interface ArchivedProjectionInfo {
+  /** The model's version (PROJECTION_MODEL in src/lib/stats/projections/constants.ts). */
+  model: string;
+  /** When the match histories it read were fetched (the deploy's last snapshot); the rest was read at `generatedAt`. */
+  historyAt: string;
+}
+
+/** One player's projection as the record keeps it. */
+export interface ArchivedProjection {
+  startChance: number | null;
+  xMins: number;
+  xPts: number;
+  xPts3: number;
 }
 
 const isoTime = z.iso.datetime({ offset: true });
@@ -348,6 +376,7 @@ const storedSchema = z.object({
   creators: z.object({ updatedAt: isoTime, calls: int, captainCalls: int, fields, rows }).nullable(),
   seriesFields: fields,
   series: z.array(z.object({ slot: num, at: isoTime, rows })),
+  projections: z.object({ model: z.string().min(1), historyAt: isoTime }).nullable().optional(),
 });
 
 /** `<dir>/deadlines/2026-27/gw17.json`, where `dir` is a checkout of the data branch. */
@@ -401,7 +430,8 @@ export function serializeDeadlineArchive(archive: DeadlineArchive): string {
     `"managers":${managers},`,
     `"creators":${creators},`,
     `"seriesFields":${head(SERIES.fields)},`,
-    `"series":${series}`,
+    `"series":${series},`,
+    `"projections":${head(archive.projections ?? null)}`,
     "}",
     "",
   ].join("\n");
@@ -443,6 +473,7 @@ export function parseDeadlineArchive(json: unknown): DeadlineArchive {
       at: capture.at,
       rows: SERIES.decode(file.seriesFields, capture.rows, `series ${capture.slot}`),
     })),
+    projections: file.projections ?? null,
   };
 }
 
@@ -654,6 +685,11 @@ export function toArchivedPlayer(e: ArchiveElement): ArchivedPlayer {
     directFreekicksOrder: e.direct_freekicks_order,
     cornersOrder: e.corners_and_indirect_freekicks_order,
     risks: e.scout_risks ? e.scout_risks.map((r) => r.property) : null,
+    // Filled by buildDeadlineArchive when the capture has projections.
+    startChance: null,
+    xMins: null,
+    xPts: null,
+    xPts3: null,
   };
 }
 
@@ -714,6 +750,12 @@ export interface BuildArgs {
   previous: DeadlineArchive | null;
   managers?: ArchivedManagers | null;
   creators?: ArchivedCreators | null;
+  /**
+   * The site's projections for this gameweek, by player id, worked out from
+   * the same read of FPL (scripts/deadline-archiver.ts). Null or absent
+   * leaves the four projection columns null.
+   */
+  projections?: { info: ArchivedProjectionInfo; players: ReadonlyMap<number, ArchivedProjection> } | null;
 }
 
 /**
@@ -736,7 +778,11 @@ export function buildDeadlineArchive(args: BuildArgs): DeadlineArchive {
   if (!season) throw new DeadlineArchiveError("Can't tell which season this is: gameweek 1 has no deadline.");
 
   const event = bootstrap.events.find((e) => e.id === gameweek)!;
-  const players = [...bootstrap.elements].sort((a, b) => a.id - b.id).map(toArchivedPlayer);
+  const projected = args.projections ?? null;
+  const players = [...bootstrap.elements]
+    .sort((a, b) => a.id - b.id)
+    .map(toArchivedPlayer)
+    .map((player) => ({ ...player, ...(projected?.players.get(player.id) ?? {}) }));
   const previous =
     args.previous && args.previous.season === season && args.previous.gameweek === gameweek ? args.previous : null;
   const series = [...(previous?.series ?? [])];
@@ -762,13 +808,27 @@ export function buildDeadlineArchive(args: BuildArgs): DeadlineArchive {
     managers: args.managers ?? null,
     creators: args.creators ?? null,
     series,
+    projections: projected?.info ?? null,
   };
 }
 
 /** Player columns that are null for every player: FPL has stopped sending them, or renamed them. */
 export function emptyPlayerColumns(archive: Pick<DeadlineArchive, "players">): string[] {
   // Null for some players by design.
-  const sparse = new Set(["newsAdded", "chanceThis", "chanceNext", "priceChangeLockedUntil", "penaltiesOrder", "directFreekicksOrder", "cornersOrder"]);
+  // The projection columns are the site's own, not FPL's: the capture says so itself when it has none.
+  const sparse = new Set([
+    "newsAdded",
+    "chanceThis",
+    "chanceNext",
+    "priceChangeLockedUntil",
+    "penaltiesOrder",
+    "directFreekicksOrder",
+    "cornersOrder",
+    "startChance",
+    "xMins",
+    "xPts",
+    "xPts3",
+  ]);
   return ARCHIVE_PLAYER_FIELDS.filter(
     (field) => !sparse.has(field) && archive.players.length > 0 && archive.players.every((p) => p[field] === null),
   );

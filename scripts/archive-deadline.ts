@@ -107,6 +107,11 @@ async function main(): Promise<void> {
           `(${result.tools.players.length} players, gameweeks ${result.tools.gameweeks.join(", ")}, elite ownership: ${result.tools.elite ? "yes" : "no"}).`
       : "Tools data: none.",
   );
+  console.log(
+    archive.projections
+      ? `Projections: ${archive.players.filter((p) => p.xPts !== null).length} players (model ${archive.projections.model}, match histories from ${archive.projections.historyAt}).`
+      : "Projections: none in this capture (see the warning above).",
+  );
   console.log(`Earlier captures kept: ${archive.series.map((c) => `${c.slot}h (${c.at})`).join(", ") || "none"}.`);
   if (values.show) {
     console.log(`Player fields (${ARCHIVE_PLAYER_FIELDS.length}): ${ARCHIVE_PLAYER_FIELDS.join(", ")}`);
