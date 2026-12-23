@@ -67,6 +67,7 @@ jobs:
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
           test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
+          if [ -e out/creators/teams/fpl-harry/index.html ]; then echo "::error::A manager page was built with no manager teams"; exit 1; fi
           if grep -q 'elite teams' out/players/1/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi
           if grep -q 'href="/creators/teams/"' out/index.html; then echo "::error::The build with no manager teams links to them"; exit 1; fi
           if grep -q 'href="/creators/"' out/index.html; then echo "::error::The build with no creator calls links to them"; exit 1; fi
@@ -96,6 +97,9 @@ jobs:
           grep -q 'How GW<!-- -->2<!-- --> went\|How GW2 went' out/creators/index.html || { echo "::error::The creators page doesn't grade the settled fixture gameweek"; exit 1; }
           grep -q 'href="/creators/"' out/index.html || { echo "::error::The menu doesn't link to the creators page"; exit 1; }
           grep -q 'Elite teams: Gameweek <!-- -->3\|Elite teams: Gameweek 3' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't show the fixture gameweek"; exit 1; }
+          test -s out/creators/teams/fpl-harry/index.html || { echo "::error::Missing the sample manager page out/creators/teams/fpl-harry/index.html"; exit 1; }
+          grep -q 'Gameweek by gameweek' out/creators/teams/fpl-harry/index.html || { echo "::error::The manager page has no week table"; exit 1; }
+          grep -q 'href="/creators/teams/fpl-harry/"' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't link to manager pages"; exit 1; }
           grep -q 'Their template team' out/creators/teams/index.html || { echo "::error::The Elite teams page has no template team"; exit 1; }
           grep -q 'The season so far' out/creators/teams/index.html || { echo "::error::The Elite teams page has no season table"; exit 1; }
           grep -q 'Compare my squad' out/creators/teams/index.html || { echo "::error::The Elite teams page has no squad comparison"; exit 1; }
