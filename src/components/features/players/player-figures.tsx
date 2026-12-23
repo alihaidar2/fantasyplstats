@@ -30,29 +30,40 @@ export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
   );
 }
 
-/** The band's "one main thing": the club's next fixtures in the difficulty colours, each saying home or away. */
+/**
+ * The band's "one main thing": the club's next fixtures in the difficulty colours, each saying home or
+ * away, and under them the model's estimate for the next gameweek (styles: .xp in player-page.css).
+ * Either can be missing: the card is drawn when there is one of them.
+ */
 export function PlayerFixtures({ fixtures, xp }: Readonly<{ fixtures: PlayerFixture[]; xp?: PlayerXp }>) {
+  const listed = fixtures.length > 0;
+  const Title = listed ? "h3" : "h2";
   return (
     <section aria-labelledby="next-fixtures" className="nx panel">
-      <h2 id="next-fixtures" className="kicker">
-        {fixtures.length === 6 ? "Next six fixtures" : "Next fixtures"}
-      </h2>
-      <ol className="fx-weeks">
-        {fixtures.map(([gameweek, opponent, home, difficulty, date], i) => (
-          <li key={i}>
-            <small>
-              <b>GW{gameweek}</b>
-              {date}
-            </small>
-            <Fx week={[{ opponent, home: home === 1, difficulty }]} />
-          </li>
-        ))}
-      </ol>
-      <FxKey />
-      {/* The model's estimate for the next gameweek, beside the fixtures it is made for (styles: .xp in player-page.css). */}
+      {listed && (
+        <>
+          <h2 id="next-fixtures" className="kicker">
+            {fixtures.length === 6 ? "Next six fixtures" : "Next fixtures"}
+          </h2>
+          <ol className="fx-weeks">
+            {fixtures.map(([gameweek, opponent, home, difficulty, date], i) => (
+              <li key={i}>
+                <small>
+                  <b>GW{gameweek}</b>
+                  {date}
+                </small>
+                <Fx week={[{ opponent, home: home === 1, difficulty }]} />
+              </li>
+            ))}
+          </ol>
+          <FxKey />
+        </>
+      )}
       {xp && (
-        <div className="xp">
-          <h3>Expected points</h3>
+        <div className={listed ? "xp" : "xp only"}>
+          <Title id={listed ? undefined : "next-fixtures"} className={listed ? undefined : "kicker"}>
+            Expected points
+          </Title>
           <dl>
             <div>
               <dt>GW{xp[0]}</dt>

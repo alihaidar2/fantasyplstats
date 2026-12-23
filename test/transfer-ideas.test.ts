@@ -31,7 +31,10 @@ import {
   planIdeas,
   transferIdeas,
   type TransferSuggestion,
+  expectedGain,
+  formatGain,
 } from "../src/lib/stats/transfer-ideas";
+import { projectSnapshot } from "../src/lib/stats/projections";
 import { buildFixtureSnapshot } from "./fixture-client";
 
 // ─── A hand-built league ────────────────────────────────────────────────────
@@ -664,5 +667,64 @@ describe("transfer ideas on real figures", () => {
       }
     }
     expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe("expected points on transfer ideas", () => {
+  it("gives the gain to one decimal place, and none without both figures", () => {
+    expect(expectedGain({ xp3: 9.84 }, { xp3: 12.03 })).toBe(2.2);
+    expect(expectedGain({ xp3: 5 }, { xp3: 3.76 })).toBe(-1.2);
+    // A difference that rounds to nothing isn't a loss.
+    expect(Object.is(expectedGain({ xp3: 5.04 }, { xp3: 5 }), 0)).toBe(true);
+    expect(expectedGain({}, { xp3: 5 })).toBeNull();
+    expect(expectedGain({ xp3: 5 }, {})).toBeNull();
+    expect([formatGain(2.1), formatGain(-0.4), formatGain(0)]).toEqual(["+2.1", "-0.4", "0.0"]);
+  });
+
+  it("shows them on every idea without changing which ideas are found or their order", async () => {
+    const { snapshot } = await buildFixtureSnapshot(new Date("2026-11-21T12:00:00Z"));
+    const plain = decodeToolsData(buildToolsData(snapshot));
+    const withFigures = decodeToolsData(buildToolsData(snapshot, null, projectSnapshot(snapshot)));
+    expect(withFigures.projections).not.toBeNull();
+    const need: Record<PositionId, number> = { 1: 2, 2: 5, 3: 5, 4: 3 };
+    const swaps = (r: ReturnType<typeof planIdeas>) =>
+      r.ideas.map((i) => [i.out.id, i.in.id, i.fixturesOnly, ...i.alternatives.map((a) => a.in.id)]);
+    let seen = 0;
+    let negative = 0;
+    for (let start = 0; start < 25; start++) {
+      const left = { ...need };
+      const clubs = new Map<number, number>();
+      const squad: number[] = [];
+      for (let i = 0; i < plain.players.length; i++) {
+        const p = plain.players[(start * 17 + i * 7) % plain.players.length];
+        if (squad.includes(p.id) || left[p.position] === 0 || (clubs.get(p.teamId) ?? 0) >= 3) continue;
+        left[p.position]--;
+        clubs.set(p.teamId, (clubs.get(p.teamId) ?? 0) + 1);
+        squad.push(p.id);
+      }
+      if (squad.length < 15) continue;
+      const state: PlannerState = { ...EMPTY_STATE, squad, mode: "transfers", bank: start };
+      const before = planIdeas(state, plain);
+      const after = planIdeas(state, withFigures);
+      expect(swaps(after)).toEqual(swaps(before));
+      expect(after.stuck.map((p) => p.id)).toEqual(before.stuck.map((p) => p.id));
+      for (const s of before.ideas.flatMap((i) => [i, ...i.alternatives])) {
+        expect(s.expectedGain).toBeNull();
+        expect(s.reasons.some((r) => /expected points/.test(r.text))).toBe(false);
+      }
+      for (const s of after.ideas.flatMap((i) => [i, ...i.alternatives])) {
+        seen++;
+        const gain = Math.round((s.in.xp3! - s.out.xp3!) * 10) / 10;
+        expect(s.expectedGain).toBeCloseTo(gain, 10);
+        if (gain < 0) negative++;
+        const reason = s.reasons.filter((r) => /expected points/.test(r.text));
+        expect(reason).toEqual([
+          { about: "in", text: `${s.in.xp3!.toFixed(1)} expected points over the next 3 gameweeks, against ${s.out.xp3!.toFixed(1)} for ${s.out.name}` },
+        ]);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+    // The rules don't look at them, so some ideas go against them: those are the ones the panel marks.
+    expect(negative).toBeGreaterThan(0);
   });
 });

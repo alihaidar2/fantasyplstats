@@ -9,6 +9,7 @@ import Link from "next/link";
 import { playerPath } from "@/lib/site";
 import {
   formatTenths,
+  horizonLabel,
   SQUAD_SIZE,
   TRANSFER_HIT,
   transferHitCost,
@@ -21,6 +22,7 @@ import {
   applyIdea,
   canSuggest,
   fixtureRecordLine,
+  formatGain,
   IDEAS_FIXTURE_WEEKS,
   planIdeas,
   type IdeaReason,
@@ -91,10 +93,30 @@ function Reasons({ title, about, reasons }: Readonly<{ title: string; about: Ide
   );
 }
 
-function Money({ suggestion }: Readonly<{ suggestion: TransferSuggestion }>) {
+/** What an idea's expected points are measured over, and whether another transfer would cost points. */
+interface Expected {
+  /** "the next 3 gameweeks", and "3 gameweeks" for the cost line. */
+  over: string;
+  short: string;
+  /** The points another transfer costs now; 0 while one is free. */
+  hit: number;
+}
+
+/** The cost line: the expected points gained or lost first, when the data has them, then the money. */
+function Money({ suggestion, expected }: Readonly<{ suggestion: TransferSuggestion; expected: Expected | null }>) {
+  const gain = expected ? suggestion.expectedGain : null;
+  const cost = costLabel(suggestion.costChange);
   return (
     <p className="text-[15px] text-fg2 tabular-nums">
-      {costLabel(suggestion.costChange)}, leaves{" "}
+      {gain !== null && (
+        <>
+          <span className={gain < 0 ? "font-semibold text-danger" : "font-semibold text-fg"}>
+            {formatGain(gain)} expected points
+          </span>{" "}
+          over {expected!.short},{" "}
+        </>
+      )}
+      {gain === null ? cost : cost.charAt(0).toLowerCase() + cost.slice(1)}, leaves{" "}
       <span className="font-semibold text-fg">{formatTenths(suggestion.bankAfter)}</span>
     </p>
   );
@@ -120,8 +142,14 @@ function ApplyButton({
 type Apply = (suggestion: TransferSuggestion) => void;
 
 /** One idea as a card: who goes out and who comes in, why, what it costs, and the button that makes it. */
-function Idea({ idea, record, onApply }: Readonly<{ idea: TransferIdea; record: string | null; onApply: Apply }>) {
+function Idea({
+  idea,
+  record,
+  expected,
+  onApply,
+}: Readonly<{ idea: TransferIdea; record: string | null; expected: Expected | null; onApply: Apply }>) {
   const { alternatives } = idea;
+  const gain = expected ? idea.expectedGain : null;
   return (
     <li className="panel flex min-w-0 flex-col gap-3.5 p-4 md:p-6">
       <h3 className="sr-only">
@@ -138,9 +166,23 @@ function Idea({ idea, record, onApply }: Readonly<{ idea: TransferIdea; record: 
         </div>
       </div>
       <div className="well mt-auto flex items-center justify-between gap-3 py-2.5 pr-2.5 pl-4">
-        <Money suggestion={idea} />
+        <Money suggestion={idea} expected={expected} />
         <ApplyButton suggestion={idea} onApply={onApply} main />
       </div>
+      {/* Never colour alone: an idea the expected points count against says so in words. */}
+      {gain !== null && gain < 0 && (
+        <p className="max-w-prose text-[13px] leading-snug text-fg2">
+          <b className="font-semibold text-danger">Expected points say keep {idea.out.name}.</b> Over {expected!.over}{" "}
+          they put him {(-gain).toFixed(1)} ahead of {idea.in.name}. The idea is here for the reasons above: the rules
+          don&apos;t use expected points.
+        </p>
+      )}
+      {gain !== null && gain >= 0 && expected!.hit > 0 && gain < expected!.hit && (
+        <p className="max-w-prose text-[13px] leading-snug text-fg2">
+          <b className="font-semibold text-fg">Less than the {expected!.hit} points it would cost.</b> Your free
+          transfers are used, and the expected gain over {expected!.over} is {gain.toFixed(1)}.
+        </p>
+      )}
       {idea.fixturesOnly && (
         <p className="max-w-prose text-[13px] leading-snug text-subtle">
           A hard run alone hasn&apos;t been a reason to sell this season: this idea rests on what {idea.in.name} offers,
@@ -159,7 +201,7 @@ function Idea({ idea, record, onApply }: Readonly<{ idea: TransferIdea; record: 
                 <div className="flex items-start gap-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <PlayerName player={a.in} />
-                    <Money suggestion={a} />
+                    <Money suggestion={a} expected={expected} />
                   </div>
                   <ApplyButton suggestion={a} onApply={onApply} />
                 </div>
@@ -214,6 +256,13 @@ export function TransferIdeas({
   const weeks = data.gameweeks.slice(0, IDEAS_FIXTURE_WEEKS);
   const window = weeks.length === 1 ? `Gameweek ${weeks[0]}` : `Gameweeks ${weeks[0]} to ${weeks.at(-1)}`;
   const record = fixtureRecordLine(data.fixtureRecord);
+  const expected: Expected | null = data.projections
+    ? {
+        over: horizonLabel(data.projections.gameweeks),
+        short: data.projections.gameweeks.length > 1 ? `${data.projections.gameweeks.length} gameweeks` : "the next gameweek",
+        hit: nextCosts ? TRANSFER_HIT : 0,
+      }
+    : null;
 
   const shown = all ? result.ideas : result.ideas.slice(0, FIRST_IDEAS);
 
@@ -230,8 +279,9 @@ export function TransferIdeas({
         )}
         {canSuggest(plan) ? (
           <p className="mt-1.5 max-w-prose text-base leading-normal text-subtle">
-            Single transfers for your squad as it stands, found by fixed rules, not predictions. Prices are list prices:
-            a player whose price rose since you bought him sells for less.
+            Single transfers for your squad as it stands, found by fixed rules, not predictions.
+            {expected && " Each one shows what this site's expected points make of it; they don't choose or order the ideas."}{" "}
+            Prices are list prices: a player whose price rose since you bought him sells for less.
             {nextCosts && ` Your free transfers are used, so another one costs ${TRANSFER_HIT} points.`}
           </p>
         ) : (
@@ -251,6 +301,7 @@ export function TransferIdeas({
                   idea={idea}
                   // Once is enough: under the first idea that is for a hard run alone.
                   record={idea === result.ideas.find((i) => i.fixturesOnly) ? record : null}
+                  expected={expected}
                   onApply={apply}
                 />
               ))}
@@ -294,6 +345,15 @@ export function TransferIdeas({
                 How many managers have bought a player and his minutes in recent matches are shown, but don&apos;t
                 change his rank: in the check they didn&apos;t reliably help.
               </p>
+              {expected && (
+                <p>
+                  Expected points are this site&apos;s estimates over {expected.over}, later gameweeks counting less:
+                  the player coming in minus the player going out. They are shown, and an idea they count against is
+                  marked, but they don&apos;t choose or order the ideas: tried in the ranking on the same gameweeks,
+                  they weren&apos;t shown to make the ideas better. The ideas they counted against did go on to do
+                  worse, which is why those are marked.
+                </p>
+              )}
             </div>
           </details>
         </>

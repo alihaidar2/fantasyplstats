@@ -4,8 +4,10 @@ import { FEED_PATH, gameweekPath, PATHS, playerPath } from "../src/lib/site";
 import {
   addBlockReason,
   addPlayer,
+  decodePlannerState,
   EMPTY_STATE,
   encodePlannerState,
+  expectedTotal,
   MAX_PER_CLUB,
   SQUAD_SIZE,
   startTransfers,
@@ -252,6 +254,34 @@ test("the squad planner fills a squad, keeps it after a reload and suggests tran
 
   await expect(panel).toBeVisible();
   await expect(panel.getByText("How these are chosen")).toBeVisible();
+});
+
+test("the squad planner adds up the lineup's expected points and follows the captain", async ({ page }) => {
+  // The sample data has a next gameweek, so the tools data carries the model's figures.
+  expect(tools.projections).not.toBeNull();
+  const search = encodePlannerState(cheapest.state, tools.season);
+  const state = decodePlannerState(search, tools.byId).state;
+  const total = (s: PlannerState) => expectedTotal(s, tools.byId)!.points.toFixed(1);
+  await page.goto(`${PATHS.planner}?${search}`);
+  const figure = (value: string) => page.getByRole("definition").filter({ hasText: new RegExp(`^${escaped(value)}GW${tools.projections!.gameweek}$`) });
+  await expect(page.getByRole("term").filter({ hasText: /^Expected points$/ })).toBeVisible();
+  await expect(figure(total(state))).toBeVisible();
+  await expect(page.getByRole("link", { name: "How these are made and how they have done" })).toHaveAttribute("href", PATHS.projections);
+
+  // Naming the starter with the most expected points captain counts his twice.
+  const starter = state.starters.map((id) => tools.byId.get(id)!).sort((a, b) => (b.xp ?? 0) - (a.xp ?? 0))[0];
+  expect(starter.xp).toBeGreaterThan(0);
+  await onPitch(page, starter).click();
+  await actions(page, starter).getByRole("button", { name: "Captain", exact: true }).click();
+  const captained = total({ ...state, captain: starter.id });
+  expect(captained).not.toBe(total({ ...state, captain: null }));
+  await expect(figure(captained)).toBeVisible();
+
+  // The shirts can show each player's expected points instead of his fixtures.
+  const shirts = page.getByRole("group", { name: "Shirts show" });
+  await expect(shirts.getByRole("button", { name: "Fixtures" })).toHaveAttribute("aria-pressed", "true");
+  await shirts.getByRole("button", { name: "Expected points" }).click();
+  await expect(onPitch(page, starter)).toContainText(starter.xp!.toFixed(1));
 });
 
 test("the squad planner enforces the budget and the club limit", async ({ page }) => {

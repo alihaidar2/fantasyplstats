@@ -16,6 +16,7 @@ The rules in `src/lib/stats/transfer-ideas.ts` were checked against this season'
 | A hard run alone comes after every other idea | Yes | Players whose only problem was a hard run went on to score as much as same-price regulars: selling them was worth +0.5 (−0.4 to 1.3), +0.3 (−1.2 to 2.1), +1.4 (−1.2 to 4.1). For players with another problem it was worth +1.0 (−0.4 to 2.2), +2.6 (1.1 to 4.3), +3.6 (2.0 to 5.0). The swaps were still good ones, because the replacements did well, so they are kept and listed last. Leaving them out was tested too: see below. |
 | The crowd's buying (net transfers in since the last deadline) | Shown as a reason only | Weights of 1, 2, 3, 4, 6, 8 and 12 were tried on top of elite ownership, the weight picked on ten gameweeks and scored on the eleventh. All ideas against the player sold: +0.3 (−0.5 to 1.2), +0.9 (−0.2 to 1.8), +0.6 (−1.5 to 2.4). Top idea: 0.0 (−0.9 to 0.9), −0.1 (−1.5 to 1.2), 0.0 (−2.2 to 2.3). Not shown to help. |
 | Minutes in the club's last 3 matches instead of season starts | Shown as a reason only | Used for "few starts", for who counts as a regular and in the ranking, all ideas against the player sold moved by −0.9 (−2.0 to 0.0), −0.5 (−1.0 to 0.0), −1.1 (−2.1 to −0.1). In the ranking alone, against a same-price regular: −0.3 (−1.3 to 0.3), −0.4 (−0.8 to −0.1), −0.8 (−1.3 to −0.2). For "few starts" alone it changed 4 ideas in 671. Four matches instead of three did no better. |
+| The site's expected points (`src/lib/stats/projections/`): the three-gameweek figure of the player coming in | Shown as a reason and a marker only | Tried as a part of the ranking with weights of 1, 2, 3, 4, 6, 8 and 12, the weight picked on the other gameweeks and scored on the one left out (it picked 3 nearly every time). All ideas against the player sold: +0.2 (0.0 to 0.5), 0.0 (−0.3 to 0.3), +0.5 (−0.1 to 1.3). The first idea: −0.3 (−0.5 to −0.1), −0.2 (−1.2 to 0.4), +0.5 (−0.8 to 1.8). Not shown to help, and the first idea got a little worse in the next gameweek. See "Expected points" below. |
 | The other weights (form 4, fixtures 3, starts 2, value 1; the order of the problems) | Unchanged | An earlier grid over them found no weights that held up when picked on some gameweeks and scored on the others. |
 
 ## Before and after
@@ -70,6 +71,48 @@ Why listed last:
 - Leaving them out empties the panel for well-kept squads. In the test, 35 of 209 squad-weeks got no idea and the median was 2; listed last, 4 got none and the median is 3. On the live data of 23 December 2026, 15 of the 28 tracked managers' squads got no idea when left out, 8 listed last and 5 under the old rules; 200 squads drawn at random by ownership averaged 2.8, 3.2 and 3.3 ideas.
 - Against suggesting hard runs first, as the old order did, listing them last scored +0.1 to +0.2 better at every horizon against all three comparisons (intervals from −0.1 to +0.7).
 
+## Expected points: shown, not ranked
+
+Run on 23 December 2026, on the same 209 squad-weeks, with the rules as the site has them ("after" above: 671 ideas, the same figures to the decimal). Each player's expected points were worked out walk-forward: for each deadline the site's model (`asOfInput` and `project` in `src/lib/stats/projections/`) was run on only the matches played before it. The figure used is the published three-gameweek one, in which the second gameweek counts 0.85 and the third 0.8.
+
+**In the ranking.** A replacement's three-gameweek expected points, as a share of the best in his position, were added to his score with a weight.
+
+| Weight 3 minus the site's rules, gameweek by gameweek | Next gameweek | Next 3 | Next 5 |
+|---|---|---|---|
+| All ideas, against the player sold | +0.2 (0.0 to 0.5) | +0.3 (0.0 to 0.6) | +0.8 (0.1 to 1.6) |
+| All ideas, against a same-price regular | +0.2 (0.0 to 0.5) | +0.3 (−0.1 to 0.7) | +1.1 (0.2 to 2.1) |
+| All ideas, against the most-bought player | +0.1 (−0.1 to 0.3) | +0.2 (−0.1 to 0.5) | +0.7 (0.1 to 1.5) |
+| First idea, against the player sold | −0.2 (−0.5 to 0.0) | −0.2 (−1.1 to 0.4) | +0.5 (−0.8 to 1.8) |
+| First idea, against a same-price regular | −0.2 (−0.5 to 0.0) | −0.2 (−1.1 to 0.4) | +0.6 (−0.8 to 1.8) |
+
+Weight 3 is the best of the seven, chosen after seeing them all, so its row flatters it. With the weight picked on the other gameweeks (the one with the best three-gameweek figure for all ideas against the player sold): all ideas against the player sold +0.2 (0.0 to 0.5), 0.0 (−0.3 to 0.3), +0.5 (−0.1 to 1.3); against a same-price regular +0.3 (0.0 to 0.6), +0.2 (−0.3 to 0.6), +1.1 (0.2 to 2.1); the first idea against the player sold −0.3 (−0.5 to −0.1), −0.2 (−1.2 to 0.4), +0.5 (−0.8 to 1.8). The other weights did no better: none moved all ideas against the player sold by more than +0.5 at one gameweek or +0.3 at three, and at every weight from 2 up the first idea was level or worse over one and three gameweeks. That is not an improvement at one, three and five gameweeks, so `IN_WEIGHTS` is unchanged.
+
+**As a marker.** For the site's 671 ideas, the expected gain is the three-gameweek figure of the player coming in minus the player going out. It averaged +2.8, and what the swaps went on to return followed it (rank correlation 0.34 over three gameweeks):
+
+| Expected gain | Ideas | Next gameweek | Next 3 | Next 5 |
+|---|---|---|---|---|
+| Below 0 | 107 | −2.1 (−3.6 to −0.2) | −1.5 (−5.5 to 2.9) | −3.9 (−11.0 to 4.2) |
+| 0 to 2 | 184 | +1.3 (−0.6 to 2.9) | +1.5 (−1.2 to 4.4) | +4.5 (0.4 to 8.0) |
+| 2 to 4 | 195 | +2.6 (1.1 to 4.2) | +6.8 (4.3 to 9.0) | +7.7 (3.0 to 12.1) |
+| 4 or more | 185 | +1.8 (−1.2 to 4.4) | +6.8 (1.8 to 11.0) | +8.8 (3.5 to 14.5) |
+
+Points of the suggested player minus the player sold. The 107 ideas the expected points counted against lost points in the next gameweek, and 85 of them were for a hard run, alone or with poor form. So the panel marks an idea whose expected gain is negative, and says when the gain is less than the 4 points a paid transfer costs.
+
+Two ways of acting on the marker were tested and not adopted:
+
+| Against the site's rules, gameweek by gameweek | Next gameweek | Next 3 | Next 5 |
+|---|---|---|---|
+| Marked ideas left out: all ideas, against the player sold | +0.5 (0.2 to 0.9) | +0.9 (0.1 to 1.8) | +1.6 (0.1 to 3.4) |
+| against a same-price regular | +0.2 (0.1 to 0.4) | +0.3 (0.0 to 0.7) | +0.4 (−0.2 to 1.2) |
+| against the most-bought player | +0.1 (−0.1 to 0.4) | 0.0 (−0.2 to 0.2) | −0.1 (−0.7 to 0.6) |
+| first idea, against the player sold | +0.6 (0.1 to 1.5) | +1.0 (−0.1 to 2.8) | +2.6 (−0.4 to 7.7) |
+| Marked ideas listed last: first idea, against the player sold | +0.4 (0.0 to 1.3) | +0.8 (−0.2 to 2.6) | +2.7 (−0.3 to 7.8) |
+| first idea, against a same-price regular | −0.2 (−0.7 to 0.1) | −0.5 (−1.5 to 0.1) | −0.2 (−0.8 to 0.4) |
+
+Leaving them out is the nearest to a finding: better against the player sold at all three horizons. But that comparison is partly circular (the model already expected the sold player to outscore the replacement), it isn't shown against the other two comparisons beyond the next gameweek, and it left 12 squad-weeks of 209 with no idea where the site's rules leave 4. It is the first thing to test again when the deadline archive has more gameweeks.
+
+What this run can't say: the walk-forward figures have no injury flags (FPL keeps no history of them), where the site's figures use FPL's chance of playing; the model's minutes coefficients were last fitted on data that includes gameweeks 1 to 12 of this season; and the crowd inputs for a past gameweek include moves made up to the deadline. The caveats below apply too.
+
 ## Caveats
 
 - One season and 11 gameweeks. The intervals are wide, and most differences here are inside them.
@@ -83,4 +126,4 @@ Why listed last:
 
 ## Running it again
 
-The harness rebuilds the planner's data for each deadline from a snapshot with every player's match history and the tracked managers' teams, runs `transferIdeas` on it and scores the ideas. Nothing in the rules is fitted automatically: a constant changes only when a run like this one supports it, and this page is updated with it. A fair test of fixture difficulty and of the flags needs the tools data file saved at each deadline, which the site doesn't do yet.
+The harness rebuilds the planner's data for each deadline from a snapshot with every player's match history and the tracked managers' teams, runs `transferIdeas` on it and scores the ideas. Nothing in the rules is fitted automatically: a constant changes only when a run like this one supports it, and this page is updated with it. A fair test of fixture difficulty and of the flags needs the tools data file saved at each deadline: the deadline archive keeps it from Gameweek 17 of 2026/27, with the expected points in it from the first capture after they were added.

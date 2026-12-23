@@ -9,13 +9,17 @@
 // nothing but a hard run against him comes after every other idea. The crowd's
 // buying and recent minutes are shown
 // as reasons but change nothing, because in the check they didn't reliably help.
-// docs/transfer-ideas-evidence.md has the numbers.
+// The same goes for the site's expected points (src/lib/stats/projections): each
+// idea says what they make of the swap, and one they count against is marked, but
+// they don't choose or order the ideas, because in the check that wasn't shown to
+// make them better. docs/transfer-ideas-evidence.md has the numbers.
 
 import { AVAILABILITY_LABELS, weekSortValue } from "../fpl/transforms";
 import {
   addPlayer,
   clearReplacement,
   clubCounts,
+  horizonLabel,
   MAX_PER_CLUB,
   pointsPerMillion,
   resultingSquad,
@@ -129,6 +133,12 @@ export interface TransferSuggestion {
   costChange: number;
   /** Bank after this transfer, in tenths. */
   bankAfter: number;
+  /**
+   * The site's expected points over the next gameweeks (up to three, later ones counting less) for
+   * the player coming in minus the player going out, to one decimal place. Null when the data has
+   * no projections. Shown, and marked when negative, but never used to choose or order ideas.
+   */
+  expectedGain: number | null;
 }
 
 export interface TransferIdea extends TransferSuggestion {
@@ -160,7 +170,17 @@ export interface TransferIdeasInput {
 }
 
 type IdeasData = Pick<ToolsData, "gameweeks" | "teams" | "players" | "byId" | "elite"> &
-  Partial<Pick<ToolsData, "recentMatches">>;
+  Partial<Pick<ToolsData, "recentMatches" | "projections">>;
+
+/** In minus out over the projected gameweeks, to one decimal place; null when either has no figure. */
+export function expectedGain(out: Pick<ToolPlayer, "xp3">, incoming: Pick<ToolPlayer, "xp3">): number | null {
+  if (out.xp3 === undefined || incoming.xp3 === undefined) return null;
+  const gain = Math.round((incoming.xp3 - out.xp3) * 10) / 10;
+  return gain === 0 ? 0 : gain;
+}
+
+/** "+2.1", "-0.4" or "0.0": a gain in expected points. */
+export const formatGain = (gain: number): string => `${gain > 0 ? "+" : ""}${gain.toFixed(1)}`;
 
 // ─── Reading the data ───────────────────────────────────────────────────────
 
@@ -484,6 +504,17 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
       if (!onlyFixtures(problems)) stuck.push(out);
       continue;
     }
+    // What the site's expected points make of the swap: a reason like the crowd's buying, never part of the ranking.
+    const gainOf = (p: ToolPlayer) => (data.projections ? expectedGain(out, p) : null);
+    const expectedReason = (p: ToolPlayer): IdeaReason[] =>
+      gainOf(p) === null
+        ? []
+        : [
+            {
+              about: "in",
+              text: `${p.xp3!.toFixed(1)} expected points over ${horizonLabel(data.projections!.gameweeks)}, against ${out.xp3!.toFixed(1)} for ${out.name}`,
+            },
+          ];
     const suggestion = (p: ToolPlayer): TransferSuggestion => ({
       out,
       in: p,
@@ -492,9 +523,11 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
         ...incomingReasons(p, teamOf(p), runOf(p), data, best.get(p.position)?.crowd ?? 0).map(
           (text): IdeaReason => ({ about: "in", text }),
         ),
+        ...expectedReason(p),
       ],
       costChange: p.price - out.price,
       bankAfter: input.bank + out.price - p.price,
+      expectedGain: gainOf(p),
     });
     // Two players going out get two different replacements where there is a choice.
     const pick = (candidates.find((c) => !suggested.has(c.player.id)) ?? candidates[0]).player;

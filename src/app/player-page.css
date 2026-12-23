@@ -116,6 +116,12 @@
     font-weight: 650;
     color: var(--subtle);
   }
+  /* With no fixtures listed above it, the estimate is the whole card. */
+  .xp.only {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
   .xp dl {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

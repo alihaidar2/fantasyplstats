@@ -136,6 +136,8 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
   ];
   const fixtures = club ? nextFixtures(snapshot, club.id) : [];
   const availability = player.availability;
+  // The model's figures for the next gameweek (docs/projections.md), from the run the build already makes; absent for a player it didn't project.
+  const xp = playerExpected(snapshot).get(player.id);
 
   return (
     <div className="pp">
@@ -172,8 +174,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
             </Link>
           </>
         }
-        // The model's figures for the next gameweek (docs/projections.md), from the run the build already makes; absent for a player it didn't project.
-        aside={fixtures.length > 0 && <PlayerFixtures fixtures={fixtures} xp={playerExpected(snapshot).get(player.id)} />}
+        aside={(fixtures.length > 0 || xp) && <PlayerFixtures fixtures={fixtures} xp={xp} />}
       >
         {/* The shirt is decoration: the club is named in the breadcrumb and the chips. */}
         <span className={`tile ${POS_CLASS[player.positionId] ?? ""}`}>
