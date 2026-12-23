@@ -14,14 +14,6 @@ import {
   type TooltipContentProps,
 } from "recharts";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
   unpackPlayerGameweeks,
   type PackedPlayerGameweek,
   type PlayerGameweek,
@@ -367,6 +359,14 @@ function ChartCard({ spec, history }: Readonly<{ spec: ChartSpec; history: Playe
   );
 }
 
+// The cells take their styles from the table. Plain elements, not
+// components/ui/table, which would bring tailwind-merge to every player page.
+const TABLE_CLASS =
+  "w-full caption-bottom font-mono text-xs tabular-nums " +
+  "[&_tr]:border-b [&_tr]:transition-colors [&_tr:hover]:bg-muted/50 [&_tbody_tr:last-child]:border-0 " +
+  "[&_:is(th,td)]:text-right [&_:is(th,td)]:align-middle [&_:is(th,td)]:whitespace-nowrap [&_:is(th,td):first-child]:text-left " +
+  "[&_th]:h-10 [&_th]:px-2 [&_th]:font-medium [&_th]:text-subtle [&_td]:p-2";
+
 /** Every gameweek field as a table. Rendered only on request, in the browser. */
 function GameweekTable({ history }: Readonly<{ history: PlayerGameweek[] }>) {
   const columns: { label: string; value: (r: PlayerGameweek) => string }[] = [
@@ -385,28 +385,26 @@ function GameweekTable({ history }: Readonly<{ history: PlayerGameweek[] }>) {
     { label: "Net transfers", value: (r) => formatSigned(r.transfersBalance) },
   ];
   return (
-    <Table className="font-mono text-xs tabular-nums">
-      <TableHeader>
-        <TableRow>
-          {columns.map((c) => (
-            <TableHead key={c.label} className="text-right text-subtle first:text-left">
-              {c.label}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {history.map((r) => (
-          <TableRow key={r.gameweek}>
+    <div className="relative w-full overflow-x-auto">
+      <table className={TABLE_CLASS}>
+        <thead>
+          <tr>
             {columns.map((c) => (
-              <TableCell key={c.label} className="text-right first:text-left">
-                {c.value(r)}
-              </TableCell>
+              <th key={c.label}>{c.label}</th>
             ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+          </tr>
+        </thead>
+        <tbody>
+          {history.map((r) => (
+            <tr key={r.gameweek}>
+              {columns.map((c) => (
+                <td key={c.label}>{c.value(r)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
