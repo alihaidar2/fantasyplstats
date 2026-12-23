@@ -12,7 +12,7 @@ import {
   ordinal,
 } from "@/components/features/players/player-format";
 import { getFormColor, getPositionColor } from "@/hooks/use-player-utils";
-import { getSnapshot } from "@/lib/data";
+import { getEliteStandings, getSnapshot } from "@/lib/data";
 import { buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
 import { seasonOf } from "@/lib/recap/context";
 import { PATHS } from "@/lib/site";
@@ -98,6 +98,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
     season = undefined;
   }
 
+  const elite = getEliteStandings();
   const kpis: { label: string; value: React.ReactNode; note: string; className?: string }[] = [
     {
       label: "Points",
@@ -112,7 +113,12 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
     },
     { label: "Form", value: s.form, note: "last 30 days", className: getFormColor(s.form) },
     { label: "Pts / game", value: s.points_per_game, note: `${formatNumber(s.starts)} ${s.starts === 1 ? "start" : "starts"}` },
-    { label: "Owned", value: `${Number(s.selected_by_percent).toFixed(1)}%`, note: "of managers" },
+    {
+      label: "Owned",
+      value: `${Number(s.selected_by_percent).toFixed(1)}%`,
+      // With the tracked managers' teams fetched: how many of them own the player (/creators/teams/).
+      note: elite ? `${elite.byPlayer.get(player.id)?.owned ?? 0} of ${elite.managers} elite teams` : "of managers",
+    },
     {
       label: "xGI",
       value: s.expected_goal_involvements,

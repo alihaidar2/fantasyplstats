@@ -8,6 +8,7 @@ import { DEFAULT_SNAPSHOT_FILE, parseSnapshot, type Snapshot } from "@/lib/fpl";
 import { creatorCallsContentDir, loadCreatorCalls } from "@/lib/creator-calls";
 import type { CreatorCallsFile } from "@/lib/creators/calls";
 import type { ManagerTeams } from "@/lib/creators/teams";
+import { eliteStandings } from "@/lib/manager-pages";
 import { loadManagerTeams, managerTeamsFile } from "@/lib/manager-teams";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
 
@@ -61,4 +62,12 @@ let cachedManagerTeams: ManagerTeams | null | undefined;
 export function getManagerTeams(): ManagerTeams | null {
   if (cachedManagerTeams === undefined) cachedManagerTeams = loadManagerTeams(managerTeamsFile());
   return cachedManagerTeams;
+}
+
+let cachedStandings: ReturnType<typeof eliteStandings> | undefined;
+
+/** Each owned player's standing among the tracked managers, worked out once per process; null without their teams. */
+export function getEliteStandings(): ReturnType<typeof eliteStandings> {
+  if (cachedStandings === undefined) cachedStandings = eliteStandings(getSnapshot(), getManagerTeams());
+  return cachedStandings;
 }

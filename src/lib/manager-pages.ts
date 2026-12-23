@@ -203,3 +203,52 @@ export function buildTeamsPage(
     saidDid,
   };
 }
+
+/** How one player stands among the tracked managers, for their page. */
+export interface EliteStanding {
+  owned: number;
+  captained: number;
+  managers: number;
+  gameweek: number;
+}
+
+/**
+ * Every owned player's standing among the tracked managers, by player id, or
+ * null when there is nothing to show (as buildTeamsPage). Players nobody owns
+ * aren't in the map: read a miss as 0 of `managers`.
+ */
+export function eliteStandings(
+  snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">,
+  teams: ManagerTeams | null,
+): { managers: number; gameweek: number; byPlayer: Map<number, EliteStanding> } | null {
+  if (!teams || teams.season !== seasonOf(snapshot)) return null;
+  const stats = teamStats(teams);
+  if (stats.managers === 0) return null;
+  const { managers, gameweek } = stats;
+  return {
+    managers,
+    gameweek,
+    byPlayer: new Map(stats.ownership.map((o) => [o.element, { owned: o.owned, captained: o.captained, managers, gameweek }])),
+  };
+}
+
+/** The home page's panel: what the tracked managers bought and sold this gameweek. */
+export interface EliteMoves {
+  gameweek: number;
+  managers: number;
+  bought: PageCount[];
+  sold: PageCount[];
+}
+
+/** How many players each side of the home panel lists. */
+export const HOME_ELITE_LENGTH = 3;
+
+export function eliteMoves(page: TeamsPage | null): EliteMoves | null {
+  if (!page || (page.bought.length === 0 && page.sold.length === 0)) return null;
+  return {
+    gameweek: page.gameweek,
+    managers: page.movers,
+    bought: page.bought.slice(0, HOME_ELITE_LENGTH),
+    sold: page.sold.slice(0, HOME_ELITE_LENGTH),
+  };
+}
