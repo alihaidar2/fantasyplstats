@@ -1,110 +1,129 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { useMemo, type CSSProperties } from "react";
+import Link from "next/link";
 import * as Slider from "@radix-ui/react-slider";
 import { flexRender, type Header } from "@tanstack/react-table";
-import { getDifficultyColor } from "@/lib/utils";
+import { Shirt } from "@/components/common/shirt";
+import { Club, Fx, FxKey, md } from "@/components/features/matches/md";
+import { Band } from "@/components/layout/band";
 import { useFixtureMatrix, type MatrixFixture } from "@/hooks/use-fixture-matrix";
-import type { FixtureMatrix as FixtureMatrixData, MatrixRow } from "@/lib/fpl/transforms";
+import { averageDifficulty, type FixtureMatrix as FixtureMatrixData, type MatrixRow } from "@/lib/fpl/transforms";
+import { PATHS } from "@/lib/site";
 
-const stickyCell = (i: number) =>
-  i === 0
-    ? "sticky left-0 z-10 dark:border-gray-700"
-    : i === 1
-      ? "sticky left-[4rem] z-10 dark:border-gray-700"
-      : "";
+/** A club's full name and page, by its short name. */
+export type MatrixClubs = Record<string, [name: string, path: string]>;
 
 const SORT_LABELS: Record<string, "ascending" | "descending" | undefined> = { asc: "ascending", desc: "descending" };
 
-function SortButton({ header }: { header: Header<MatrixRow, unknown> }) {
+/** How many clubs each of the band's two lists shows. */
+const RUNS = 3;
+
+function SortButton({ header, index }: Readonly<{ header: Header<MatrixRow, unknown>; index: number }>) {
   const sorted = header.column.getIsSorted();
   return (
-    <button
-      type="button"
-      className="w-full h-full flex items-center justify-center font-semibold focus-visible:-outline-offset-2 bg-transparent border-none p-0 dark:text-gray-200"
-      onClick={() => header.column.toggleSorting(sorted === "asc")}
-    >
+    <button type="button" onClick={() => header.column.toggleSorting(sorted === "asc")}>
+      {index > 1 && <span className="sr-only">Gameweek </span>}
       {flexRender(header.column.columnDef.header, header.getContext())}
-      <span aria-hidden className="ml-1 text-xs text-subtle">
-        {sorted === "asc" ? "▲" : sorted === "desc" ? "▼" : ""}
-      </span>
+      {sorted && <span aria-hidden>{sorted === "asc" ? "▲" : "▼"}</span>}
     </button>
   );
 }
 
-function WeekCell({ fixtures }: { fixtures: MatrixFixture[] }) {
-  if (fixtures.length === 0) {
-    return (
-      <Badge className={`w-full min-w-[10rem] h-8 flex items-center justify-center text-base ${getDifficultyColor()}`}>
-        —
-      </Badge>
-    );
-  }
-  // A double gameweek shows each fixture with its own difficulty.
+/** The clubs with the easiest, or the hardest, average in the chosen gameweeks. */
+function Runs({ title, runs }: Readonly<{ title: string; runs: { team: string; average: number }[] }>) {
   return (
-    <div className="flex w-full min-w-[10rem] gap-1">
-      {fixtures.map((f, i) => (
-        <Badge
-          key={i}
-          title={`Difficulty ${f.difficulty}`}
-          className={`flex-1 min-w-0 h-8 flex items-center justify-center ${
-            fixtures.length > 1 ? "text-xs px-1" : "text-base"
-          } ${getDifficultyColor(f.difficulty)}`}
-        >
-          {f.opponent} ({f.home ? "H" : "A"})
-          <span className="sr-only">, difficulty {f.difficulty}</span>
-        </Badge>
-      ))}
+    <div>
+      <h3>{title}</h3>
+      <ol className={md.rank}>
+        {runs.map((r) => (
+          <li key={r.team}>
+            <Shirt club={r.team} size={26} />
+            {r.team}
+            <span>{r.average.toFixed(1)}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
 
-export default function FixtureMatrix({ matrix }: { matrix: FixtureMatrixData }) {
+export default function FixtureMatrix({ matrix, clubs }: Readonly<{ matrix: FixtureMatrixData; clubs: MatrixClubs }>) {
   const { range, setRange, table } = useFixtureMatrix(matrix);
+  const [from, to] = range;
+
+  const ranked = useMemo(
+    () =>
+      matrix.rows
+        .flatMap((row) => {
+          const average = averageDifficulty(row, from, to);
+          return average === undefined ? [] : [{ team: row.team, average }];
+        })
+        .sort((a, b) => a.average - b.average || a.team.localeCompare(b.team)),
+    [matrix.rows, from, to],
+  );
 
   const handleSlider = (vals: number[]) => {
-    const [from, to] = vals.map((v) => Math.round(v)) as [number, number];
-    setRange([from, to]);
+    const [first, last] = vals.map((v) => Math.round(v)) as [number, number];
+    setRange([first, last]);
   };
 
   return (
-    <>
-      <div className="mb-4 flex items-center gap-4">
-        <span className="text-sm font-medium shrink-0 text-gray-700 dark:text-gray-300">
-          Showing&nbsp;GW&nbsp;{range[0]}&nbsp;–&nbsp;{range[1]}
-        </span>
+    <div className={md.stack}>
+      <Band
+        title="Fixture difficulty matrix"
+        lead={
+          <>
+            Every club&apos;s fixtures by gameweek, coloured by FPL&apos;s own rating of each match. Planning a chip? See
+            the <Link href={PATHS.schedule}>double and blank gameweek planner</Link>, or each club&apos;s form in the{" "}
+            <Link href={PATHS.teams}>league table</Link>.
+          </>
+        }
+        aside={
+          <div className={md.turf}>
+            <p className={md.range}>
+              <b>{from === to ? `Gameweek ${from}` : `Gameweeks ${from} to ${to}`}</b>
+              <span>Drag to change the range</span>
+            </p>
+            <Slider.Root
+              className={`radix-slider ${md.slider}`}
+              min={1}
+              max={matrix.gameweeks}
+              step={1}
+              value={range}
+              onValueChange={handleSlider}
+              aria-label="Gameweek range"
+            >
+              <Slider.Track className="radix-slider-track">
+                <Slider.Range className="radix-slider-range" />
+              </Slider.Track>
+              <Slider.Thumb className="radix-slider-thumb" aria-label="First gameweek" />
+              <Slider.Thumb className="radix-slider-thumb" aria-label="Last gameweek" />
+            </Slider.Root>
+            {ranked.length > 0 && (
+              <div className={md.runs}>
+                <Runs title="Easiest runs" runs={ranked.slice(0, RUNS)} />
+                <Runs title="Hardest runs" runs={ranked.slice(-RUNS).reverse()} />
+              </div>
+            )}
+          </div>
+        }
+      />
 
-        <div className="flex-grow min-w-0">
-          <Slider.Root
-            className="radix-slider w-full"
-            min={1}
-            max={matrix.gameweeks}
-            step={1}
-            value={range}
-            onValueChange={handleSlider}
-            aria-label="Gameweek range"
+      <section aria-labelledby="matrix" className={`panel ${md.card} max-md:px-2.5!`}>
+        <header className="max-md:px-2">
+          <h2 id="matrix" className="kicker">
+            {from === to ? `Gameweek ${from}` : `Gameweeks ${from} to ${to}`}, club by club
+          </h2>
+          <p>Select a heading to sort by it: the club, its average difficulty or one gameweek.</p>
+        </header>
+        <div className={md.scroll} role="region" aria-label="Fixture difficulty by club and gameweek">
+          <table
+            aria-label="Fixtures by gameweek for every club, with their average difficulty: 1 is easiest, 5 hardest"
+            className={`${md.grid} ${md.matrix} ${md.fxs} ${md.dense}`}
+            style={{ "--weeks": to - from + 1 } as CSSProperties}
           >
-            <Slider.Track className="radix-slider-track">
-              <Slider.Range className="radix-slider-range" />
-            </Slider.Track>
-            <Slider.Thumb className="radix-slider-thumb" aria-label="First gameweek" />
-            <Slider.Thumb className="radix-slider-thumb" aria-label="Last gameweek" />
-          </Slider.Root>
-        </div>
-      </div>
-
-      <Card className="relative overflow-x-auto flex-1 min-h-0 flex flex-col dark:bg-gray-900 border-line">
-        <CardContent className="p-4 flex-1 flex flex-col min-h-0">
-          <table aria-label="Fixtures by gameweek for every club, with their average difficulty: 1 is easiest, 5 hardest" className="table-fixed border-separate border-spacing-x-1 border-spacing-y-1 text-xs min-w-max flex-1 w-full">
-            <colgroup>
-              <col style={{ width: "4rem" }} />
-              <col style={{ width: "4rem" }} />
-              {Array.from({ length: range[1] - range[0] + 1 }, (_, idx) => (
-                <col key={range[0] + idx} style={{ width: "10rem" }} />
-              ))}
-            </colgroup>
-            <thead className="sticky top-0">
+            <thead>
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
                   {hg.headers.map((h, i) => (
@@ -112,48 +131,46 @@ export default function FixtureMatrix({ matrix }: { matrix: FixtureMatrixData })
                       key={h.id}
                       scope="col"
                       aria-sort={SORT_LABELS[String(h.column.getIsSorted())]}
-                      className={`p-0 align-middle text-center bg-gray-100 text-gray-700 dark:bg-gray-900 dark:text-gray-200 ${stickyCell(i)}`}
+                      className={i === 1 ? md.avg : undefined}
                     >
-                      <Badge
-                        variant="secondary"
-                        className={`${
-                          i < 2 ? "w-16" : "w-full min-w-[10rem]"
-                        } h-8 flex items-center justify-center text-base p-0 dark:bg-gray-800 dark:text-gray-200`}
-                      >
-                        <SortButton header={h} />
-                      </Badge>
+                      <SortButton header={h} index={i} />
                     </th>
                   ))}
                 </tr>
               ))}
             </thead>
-
             <tbody>
-              {table.getRowModel().rows.map((r) => (
-                <tr key={r.id}>
-                  {r.getVisibleCells().map((c, i) => (
-                    <td
-                      key={c.id}
-                      className={`p-0 align-middle text-center bg-gray-100 text-gray-700 dark:bg-gray-900 dark:text-gray-200 ${stickyCell(i)}`}
-                    >
-                      {i < 2 ? (
-                        <Badge
-                          variant="secondary"
-                          className="w-16 h-8 flex items-center justify-center text-base dark:bg-gray-800 dark:text-gray-200"
-                        >
+              {table.getRowModel().rows.map((r) => {
+                const [name, path] = clubs[r.original.team] ?? [r.original.team, ""];
+                return (
+                  <tr key={r.id}>
+                    {r.getVisibleCells().map((c, i) =>
+                      i === 0 ? (
+                        <th key={c.id} scope="row">
+                          <Club code={r.original.team} name={name} short={r.original.team} href={path || undefined} size={24} />
+                        </th>
+                      ) : i === 1 ? (
+                        <td key={c.id} className={md.avg}>
                           {flexRender(c.column.columnDef.cell, c.getContext())}
-                        </Badge>
+                        </td>
                       ) : (
-                        <WeekCell fixtures={c.getValue<MatrixFixture[]>()} />
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+                        <td key={c.id}>
+                          <Fx week={c.getValue<MatrixFixture[]>()} />
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </CardContent>
-      </Card>
-    </>
+        </div>
+        <div className="mt-3 max-md:px-2">
+          <FxKey>
+            <span>— no match</span>
+          </FxKey>
+        </div>
+      </section>
+    </div>
   );
 }

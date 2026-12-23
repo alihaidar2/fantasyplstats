@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { JsonLd } from "@/components/common/json-ld";
-import { MatchStats, PlayerTable, Scoreboard } from "@/components/features/matches/match-view";
+import { MatchStats, PlayerTable, ProvisionalNote, ScoreDetails, ScoreTitle } from "@/components/features/matches/match-view";
+import { md } from "@/components/features/matches/md";
 import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
 import {
@@ -47,7 +48,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const season = seasonLabel(snapshot);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={md.stack}>
       <JsonLd
         data={breadcrumbJsonLd(
           match.gameweek ? [`Gameweek ${match.gameweek}`, gameweekPath(match.gameweek)] : ["Gameweeks", MATCHES_PATHS.gameweeks],
@@ -55,8 +56,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         )}
       />
       <Band
-        title={matchTitle(match)}
-        long
+        title={<ScoreTitle match={match} />}
         crumb={
           <>
             <Link href={match.gameweek ? gameweekPath(match.gameweek) : MATCHES_PATHS.gameweeks} className="inline-flex items-center gap-1">
@@ -66,11 +66,15 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
             {season && <span>· {season}</span>}
           </>
         }
-      />
+      >
+        <ScoreDetails match={match} />
+      </Band>
 
-      <Scoreboard match={match} updated={formatUpdatedAt(snapshot.generatedAt)} />
-      <MatchStats match={match} />
-      <PlayerTable match={match} />
+      <ProvisionalNote match={match} updated={formatUpdatedAt(snapshot.generatedAt)} />
+      <div className="grid gap-3.5 md:gap-[18px] lg:grid-cols-2 lg:items-start">
+        <MatchStats match={match} />
+        <PlayerTable match={match} />
+      </div>
     </div>
   );
 }

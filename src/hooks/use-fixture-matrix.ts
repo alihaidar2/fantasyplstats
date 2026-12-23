@@ -21,7 +21,7 @@ function getColumns([from, to]: [number, number]): ColumnDef<MatrixRow>[] {
     {
       id: "team",
       accessorKey: "team",
-      header: "Team",
+      header: "Club",
       enableSorting: true,
     },
     {

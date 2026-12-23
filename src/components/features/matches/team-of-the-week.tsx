@@ -1,29 +1,27 @@
-import { Star } from "lucide-react";
+import { Shirt } from "@/components/common/shirt";
 import type { FormationView } from "@/lib/stats/matches";
-
-// Player cards take their styles from the pitch (descendant selectors) to keep
-// the markup of each gameweek page small.
-const PITCH =
-  "flex flex-col-reverse gap-3 rounded-xl bg-gradient-to-b from-emerald-600 to-emerald-700 p-3 sm:gap-4 sm:p-4 dark:from-emerald-900 dark:to-emerald-950 " +
-  "[&_ul]:flex [&_ul]:justify-center [&_ul]:gap-1.5 sm:[&_ul]:gap-3 [&_li]:min-w-0 [&_li]:max-w-24 [&_li]:flex-1 [&_li]:basis-0 " +
-  "[&_a]:flex [&_a]:flex-col [&_a]:items-center [&_a]:rounded-lg [&_a]:bg-white/95 [&_a]:px-1 [&_a]:py-1.5 [&_a]:text-center [&_a]:shadow-sm [&_a:hover]:bg-white dark:[&_a]:bg-gray-900/90 dark:[&_a:hover]:bg-gray-900 " +
-  "[&_.n]:flex [&_.n]:max-w-full [&_.n]:items-center [&_.n]:gap-0.5 [&_.n]:text-xs [&_.n]:font-semibold [&_.n]:text-gray-900 sm:[&_.n]:text-sm dark:[&_.n]:text-white " +
-  "[&_.t]:text-[11px] [&_.t]:text-gray-500 dark:[&_.t]:text-gray-400 " +
-  "[&_.p]:mt-0.5 [&_.p]:rounded [&_.p]:bg-emerald-700 [&_.p]:px-1.5 [&_.p]:text-xs [&_.p]:font-bold [&_.p]:tabular-nums [&_.p]:text-white dark:[&_.p]:bg-emerald-600";
+import { md } from "./md";
 
 /**
- * FPL's team of the week laid out as a formation on a pitch, goalkeeper at
- * the bottom (flex-col-reverse: the markup and reading order start with the
- * goalkeeper). Each line is a list under its own visually hidden heading.
+ * FPL's team of the week as shirts on a pitch, for the gameweek page's band:
+ * the goalkeeper at the top, under the goal, as on the squad planner. Each
+ * line is a list under its own visually hidden heading. A player is a shirt,
+ * a white name plate and their points; the players take their styles from the
+ * pitch (`pitch` in md.module.css) to keep the markup of each page small.
  */
-export default function TeamOfTheWeek({ team }: { team: FormationView }) {
+export default function TeamOfTheWeek({ team }: Readonly<{ team: FormationView }>) {
   const hasTop = team.lines.some((l) => l.players.some((p) => p.top));
   return (
-    <div>
-      <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
-        Formation {team.formation} · {team.totalPoints} points in total
-      </p>
-      <div className={PITCH}>
+    <section aria-labelledby="team-of-the-week">
+      <div className={md.pitchnote}>
+        <h2 id="team-of-the-week" className="text-[19px] font-[750] tracking-[-0.02em]">
+          Team of the week
+        </h2>
+        <p>
+          {team.formation} · {team.totalPoints} points{hasTop && " · ★ player of the week"}
+        </p>
+      </div>
+      <div className={md.pitch}>
         {team.lines.map((line) => (
           <div key={line.line}>
             <h3 className="sr-only">{line.label}</h3>
@@ -31,20 +29,20 @@ export default function TeamOfTheWeek({ team }: { team: FormationView }) {
               {line.players.map((p) => (
                 <li key={p.id}>
                   <a href={p.path}>
-                    <span className="n">
-                      <span className="truncate">{p.name}</span>
+                    <Shirt club={p.team} size={46} />
+                    <span>
                       {p.top && (
                         <>
-                          <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500" aria-hidden />
-                          <span className="sr-only">(player of the week)</span>
+                          <span aria-hidden>★ </span>
+                          <span className="sr-only">Player of the week: </span>
                         </>
                       )}
+                      {p.name}
                     </span>
-                    <span className="t">{p.team}</span>
-                    <span className="p">
-                      {p.points}
+                    <b>
+                      <small>{p.team}</small> {p.points}
                       <span className="sr-only"> points</span>
-                    </span>
+                    </b>
                   </a>
                 </li>
               ))}
@@ -52,12 +50,6 @@ export default function TeamOfTheWeek({ team }: { team: FormationView }) {
           </div>
         ))}
       </div>
-      {hasTop && (
-        <p className="mt-2 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-          <Star className="h-3 w-3 fill-amber-400 text-amber-500" aria-hidden />
-          FPL&apos;s player of the week
-        </p>
-      )}
-    </div>
+    </section>
   );
 }
