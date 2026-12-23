@@ -191,7 +191,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       setSheetOpen(true);
       return;
     }
-    pickerRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    pickerRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: transfers ? "start" : "nearest" });
     searchRef.current?.focus({ preventScroll: true });
   };
 
@@ -490,7 +490,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
 
         <section
           aria-labelledby="squad-heading"
-          className="flex min-w-0 scroll-mt-4 flex-col gap-2 max-sm:-mx-2 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+          className="flex min-w-0 scroll-mt-4 flex-col gap-2 max-sm:-mx-2 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1"
           onKeyDown={(event) => {
             if (event.key !== "Escape" || selected === null) return;
             focusNext.current = selected;
@@ -546,7 +546,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5 max-sm:w-full max-sm:*:flex-1 max-sm:*:px-2">
                   {selectedSlot.kind === "open" ? (
                     <>
                       <button type="button" className={primary} onClick={() => openPicker(selectedPlayer.position)}>
@@ -751,10 +751,20 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
               {copied === "copied" ? "Link copied" : copied === "failed" ? "Copy the address bar to share" : ""}
             </span>
           </div>
+
+          {/* While building, the money and the list sit beside the pitch: fifteen picks without scrolling between them. */}
+          {!narrow && !transfers && (
+            <>
+              <Summary plan={plan} check={check} summary={summary} onChange={change} compact />
+              <div ref={pickerRef} className="scroll-mt-4">
+                {picker}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
-      <Summary plan={plan} check={check} summary={summary} onChange={change} />
+      {(narrow || transfers) && <Summary plan={plan} check={check} summary={summary} onChange={change} />}
 
       {fullSquad && data.gameweeks.length > 0 && (
         <TransferIdeas
@@ -768,9 +778,9 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
         />
       )}
 
-      <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <SquadFixtures layout={layout} plan={plan} data={data} className="max-lg:order-last" />
-        {!narrow && (
+      <div className={cn("grid items-start gap-3 md:gap-4", transfers && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]")}>
+        <SquadFixtures layout={layout} plan={plan} data={data} />
+        {!narrow && transfers && (
           <div ref={pickerRef} className="scroll-mt-4">
             {picker}
           </div>
@@ -837,11 +847,14 @@ function Summary({
   check,
   summary,
   onChange,
+  compact = false,
 }: Readonly<{
   plan: PlannerState;
   check: ReturnType<typeof checkSquad>;
   summary: ReturnType<typeof transferSummary>;
   onChange: (next: PlannerState) => void;
+  /** Two tiles a row at every width, for a narrow column. */
+  compact?: boolean;
 }>) {
   const [bankText, setBankText] = React.useState((plan.bank / 10).toFixed(1));
   const [bankFor, setBankFor] = React.useState(plan.bank);
@@ -854,7 +867,7 @@ function Summary({
 
   if (plan.mode === "squad") {
     return (
-      <dl className="grid grid-cols-2 gap-3 md:gap-4 sm:grid-cols-4">
+      <dl className={cn("grid grid-cols-2 gap-3 md:gap-4", !compact && "sm:grid-cols-4")}>
         <Stat label="Squad cost" value={formatTenths(check.cost)} />
         <Stat
           label="Left to spend"
@@ -921,8 +934,12 @@ function Summary({
           <option value="freehit">Free Hit</option>
         </select>
       </Stat>
-      <Stat label="Transfers" value={summary.made}>
-        {summary.open > 0 && <span className="text-xs font-normal text-subtle"> (+{summary.open} open)</span>}
+      <Stat label="Transfers made" value={summary.made}>
+        <span className="font-sans text-xs font-normal text-subtle">
+          {" "}
+          {plan.chip === "none" ? `of ${plan.freeTransfers} free` : "all free"}
+          {summary.open > 0 && `, ${summary.open} open`}
+        </span>
       </Stat>
       <Stat
         label="Points cost"

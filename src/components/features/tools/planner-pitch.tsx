@@ -155,7 +155,7 @@ function PlayerTile({
             V
           </span>
         )}
-        <span className="absolute top-0 right-full -mr-2 flex flex-col items-end gap-0.5">
+        <span className="absolute top-0 right-full -mr-4 flex flex-col items-end gap-0.5 sm:-mr-2">
           {isNew && (
             <span className="rounded-lg bg-(--plate) px-1.5 py-px text-xs font-extrabold text-(--plate-ink)">New</span>
           )}

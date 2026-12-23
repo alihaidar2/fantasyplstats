@@ -187,7 +187,7 @@ export function PlayerPicker({
           </Select>
         </div>
 
-        <p className="font-mono text-[11px] text-subtle" aria-live="polite">
+        <p className="font-mono text-[11px] text-subtle" aria-live="polite" data-focus-fallback>
           {results.length === 0
             ? "No players match these filters."
             : `${results.length} player${results.length === 1 ? "" : "s"}, highest ${SORTS.find((s) => s.id === filter.sort)?.label.toLowerCase()} first`}
