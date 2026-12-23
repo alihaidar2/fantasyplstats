@@ -1,6 +1,6 @@
 import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
-import { FOOTER_DISCLAIMER } from "@/lib/site";
+import { FEED_PATH, FOOTER_DISCLAIMER } from "@/lib/site";
 
 export default function Footer() {
   const { generatedAt } = getSnapshot();
@@ -18,6 +18,10 @@ export default function Footer() {
         <p>
           <a href="https://www.haidartechsolutions.com" target="_blank" rel="noopener noreferrer" className="text-[11px] hover:text-fg">
             Built by Haidar Tech Solutions
+          </a>{" "}
+          ·{" "}
+          <a href={FEED_PATH} className="text-[11px] hover:text-fg">
+            RSS feed
           </a>
         </p>
       </div>

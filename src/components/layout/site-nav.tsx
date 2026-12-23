@@ -5,16 +5,16 @@ import Link from "next/link";
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/common/theme-toggle";
-import { activeTab, buildNav, navState, normalisePath, TAB_BAR, type NavGameweeks, type NavSection } from "@/lib/nav";
+import { activeTab, buildNav, currentTopLink, navState, normalisePath, TAB_BAR, TOP_LINKS, type NavGameweeks, type NavSection } from "@/lib/nav";
 import { PATHS, SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 // The site's navigation, on every page.
 //
-// From `md` up: a sidebar with the logo, the overview link and a group of
+// From `md` up: a sidebar with the logo, the overview and briefing links and a group of
 // links per section (src/lib/nav.ts), and the theme toggle at the bottom.
 //
-// Below `md`: a top bar (logo, next deadline, Menu button) and a bottom tab
+// Below `md`: a top bar (logo, next deadline linking to its briefing, Menu button) and a bottom tab
 // bar (Home, Fixtures, Players, Live, More). Menu and More open the same
 // panel with every section's links (the disclosure pattern: ordinary links,
 // with aria-expanded on the buttons). Escape closes it and puts focus back on
@@ -41,7 +41,7 @@ function useNav(gameweeks: NavGameweeks) {
   const segment = useSelectedLayoutSegment();
   const sections = React.useMemo(() => buildNav(gameweeks), [gameweeks]);
   const tab = activeTab(pathname, segment);
-  return { sections, ...navState(sections, pathname, segment), home: tab === "home", tab, path: normalisePath(pathname) };
+  return { sections, ...navState(sections, pathname, segment), top: currentTopLink(pathname, segment), tab, path: normalisePath(pathname) };
 }
 
 function Logo({ small = false }: { small?: boolean }) {
@@ -65,7 +65,7 @@ function Groups({
   sections,
   active,
   current,
-  home,
+  top,
   idPrefix,
   onNavigate,
   className,
@@ -73,7 +73,8 @@ function Groups({
   sections: NavSection[];
   active: string | null;
   current: string | null;
-  home: boolean;
+  /** The current page, when it is one of the links above the sections. */
+  top: string | null;
   idPrefix: string;
   onNavigate?: () => void;
   className?: string;
@@ -81,11 +82,13 @@ function Groups({
   return (
     <div className={className}>
       <ul className="nav-list">
-        <li>
-          <Link href={PATHS.home} aria-current={home ? "page" : undefined} onClick={onNavigate}>
-            Overview
-          </Link>
-        </li>
+        {TOP_LINKS.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href} aria-current={link.href === top ? "page" : undefined} onClick={onNavigate}>
+              {link.label}
+            </Link>
+          </li>
+        ))}
       </ul>
       {sections.map((section) => {
         const isActive = section.id === active;
@@ -117,12 +120,12 @@ function Groups({
 }
 
 function Sidebar({ gameweeks }: Readonly<{ gameweeks: NavGameweeks }>) {
-  const { sections, active, current, home } = useNav(gameweeks);
+  const { sections, active, current, top } = useNav(gameweeks);
   return (
     <aside className="sticky top-0 hidden h-dvh w-[220px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-line px-3.5 py-5 md:flex">
       <Logo />
       <nav aria-label="Main">
-        <Groups sections={sections} active={active} current={current} home={home} idPrefix="nav" className="flex flex-col gap-3" />
+        <Groups sections={sections} active={active} current={current} top={top} idPrefix="nav" className="flex flex-col gap-3" />
       </nav>
       <ThemeToggle className="mt-auto" />
     </aside>
@@ -130,7 +133,7 @@ function Sidebar({ gameweeks }: Readonly<{ gameweeks: NavGameweeks }>) {
 }
 
 function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; deadline: NavDeadline | null }>) {
-  const { sections, active, current, home, tab, path } = useNav(gameweeks);
+  const { sections, active, current, top, tab, path } = useNav(gameweeks);
   const [open, setOpen] = React.useState(false);
   const menuButton = React.useRef<HTMLButtonElement>(null);
   const moreButton = React.useRef<HTMLButtonElement>(null);
@@ -181,12 +184,12 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
         <div className="flex items-center gap-2.5 px-4 py-2.5">
           <Logo small />
           {deadline && (
-            <p className="ml-auto font-mono text-[11px] font-bold text-gold">
-              <span className="sr-only">Next deadline: </span>
+            <Link href={PATHS.briefing} onClick={close} className="ml-auto py-2.5 font-mono text-[11px] font-bold text-gold hover:underline">
+              <span className="sr-only">Deadline briefing, next deadline: </span>
               <time dateTime={deadline.time} title={`Gameweek ${deadline.gameweek} deadline: ${deadline.label}`}>
                 GW{deadline.gameweek} · {deadline.short}
               </time>
-            </p>
+            </Link>
           )}
           <button
             ref={menuButton}
@@ -211,7 +214,7 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
               sections={sections}
               active={active}
               current={current}
-              home={home}
+              top={top}
               idPrefix={id}
               onNavigate={close}
               className="nav-list-lg mx-auto grid max-w-2xl gap-x-6 gap-y-4 sm:grid-cols-2"

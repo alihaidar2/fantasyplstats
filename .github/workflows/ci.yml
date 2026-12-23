@@ -70,6 +70,10 @@ jobs:
           test -s out/fixtures/swings/index.html || { echo "::error::Missing or empty out/fixtures/swings/index.html"; exit 1; }
           grep -q 'Best runs coming up' out/fixtures/swings/index.html || { echo "::error::The Fixture swings page lists no runs"; exit 1; }
           test -s out/players/suspensions/index.html || { echo "::error::Missing or empty out/players/suspensions/index.html"; exit 1; }
+          test -s out/briefing/index.html || { echo "::error::Missing or empty out/briefing/index.html"; exit 1; }
+          grep -q 'No creator calls for Gameweek 4 yet' out/briefing/index.html || { echo "::error::The briefing doesn't say it has no creator calls"; exit 1; }
+          if grep -q 'What the elite did' out/briefing/index.html; then echo "::error::The briefing shows elite moves with no manager teams"; exit 1; fi
+          python3 -c 'import sys, xml.etree.ElementTree as E; c = E.parse("out/feed.xml").getroot().find("channel"); sys.exit(c.find("title") is None or len(c.findall("item")))' || { echo "::error::out/feed.xml isn't a valid empty feed"; exit 1; }
           if [ -e out/creators/teams/fpl-harry/index.html ]; then echo "::error::A manager page was built with no manager teams"; exit 1; fi
           if grep -q 'elite teams' out/players/1/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi
           if grep -q 'href="/creators/teams/"' out/index.html; then echo "::error::The build with no manager teams links to them"; exit 1; fi
@@ -112,5 +116,11 @@ jobs:
           grep -q 'of <!-- -->3<!-- --> elite teams\|of 3 elite teams' out/players/1/index.html || { echo "::error::Player 1's page doesn't show elite ownership"; exit 1; }
           grep -q '/creators/teams/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Elite teams page"; exit 1; }
           grep -q '/creators/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the creators page"; exit 1; }
+          for text in 'What the experts say' 'What the elite did' 'Who might not play' 'Read the recap'; do
+            grep -q "$text" out/briefing/index.html || { echo "::error::The briefing has no '$text'"; exit 1; }
+          done
+          grep -q 'href="/briefing/"' out/index.html || { echo "::error::The home page doesn't link to the briefing"; exit 1; }
+          grep -q 'type="application/rss+xml"' out/index.html || { echo "::error::The home page doesn't announce the RSS feed"; exit 1; }
+          python3 -c 'import sys, xml.etree.ElementTree as E; sys.exit(len(E.parse("out/feed.xml").findall("channel/item")) != 4)' || { echo "::error::out/feed.xml isn't valid XML with the sample recap and three sample calls"; exit 1; }
           if grep -q 'never shown on the site' out/creators/index.html; then echo "::error::The creators page shows transcript quotes"; exit 1; fi
           echo "Recap and creator pages built."
