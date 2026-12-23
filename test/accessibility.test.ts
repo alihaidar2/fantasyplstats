@@ -53,6 +53,10 @@ const TEXT_PAIRS: [string, string][] = [
   // Wells and small player chips (text on sunk), quiet buttons and initials (on soft).
   ...["fg", "fg2", "subtle"].map((t): [string, string] => [t, "sunk"]),
   ["fg", "soft"],
+  // A recap's transfers (the rise or fall, in a well) and the mark on the rival analysis's error card.
+  ["brand", "sunk"],
+  ["danger", "sunk"],
+  ["panel", "gold"],
   ...["d2", "d3", "d4", "gk", "def", "mid", "fwd"].map((c): [string, string] => [`${c}-fg`, `${c}-bg`]),
 ];
 

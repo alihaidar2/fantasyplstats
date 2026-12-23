@@ -10,6 +10,7 @@ import {
   buildRecapPage,
   RECAP_PLACEHOLDER_PARAMS,
   recapParams,
+  wideCards,
 } from "../src/lib/recap-pages";
 import { compareNewestFirst, parseGameweekParam, toPublishedRecap, type PublishedRecap } from "../src/lib/recaps";
 import { buildSitemap } from "../src/lib/sitemap";
@@ -198,6 +199,15 @@ describe("buildRecapArchive", () => {
 
   it("is empty with no recaps", () => {
     expect(buildRecapArchive([])).toEqual([]);
+  });
+});
+
+describe("wideCards", () => {
+  it("spans the strip, the captaincy and the last of an odd run, so no row has a hole", () => {
+    expect(wideCards(["captaincy", "matches", "players", "transfers", "notes"])).toEqual([true, false, false, false, false]);
+    expect(wideCards(["players", "captaincy", "transfers", "matches", "notes"])).toEqual([true, true, false, false, true]);
+    expect(wideCards(["numbers", "players"])).toEqual([true, true]);
+    expect(wideCards([])).toEqual([]);
   });
 });
 

@@ -17,7 +17,7 @@ import {
   runCaption,
   type RunKind,
 } from "@/lib/recap/cards";
-import type { RecapEntities, RecapPlayer } from "@/lib/recap-pages";
+import { wideCards, type RecapEntities, type RecapPlayer } from "@/lib/recap-pages";
 import type { PublishedCard } from "@/lib/recaps";
 import { cn } from "@/lib/utils";
 import styles from "./recap.module.css";
@@ -269,7 +269,7 @@ function TransfersCard({ card, id, heading: H, entities, className }: CardProps<
           }
           if (m.run) {
             facts.push(
-              <span>
+              <span className="basis-full">
                 <RunBlocks kind={m.run.kind} gameweeks={m.run.gameweeks} /> {runCaption(m.run.kind, m.run.gameweeks)}
               </span>,
             );
@@ -356,27 +356,6 @@ function OneCard({ card, ...props }: { card: PublishedCard; id: string; heading:
     case "notes":
       return <NotesCard card={card} {...props} />;
   }
-}
-
-const WIDE: ReadonlySet<PublishedCard["type"]> = new Set(["numbers", "captaincy"]);
-
-/**
- * Which cards span both columns: the figure strip and the captaincy always,
- * and the last of an odd run of the others between them, so no row is left
- * with a hole.
- */
-export function wideCards(types: readonly PublishedCard["type"][]): boolean[] {
-  const wide = types.map((type) => WIDE.has(type));
-  let run = 0;
-  for (let i = 0; i <= types.length; i++) {
-    if (i < types.length && !wide[i]) {
-      run++;
-      continue;
-    }
-    if (run % 2 === 1) wide[i - 1] = true;
-    run = 0;
-  }
-  return wide;
 }
 
 /**

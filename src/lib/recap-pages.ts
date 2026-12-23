@@ -8,6 +8,7 @@ import {
   adjacentRecaps,
   findRecap,
   formatSeason,
+  type PublishedCard,
   type PublishedRecap,
 } from "./recaps";
 import { playerPath } from "./site";
@@ -191,6 +192,27 @@ export function buildRecapEntities(snapshot: SnapshotParts, recap: PublishedReca
     if (team) entities.clubs[name] = { short: team.short_name, badge: team.code };
   }
   return entities;
+}
+
+const WIDE_CARDS: ReadonlySet<PublishedCard["type"]> = new Set(["numbers", "captaincy"]);
+
+/**
+ * Which cards span both columns where a recap's cards sit two across: the
+ * figure strip and the captaincy always, and the last of an odd run of the
+ * others between them, so no row is left with a hole.
+ */
+export function wideCards(types: readonly PublishedCard["type"][]): boolean[] {
+  const wide = types.map((type) => WIDE_CARDS.has(type));
+  let run = 0;
+  for (let i = 0; i <= types.length; i++) {
+    if (i < types.length && !wide[i]) {
+      run++;
+      continue;
+    }
+    if (run % 2 === 1) wide[i - 1] = true;
+    run = 0;
+  }
+  return wide;
 }
 
 /** Who wrote the recap, in words for the note under it. */
