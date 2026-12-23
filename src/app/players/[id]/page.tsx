@@ -3,36 +3,35 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { IntentLink } from "@/components/common/intent-link";
 import { JsonLd } from "@/components/common/json-ld";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
+import { Shirt } from "@/components/common/shirt";
 import PlayerCharts from "@/components/features/players/player-charts";
-import { PlayerKpis, PlayerStatGroups } from "@/components/features/players/player-figures";
-import { packPlayerStats, type PlayerKpi } from "@/components/features/players/player-stat-groups";
+import { PlayerFixtures, PlayerKpis, PlayerStatGroups } from "@/components/features/players/player-figures";
+import { packPlayerStats, type PlayerFixture, type PlayerKpi } from "@/components/features/players/player-stat-groups";
 import {
   formatNumber,
   formatPrice,
-  formatPriceChange,
   ordinal,
 } from "@/components/features/players/player-format";
-import { getFormColor, getPositionColor } from "@/hooks/use-player-utils";
 import { getEliteStandings, getSnapshot } from "@/lib/data";
-import { buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
+import { AVAILABILITY_LABELS, buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
+import type { Snapshot } from "@/lib/fpl/snapshot-schema";
 import { seasonOf } from "@/lib/recap/context";
 import { PATHS, playerPath } from "@/lib/site";
 import { encodeAddLink, encodeCompareIds } from "@/lib/stats/tools";
 import { buildClubs } from "@/lib/stats/teams";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 import { playerMetadata, playerNotFoundMetadata } from "@/lib/metadata";
-import { cn } from "@/lib/utils";
 import { Band } from "@/components/layout/band";
 
 // Every player page is generated at build time; unknown ids are a 404.
 export const dynamicParams = false;
 
 // There is one of these pages per player (~700), each written to out/ several
-// times: the markup leans on the shared classes in globals.css (kpi, chip,
-// stats, panel) rather than long utility lists, and the figures go to client
-// components as short lists of values (player-figures.tsx), because rendered
-// elements take about ten times the space in each page's payloads.
+// times: the markup leans on a few classes (the shared ones in globals.css and
+// the page's own in src/app/player-page.css) rather than long utility lists,
+// and the figures go to client components as short lists of values
+// (player-figures.tsx), because rendered elements take about ten times the
+// space in each page's payloads.
 
 export function generateStaticParams() {
   return getSnapshot().bootstrap.elements.map((e) => ({ id: String(e.id) }));
@@ -50,15 +49,46 @@ export async function generateMetadata({ params }: PageProps<"/players/[id]">): 
   return player ? playerMetadata(player) : playerNotFoundMetadata;
 }
 
-/** The set-piece chips: "penalties 1st". */
+/** The set-piece chips: "Penalties 1st". */
 const SET_PIECE_CHIPS: Record<SetPieceKind, string> = {
-  penalties: "penalties",
-  freekicks: "free kicks",
-  corners: "corners",
+  penalties: "Penalties",
+  freekicks: "Free kicks",
+  corners: "Corners",
 };
 
-/** "midfielders", for "7th of midfielders". */
+/** "midfielders", for "7th of 240 midfielders". */
 const POSITION_PLURALS: Record<number, string> = { 1: "goalkeepers", 2: "defenders", 3: "midfielders", 4: "forwards" };
+
+/** The pos-* class (globals.css) by FPL's element_type; none for a manager (type 5). */
+const POSITION_CLASSES = ["", "pos-gk", "pos-def", "pos-mid", "pos-fwd"];
+
+const FIXTURE_DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
+
+/**
+ * A club's next six fixtures from the next deadline on, in kickoff order: a
+ * double gameweek gives two of them, a blank none. Empty once the season's
+ * last deadline has passed.
+ */
+function nextFixtures({ bootstrap, fixtures }: Snapshot, teamId: number): PlayerFixture[] {
+  const next = bootstrap.events.find((e) => e.is_next)?.id;
+  if (next === undefined) return [];
+  const short = new Map(bootstrap.teams.map((t) => [t.id, t.short_name]));
+  return fixtures
+    .filter((f) => f.event !== null && f.event >= next && !f.finished && (f.team_h === teamId || f.team_a === teamId))
+    .sort((a, b) => a.event! - b.event! || (a.kickoff_time ?? "").localeCompare(b.kickoff_time ?? "") || a.id - b.id)
+    .slice(0, 6)
+    .map((f): PlayerFixture => {
+      const home = f.team_h === teamId;
+      const fixture: PlayerFixture = [
+        f.event!,
+        short.get(home ? f.team_a : f.team_h) ?? "?",
+        home ? 1 : 0,
+        home ? f.team_h_difficulty : f.team_a_difficulty,
+      ];
+      if (f.kickoff_time) fixture.push(FIXTURE_DATE.format(new Date(f.kickoff_time)));
+      return fixture;
+    });
+}
 
 export default async function PlayerPage({ params }: PageProps<"/players/[id]">) {
   const player = findPlayer((await params).id);
@@ -69,10 +99,9 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
   const club = buildClubs(snapshot.bootstrap.teams).find((c) => c.code === player.teamCode);
   const positionShort =
     snapshot.bootstrap.element_types.find((t) => t.id === player.positionId)?.singular_name_short ?? player.position;
+  const inPosition = snapshot.bootstrap.elements.filter((e) => e.element_type === player.positionId);
   // Ties share a place: "7th" means six players in the position have more points.
-  const rank =
-    1 +
-    snapshot.bootstrap.elements.filter((e) => e.element_type === player.positionId && e.total_points > s.total_points).length;
+  const rank = 1 + inPosition.filter((e) => e.total_points > s.total_points).length;
   let season: string | undefined;
   try {
     season = seasonOf(snapshot);
@@ -81,38 +110,44 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
   }
 
   const elite = getEliteStandings();
+  const eliteOwned = elite ? (elite.byPlayer.get(player.id)?.owned ?? 0) : 0;
+  const goalsAndAssists = s.goals_scored + s.assists;
   const kpis: PlayerKpi[] = [
-    ["Points", formatNumber(s.total_points), `${ordinal(rank)} of ${POSITION_PLURALS[player.positionId] ?? "players"}`, "text-brand"],
+    ["Points", formatNumber(s.total_points), `${ordinal(rank)} of ${inPosition.length} ${POSITION_PLURALS[player.positionId] ?? "players"}`],
+    s.priceChangeStart === 0
+      ? ["Price", formatPrice(player.price), "unchanged since GW1"]
+      : [
+          "Price",
+          formatPrice(player.price),
+          " since GW1",
+          `${s.priceChangeStart > 0 ? "▲" : "▼"} ${formatPrice(Math.abs(s.priceChangeStart))}`,
+          s.priceChangeStart > 0 ? "up" : "dn",
+        ],
+    ["Form", s.form, "last 30 days"],
+    ["Per game", s.points_per_game, `points, ${formatNumber(s.starts)} ${s.starts === 1 ? "start" : "starts"}`],
     [
-      "Price",
-      formatPrice(player.price),
-      s.priceChangeStart === 0 ? "unchanged since GW1" : `${formatPriceChange(s.priceChangeStart)} since GW1`,
-    ],
-    ["Form", s.form, "last 30 days", getFormColor(s.form)],
-    ["Pts / game", s.points_per_game, `${formatNumber(s.starts)} ${s.starts === 1 ? "start" : "starts"}`],
-    [
-      "Owned",
+      "Owned by",
       `${Number(s.selected_by_percent).toFixed(1)}%`,
       // With the tracked managers' teams fetched: how many of them own the player (/creators/teams/).
-      elite ? `${elite.byPlayer.get(player.id)?.owned ?? 0} of ${elite.managers} elite teams` : "of managers",
+      elite ? `${eliteOwned} of ${elite.managers} elite teams` : "of all managers",
     ],
-    ["xGI", s.expected_goal_involvements, `G+A ${formatNumber(s.goals_scored + s.assists)}`, "text-gold"],
+    ["xGI", s.expected_goal_involvements, `${formatNumber(goalsAndAssists)} ${goalsAndAssists === 1 ? "goal or assist" : "goals and assists"}`],
   ];
+  const fixtures = club ? nextFixtures(snapshot, club.id) : [];
+  const availability = player.availability;
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
+    <div className="pp">
       <JsonLd data={breadcrumbJsonLd(["Players", PATHS.players], [player.name, playerPath(player.id)])} />
       <Band
         title={player.name}
         crumb={
           <nav aria-label="Breadcrumb">
-            <ol className="flex flex-wrap gap-2">
+            <ol>
               <li>
                 <IntentLink href={PATHS.players}>Players</IntentLink>
               </li>
-              <li aria-hidden>/</li>
-              <li>{positionShort}</li>
-              <li aria-hidden>/</li>
+              <li>{player.position}</li>
               <li>
                 {club ? (
                   <Link href={club.path} prefetch={false}>
@@ -135,32 +170,44 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
             </Link>
           </>
         }
+        aside={fixtures.length > 0 && <PlayerFixtures fixtures={fixtures} />}
       >
-        <ul aria-label="Position, club and set pieces" className="mt-3 flex flex-wrap items-center gap-1.5">
-          <li className={cn("chip", getPositionColor(player.positionId))}>
-            <abbr title={player.position} className="no-underline">
-              {positionShort}
-            </abbr>
-          </li>
+        {/* The shirt is decoration: the club is named in the breadcrumb and the chips. */}
+        <span className={`tile ${POSITION_CLASSES[player.positionId] ?? ""}`}>
+          <abbr title={player.position} className="pos">
+            {positionShort}
+          </abbr>
+          {club && <Shirt club={club.shortName} size={112} />}
+        </span>
+        <ul aria-label="Club, set pieces and availability" className="tags">
           <li className="chip">{player.teamName}</li>
           {player.setPieces.map((d) => (
             <li key={d.kind} className="chip">
-              {SET_PIECE_CHIPS[d.kind]} {ordinal(d.order)}
+              {`${SET_PIECE_CHIPS[d.kind]} ${ordinal(d.order)}`}
             </li>
           ))}
-          {player.availability && (
-            <li>
-              <AvailabilityBadge availability={player.availability} />
+          {availability && (
+            <li className="chip">
+              {/* Never colour alone: "?" while there's a chance of playing, "!" when ruled out. */}
+              <b aria-hidden>{availability.status === "doubtful" || (availability.chance ?? 0) > 0 ? "?" : "!"}</b>
+              {AVAILABILITY_LABELS[availability.status]}
+              {availability.chance !== null && `, ${availability.chance}% chance of playing`}
             </li>
           )}
         </ul>
-        {player.availability?.news && <p className="lead">{player.availability.news}</p>}
+        {availability?.news && <p className="lead">{availability.news}</p>}
       </Band>
 
       <PlayerKpis kpis={kpis} />
 
       {/* The history goes to this one client component, so it's serialized once. */}
-      {player.history.length > 0 && <PlayerCharts packed={packPlayerGameweeks(player.history)} />}
+      {player.history.length > 0 && (
+        <PlayerCharts
+          packed={packPlayerGameweeks(player.history)}
+          position={player.positionId}
+          owned={elite ? [eliteOwned, elite.managers, Number(s.selected_by_percent)] : undefined}
+        />
+      )}
 
       <PlayerStatGroups values={packPlayerStats(s)} />
     </div>
