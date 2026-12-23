@@ -19,8 +19,6 @@ name: Price record
 # needed, and pushing to `data` starts nothing.
 
 on:
-  push:
-    branches: [data-safety] # temporary
   workflow_dispatch:
     inputs:
       dry_run:

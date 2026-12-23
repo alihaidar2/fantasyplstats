@@ -100,15 +100,19 @@ const NIGHT: Column<PriceLogRow>[] = [
     phone: "key",
     cell: (p) => <Signed sign={signOf(p.change, 1)}>{formatPriceChange(p.change)}</Signed>,
   },
-  { header: "Owned by", title: "Percentage of FPL managers who own the player now", numeric: true, cell: (p) => formatOwnership(p.ownership) },
+  { header: "Owned by", title: "Percentage of FPL managers who own the player now", numeric: true, phone: "hide", cell: (p) => formatOwnership(p.ownership) },
 ];
 
 const nightFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 const formatNight = (date: string) => nightFormat.format(new Date(`${date}T00:00:00Z`));
 
-/** "Thursday 24 December", or the days it covers when some weren't recorded. */
-const nightTitle = (night: PriceLogNight) =>
-  night.firstDate === night.date ? formatNight(night.date) : `${formatNight(night.firstDate)} to ${formatNight(night.date)}`;
+/** "Thursday 24 December", or the days it covers when some weren't recorded: "Thursday 10 to Friday 11 September". */
+function nightTitle({ firstDate, date }: PriceLogNight): string {
+  const last = formatNight(date);
+  if (firstDate === date) return last;
+  const first = formatNight(firstDate);
+  return `${firstDate.slice(0, 7) === date.slice(0, 7) ? first.slice(0, first.lastIndexOf(" ")) : first} to ${last}`;
+}
 
 function List({
   label,
@@ -183,7 +187,8 @@ export default function PricesPage() {
           title="Night by night"
           description={`The changes of each night in the ${PRICE_LOG_DAYS} days to ${formatNight(nights[0].date)}, newest first. FPL doesn't keep the dates, so this site records every price each morning.`}
         >
-          <div className="flex flex-col gap-5">
+          {/* Even columns, so the nights' tables line up under each other. */}
+          <div className="flex flex-col gap-5 lg:[&_table]:table-fixed">
             {nights.map((night) => (
               <div key={night.date} className="min-w-0">
                 <SubHeading>{nightTitle(night)}</SubHeading>
