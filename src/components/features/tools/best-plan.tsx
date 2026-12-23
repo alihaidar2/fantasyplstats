@@ -209,8 +209,10 @@ export function BestPlan({
 
   const block = planBlock(plan, data);
   const weeks = data.projections?.weights ? data.projections.gameweeks : [];
+  /** Players whose expected points are the visitor's own (your-view.ts). */
+  const own = data.players.filter((p) => p.own);
   // Only what the answer depends on: moving a player to the bench doesn't make a plan out of date.
-  const asked = (next: BestPlanOptions) => JSON.stringify([plan.squad, plan.transfers, plan.mode === "transfers" && [plan.bank, plan.freeTransfers, plan.chip], next, data.generatedAt]);
+  const asked = (next: BestPlanOptions) => JSON.stringify([plan.squad, plan.transfers, plan.mode === "transfers" && [plan.bank, plan.freeTransfers, plan.chip], next, data.generatedAt, own.map((p) => [p.id, p.xpWeeks])]);
   const key = asked(options);
 
   const start = (next: BestPlanOptions) => {
@@ -320,6 +322,12 @@ export function BestPlan({
             </div>
             <Listed label="Keeping" ids={options.keep} data={data} onRemove={(p) => change({ keep: options.keep.filter((x) => x !== p) })} />
             <Listed label="Avoiding" ids={options.avoid} data={data} onRemove={(p) => change({ avoid: options.avoid.filter((x) => x !== p) })} />
+            {own.length > 0 && (
+              <p className="text-[15px] text-fg2">
+                Plans with your own figures for {own.slice(0, 3).map((p) => p.name).join(", ")}
+                {own.length > 3 && ` and ${own.length - 3} more`}, and the site&apos;s for everyone else.
+              </p>
+            )}
             {search.status === "searching" && (
               <p role="status" className="text-[15px] text-fg2">
                 Searching…
@@ -352,7 +360,7 @@ export function BestPlan({
           )}
           {stale && !(applied && applied.after === plan) && (
             <p role="status" className="text-[15px] text-fg2">
-              Your squad or the options have changed since the last plan. Find the best plan again to see it.
+              Your squad, your own figures or the options have changed since the last plan. Find the best plan again to see it.
             </p>
           )}
 
@@ -435,7 +443,8 @@ export function BestPlan({
               </p>
               <p>
                 Free transfers roll over, five at most. Players are bought and sold at today&apos;s price, so check your
-                selling prices in FPL. Injured, suspended and doubtful players are never bought. A Triple Captain or
+                selling prices in FPL. Injured, suspended and doubtful players are never bought, unless
+                you have raised their figures in Your view. A Triple Captain or
                 Bench Boost you have set counts; a Wildcard or Free Hit isn&apos;t planned for. Nothing is saved up for
                 the gameweeks after the plan, so it spends a free transfer on even a small gain.
               </p>

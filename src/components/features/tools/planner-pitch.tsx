@@ -142,8 +142,8 @@ function PlayerTile({
     isNew && "new",
     !open && player.availability && availabilityDescription(player.availability),
     !open && next.length > 0 && `Next: ${next.join("; ")}`,
-    !open && player.xp !== undefined && `expected points ${player.xp.toFixed(1)}`,
-    !open && chance !== null && chance !== undefined && `start chance ${Math.round(chance * 100)}%`,
+    !open && player.xp !== undefined && `expected points ${player.xp.toFixed(1)}${player.own ? ` in your view, ${player.own.site.xp.toFixed(1)} the site's` : ""}`,
+    !open && chance !== null && chance !== undefined && `start chance ${Math.round(chance * 100)}%${player.own?.start ? ` in your view, ${Math.round(player.own.site.startChance * 100)}% the site's` : ""}`,
     mark && swapWith && (mark.swap ? `Press to swap with ${swapWith}` : `Can't swap with ${swapWith}: ${mark.reason}`),
   ]
     .filter(Boolean)
@@ -189,6 +189,9 @@ function PlayerTile({
             <span className="grid size-5 place-items-center rounded-full bg-(--plate) text-xs font-extrabold text-(--plate-ink) shadow-[0_0_0_1.5px_var(--plate-ink)]">
               {isDoubt(player.availability) ? "?" : "!"}
             </span>
+          )}
+          {!open && player.own && (
+            <span className="rounded-lg bg-(--plate-ink) px-[7px] py-px text-xs font-extrabold text-(--plate) shadow-[0_0_0_1.5px_var(--plate)]">Yours</span>
           )}
           {lowChance !== null && (
             <span className="rounded-lg bg-(--plate) px-[5px] py-px text-xs font-extrabold text-(--plate-ink) tabular-nums shadow-[0_0_0_1.5px_var(--plate-ink)]">

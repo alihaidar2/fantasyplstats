@@ -62,7 +62,12 @@ export function PlayerPicker({
   pool,
   headless = false,
   expected = false,
+  onView,
+  canView,
 }: Readonly<{
+  /** Opens "Your view" of a player, for those `canView` allows (the planner). */
+  onView?: (player: ToolPlayer) => void;
+  canView?: (player: ToolPlayer) => boolean;
   /** Show each player's expected points and offer them as a sort (when the data has them). The page must link to the Expected points page. */
   expected?: boolean;
   data: ToolsData;
@@ -223,12 +228,24 @@ export function PlayerPicker({
                   {withExpected && p.xp !== undefined && (
                     <span className={cn((sort === "xp" || three) && "font-semibold text-fg")}>
                       {three ? `${(p.xp3 ?? 0).toFixed(1)} expected over ${data.projections!.gameweeks.length} gameweeks` : `${p.xp.toFixed(1)} expected`}
+                      {p.own && ` (yours, site ${(three ? p.own.site.xp3 : p.own.site.xp).toFixed(1)})`}
                     </span>
                   )}
                   <span>{p.points} pts</span>
                   <span>Form {p.form.toFixed(1)}</span>
                   <span>xGI {p.xgi.toFixed(2)}</span>
                   <span>{p.selected.toFixed(1)}% owned</span>
+                  {withExpected && onView && canView?.(p) && (
+                    <button
+                      type="button"
+                      className="-my-1 min-h-7 rounded font-[650] text-brand underline-offset-2 hover:underline"
+                      aria-haspopup="dialog"
+                      aria-label={`Your view of ${p.name}`}
+                      onClick={() => onView(p)}
+                    >
+                      Your view
+                    </button>
+                  )}
                 </div>
               </div>
               <FixtureRun gameweeks={data.gameweeks} fixtures={data.teams.get(p.teamId)?.fixtures ?? []} />

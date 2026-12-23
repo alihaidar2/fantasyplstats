@@ -255,6 +255,20 @@ export interface ToolPlayer {
   startChance?: number | null;
   /** His expected points in each of `ToolsProjections.gameweeks`, unweighted; undefined when the file doesn't have them by gameweek. */
   xpWeeks?: readonly number[];
+  /**
+   * Set only in the squad planner, for a player whose figures above are the visitor's (your-view.ts):
+   * what the site's are, and which of them the visitor gave.
+   */
+  own?: OwnFigures;
+}
+
+export interface OwnFigures {
+  site: { xp: number; xp3: number; startChance: number };
+  /** The visitor gave a start chance, and expected points; points not given are worked out from the start chance. */
+  start: boolean;
+  points: boolean;
+  /** For every gameweek with expected points, not the next one alone. */
+  all: boolean;
 }
 
 /** What the data file's expected points are for. */

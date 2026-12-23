@@ -36,7 +36,9 @@ export interface BestPlanOptions {
 /** No paid transfers unless asked for: in the test, plans allowed one did slightly worse (docs/transfer-solver.md). */
 export const DEFAULT_PLAN_OPTIONS: BestPlanOptions = { horizon: 3, maxTransfers: null, maxHits: 0, keep: [], avoid: [] };
 
-/** The published expected points by gameweek; null when the data has none, or only the weighted figure (an older file). */
+/**
+ * The expected points by gameweek: the published ones, with the visitor's own in their place where he has
+ * overruled the site (`data` from applyViews, your-view.ts); null when the data has none, or only the weighted figure (an older file). */
 export function publishedPoints(data: Pick<ToolsData, "players" | "projections">): PointsByWeek | null {
   if (!data.projections?.weights) return null;
   return new Map(data.players.map((p) => [p.id, p.xpWeeks ?? []]));
@@ -45,7 +47,7 @@ export function publishedPoints(data: Pick<ToolsData, "players" | "projections">
 /**
  * The solver's input for the planner's squad as it stands: after the transfers already planned, which
  * count as made (they use up free transfers, and can't be undone by the plan). Anyone FPL has flagged
- * can be kept but isn't bought. Null when the data can't say (no expected points by gameweek).
+ * can be kept but isn't bought, unless the visitor has raised his figures. Null when the data can't say (no expected points by gameweek).
  */
 export function planInput(
   state: PlannerState,
@@ -66,7 +68,7 @@ export function planInput(
       teamId: p.teamId,
       price: p.price,
       points: weights.map((_, w) => points.get(p.id)?.[w] ?? 0),
-      buyable: p.availability === null,
+      buyable: p.availability === null || (p.own !== undefined && (p.xp3 ?? 0) > p.own.site.xp3),
     })),
     squad: resultingSquad(plan),
     bank: bankAfter,
