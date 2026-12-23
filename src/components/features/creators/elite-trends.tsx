@@ -10,19 +10,18 @@ import Link from "next/link";
 import type { ChipState } from "@/lib/creators/chips";
 import { RANK_PLOT, SPARK, type ChipPanel, type ChipSection, type OwnershipTrends, type RankChart, type TrendChart } from "@/lib/elite-trends";
 import { cn } from "@/lib/utils";
-import { Player } from "./creator-calls";
+import { Shirt } from "@/components/common/shirt";
+import { Player, Sec } from "./creators-ui";
 import css from "./elite-trends.module.css";
 
 /** Links to the page's sections, as chips under the heading. */
 export function JumpList({ links }: { links: { id: string; label: string }[] }) {
   return (
-    <nav aria-label="On this page" className="mt-3">
-      <ul className="flex flex-wrap gap-1.5">
+    <nav aria-label="On this page" className="cr-jump">
+      <ul>
         {links.map((l) => (
           <li key={l.id}>
-            <a href={`#${l.id}`} className="chip chip-plain px-2.5! py-1.5! hover:text-brand">
-              {l.label}
-            </a>
+            <a href={`#${l.id}`}>{l.label}</a>
           </li>
         ))}
       </ul>
@@ -36,6 +35,7 @@ function Spark({ chart, trends }: { chart: TrendChart; trends: OwnershipTrends }
   return (
     <li>
       <h4>
+        <Shirt club={chart.club} size={22} />
         <Player player={chart} /> <small>{chart.club}</small>
       </h4>
       <div>
@@ -62,27 +62,24 @@ function Spark({ chart, trends }: { chart: TrendChart; trends: OwnershipTrends }
 /** Small charts on one scale: how many of the managers owned a player each gameweek. */
 export function TrendsPanel({ trends }: { trends: OwnershipTrends }) {
   return (
-    <section aria-labelledby="trends" className="panel p-4 md:p-5">
-      <h2 id="trends" className="kicker">
-        Trends · GW{trends.from} to GW{trends.to}
-      </h2>
-      <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">
-        How many of the {trends.managers} managers owned each player, gameweek by gameweek. Every chart runs from 0 to{" "}
-        {trends.managers}, so they compare. A Free Hit team counts as the squad held before it.
-      </p>
-      <div className={css.sparks}>
+    <Sec
+      id="trends"
+      title={`Who is rising and falling, GW${trends.from} to GW${trends.to}`}
+      note={`How many of the ${trends.managers} managers owned each player, gameweek by gameweek. Every chart runs from 0 to ${trends.managers}, so they compare. A Free Hit team counts as the squad held before it.`}
+    >
+      <div className={cn(css.sparks, "cr-three")}>
         {trends.groups.map((group) => (
-          <div key={group.title} className="m-0! mt-4! p-0!">
-            <h3 className="text-[13px] text-fg2">{group.title}</h3>
-            <ul className="mt-2 grid grid-cols-2 gap-4 md:gap-x-6 lg:grid-cols-4">
+          <section key={group.title} className="panel cr-card">
+            <h3 className="kicker">{group.title}</h3>
+            <ul>
               {group.charts.map((chart) => (
                 <Spark key={chart.name + chart.club} chart={chart} trends={trends} />
               ))}
             </ul>
-          </div>
+          </section>
         ))}
       </div>
-    </section>
+    </Sec>
   );
 }
 
@@ -102,15 +99,13 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
   const leaders = (lines: typeof picked) => lines.map((l) => `M0 ${l.end[1]}L13 ${l.labelY}`).join("");
   const key = chart.highlighted > 1 ? ` ${chart.highlighted}` : "";
   return (
-    <section aria-labelledby="ranks" className="panel p-4 md:p-5">
-      <h2 id="ranks" className="kicker">
-        Rank through the season
-      </h2>
-      <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">
-        Overall rank after each gameweek, best at the top. Each line down is ten times the rank above it, so a move
-        from 20k to 10k shows as clearly as one from 2m to 1m.
-      </p>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle">
+    <Sec
+      id="ranks"
+      title="Rank through the season"
+      note="Overall rank after each gameweek, best at the top. Each line down is ten times the rank above it, so a move from 20k to 10k shows as clearly as one from 2m to 1m."
+    >
+     <div className="panel cr-card">
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-subtle">
         {(
           [
             [`Top${key} now`, css.top],
@@ -118,10 +113,10 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
             ["Everyone else", css.muted],
           ] as const
         ).map(([label, group]) => (
-          <li key={label} className="flex items-center gap-1.5">
-            <svg aria-hidden="true" width="20" height="4" className={css.lines}>
+          <li key={label} className="flex items-center gap-2">
+            <svg aria-hidden="true" width="24" height="4" className={css.lines}>
               <g className={group}>
-                <path d="M0 2H20" />
+                <path d="M0 2H24" />
               </g>
             </svg>
             {label}
@@ -129,8 +124,8 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
         ))}
       </ul>
 
-      <div className="mt-4 mb-7 flex" style={{ height }}>
-        <div aria-hidden="true" className={cn(css.axis, "relative w-8 flex-none")}>
+      <div className="mt-4 mb-10 flex" style={{ height }}>
+        <div aria-hidden="true" className={cn(css.axis, "relative w-9 flex-none")}>
           {chart.yTicks.map((t) => (
             <span key={t.label} className="absolute right-1.5 -translate-y-1/2" style={{ top: t.y }}>
               {t.label}
@@ -168,7 +163,7 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
           <path d={leaders(of(null))} className="max-md:hidden" />
           <path d={leaders(picked)} />
         </svg>
-        <div aria-hidden="true" className={cn(css.names, "relative w-[8.5rem] flex-none text-[11px] leading-none md:w-44 md:text-xs md:leading-none")}>
+        <div aria-hidden="true" className={cn(css.names, "relative w-[8.5rem] flex-none text-xs leading-none md:w-48 md:text-sm md:leading-none")}>
           {chart.lines.map((l) => (
             <span key={l.id} className={l.group ? css.picked : undefined} style={{ top: l.labelY }}>
               <b>{l.name}</b>
@@ -178,10 +173,10 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
         </div>
       </div>
 
-      <details>
-        <summary className="cursor-pointer text-[13px] text-brand hover:underline">Show the ranks as a table</summary>
-        <div className="mt-2 overflow-x-auto">
-          <table className="tbl [&_td+td]:font-mono [&_td+td]:tabular-nums">
+      <details className="cr-more">
+        <summary>Show the ranks as a table</summary>
+        <div>
+          <table className="cr-tblx cr-fit cr-nums">
             <thead>
               <tr>
                 <th scope="col">Manager</th>
@@ -205,7 +200,8 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
           </table>
         </div>
       </details>
-    </section>
+     </div>
+    </Sec>
   );
 }
 
@@ -218,9 +214,9 @@ const NAMED = 6;
 
 function ChipTile({ panel, section }: { panel: ChipPanel; section: ChipSection }) {
   return (
-    <li className="min-w-0 rounded-lg border border-line p-3">
-      <h3 className="text-[13px] font-medium">{panel.label}</h3>
-      <p className="mt-0.5 text-[13px] text-fg2">{panel.summary}</p>
+    <li className="well min-w-0 p-4">
+      <h3 className="text-[17px] font-[750] tracking-[-0.02em]">{panel.label}</h3>
+      <p className="mt-0.5 text-sm text-fg2">{panel.summary}</p>
       <div role="img" aria-label={panel.barsLabel} className={cn(css.bars, "mt-3")} style={{ gridTemplateColumns: `repeat(${panel.bars.length}, minmax(0, 1fr))` }}>
         {panel.bars.map(
           (n, i) =>
@@ -237,7 +233,7 @@ function ChipTile({ panel, section }: { panel: ChipPanel; section: ChipSection }
         <span>{`GW${section.to}`}</span>
       </p>
       {panel.left.length > 0 && panel.left.length <= NAMED && (
-        <p className="mt-2 text-xs leading-normal text-subtle">
+        <p className="mt-2 text-sm leading-normal text-subtle">
           Still to play it: <span className="text-fg2">{panel.left.join(", ")}</span>
         </p>
       )}
@@ -253,19 +249,19 @@ function ChipCell({ chip }: { chip: ChipState }) {
         <small>{`${chip.points} pts`}</small>
       </>
     );
-  return chip.state === "left" ? <span className="chip chip-brand">To play</span> : <small>Not used</small>;
+  return chip.state === "left" ? <span className="pill">To play</span> : <small>Not used</small>;
 }
 
 function ChipSet({ section }: { section: ChipSection }) {
   return (
     <>
-      <ul className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {section.panels.map((p) => (
           <ChipTile key={p.name} panel={p} section={section} />
         ))}
       </ul>
-      <div className="mt-4 overflow-x-auto">
-        <table className={cn("tbl max-md:[&_td]:pr-2! max-md:[&_th]:pr-2!", css.cells)}>
+      <div className="mt-4">
+        <table className={cn("cr-tblx cr-fit", css.cells)}>
           <thead>
             <tr>
               <th scope="col">Manager</th>
@@ -283,7 +279,7 @@ function ChipSet({ section }: { section: ChipSection }) {
             {section.rows.map((row) => (
               <tr key={row.path}>
                 <td>
-                  <Link href={row.path} prefetch={false} className="hover:underline">
+                  <Link href={row.path} prefetch={false}>
                     {row.name}
                   </Link>
                 </td>
@@ -304,24 +300,23 @@ function ChipSet({ section }: { section: ChipSection }) {
 /** The set of chips in play, with the one before it folded away once it has gone. */
 export function ChipsPanel({ sections: [current, ...earlier] }: { sections: ChipSection[] }) {
   return (
-    <section aria-labelledby="chips" className="panel p-4 md:p-5">
-      <h2 id="chips" className="kicker">
-        Chips · {current.title}, GW{current.from} to GW{current.to}
-      </h2>
-      <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">
-        {current.note} The bars count these managers by the gameweek they played each chip. Points are that
-        gameweek&apos;s total after any hit, not what the chip added.
-      </p>
-      <ChipSet section={current} />
-      {earlier.map((section) => (
-        <details key={section.title} className="mt-3">
-          <summary className="cursor-pointer text-[13px] text-brand hover:underline">
-            {section.title}, GW{section.from} to GW{section.to}
-          </summary>
-          <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">{section.note}</p>
-          <ChipSet section={section} />
-        </details>
-      ))}
-    </section>
+    <Sec
+      id="chips"
+      title={`Chips: ${current.title.toLowerCase()}, GW${current.from} to GW${current.to}`}
+      note={`${current.note} The bars count these managers by the gameweek they played each chip. Points are that gameweek's total after any hit, not what the chip added.`}
+    >
+      <div className="panel cr-card">
+        <ChipSet section={current} />
+        {earlier.map((section) => (
+          <details key={section.title} className="cr-more mt-4">
+            <summary>
+              {section.title}, GW{section.from} to GW{section.to}
+            </summary>
+            <p className="cr-note mb-3">{section.note}</p>
+            <ChipSet section={section} />
+          </details>
+        ))}
+      </div>
+    </Sec>
   );
 }

@@ -50,6 +50,9 @@ const TEXT_PAIRS: [string, string][] = [
   ["on-brand", "brand"],
   // The planner's captain mark.
   ["panel", "fg"],
+  // Wells and small player chips (text on sunk), quiet buttons and initials (on soft).
+  ...["fg", "fg2", "subtle"].map((t): [string, string] => [t, "sunk"]),
+  ["fg", "soft"],
   ...["d2", "d3", "d4", "gk", "def", "mid", "fwd"].map((c): [string, string] => [`${c}-fg`, `${c}-bg`]),
 ];
 

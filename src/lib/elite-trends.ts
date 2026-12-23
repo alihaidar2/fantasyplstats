@@ -4,7 +4,7 @@
 // build time, down to the SVG paths, so the page draws it with no JavaScript.
 // Pure; relative imports, not `@/`, so the Vitest tests can import it.
 
-import type { PagePlayer } from "./creator-pages";
+import { playerKits, type PagePlayer } from "./creator-pages";
 import { areaPath, linearScale, linePath, logScale, rankTicks, round1, spreadLabels, type Point } from "./stats/chart-geometry";
 import { CHIP_NAMES, CHIP_SETS, chipTracker, openSet, type ChipName, type ChipState, type ChipTracker } from "./creators/chips";
 import { MANAGERS } from "./creators/managers";
@@ -67,6 +67,7 @@ export function buildOwnershipTrends(snapshot: Pick<Snapshot, "bootstrap">, team
 
   const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
   const clubs = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
+  const kit = playerKits(snapshot);
   const weeks = new Map(history.map((w) => [w.gameweek, w]));
   const x = linearScale([from, to], [SPARK.pad, SPARK.width - SPARK.pad]);
   const y = linearScale([0, managers], [SPARK.height - SPARK.pad, SPARK.pad]);
@@ -85,6 +86,7 @@ export function buildOwnershipTrends(snapshot: Pick<Snapshot, "bootstrap">, team
     return {
       name,
       path: e ? playerPath(element) : null,
+      ...kit(element),
       club: e ? (clubs.get(e.team) ?? "") : "",
       start: known[0].count,
       end: last.count,
