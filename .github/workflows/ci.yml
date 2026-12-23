@@ -1,6 +1,7 @@
 name: CI
 
-# Checks every pull request: lint, typecheck, tests and a full static build.
+# Checks every pull request: lint, typecheck, tests, a full static build and
+# browser smoke tests on it.
 # The build uses the recorded snapshot in test/fixtures/ (npm run
 # fetch:fixtures), so PRs never call the live FPL API and don't fail when FPL
 # is down or mid-update.
@@ -159,3 +160,35 @@ jobs:
               assert data["@context"] == "https://schema.org" and types == want, f"{page}: {types}"
           PY
           echo "Recap and creator pages built."
+
+      # The browser smoke tests (smoke/) open the fixtures build above. The
+      # browser is cached per Playwright version; a pull request sees only its
+      # own caches, so its first run downloads it.
+      - name: 🔖 Read Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: ♻️ Restore browser
+        id: browser
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: 🌐 Download browser
+        if: steps.browser.outputs.cache-hit != 'true'
+        timeout-minutes: 3
+        run: npx playwright install --only-shell chromium
+
+      - name: 🖱️ Browser smoke tests
+        id: smoke
+        timeout-minutes: 5
+        run: npm run test:smoke
+
+      - name: 📤 Upload smoke test report
+        if: failure() && steps.smoke.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-report
+          path: playwright-report/
+          retention-days: 7

@@ -1,0 +1,307 @@
+import type { Locator, Page } from "@playwright/test";
+import { matchesPlayerSearch } from "../src/lib/fpl/transforms";
+import { FEED_PATH, PATHS, playerPath } from "../src/lib/site";
+import {
+  addBlockReason,
+  addPlayer,
+  EMPTY_STATE,
+  encodePlannerState,
+  MAX_PER_CLUB,
+  SQUAD_SIZE,
+  type PlannerState,
+  type ToolPlayer,
+} from "../src/lib/stats/tools";
+import { loadTools, player } from "./site";
+import { expect, test } from "./test";
+
+/** The player data the planner and the comparison load. */
+const tools = loadTools();
+
+const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Main" });
+
+/** Marks the page's window, so a later check can tell whether it was ever reloaded. */
+const markWindow = (page: Page) => page.evaluate(() => void ((window as { smoke?: boolean }).smoke = true));
+const sameWindow = (page: Page) => page.evaluate(() => (window as { smoke?: boolean }).smoke === true);
+
+// ─── Navigation and theme ───────────────────────────────────────────────────
+
+test("the sidebar opens a page without a full reload", async ({ page }) => {
+  await page.goto(PATHS.home);
+  await markWindow(page);
+  for (const [link, path] of [
+    ["All players", PATHS.players],
+    ["Squad planner", PATHS.planner],
+    ["Elite teams", PATHS.creatorTeams],
+  ]) {
+    await mainMenu(page).getByRole("link", { name: link }).click();
+    await expect(page).toHaveURL(path);
+    await expect(mainMenu(page).getByRole("link", { name: link })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  }
+  expect(await sameWindow(page), "the page was reloaded").toBe(true);
+});
+
+test("a link to a player page works without a full reload", async ({ page }) => {
+  await page.goto(PATHS.players);
+  await markWindow(page);
+  await page.getByLabel("Search players by name").fill(player.web_name);
+  await page.getByRole("table").getByRole("link", { name: player.web_name }).first().click();
+  await expect(page).toHaveURL(playerPath(player.id));
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(player.web_name);
+  expect(await sameWindow(page), "the page was reloaded").toBe(true);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("the menu opens, closes and navigates", async ({ page }) => {
+    await page.goto(PATHS.home);
+    const button = page.getByRole("button", { name: "Menu" });
+    await expect(mainMenu(page)).toBeHidden();
+
+    await button.click();
+    await expect(mainMenu(page)).toBeVisible();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+
+    await page.keyboard.press("Escape");
+    await expect(mainMenu(page)).toBeHidden();
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(button).toBeFocused();
+
+    await button.click();
+    await mainMenu(page).getByRole("link", { name: "Fixture swings" }).click();
+    await expect(page).toHaveURL(PATHS.swings);
+    await expect(mainMenu(page)).toBeHidden();
+  });
+});
+
+test("the theme changes and is kept after a reload", async ({ page }) => {
+  await page.goto(PATHS.home);
+  /** How light the main heading's text is, 0 to 255: dark text on the light theme, light text on the dark one. */
+  const textLightness = () =>
+    page.getByRole("heading", { level: 1 }).evaluate((h1) => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.fillStyle = getComputedStyle(h1).color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+      return (r + g + b) / 3;
+    });
+  const button = (name: string) => page.getByRole("group", { name: "Colour theme" }).getByRole("button", { name });
+
+  await expect.poll(textLightness).toBeLessThan(100);
+  await button("Dark").click();
+  await expect(button("Dark")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(textLightness).toBeGreaterThan(155);
+
+  await page.reload();
+  await expect(button("Dark")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(textLightness).toBeGreaterThan(155);
+
+  await button("Light").click();
+  await expect.poll(textLightness).toBeLessThan(100);
+});
+
+// ─── Players table ──────────────────────────────────────────────────────────
+
+test.describe("the players table", () => {
+  test.beforeEach(({ page }) => page.goto(PATHS.players));
+
+  /** The text of one column, by its header, read in one go so a redraw can't come between two rows. Empty when there's no such column. */
+  const column = (page: Page, header: RegExp) =>
+    page.getByRole("table").evaluate((table, source) => {
+      const [head, ...rows] = [...(table as HTMLTableElement).rows];
+      const index = [...head.cells].findIndex((cell) => new RegExp(source, "i").test(cell.innerText.trim()));
+      return index < 0 ? [] : rows.map((row) => row.cells[index]?.innerText.trim() ?? "");
+    }, header.source);
+
+  test("sorts by a column, both ways", async ({ page }) => {
+    const header = page.getByRole("columnheader", { name: /price/i });
+    const isSorted = async (direction: 1 | -1) => {
+      const prices = (await column(page, /price/i)).map((text) => Number(text.replace(/[^\d.]/g, "")));
+      return prices.length > 1 && prices.every((p, i) => i === 0 || (p - prices[i - 1]) * direction >= 0);
+    };
+    await header.getByRole("button").click();
+    await expect(header).toHaveAttribute("aria-sort", "descending");
+    await expect.poll(() => isSorted(-1)).toBe(true);
+    const [dearestPrice] = await column(page, /price/i);
+
+    await header.getByRole("button").click();
+    await expect(header).toHaveAttribute("aria-sort", "ascending");
+    await expect.poll(() => isSorted(1)).toBe(true);
+    expect((await column(page, /price/i))[0]).not.toBe(dearestPrice);
+  });
+
+  test("filters by position", async ({ page }) => {
+    await page.getByRole("combobox", { name: "Filter by position" }).click();
+    await page.getByRole("option", { name: /^(GKP|Goalkeepers)$/ }).click();
+    await expect.poll(async () => [...new Set(await column(page, /^pos/i))]).toEqual(["GKP"]);
+  });
+
+  test("searches by name", async ({ page }) => {
+    // The search also looks at full names, so it can find more than the one asked for.
+    const matches = tools.players.filter((p) => matchesPlayerSearch(p, player.web_name)).map((p) => p.name);
+    expect(matches).toContain(player.web_name);
+    await page.getByLabel("Search players by name").fill(player.web_name);
+    await expect(page.getByRole("table").getByRole("link")).toHaveCount(matches.length);
+    for (const name of matches) await expect(page.getByRole("table").getByRole("link", { name }).first()).toBeVisible();
+    await page.getByLabel("Search players by name").fill("zzzz");
+    await expect(page.getByRole("table")).toContainText("No results");
+  });
+
+  test("pages forwards and back", async ({ page }) => {
+    const names = () => column(page, /^(player|name)/i);
+    const first = await names();
+    expect(first.length).toBeGreaterThan(1);
+    await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled();
+    await page.getByRole("button", { name: "Next" }).click();
+    // Another full page of other players.
+    await expect.poll(async () => (await names()).filter((name) => !first.includes(name)).length).toBe(first.length);
+    await page.getByRole("button", { name: "Previous" }).click();
+    await expect.poll(names).toEqual(first);
+  });
+});
+
+// ─── Tools ──────────────────────────────────────────────────────────────────
+
+/** Players whose name nobody shares, so "Add Saka" is one button. */
+const named = tools.players.filter((p) => tools.players.filter((q) => q.name === p.name).length === 1);
+
+/** A full squad within FPL's position and club rules, taking players in the order given. */
+function fullSquad(order: (a: ToolPlayer, b: ToolPlayer) => number): { state: PlannerState; players: ToolPlayer[] } {
+  let state = EMPTY_STATE;
+  for (const p of [...named].sort(order)) {
+    if (addBlockReason(state, p.id, tools.byId) === null) state = addPlayer(state, p.id, tools.byId);
+  }
+  if (state.squad.length !== SQUAD_SIZE) throw new Error(`The sample data only fills ${state.squad.length} squad places`);
+  return { state, players: state.squad.map((id) => tools.byId.get(id)!) };
+}
+const cheapest = fullSquad((a, b) => a.price - b.price);
+const dearest = fullSquad((a, b) => b.price - a.price);
+
+const picker = (page: Page) => page.getByRole("region", { name: /add (a player|players)/i });
+const search = (page: Page) => picker(page).getByLabel("Search players by name");
+const squad = (page: Page) => page.getByRole("region", { name: "Your squad", exact: true });
+const inSquad = (page: Page, p: ToolPlayer): Locator => squad(page).getByRole("link", { name: p.name, exact: true });
+
+async function pick(page: Page, p: ToolPlayer, action: "Add" | "Compare") {
+  await search(page).fill(p.name);
+  await picker(page).getByRole("button", { name: `${action} ${p.name}`, exact: true }).click();
+}
+
+test("the squad planner fills a squad, keeps it after a reload and suggests transfers", async ({ page }) => {
+  await page.goto(PATHS.planner);
+  const ideas = page.getByRole("button", { name: "Transfer ideas" });
+  await expect(ideas).toBeDisabled();
+  for (const p of cheapest.players) {
+    await pick(page, p, "Add");
+    await expect(inSquad(page, p)).toBeVisible();
+  }
+  await expect(page.getByText("Your squad is full")).toBeVisible();
+
+  // Back to the page's own address: the squad comes from the browser's storage, not the link.
+  await page.goto(PATHS.planner);
+  for (const p of cheapest.players) await expect(inSquad(page, p)).toBeVisible();
+
+  await ideas.click();
+  const panel = page.getByRole("region", { name: "Transfer ideas" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText("How these are chosen")).toBeVisible();
+});
+
+test("the squad planner enforces the budget and the club limit", async ({ page }) => {
+  await page.goto(`${PATHS.planner}?${encodePlannerState(dearest.state, tools.season)}`);
+  await expect(page.getByRole("region", { name: "Squad rules" })).toContainText(/over budget by £/i);
+
+  // Three from one club, in different positions so that only the club limit can stop the fourth.
+  const club = [...tools.teams.keys()]
+    .map((id) => named.filter((p) => p.teamId === id))
+    .find((players) => [1, 2, 3, 4].every((position) => players.some((p) => p.position === position)))!;
+  const four = [1, 2, 3, 4].map((position) => club.find((p) => p.position === position)!);
+  await page.goto(PATHS.planner);
+  for (const p of four.slice(0, MAX_PER_CLUB)) await pick(page, p, "Add");
+  await search(page).fill(four[MAX_PER_CLUB].name);
+  await expect(picker(page)).toContainText(`${MAX_PER_CLUB} ${four[0].team} players already`);
+  await expect(picker(page).getByRole("button", { name: `Add ${four[MAX_PER_CLUB].name}`, exact: true })).toHaveCount(0);
+});
+
+test("the comparison puts two players side by side", async ({ page }) => {
+  await page.goto(PATHS.compare);
+  const two = dearest.players.slice(0, 2);
+  for (const p of two) await pick(page, p, "Compare");
+  const table = page.getByRole("region", { name: "Comparison" }).getByRole("table");
+  for (const p of two) await expect(table.getByRole("columnheader", { name: p.name })).toBeVisible();
+  // A header and a value for each of them in every row of figures.
+  const price = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /price/i }) }).first();
+  await expect(price.getByRole("cell")).toHaveCount(2);
+});
+
+test("Elite teams compares the squad saved by the planner", async ({ page }) => {
+  await page.goto(PATHS.creatorTeams);
+  const section = page.getByRole("region", { name: /your squad against/i });
+  await section.getByRole("button", { name: "Compare my squad" }).click();
+  await expect(section).toContainText("No squad is saved in this browser yet");
+
+  await section.getByRole("link", { name: /squad planner/i }).click();
+  for (const p of dearest.players.slice(0, 2)) await pick(page, p, "Add");
+  await expect(inSquad(page, dearest.players[1])).toBeVisible();
+
+  await mainMenu(page).getByRole("link", { name: "Elite teams" }).click();
+  await section.getByRole("button", { name: "Compare my squad" }).click();
+  await expect(section).toContainText("of your 2 players are in most of these teams");
+});
+
+// ─── Charts, 404 and XML ────────────────────────────────────────────────────
+
+test("a player's chart shows a gameweek's figures on hover and by keyboard", async ({ page }) => {
+  await page.goto(playerPath(player.id));
+  const chart = page.getByRole("slider", { name: /^points/i }).first();
+  await chart.scrollIntoViewIfNeeded();
+  const tooltip = page.getByText(/^Gameweek \d+$/).filter({ visible: true });
+  const before = await tooltip.count();
+
+  await chart.hover();
+  await expect(tooltip).toHaveCount(before + 1);
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toHaveCount(before);
+
+  await chart.focus();
+  await expect(tooltip).toHaveCount(before + 1);
+  const last = Number(await chart.getAttribute("aria-valuenow"));
+  await chart.press("ArrowLeft");
+  await expect(chart).toHaveAttribute("aria-valuenow", String(last - 1));
+  await expect(page.getByText(`Gameweek ${last - 1}`, { exact: true }).filter({ visible: true })).not.toHaveCount(0);
+  await chart.press("Escape");
+  await expect(tooltip).toHaveCount(before);
+});
+
+test("an unknown address shows the 404 page", async ({ page, problems }) => {
+  problems.allowMissing("/no-such-page/");
+  const response = await page.goto("/no-such-page/");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/not found/i);
+  await page.getByRole("main").getByRole("link", { name: "Players" }).click();
+  await expect(page).toHaveURL(PATHS.players);
+});
+
+test("the feed and the sitemap are valid XML", async ({ page, request }) => {
+  for (const [path, root, entry] of [
+    [FEED_PATH, "rss", "item"],
+    ["/sitemap.xml", "urlset", "url"],
+  ]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    const parsed = await page.evaluate(
+      ([xml, tag]) => {
+        const doc = new DOMParser().parseFromString(xml, "application/xml");
+        return {
+          error: doc.querySelector("parsererror")?.textContent ?? null,
+          root: doc.documentElement.tagName,
+          entries: doc.getElementsByTagName(tag).length,
+        };
+      },
+      [await response.text(), entry],
+    );
+    expect(parsed, path).toMatchObject({ error: null, root });
+    expect(parsed.entries, `${path}: entries`).toBeGreaterThan(0);
+  }
+});

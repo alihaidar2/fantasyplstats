@@ -32,7 +32,8 @@
     "recap:eval": "tsx scripts/eval-recaps.ts",
     "recap:record": "tsx scripts/record-gameweeks.ts",
     "recap:publish": "tsx scripts/publish-recap.ts",
-    "creators:capture": "tsx scripts/capture-creator-calls.ts"
+    "creators:capture": "tsx scripts/capture-creator-calls.ts",
+    "test:smoke": "playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
@@ -53,6 +54,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
