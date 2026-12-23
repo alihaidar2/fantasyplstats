@@ -9,9 +9,10 @@
 // For each creator it reads their podcast feed, picks their newest team
 // episode published since the previous deadline (a "final" episode over a
 // "provisional" one), downloads the audio, transcribes it
-// (scripts/transcribe.py: ffmpeg and faster-whisper), and has a model read
-// the creator's moves, which src/lib/creators/extract.ts checks against FPL's
-// players and the transcript. Calls already captured from the same episode
+// (scripts/transcribe.py: ffmpeg and faster-whisper), labels who is speaking
+// (scripts/diarize.py; the run goes on without labels if that fails), and has a
+// model read the creator's moves, which src/lib/creators/extract.ts checks
+// against FPL's players and the transcript. Calls already captured from the same episode
 // are kept; a newer episode replaces a creator's call.
 //
 // Options:
@@ -38,7 +39,7 @@
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
@@ -55,6 +56,7 @@ import {
   creatorById,
   mergeCall,
   sharedQuoteConflicts,
+  sharedSpeakerConflicts,
   parseFeed,
   teamEpisodes,
   callsToText,
@@ -66,6 +68,7 @@ import { checkTables, extractCall, SUBMIT_TOOL } from "../src/lib/creators/extra
 import { anthropicModel } from "../src/lib/recap/anthropic-model";
 import { seasonOf } from "../src/lib/recap/context";
 import { scriptedModel, type RecapModel } from "../src/lib/recap/model";
+import { EpisodeTranscripts } from "./episode-transcript";
 
 const { values } = parseArgs({
   options: {
@@ -105,13 +108,10 @@ async function download(url: string, file: string): Promise<void> {
   writeFileSync(file, Buffer.from(await res.arrayBuffer()));
 }
 
-function transcribe(audio: string, out: string, promptFile: string): void {
-  const run = spawnSync(
-    "python3",
-    ["scripts/transcribe.py", audio, out, "--model", values["whisper-model"]!, "--prompt-file", promptFile],
-    { stdio: ["ignore", "inherit", "inherit"] },
-  );
-  if (run.status !== 0) throw new CaptureError(`Transcription failed for ${audio} (exit ${run.status}).`);
+function runPython(script: string, args: string[], timeout?: number): boolean {
+  const run = spawnSync("python3", [script, ...args], { stdio: ["ignore", "inherit", "inherit"], timeout });
+  if (run.status !== 0) log(`${script} failed (${run.error?.message ?? run.signal ?? `exit ${run.status}`}).`);
+  return run.status === 0;
 }
 
 const hashOf = (text: string) => createHash("sha1").update(text).digest("hex").slice(0, 12);
@@ -168,8 +168,7 @@ async function main(): Promise<number> {
   let calls: CreatorCall[] = existing?.calls ?? [];
 
   const workDir = path.resolve(values["work-dir"]!);
-  mkdirSync(path.join(workDir, "audio"), { recursive: true });
-  mkdirSync(path.join(workDir, "transcripts"), { recursive: true });
+  mkdirSync(workDir, { recursive: true });
   // Names to help the transcriber spell players: the most-owned 150 and every club.
   const promptFile = path.join(workDir, "names.txt");
   const top = [...bootstrap.elements].sort((a, b) => Number(b.selected_by_percent) - Number(a.selected_by_percent)).slice(0, 150);
@@ -182,6 +181,7 @@ async function main(): Promise<number> {
     ? scriptedModel("fake", [{ calls: [{ name: SUBMIT_TOOL, input: { mentioned: false, status: "provisional", transfersOut: [], transfersIn: [], captain: null, viceCaptain: null, chip: null, notes: "" } }] }])
     : anthropicModel(values.model!, new Anthropic());
   const tables = checkTables(bootstrap);
+  const transcripts = new EpisodeTranscripts(workDir, promptFile, values["whisper-model"]!);
 
   const feeds = new Map<string, FeedItem[]>();
   const captured: string[] = [];
@@ -206,25 +206,24 @@ async function main(): Promise<number> {
     }
     const key = hashOf(episode.item.guid);
     const audio = path.join(workDir, "audio", `${key}.mp3`);
-    const transcriptFile = path.join(workDir, "transcripts", `${key}.txt`);
-    if (!existsSync(transcriptFile)) {
-      if (!existsSync(audio)) {
-        log(`${creator.name}: downloading "${episode.item.title}".`);
-        await download(url, audio);
-      }
-      // Written beside the audio and moved when complete: a transcript cut
-      // short by a failure or a cancelled run must not be reused (or cached).
-      const partial = path.join(workDir, "audio", `${key}.txt.part`);
-      transcribe(audio, partial, promptFile);
-      renameSync(partial, transcriptFile);
-    }
+    const transcript = await transcripts.get(key, {
+      audio: async () => {
+        if (!existsSync(audio)) {
+          log(`${creator.name}: downloading "${episode.item.title}".`);
+          await download(url, audio);
+        }
+        return audio;
+      },
+      run: runPython,
+      log,
+    });
     const result = await extractCall({
       model,
       creator,
       episode,
       episodeUrl: url,
       gameweek: window.gameweek,
-      check: { ...tables, transcript: readFileSync(transcriptFile, "utf8") },
+      check: { ...tables, transcript },
     });
     if (result.call) {
       calls = mergeCall(calls, result.call);
@@ -236,11 +235,12 @@ async function main(): Promise<number> {
     }
   }
 
-  // A shared pod can yield the same sentence for two hosts: drop both (see sharedQuoteConflicts).
-  const conflicts = sharedQuoteConflicts(calls);
+  // A shared pod can yield the same sentence, or the same voice, for two hosts:
+  // drop both (see sharedQuoteConflicts and sharedSpeakerConflicts).
+  const conflicts = [...new Set([...sharedQuoteConflicts(calls), ...sharedSpeakerConflicts(calls)])];
   if (conflicts.length) {
     const names = conflicts.map((id) => creatorById(id)?.name ?? id).join(", ");
-    log(`Dropped ${names}: their calls quote the same words from one episode, so who said them is unclear.`);
+    log(`Dropped ${names}: their calls quote the same words or the same voice from one episode, so who said them is unclear.`);
     calls = calls.filter((c) => !conflicts.includes(c.creatorId));
     for (const id of conflicts) {
       if (captured.includes(id)) captured.splice(captured.indexOf(id), 1);

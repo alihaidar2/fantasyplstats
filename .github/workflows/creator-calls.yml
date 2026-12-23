@@ -19,8 +19,11 @@ name: Creator calls
 # Federation like recap.yml (see recap-eval.yml for the notes), and the
 # federation rule only trusts master.
 #
-# Needs ffmpeg and faster-whisper (scripts/transcribe.py). The whisper model
-# (about 150 MB) and pip's downloads are cached between runs.
+# Needs ffmpeg and faster-whisper (scripts/transcribe.py), whose dependencies
+# are also all the speaker labels need (scripts/diarize.py). Both models (whisper
+# about 150 MB, speakers about 120 MB, neither needs a token) and pip's
+# downloads are cached between runs. If the speaker model fails, the run goes on
+# with transcripts that don't say who is speaking.
 #
 # Transcripts are cached between runs too (an Actions cache, text only, no
 # audio), so a forced re-read or a retry after a failure doesn't download and
@@ -180,22 +183,28 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
-      - name: 💾 Cache pip and the whisper model
+      - name: 💾 Cache pip and the models
         if: ${{ steps.tools.outcome == 'success' }}
         uses: actions/cache@v4
         with:
           path: |
             ~/.cache/pip
             ~/.cache/huggingface
-          key: transcriber-${{ runner.os }}-${{ env.WHISPER_MODEL }}-v1
+          # Bump the version when scripts/diarize.py changes model: a cache is never updated.
+          key: transcriber-${{ runner.os }}-${{ env.WHISPER_MODEL }}-v2
 
+      # numpy, onnxruntime and huggingface_hub come with faster-whisper today;
+      # named because scripts/diarize.py imports them itself.
       - name: 📦 Install faster-whisper
         if: ${{ steps.tools.outcome == 'success' }}
-        run: pip install -q faster-whisper
+        run: pip install -q faster-whisper numpy onnxruntime huggingface_hub
 
       # Transcripts from earlier runs (.data/creators/transcripts/<hash of the
-      # episode's guid>.txt): the capture step skips the download and the
-      # transcription of any episode whose file is here. The key is new every
+      # episode's guid>.v2.json, and .speakers-v1.json for who speaks when): the
+      # capture step skips the download, the transcription and the speaker search
+      # of any episode whose files are here. The versions in the names
+      # (src/lib/creators/speakers.ts) stop an older format being reused; "v2" in
+      # the key leaves the old plain-text transcripts behind. The key is new every
       # run, so this always restores the newest cache with the prefix and the
       # save below always writes. The fake check transcribes too, so it uses
       # the cache as well (a run from another branch can read master's cache
@@ -205,8 +214,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .data/creators/transcripts
-          key: creator-transcripts-${{ env.WHISPER_MODEL }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: creator-transcripts-${{ env.WHISPER_MODEL }}-
+          key: creator-transcripts-v2-${{ env.WHISPER_MODEL }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: creator-transcripts-v2-${{ env.WHISPER_MODEL }}-
 
       # As in recap.yml: checks the repository variables, fetches the first
       # token and saves the fetch function for the capture step.
@@ -276,11 +285,11 @@ jobs:
       # Also after a failed or cancelled capture, so the transcripts it
       # finished are kept for the next run. Only when there is one to keep.
       - name: 💾 Save transcripts
-        if: ${{ always() && steps.tools.outcome == 'success' && hashFiles('.data/creators/transcripts/*.txt') != '' }}
+        if: ${{ always() && steps.tools.outcome == 'success' && hashFiles('.data/creators/transcripts/*.json') != '' }}
         uses: actions/cache/save@v6
         with:
           path: .data/creators/transcripts
-          key: creator-transcripts-${{ env.WHISPER_MODEL }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: creator-transcripts-v2-${{ env.WHISPER_MODEL }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 🧹 Delete OIDC token
         if: ${{ always() }}

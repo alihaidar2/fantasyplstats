@@ -1,8 +1,11 @@
 """Transcribes a podcast episode for the creator-calls capture (PLAN.md step 7).
 
-    python3 scripts/transcribe.py <audio> <out.txt> [--model base.en] [--prompt-file names.txt]
+    python3 scripts/transcribe.py <audio> <out.json> [--model base.en] [--prompt-file names.txt]
 
-Writes one line per segment, "[mm:ss] text". Needs ffmpeg and
+Writes {"version": 2, "segments": [{"start", "end", "text", "words": [[start, end, text], ...]}]},
+times in seconds. The word times are what lets src/lib/creators/speakers.ts match
+each word to a voice found by scripts/diarize.py; it also turns this into the
+"[mm:ss] S1: text" lines the model reads. Needs ffmpeg and
 `pip install faster-whisper`; the model downloads from Hugging Face on first
 use. On two CPU cores base.en runs at about 16x real time.
 
@@ -11,6 +14,7 @@ them; the extraction step corrects the rest.
 """
 
 import argparse
+import json
 import subprocess
 import sys
 import time
@@ -44,10 +48,18 @@ def main() -> int:
 
     started = time.time()
     model = WhisperModel(args.model, device="cpu", compute_type="int8")
-    segments, info = model.transcribe(decode(args.audio), initial_prompt=prompt, vad_filter=True, beam_size=1)
+    segments, info = model.transcribe(decode(args.audio), initial_prompt=prompt, vad_filter=True, beam_size=1, word_timestamps=True)
+    out = [
+        {
+            "start": round(s.start, 2),
+            "end": round(s.end, 2),
+            "text": s.text.strip(),
+            "words": [[round(w.start, 2), round(w.end, 2), w.word] for w in s.words or []],
+        }
+        for s in segments
+    ]
     with open(args.out, "w", encoding="utf-8") as f:
-        for s in segments:
-            f.write(f"[{int(s.start // 60):02d}:{int(s.start % 60):02d}] {s.text.strip()}\n")
+        json.dump({"version": 2, "segments": out}, f, ensure_ascii=False)
     print(
         f"Transcribed {info.duration / 60:.1f} min of audio in {(time.time() - started) / 60:.1f} min.",
         file=sys.stderr,
