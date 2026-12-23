@@ -2,7 +2,7 @@
 // Pure functions of the snapshot and the published recaps; relative imports,
 // not `@/`, so the Vitest tests can import this file.
 
-import type { Element, Snapshot } from "./fpl";
+import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
 import {
   adjacentRecaps,
@@ -11,18 +11,12 @@ import {
   type PublishedCard,
   type PublishedRecap,
 } from "./recaps";
+import { playerRefs, type PlayerRef } from "./player-refs";
 import { playerPath } from "./site";
 
 type SnapshotParts = Pick<Snapshot, "bootstrap" | "generatedAt">;
 
-export interface PlayerRef {
-  id: number;
-  /** FPL's short name ("Haaland"). */
-  name: string;
-  /** The club's short name ("MCI"). */
-  team: string;
-  path: string;
-}
+export { playerRefs, type PlayerRef } from "./player-refs";
 
 export interface GameweekStats {
   gameweek: number;
@@ -41,22 +35,6 @@ export const CHIP_LABELS: Record<string, string> = {
   wildcard: "Wildcard",
   manager: "Assistant Manager",
 };
-
-/** Looks players up by id and names them as the site does. */
-export function playerRefs(bootstrap: Pick<SnapshotParts["bootstrap"], "elements" | "teams">) {
-  const elements = new Map(bootstrap.elements.map((e) => [e.id, e]));
-  const teams = new Map(bootstrap.teams.map((t) => [t.id, t.short_name]));
-  const ref = (e: Element): PlayerRef => ({
-    id: e.id,
-    name: e.web_name.trim() || `${e.first_name} ${e.second_name}`.trim(),
-    team: teams.get(e.team) ?? "—",
-    path: playerPath(e.id),
-  });
-  return (id: number | null | undefined): PlayerRef | null => {
-    const element = id == null ? undefined : elements.get(id);
-    return element ? ref(element) : null;
-  };
-}
 
 /**
  * The stats box for one gameweek, from the snapshot's `events` (not the

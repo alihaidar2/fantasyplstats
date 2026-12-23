@@ -5,7 +5,7 @@
 
 import type { Bootstrap, Fixture, FplEvent } from "../../fpl";
 import { formatDeadline } from "../../deadline";
-import { playerRefs, type PlayerRef } from "../../recap-pages";
+import { playerRefs, type PlayerNames, type PlayerRef } from "../../player-refs";
 import { gameweekPath, matchPath, PATHS } from "../../site";
 import { buildClubs } from "../teams";
 
@@ -35,7 +35,7 @@ export interface TeamRef {
 }
 
 /** Looks clubs up by id. An unknown id gets a placeholder rather than throwing. */
-export function teamRefs(bootstrap: Pick<Bootstrap, "teams">): (id: number) => TeamRef {
+export function teamRefs(bootstrap: { teams: readonly Pick<Bootstrap["teams"][number], "id" | "code" | "name" | "short_name">[] }): (id: number) => TeamRef {
   const teams = new Map(
     buildClubs(bootstrap.teams).map((c) => [c.id, { id: c.id, name: c.name, short: c.shortName, code: c.code, path: c.path }]),
   );
@@ -43,7 +43,7 @@ export function teamRefs(bootstrap: Pick<Bootstrap, "teams">): (id: number) => T
 }
 
 /** Looks players up by id, with a placeholder for one FPL no longer lists (so a match never loses a line). */
-export function playerLookup(bootstrap: Pick<Bootstrap, "elements" | "teams">): (id: number) => PlayerRef {
+export function playerLookup(bootstrap: PlayerNames): (id: number) => PlayerRef {
   const ref = playerRefs(bootstrap);
   return (id) => ref(id) ?? { id, name: `Player ${id}`, team: "—", path: `/players/${id}/` };
 }

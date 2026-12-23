@@ -42,6 +42,10 @@ export const test = base.extend<{ problems: Problems }, { siteUrl: string }>({
           return route.abort();
         },
       );
+      // The test server has no API. Unless a test answers for it (live.spec.ts), it says what the
+      // real one does when FPL is down, with a status the browser doesn't log as an error.
+      await context.route("**/api/live", (route) => route.fulfill({ json: { error: "fpl_unavailable" } }));
+
       context.on("console", (message) => {
         const from = message.location().url;
         if (message.type() === "error" && !missing.has(from)) found.push(`console error: ${message.text()} (${from})`);

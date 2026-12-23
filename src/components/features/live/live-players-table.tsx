@@ -55,10 +55,12 @@ export function LivePlayersTable({
   const [query, setQuery] = React.useState("");
   const [match, setMatch] = React.useState("all");
   const [position, setPosition] = React.useState("all");
-  const [sort, setSort] = React.useState<{ key: SortKey; desc: boolean }>({
-    key: hasProvisional ? "projected" : "points",
-    desc: true,
-  });
+  // Until the visitor picks a column, and if the one they picked has gone, it's the projected points while there are any.
+  const [picked, setSort] = React.useState<{ key: SortKey; desc: boolean } | null>(null);
+  const sort = React.useMemo(
+    () => (picked && (hasProvisional || picked.key !== "projected") ? picked : { key: hasProvisional ? ("projected" as const) : ("points" as const), desc: true }),
+    [picked, hasProvisional],
+  );
   const [showAll, setShowAll] = React.useState(false);
 
   const rows = React.useMemo(() => {
@@ -77,7 +79,7 @@ export function LivePlayersTable({
   // The columns are gameweek totals: a player in a double gameweek has both matches in them, whichever one is filtered to.
   const doubleInFilter = match !== "all" && rows.some((p) => p.matches.length > 1);
   const toggleSort = (key: SortKey) =>
-    setSort((current) => (current.key === key ? { key, desc: !current.desc } : { key, desc: true }));
+    setSort(sort.key === key ? { key, desc: !sort.desc } : { key, desc: true });
 
   return (
     <div className={`flex flex-col gap-3.5 ${md.livemenus}`}>

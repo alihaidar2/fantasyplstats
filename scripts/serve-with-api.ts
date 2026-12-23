@@ -1,5 +1,5 @@
-// Serves the built site (out/) with the rival analysis API beside it, for
-// trying /tools/rivals/ on your own machine: `next dev` has no /api/. It calls
+// Serves the built site (out/) with the API beside it, for trying
+// /tools/rivals/ and the live scores on your own machine: `next dev` has no /api/. It calls
 // the real FPL API from this process. Local use only.
 //
 //   npm run build && npm run serve:api -- 4316
@@ -43,6 +43,7 @@ createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   const entry = /^\/api\/entry\/([^/]+)$/.exec(url.pathname);
   if (entry) void service.entry("local", entry[1]).then((a) => sendAnswer(res, a));
+  else if (url.pathname === "/api/live") void service.live().then((a) => sendAnswer(res, a));
   else if (url.pathname === "/api/rivals") {
     void service.rivals("local", url.searchParams.get("entry"), url.searchParams.get("league")).then((a) => sendAnswer(res, a));
   } else sendFile(res, url.pathname);
