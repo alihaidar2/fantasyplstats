@@ -73,7 +73,7 @@ const published = (iso: string) =>
 /** A creator's name, linked to their page. */
 function Creator({ name, path }: { name: string; path: string }) {
   return (
-    <Link href={path} prefetch={false} className="hover:underline">
+    <Link href={path} prefetch={false} className="underline decoration-line underline-offset-4 hover:decoration-current">
       {name}
     </Link>
   );
@@ -355,7 +355,7 @@ export function CreatorRecord({ record }: { record: CreatorPage["record"] }) {
               <dd>
                 <Stat stat={record.captainDelta} />
               </dd>
-              <dd>{record.captainDelta ? `${record.captainDelta.split} beat, matched, lost` : "no captain graded"}</dd>
+              <dd>{record.captainDelta ? `${record.captainDelta.split}, ${calls(record.captainDelta.n)}` : "no captain graded"}</dd>
             </div>
             {([1, 3, 6] as const).map((horizon) => {
               const gain = record.transfers[horizon];
@@ -372,7 +372,8 @@ export function CreatorRecord({ record }: { record: CreatorPage["record"] }) {
           </dl>
           <p className="max-w-prose text-xs leading-normal text-subtle">
             Final teams only, over {record.gameweeks} {record.gameweeks === 1 ? "gameweek" : "gameweeks"}. Captain points
-            aren&apos;t doubled, and the consensus captain is the one most creators named that week. Transfers are the
+            aren&apos;t doubled, and the consensus captain is the one most creators named that week: the three figures are the weeks they beat, matched
+            and lost to it. Transfers are the
             points bought minus sold; Wildcard and Free Hit weeks and hits aren&apos;t counted. A few gameweeks say little
             about skill.
           </p>
