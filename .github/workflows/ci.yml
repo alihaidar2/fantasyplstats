@@ -88,6 +88,7 @@ jobs:
           grep -q 'href="/recap/2026-27/gw4/"' out/index.html || { echo "::error::The home page doesn't link to the recap"; exit 1; }
           grep -q '/recap/2026-27/gw4/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the recap"; exit 1; }
           grep -q 'Creator calls<!-- -->: Gameweek <!-- -->4\|Creator calls: Gameweek 4' out/creators/index.html || { echo "::error::The creators page doesn't show the fixture gameweek"; exit 1; }
+          grep -q 'How GW<!-- -->2<!-- --> went\|How GW2 went' out/creators/index.html || { echo "::error::The creators page doesn't grade the settled fixture gameweek"; exit 1; }
           grep -q 'href="/creators/"' out/index.html || { echo "::error::The menu doesn't link to the creators page"; exit 1; }
           grep -q '/creators/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the creators page"; exit 1; }
           if grep -q 'never shown on the site' out/creators/index.html; then echo "::error::The creators page shows transcript quotes"; exit 1; fi

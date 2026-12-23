@@ -7,9 +7,11 @@
 
 import type { Chip, CreatorCall, CreatorCallsFile } from "./creators/calls";
 import { consensusOf, type PlayerCount } from "./creators/consensus";
+import { buildRecords, HORIZONS, scoreFile, type CallScore, type Horizon, type ScoreInputs, type Tally } from "./creators/score";
 import { CREATORS } from "./creators/sources";
 import { formatDeadline } from "./deadline";
-import type { Snapshot } from "./fpl";
+import { settledGameweeks, type Snapshot } from "./fpl";
+import { seasonOf } from "./recap/context";
 import { formatSeason } from "./recaps";
 import { playerPath } from "./site";
 
@@ -65,9 +67,51 @@ export interface EarlierGameweek {
   topSold: string | null;
 }
 
+/** A number with its sample size, ready to print: "+4.5" from 2 calls. */
+export interface PageStat {
+  text: string;
+  /** For colouring: above, level with or below zero. */
+  sign: -1 | 0 | 1;
+  n: number;
+}
+
+export interface PageRecord {
+  creator: string;
+  /** Graded gameweeks (final teams only). */
+  gameweeks: number;
+  /** Their captains' average points, not doubled. */
+  captainAverage: PageStat | null;
+  /** Total points against the consensus captain, and "2–1–0" (beat, matched, lost). */
+  captainDelta: (PageStat & { split: string }) | null;
+  /** Average points gained by their transfers over the next 1, 3 and 6 gameweeks. */
+  transfers: Record<Horizon, PageStat | null>;
+}
+
+export interface GradedCall {
+  creator: string;
+  status: CreatorCall["status"];
+  captain: (PagePlayer & { points: number }) | null;
+  /** Against the consensus captain; null with no consensus or no captain. */
+  captainDelta: PageStat | null;
+  /** The transfers' gain that gameweek, or why they weren't graded. */
+  transferGain: PageStat | null;
+  transferNote: string | null;
+}
+
+export interface GradedGameweek {
+  seasonLabel: string;
+  gameweek: number;
+  consensusCaptain: (PagePlayer & { points: number }) | null;
+  calls: GradedCall[];
+}
+
 export interface CreatorsPage {
   latest: PageGameweek | null;
   earlier: EarlierGameweek[];
+  /** The newest settled gameweek's calls, graded; null until one is. */
+  graded: GradedGameweek | null;
+  /** Each creator's running record this season, from final teams; empty until a gameweek is graded. */
+  records: PageRecord[];
 }
 
 const CHIP_LABELS: Record<Chip, string> = {
@@ -93,6 +137,54 @@ function counts(players: readonly PlayerCount[], base: number, link: (p: { id: n
   }));
 }
 
+const MINUS = "−";
+
+/** "+4", "−2.5", "0": at most one decimal, with a real minus sign. */
+export function signed(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  if (rounded === 0) return "0";
+  return `${rounded > 0 ? "+" : MINUS}${Math.abs(rounded)}`;
+}
+
+const stat = (value: number, n: number, text = signed(value)): PageStat => ({ text, sign: Math.sign(Math.round(value * 10)) as -1 | 0 | 1, n });
+const meanStat = (tally: Tally): PageStat | null => (tally.mean === null ? null : stat(tally.mean, tally.n));
+
+const SKIPPED_NOTES = { none: "no transfers", chip: "chip week", uneven: "not like-for-like" } as const;
+
+/** The snapshot's points and settled gameweeks, as the scorer wants them. */
+export function scoreInputs(snapshot: Pick<Snapshot, "bootstrap"> & Partial<Pick<Snapshot, "summaries">>): ScoreInputs {
+  return {
+    settled: new Set(settledGameweeks(snapshot.bootstrap.events)),
+    points: (playerId, gameweek) => {
+      const history = snapshot.summaries?.[playerId]?.history;
+      if (!history) return null;
+      return history.filter((h) => h.round === gameweek).reduce((sum, h) => sum + h.total_points, 0);
+    },
+  };
+}
+
+function gradedGameweek(file: CreatorCallsFile, scores: readonly CallScore[], link: (p: { id: number; name: string }) => PagePlayer): GradedGameweek {
+  const byCreator = new Map(scores.map((s) => [s.creatorId, s]));
+  const consensus = scores.find((s) => s.captain?.consensus)?.captain?.consensus ?? null;
+  return {
+    seasonLabel: formatSeason(file.season),
+    gameweek: file.gameweek,
+    consensusCaptain: consensus ? { ...link(consensus), points: consensus.points } : null,
+    calls: sortCalls(file.calls).map((call): GradedCall => {
+      const score = byCreator.get(call.creatorId);
+      const gain = score?.transfers?.gains[1] ?? null;
+      return {
+        creator: creatorName(call.creatorId),
+        status: call.status,
+        captain: score?.captain ? { ...link(score.captain.player), points: score.captain.points } : null,
+        captainDelta: score?.captain?.delta != null ? stat(score.captain.delta, 1) : null,
+        transferGain: gain === null ? null : stat(gain, 1),
+        transferNote: gain !== null ? null : score?.skipped ? SKIPPED_NOTES[score.skipped] : null,
+      };
+    }),
+  };
+}
+
 /** Tracked creators first, in the order of CREATORS; final calls before provisional ones within that. */
 function sortCalls(calls: readonly CreatorCall[]): CreatorCall[] {
   const order = new Map(CREATORS.map((c, i) => [c.id, i]));
@@ -110,7 +202,7 @@ function sortCalls(calls: readonly CreatorCall[]): CreatorCall[] {
  * stops calling them plans once the gameweek has started.
  */
 export function buildCreatorsPage(
-  snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">,
+  snapshot: Pick<Snapshot, "bootstrap" | "generatedAt"> & Partial<Pick<Snapshot, "summaries">>,
   files: readonly CreatorCallsFile[],
 ): CreatorsPage {
   const known = new Set(snapshot.bootstrap.elements.map((e) => e.id));
@@ -168,5 +260,35 @@ export function buildCreatorsPage(
     };
   });
 
-  return { latest, earlier };
+  // Points come from this season's snapshot, so only this season's calls can be graded.
+  const season = seasonOf(snapshot);
+  const inputs = scoreInputs(snapshot);
+  const scored = files
+    .filter((f) => f.season === season)
+    .map((file) => ({ file, scores: scoreFile(file, inputs) }))
+    .filter(({ scores }) => scores.some((s) => s.captain || s.transfers));
+  const newestGraded = scored[0];
+  const order = new Map(CREATORS.map((c, i) => [c.id, i]));
+  const records = buildRecords(scored.flatMap((s) => s.scores))
+    .sort((a, b) => (order.get(a.creatorId) ?? 99) - (order.get(b.creatorId) ?? 99) || a.creatorId.localeCompare(b.creatorId))
+    .map((r): PageRecord => {
+      const transfers = {} as Record<Horizon, PageStat | null>;
+      for (const horizon of HORIZONS) transfers[horizon] = meanStat(r.transfers[horizon]);
+      return {
+        creator: creatorName(r.creatorId),
+        gameweeks: r.gameweeks,
+        captainAverage: r.captain.mean === null ? null : stat(r.captain.mean, r.captain.n, String(Math.round(r.captain.mean * 10) / 10)),
+        captainDelta: r.captainDelta.n
+          ? { ...stat(r.captainDelta.total, r.captainDelta.n), split: `${r.captainDelta.beat}–${r.captainDelta.matched}–${r.captainDelta.lost}` }
+          : null,
+        transfers,
+      };
+    });
+
+  return {
+    latest,
+    earlier,
+    graded: newestGraded ? gradedGameweek(newestGraded.file, newestGraded.scores, link) : null,
+    records,
+  };
 }
