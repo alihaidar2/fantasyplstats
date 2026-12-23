@@ -1,0 +1,187 @@
+import type { Metadata } from "next";
+import { formatOwnership } from "@/components/features/players-hub/hub-format";
+import {
+  HubPage,
+  HubTable,
+  PlayerName,
+  PositionBadge,
+  Section,
+  type Column,
+  TeamName,
+} from "@/components/features/players-hub/hub-ui";
+import { getSnapshot } from "@/lib/data";
+import { formatUpdatedAt } from "@/lib/fpl";
+import { pageMetadata } from "@/lib/metadata";
+import {
+  BOOKING_THRESHOLDS,
+  buildSuspensionWatch,
+  MIN_MINUTES_SHARE,
+  PLAYERS_HUB_PATHS,
+  SEASON_MATCHES,
+  type BookingRow,
+  type HubPlayer,
+  type SuspendedRow,
+} from "@/lib/stats/players-hub";
+
+const PATH = PLAYERS_HUB_PATHS.suspensions;
+
+export const metadata: Metadata = pageMetadata({
+  title: "FPL suspension watch: players one booking from a ban",
+  description:
+    "Premier League players one yellow card away from a suspension, most-owned in Fantasy Premier League first, with the matches left before the cut-off and everyone suspended now.",
+  path: PATH,
+});
+
+const matches = (n: number) => `${n} ${n === 1 ? "match" : "matches"}`;
+
+// The columns that matter most come first, so phones show them without scrolling.
+
+/** Player, team and position, which every list starts with. */
+const identity = (showAvailability: boolean): Column<HubPlayer>[] => [
+  { header: "Player", cell: (p) => <PlayerName player={p} showAvailability={showAvailability} /> },
+  { header: "Team", className: "text-subtle", cell: (p) => <TeamName player={p} /> },
+  { header: "Pos", title: "Position", cell: (p) => <PositionBadge player={p} /> },
+];
+
+const owned: Column<HubPlayer> = {
+  header: "Owned",
+  title: "Percentage of FPL managers who own the player",
+  numeric: true,
+  cell: (p) => formatOwnership(p.ownership),
+};
+
+const yellows: Column<{ yellowCards: number }> = {
+  header: "Yellows",
+  title: "Premier League yellow cards this season",
+  numeric: true,
+  cell: (p) => p.yellowCards,
+};
+
+const BOOKINGS: Column<BookingRow>[] = [
+  ...identity(true),
+  yellows,
+  {
+    header: "Left",
+    title: "The club's league matches left before the cut-off",
+    numeric: true,
+    cell: (p) => p.matchesLeft,
+  },
+  owned,
+  {
+    header: "Next fixture",
+    title: "The club's next league match: H is home, A is away",
+    cell: ({ nextFixture: f }) =>
+      f ? (
+        <>
+          {f.opponent} ({f.home ? "H" : "A"})
+          {f.gameweek !== null && <span className="ml-1.5 font-mono text-xs text-subtle">GW{f.gameweek}</span>}
+        </>
+      ) : (
+        "—"
+      ),
+  },
+  {
+    header: "Ban",
+    title: "The ban the player would get, and the yellow card that brings it",
+    className: "text-fg2",
+    cell: (p) => `${matches(p.threshold.banMatches)} at ${p.threshold.cards}`,
+  },
+];
+
+const SUSPENDED: Column<SuspendedRow>[] = [
+  ...identity(false),
+  { header: "News", className: "min-w-28 whitespace-normal text-fg2", cell: (p) => p.news || "—" },
+  yellows,
+  { header: "Reds", title: "Premier League red cards this season", numeric: true, cell: (p) => p.redCards },
+  owned,
+];
+
+const Empty = ({ children }: Readonly<{ children: React.ReactNode }>) => (
+  <p className="max-w-prose text-sm text-subtle">{children}</p>
+);
+
+export default function SuspensionsPage() {
+  const { bootstrap, fixtures, generatedAt } = getSnapshot();
+  const { oneAway, twoAway, twoAwayTotal, suspended } = buildSuspensionWatch(bootstrap, fixtures);
+
+  return (
+    <HubPage
+      path={PATH}
+      title="Suspension watch"
+      intro={
+        <>
+          <p>
+            Players one yellow card away from a ban, and everyone suspended now, most-owned first. A ban for yellow
+            cards means missing the club&apos;s next league match, or more.
+          </p>
+          <p className="text-xs">
+            As of <time dateTime={generatedAt}>{formatUpdatedAt(generatedAt)}</time>. This page counts the league
+            yellow cards in FPL&apos;s data; the FA confirms bans.
+          </p>
+        </>
+      }
+    >
+      <Section
+        id="one-booking"
+        title={`One booking from a ban (${oneAway.length})`}
+        description={`Players who have played at least ${MIN_MINUTES_SHARE * 100}% of their club's league minutes. "Left" is how many league matches the club has before the cut-off; after that, the same yellow card no longer brings this ban.`}
+      >
+        {oneAway.length ? (
+          <HubTable label="Players one booking from a ban" columns={BOOKINGS} rows={oneAway} />
+        ) : (
+          <Empty>No player with enough minutes is one yellow card away from a ban that still applies.</Empty>
+        )}
+      </Section>
+
+      <Section
+        id="suspended"
+        title={`Suspended now (${suspended.length})`}
+        description="Every player FPL marks as suspended, for yellow or red cards, with FPL's news."
+      >
+        {suspended.length ? (
+          <HubTable label="Suspended players" columns={SUSPENDED} rows={suspended} />
+        ) : (
+          <Empty>FPL doesn&apos;t mark any player as suspended right now.</Empty>
+        )}
+      </Section>
+
+      <Section
+        id="two-bookings"
+        title="Two bookings away"
+        description={
+          twoAwayTotal > twoAway.length
+            ? `The ${twoAway.length} most-owned of the ${twoAwayTotal} players two yellow cards from a ban, by the same minutes rule.`
+            : "Players two yellow cards from a ban, by the same minutes rule."
+        }
+      >
+        {twoAway.length ? (
+          <HubTable label="Players two bookings from a ban" columns={BOOKINGS} rows={twoAway} />
+        ) : (
+          <Empty>No player with enough minutes is two yellow cards away from a ban that still applies.</Empty>
+        )}
+      </Section>
+
+      <Section id="rules" title="How yellow-card bans work">
+        <div className="max-w-prose space-y-2.5 text-sm leading-normal text-fg2">
+          <ul className="list-disc space-y-1 pl-5">
+            {BOOKING_THRESHOLDS.map((t) => (
+              <li key={t.cards}>
+                <strong className="font-semibold text-fg">{t.cards} yellow cards</strong>{" "}
+                {t.byMatch === SEASON_MATCHES ? "by the end of the season" : `in the club's first ${t.byMatch} league matches`}
+                : a {t.banMatches}-match ban.
+              </li>
+            ))}
+          </ul>
+          <p>
+            The cut-offs count each club&apos;s own league matches, not gameweeks, so a club with a game in hand
+            reaches them later. A player on 4 yellow cards when the first cut-off passes is safe until 10.
+          </p>
+          <p>
+            Only Premier League yellow cards count here: the cups keep their own totals. A red card brings its own
+            ban. Neither a red card nor a ban already served sets the yellow-card count back to zero.
+          </p>
+        </div>
+      </Section>
+    </HubPage>
+  );
+}

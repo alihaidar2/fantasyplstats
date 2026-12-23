@@ -56,6 +56,7 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
       links: [
         { label: "All players", href: PATHS.players },
         { label: "Injuries", href: PATHS.availability },
+        { label: "Suspension watch", href: PATHS.suspensions },
         { label: "Price changes", href: PATHS.prices },
         { label: "Value", href: PATHS.value },
         { label: "Set pieces", href: PATHS.setPieces },

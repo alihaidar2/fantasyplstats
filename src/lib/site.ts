@@ -18,6 +18,7 @@ export const PATHS = {
   schedule: "/fixtures/schedule/",
   players: "/players/",
   availability: "/players/availability/",
+  suspensions: "/players/suspensions/",
   prices: "/players/prices/",
   value: "/players/value/",
   setPieces: "/players/set-pieces/",

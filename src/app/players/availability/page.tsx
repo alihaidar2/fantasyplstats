@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { formatNumber, formatPrice } from "@/components/features/players/player-format";
 import {
   EmptyState,
@@ -78,6 +79,13 @@ export default function AvailabilityPage() {
           <p>
             Every player FPL currently flags as injured, doubtful, suspended or unavailable, most-owned first. The
             chance of playing is FPL&apos;s own estimate for the next gameweek.
+          </p>
+          <p>
+            For players one booking from a ban, see{" "}
+            <Link href={PLAYERS_HUB_PATHS.suspensions} prefetch={false} className="more">
+              Suspension watch
+            </Link>
+            .
           </p>
           <p className="text-xs">
             As of <time dateTime={generatedAt}>{formatUpdatedAt(generatedAt)}</time>. FPL updates its news
