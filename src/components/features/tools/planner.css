@@ -1,0 +1,57 @@
+/*
+ * The squad planner's own rules (src/components/features/tools/squad-planner.tsx).
+ * Everything else on the page is the shared Matchday classes.
+ */
+
+/* The site's layer order, so these rules land in the same place whichever file loads first. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /*
+   * Cards that sit on the grass (the action bar, the transfers, the rules):
+   * inside them text, buttons and focus rings are a card's, not the band's.
+   */
+  .planner-band .panel {
+    color: var(--fg);
+  }
+  .planner-band .panel .btn {
+    min-height: 44px;
+    padding-inline: 16px;
+    background: var(--soft);
+    color: var(--fg);
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .planner-band .panel .btn:hover {
+    background: var(--soft);
+  }
+  .planner-band .panel .btn-brand {
+    background: var(--brand);
+    color: var(--on-brand);
+    box-shadow: 0 3px 0 var(--brand-edge);
+  }
+  .planner-band .panel :focus-visible {
+    outline-color: var(--fg);
+  }
+
+  /*
+   * On a narrow screen the band is one column, and the pitch comes straight
+   * after the mode switch: the title's column is dissolved into the band's
+   * grid so that what follows the switch can go below the pitch.
+   */
+  @media (width < 62.5rem) {
+    .planner-band > .band {
+      row-gap: 0;
+    }
+    .planner-band > .band > div:first-child {
+      display: contents;
+    }
+    .planner-band .band-aside {
+      order: 1;
+      margin-top: 14px;
+    }
+    .planner-band .planner-after {
+      order: 2;
+    }
+  }
+}
