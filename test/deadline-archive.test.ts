@@ -323,8 +323,13 @@ describe("the site's tools data", () => {
     const price = tools.fields.indexOf("price");
     expect(tools.players.find((p) => p[0] === fresh.elements[0].id)![price]).toBe(fresh.elements[0].now_cost);
     expect(tools.players).toHaveLength(fresh.elements.length);
-    // A missing or unreadable snapshot changes nothing today: the tools data only reads players and fixtures.
-    expect(toolsDataForArchive({ bootstrap: fresh, fixtures: upcomingFixtures(), now: before(5), snapshotFile: path.join(dir, "nope.json"), elite: null })).toEqual(tools);
+    // The snapshot gives the players' histories, which the minutes in each club's latest matches are counted from.
+    // Without it (missing or unreadable) those are left out and everything else is the same.
+    const bare = toolsDataForArchive({ bootstrap: fresh, fixtures: upcomingFixtures(), now: before(5), snapshotFile: path.join(dir, "nope.json"), elite: null });
+    expect(bare).not.toHaveProperty("recentMatches");
+    const recent = tools.fields.indexOf("recentMinutes");
+    const withoutRecent = (t: typeof tools) => ({ ...t, recentMatches: undefined, players: t.players.map((p) => p.slice(0, recent)) });
+    expect(withoutRecent(bare)).toEqual(withoutRecent(tools));
   });
 
   it("leaves the elite ownership out on the same conditions as the record's managers", () => {
@@ -366,7 +371,7 @@ describe("a run", () => {
     expect(tools.gameweeks[0]).toBe(4);
     expect(tools.players.length).toBe(result.archive!.players.length);
     expect(decodeToolsData(JSON.parse(readFileSync(result.toolsFile!, "utf8"))).players).toEqual(tools.players);
-    expect(transferIdeas({ squad: tools.players.map((p) => p.id), bank: 0 }, tools)).toEqual({ ideas: [], stuck: [] });
+    expect(transferIdeas({ squad: tools.players.map((p) => p.id), bank: 0 }, tools)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
     expect(loadDeadlineToolsData("2026-27", 5, dir)).toBeNull();
   });
 
