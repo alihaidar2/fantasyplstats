@@ -182,10 +182,30 @@ test.describe("the players table", () => {
     const matches = tools.players.filter((p) => matchesPlayerSearch(p, player.web_name)).map((p) => p.name);
     expect(matches).toContain(player.web_name);
     await page.getByLabel("Search players by name").fill(player.web_name);
-    await expect(page.getByRole("table").getByRole("link")).toHaveCount(matches.length);
+    // One player to a row; the club's code beside it is a link of its own.
+    await expect(page.getByRole("table").getByRole("rowheader").getByRole("link")).toHaveCount(matches.length);
     for (const name of matches) await expect(page.getByRole("table").getByRole("link", { name }).first()).toBeVisible();
     await page.getByLabel("Search players by name").fill("zzzz");
     await expect(page.getByRole("table")).toContainText("No results");
+  });
+
+  test("filters by price", async ({ page }) => {
+    await page.getByLabel("Filter by price").selectOption({ label: "Up to £4.5m" });
+    const prices = async () => (await column(page, /price/i)).map((text) => Number(text.replace(/[^\d.]/g, "")));
+    await expect.poll(async () => Math.max(...(await prices()))).toBeLessThanOrEqual(4.5);
+    expect((await prices()).length).toBeGreaterThan(1);
+  });
+
+  test("opens on 25 rows and remembers another choice", async ({ page }) => {
+    const rows = page.getByRole("table").getByRole("rowheader");
+    await expect(rows).toHaveCount(25);
+    await page.getByLabel("Players per page").selectOption("50");
+    await expect(rows).toHaveCount(50);
+    await page.reload();
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByLabel("Players per page")).toHaveValue("50");
+    // The room held for them while the page loaded has been handed back.
+    await expect(page.locator("html")).not.toHaveAttribute("data-rows");
   });
 
   test("pages forwards and back", async ({ page }) => {
@@ -557,4 +577,16 @@ test("the expected points table sorts by a column", async ({ page }) => {
   const up = await chances();
   expect(up).toEqual([...up].sort((a, b) => a - b));
   await expect(page.getByRole("heading", { name: "The record so far" })).toBeVisible();
+});
+
+test("the live table fits a phone and shows the figure it is sorted by", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(PATHS.live);
+  const table = page.getByRole("table", { name: "Players this gameweek" });
+  const headers = () => table.getByRole("columnheader").allInnerTexts();
+  expect(await headers()).toHaveLength(4);
+  await page.getByLabel("Sort by").selectOption({ label: "Minutes" });
+  await expect(table.getByRole("columnheader", { name: "Min" })).toHaveAttribute("aria-sort", "descending");
+  expect(await headers()).toHaveLength(4);
+  expect(await table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
 });
