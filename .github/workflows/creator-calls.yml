@@ -21,6 +21,12 @@ name: Creator calls
 #
 # Needs ffmpeg and faster-whisper (scripts/transcribe.py). The whisper model
 # (about 150 MB) and pip's downloads are cached between runs.
+#
+# Transcripts are cached between runs too (an Actions cache, text only, no
+# audio), so a forced re-read or a retry after a failure doesn't download and
+# transcribe every episode again. Transcripts are the creators' content: never
+# commit them or put them in a pull request, an artifact or the job summary.
+# The cache is the only place they may be kept.
 
 on:
   workflow_dispatch:
@@ -187,6 +193,21 @@ jobs:
         if: ${{ steps.tools.outcome == 'success' }}
         run: pip install -q faster-whisper
 
+      # Transcripts from earlier runs (.data/creators/transcripts/<hash of the
+      # episode's guid>.txt): the capture step skips the download and the
+      # transcription of any episode whose file is here. The key is new every
+      # run, so this always restores the newest cache with the prefix and the
+      # save below always writes. The fake check transcribes too, so it uses
+      # the cache as well (a run from another branch can read master's cache
+      # but only saves to its own). Creators' content: see the note at the top.
+      - name: ♻️ Restore earlier transcripts
+        if: ${{ steps.tools.outcome == 'success' }}
+        uses: actions/cache/restore@v6
+        with:
+          path: .data/creators/transcripts
+          key: creator-transcripts-${{ env.WHISPER_MODEL }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: creator-transcripts-${{ env.WHISPER_MODEL }}-
+
       # As in recap.yml: checks the repository variables, fetches the first
       # token and saves the fetch function for the capture step.
       - name: 🔑 Get GitHub OIDC token
@@ -251,6 +272,15 @@ jobs:
           refresher=$!
           trap 'kill "$refresher" 2>/dev/null || true' EXIT
           npm run -s creators:capture -- "${args[@]}"
+
+      # Also after a failed or cancelled capture, so the transcripts it
+      # finished are kept for the next run. Only when there is one to keep.
+      - name: 💾 Save transcripts
+        if: ${{ always() && steps.tools.outcome == 'success' && hashFiles('.data/creators/transcripts/*.txt') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .data/creators/transcripts
+          key: creator-transcripts-${{ env.WHISPER_MODEL }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 🧹 Delete OIDC token
         if: ${{ always() }}

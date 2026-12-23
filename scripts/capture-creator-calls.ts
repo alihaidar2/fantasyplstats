@@ -38,7 +38,7 @@
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
@@ -212,7 +212,11 @@ async function main(): Promise<number> {
         log(`${creator.name}: downloading "${episode.item.title}".`);
         await download(url, audio);
       }
-      transcribe(audio, transcriptFile, promptFile);
+      // Written beside the audio and moved when complete: a transcript cut
+      // short by a failure or a cancelled run must not be reused (or cached).
+      const partial = path.join(workDir, "audio", `${key}.txt.part`);
+      transcribe(audio, partial, promptFile);
+      renameSync(partial, transcriptFile);
     }
     const result = await extractCall({
       model,
