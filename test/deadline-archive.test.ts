@@ -371,7 +371,7 @@ describe("a run", () => {
     expect(tools.gameweeks[0]).toBe(4);
     expect(tools.players.length).toBe(result.archive!.players.length);
     expect(decodeToolsData(JSON.parse(readFileSync(result.toolsFile!, "utf8"))).players).toEqual(tools.players);
-    expect(transferIdeas({ squad: tools.players.map((p) => p.id), bank: 0 }, tools)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
+    expect(transferIdeas({ squad: tools.players.map((p) => p.id), bank: 0 }, tools)).toEqual({ ideas: [], stuck: [] });
     expect(loadDeadlineToolsData("2026-27", 5, dir)).toBeNull();
   });
 

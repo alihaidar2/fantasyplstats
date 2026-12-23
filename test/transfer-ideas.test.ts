@@ -136,19 +136,19 @@ const allIns = (r: ReturnType<typeof transferIdeas>) =>
 
 describe("transfer ideas: when there are any", () => {
   it("says nothing for a squad with nothing wrong", () => {
-    expect(ideasFor(league(), 50)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
+    expect(ideasFor(league(), 50)).toEqual({ ideas: [], stuck: [] });
   });
 
   it("needs a full squad", () => {
     const data = league({ players: { 308: { availability: injured } } });
     expect(ideasFor(data).ideas).toHaveLength(1);
-    expect(ideasFor(data, 0, SQUAD.slice(0, 14))).toEqual({ ideas: [], stuck: [], hardRuns: [] });
-    expect(ideasFor(data, 0, [...SQUAD.slice(0, 14), 9999])).toEqual({ ideas: [], stuck: [], hardRuns: [] });
+    expect(ideasFor(data, 0, SQUAD.slice(0, 14))).toEqual({ ideas: [], stuck: [] });
+    expect(ideasFor(data, 0, [...SQUAD.slice(0, 14), 9999])).toEqual({ ideas: [], stuck: [] });
   });
 
   it("has none once the season is over", () => {
     const data = league({ gameweeks: [], players: { 308: { availability: injured } } });
-    expect(ideasFor(data)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
+    expect(ideasFor(data)).toEqual({ ideas: [], stuck: [] });
   });
 
   it("names a player with a problem but no replacement, instead of forcing one", () => {
@@ -266,34 +266,41 @@ describe("transfer ideas: who goes out", () => {
       ["Form 1.2 over 30 days; the 10 regular midfielders closest in price average 4.0"],
       ["Started 4 of 16 matches"],
     ]);
-    expect(r.hardRuns).toEqual([]);
+    expect(r.ideas.some((i) => i.fixturesOnly)).toBe(false);
   });
 
-  it("lists a hard run on its own instead of suggesting a transfer for it", () => {
+  it("puts a hard run on its own after every other idea, and marks it", () => {
     const fixtures = { 8: HARD, 9: weeks(5, 4, 4, 4), 3: weeks(3, [], 3, 3) };
-    const r = ideasFor(league({ fixtures }), 50);
-    expect(r.ideas).toEqual([]);
-    expect(r.stuck).toEqual([]);
-    // Hardest run first: the blank (6) lifts club 3's average above club 9's.
-    expect(r.hardRuns.map((h) => [h.player.id, h.text])).toEqual([
-      [309, "4 of the next 4 fixtures are rated hard (average difficulty 4.25)"],
-      [203, "No match in GW18"],
-      [308, "3 of the next 4 fixtures are rated hard (average difficulty 3.75)"],
+    const alone = ideasFor(league({ fixtures }), 50);
+    // Among themselves, the hardest run first (a blank counts as 6), then the id.
+    expect(outs(alone)).toEqual([309, 203, 308]);
+    expect(alone.ideas.map((i) => i.fixturesOnly)).toEqual([true, true, true]);
+    expect(alone.ideas.map((i) => texts(i, "out"))).toEqual([
+      ["4 of the next 4 fixtures are rated hard (average difficulty 4.25)"],
+      ["No match in GW18"],
+      ["3 of the next 4 fixtures are rated hard (average difficulty 3.75)"],
     ]);
 
-    // With a second problem the same player is an idea, the run among its reasons and its weight in the order.
-    const both = ideasFor(league({ players: { 308: { form: 1 }, 311: { form: 1 } }, fixtures }));
-    expect(outs(both)).toEqual([308, 311]);
-    expect(texts(both.ideas[0], "out")).toHaveLength(2);
-    expect(both.hardRuns.map((h) => h.player.id)).toEqual([309, 203]);
-    // His replacement's run must still be clearly easier, and nobody with a hard run comes in.
-    expect(allIns(both)).not.toContain(309);
-    expect(allIns(both)).not.toContain(303);
+    // Poor form alone weighs less than a hard run, yet comes first; a run next to another problem keeps its weight.
+    const mixed = ideasFor(league({ players: { 308: { form: 1 }, 311: { form: 1 } }, fixtures }));
+    expect(outs(mixed)).toEqual([308, 311, 309, 203]);
+    expect(mixed.ideas.map((i) => i.fixturesOnly)).toEqual([false, false, true, true]);
+    expect(texts(mixed.ideas[0], "out")).toHaveLength(2);
+    // The replacement's run must still be clearly easier, and nobody with a hard run comes in.
+    expect(allIns(mixed)).not.toContain(303);
+    expect(allIns(mixed)).not.toContain(309);
 
-    // A reserve goalkeeper's run doesn't matter; another bench player's is still listed.
+    // It takes one of the five places only when the other ideas leave one.
+    const many = Object.fromEntries([204, 205, 206, 310, 311].map((id) => [id, { form: 1 }]));
+    expect(outs(ideasFor(league({ players: many, fixtures })))).toEqual([204, 205, 206, 310, 311]);
+
+    // With nobody better to bring in he isn't named as stuck: a hard run alone isn't a problem to be stuck with.
+    const everyone = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, HARD]));
+    expect(ideasFor(league({ fixtures: everyone }))).toEqual({ ideas: [], stuck: [] });
+
+    // A reserve goalkeeper's run doesn't matter; another bench player's still does.
     const starters = SQUAD.filter((id) => ![102, 207, 308, 415].includes(id));
-    const bench = ideasFor(league({ fixtures: { 2: HARD, 8: HARD } }), 0, SQUAD, starters);
-    expect(bench.hardRuns.map((h) => h.player.id)).toEqual([308]);
+    expect(outs(ideasFor(league({ fixtures: { 2: HARD, 8: HARD } }), 0, SQUAD, starters))).toEqual([308]);
   });
 
   it("counts a blank as bad, names it, and lets a double off", () => {
@@ -326,7 +333,7 @@ describe("transfer ideas: who goes out", () => {
 
   it("doesn't judge form or starts in the first weeks", () => {
     const players = { 308: { form: 0, starts: 0 } };
-    expect(ideasFor(league({ played: 3, players }))).toEqual({ ideas: [], stuck: [], hardRuns: [] });
+    expect(ideasFor(league({ played: 3, players }))).toEqual({ ideas: [], stuck: [] });
     expect(ideasFor(league({ played: 4, players })).ideas).toHaveLength(1);
   });
 
@@ -391,7 +398,7 @@ describe("transfer ideas: who comes in", () => {
 describe("transfer ideas: the end of the season", () => {
   it("counts only the gameweeks left", () => {
     const three = ideasFor(league({ gameweeks: [36, 37, 38], fixtures: { 8: weeks(4, 4, 3) } }));
-    expect(three.hardRuns.map((h) => h.text)).toEqual(["2 of the next 3 fixtures are rated hard (average difficulty 3.67)"]);
+    expect(texts(three.ideas[0], "out")).toEqual(["2 of the next 3 fixtures are rated hard (average difficulty 3.67)"]);
     const one = ideasFor(league({ gameweeks: [38], players: { 308: { starts: 4 } }, fixtures: { 8: weeks(4) } }));
     expect(texts(one.ideas[0], "out")[0]).toBe("The next fixture is rated hard (average difficulty 4)");
     expect(texts(one.ideas[0], "in")).toContain("The next fixture has difficulty 3");
@@ -596,7 +603,7 @@ describe("transfer ideas in the planner", () => {
     expect([first.in.id, 308]).not.toContain(second.in.id);
     const twice = applyIdea(once, second.out.id, second.in.id, data.byId);
     expect(transferSummary(twice, data.byId)).toMatchObject({ made: 2, hitCost: 4, bankAfter: second.bankAfter });
-    expect(planIdeas(twice, data)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
+    expect(planIdeas(twice, data)).toEqual({ ideas: [], stuck: [] });
   });
 
   it("replaces a planned replacement in his own transfer", () => {
@@ -614,7 +621,7 @@ describe("transfer ideas in the planner", () => {
   it("waits while a sold player has no replacement, and refuses a move that isn't legal", () => {
     const open = transferOut({ ...built(), mode: "transfers" }, 308);
     expect(canSuggest(open)).toBe(false);
-    expect(planIdeas(open, data)).toEqual({ ideas: [], stuck: [], hardRuns: [] });
+    expect(planIdeas(open, data)).toEqual({ ideas: [], stuck: [] });
     const state = built();
     expect(applyIdea(open, 309, 301, data.byId)).toBe(open);
     expect(applyIdea(state, 308, 309, data.byId)).toBe(state);

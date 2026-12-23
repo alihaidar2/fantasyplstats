@@ -5,8 +5,9 @@
 // framework-free like the rest of src/lib/stats.
 //
 // The rules were checked against gameweeks 5 to 15 of 2026/27, and two of them
-// come from that check: elite ownership counts in the ranking, and a hard run
-// alone isn't a reason to sell. The crowd's buying and recent minutes are shown
+// come from that check: elite ownership counts in the ranking, and a player with
+// nothing but a hard run against him comes after every other idea. The crowd's
+// buying and recent minutes are shown
 // as reasons but change nothing, because in the check they didn't reliably help.
 // docs/transfer-ideas-evidence.md has the numbers.
 
@@ -133,20 +134,18 @@ export interface TransferSuggestion {
 export interface TransferIdea extends TransferSuggestion {
   /** The next-best replacements for the same player going out. */
   alternatives: TransferSuggestion[];
-}
-
-/** A squad player whose only problem is his fixtures: shown as context, not as a transfer. */
-export interface HardRun {
-  player: ToolPlayer;
-  text: string;
+  /**
+   * True when a hard run is all that is wrong with the player going out. In the check that alone
+   * didn't pick out players who went on to do badly, so the idea rests on the replacement: it comes
+   * after the ideas with another problem, and the panel says so.
+   */
+  fixturesOnly: boolean;
 }
 
 export interface TransferIdeas {
   ideas: TransferIdea[];
   /** Squad players with a problem but no legal replacement that is better by these rules, worst problem first. */
   stuck: ToolPlayer[];
-  /** Squad players with a hard run of fixtures and nothing else wrong, hardest run first. */
-  hardRuns: HardRun[];
 }
 
 export interface TransferIdeasInput {
@@ -338,7 +337,7 @@ interface Problem {
   text: string;
 }
 
-const NONE: TransferIdeas = { ideas: [], stuck: [], hardRuns: [] };
+const NONE: TransferIdeas = { ideas: [], stuck: [] };
 
 /**
  * Suggests single transfers for a full squad, worst problem first. Each is
@@ -436,14 +435,14 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
         a.player.form - b.player.form ||
         a.player.id - b.player.id,
     );
-  // A hard run on its own isn't a reason to sell: in the check, players flagged only for their
-  // fixtures went on to score as much as others at their price. They are listed as context instead.
+  // A hard run on its own isn't a reason to sell: in the check, players flagged only for their fixtures
+  // went on to score as much as others at their price, though their suggested replacements did well.
+  // So those ideas come after every idea with another problem, whatever the weights say.
   const onlyFixtures = (problems: Problem[]) => problems.every((x) => x.kind === "fixtures");
-  const outgoing = flaggedPlayers.filter((o) => !onlyFixtures(o.problems));
-  const hardRuns = flaggedPlayers
-    .filter((o) => onlyFixtures(o.problems))
-    .sort((a, b) => runOf(b.player).average - runOf(a.player).average || a.player.id - b.player.id)
-    .map((o): HardRun => ({ player: o.player, text: o.problems[0].text }));
+  const outgoing = [
+    ...flaggedPlayers.filter((o) => !onlyFixtures(o.problems)),
+    ...flaggedPlayers.filter((o) => onlyFixtures(o.problems)),
+  ];
 
   // Replacements have none of the problems themselves, so a swap can't trade one for another.
   const barred = new Set([...squad.map((p) => p.id), ...(input.excluded ?? [])]);
@@ -481,7 +480,8 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
         (!has("fixtures") || runOf(out).average - runOf(p).average >= MIN_FIXTURE_GAIN),
     );
     if (candidates.length === 0) {
-      stuck.push(out);
+      // A hard run alone isn't a problem to be stuck with.
+      if (!onlyFixtures(problems)) stuck.push(out);
       continue;
     }
     const suggestion = (p: ToolPlayer): TransferSuggestion => ({
@@ -505,9 +505,10 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
         .filter((c) => c.player.id !== pick.id)
         .slice(0, MAX_ALTERNATIVES)
         .map((c) => suggestion(c.player)),
+      fixturesOnly: onlyFixtures(problems),
     });
   }
-  return { ideas, stuck, hardRuns };
+  return { ideas, stuck };
 }
 
 // ─── In the planner ─────────────────────────────────────────────────────────

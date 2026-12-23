@@ -89,7 +89,7 @@ function ApplyButton({ suggestion, onApply }: Readonly<{ suggestion: TransferSug
 
 type Apply = (suggestion: TransferSuggestion) => void;
 
-function Idea({ idea, onApply }: Readonly<{ idea: TransferIdea; onApply: Apply }>) {
+function Idea({ idea, record, onApply }: Readonly<{ idea: TransferIdea; record: string | null; onApply: Apply }>) {
   const { alternatives } = idea;
   return (
     <li className="px-3.5 py-3.5 md:px-4">
@@ -118,6 +118,12 @@ function Idea({ idea, onApply }: Readonly<{ idea: TransferIdea; onApply: Apply }
         <Reasons title={`Why ${idea.out.name} out`} about="out" reasons={idea.reasons} />
         <Reasons title={`Why ${idea.in.name} in`} about="in" reasons={idea.reasons} />
       </div>
+      {idea.fixturesOnly && (
+        <p className="mt-2 max-w-prose text-[13px] leading-snug text-subtle">
+          A hard run alone hasn&apos;t been a reason to sell this season: this idea rests on what {idea.in.name} offers,
+          so it comes after the others. {record}
+        </p>
+      )}
       {alternatives.length > 0 && (
         <details className="mt-2.5">
           <summary className="w-fit cursor-pointer rounded text-xs font-medium text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
@@ -211,7 +217,13 @@ export function TransferIdeas({
           {result.ideas.length > 0 && (
             <ul className="divide-y divide-row-line border-t border-row-line">
               {result.ideas.map((idea) => (
-                <Idea key={idea.out.id} idea={idea} onApply={apply} />
+                <Idea
+                  key={idea.out.id}
+                  idea={idea}
+                  // Once is enough: under the first idea that is for a hard run alone.
+                  record={idea === result.ideas.find((i) => i.fixturesOnly) ? record : null}
+                  onApply={apply}
+                />
               ))}
             </ul>
           )}
@@ -225,21 +237,6 @@ export function TransferIdeas({
               No better replacement within your money and the club limit for {names(result.stuck)}.
             </p>
           )}
-          {result.hardRuns.length > 0 && (
-            <div className="border-t border-row-line px-3.5 py-3 md:px-4">
-              <h3 className="font-mono text-[11px] text-subtle uppercase">Hard fixtures ahead</h3>
-              <ul className="mt-1 flex max-w-prose flex-col gap-0.5 text-[13px] leading-snug text-fg2">
-                {result.hardRuns.map((h) => (
-                  <li key={h.player.id}>
-                    <span className="font-semibold text-fg">{h.player.name}</span>: {h.text}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-1.5 max-w-prose text-[13px] leading-snug text-subtle">
-                Not a reason to sell on its own. {record}
-              </p>
-            </div>
-          )}
           <details className="border-t border-row-line px-3.5 py-3 text-sm md:px-4">
             <summary className="w-fit cursor-pointer rounded text-xs font-medium text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
               How these are chosen
@@ -251,9 +248,10 @@ export function TransferIdeas({
                 your bench count half, and a reserve goalkeeper only counts when he is unavailable.
               </p>
               <p>
-                A hard run only counts next to another problem. Checked on Gameweeks 5 to 15 of 2026/27, players with
-                nothing but a hard run against them went on to score about as much as others at their price, so they
-                are listed, not suggested.
+                A hard run alone comes last, after every idea with another problem. Checked on Gameweeks 5 to 15 of
+                2026/27, players with nothing but a hard run against them went on to score about as much as others at
+                their price, so it hasn&apos;t been a reason to sell. Their suggested replacements did well, though, so
+                those ideas stay, on the replacement&apos;s merits.
               </p>
               <p>
                 In: only available players who start regularly and have none of those problems, ranked by form, then
