@@ -15,6 +15,8 @@ import {
   type PlannerState,
   type ToolPlayer,
 } from "../src/lib/stats/tools";
+import { DEFAULT_PLAN_OPTIONS, planInput } from "../src/lib/stats/best-plan";
+import { solvePlans } from "../src/lib/stats/transfer-solver";
 import { gameweek, loadTools, player } from "./site";
 import { expect, test } from "./test";
 
@@ -282,6 +284,37 @@ test("the squad planner adds up the lineup's expected points and follows the cap
   await expect(shirts.getByRole("button", { name: "Fixtures" })).toHaveAttribute("aria-pressed", "true");
   await shirts.getByRole("button", { name: "Expected points" }).click();
   await expect(onPitch(page, starter)).toContainText(starter.xp!.toFixed(1));
+});
+
+test("the squad planner finds the best plan, makes its transfers and takes them back", async ({ page }) => {
+  const start: PlannerState = { ...startTransfers(cheapest.state, tools.byId), bank: 100, freeTransfers: 2 };
+  const link = encodePlannerState(start, tools.season);
+  const state = decodePlannerState(link, tools.byId).state;
+  const loaded: string[] = [];
+  page.on("request", (request) => loaded.push(request.url()));
+  await page.goto(`${PATHS.planner}?${link}`);
+  const panel = page.getByRole("region", { name: "Best plan" });
+  await expect(panel).toBeVisible();
+  // The search is only loaded when it is asked for, and it runs in a worker.
+  await page.waitForLoadState("networkidle");
+  expect(loaded.filter((url) => /worker/.test(url))).toEqual([]);
+
+  // One gameweek is a small search, so the test's own answer is quick to find: the page has to agree with it.
+  await panel.getByLabel("Look ahead").selectOption("1");
+  const { best, stay } = solvePlans(planInput(state, tools, { ...DEFAULT_PLAN_OPTIONS, horizon: 1 })!);
+  expect(best.weeks[0].in.length).toBeGreaterThan(0);
+  const worker = page.waitForEvent("worker");
+  await panel.getByRole("button", { name: "Find the best plan" }).click();
+  await worker;
+  await expect(panel).toContainText(`+${(best.value - stay.value).toFixed(1)} expected points over Gameweek ${tools.gameweeks[0]}`);
+  await expect(panel.getByRole("group", { name: "Plans" }).getByRole("button", { name: "No transfer yet" })).toBeVisible();
+
+  await panel.getByRole("button", { name: /^Apply Gameweek \d+'s transfers?$/ }).click();
+  await expect(panel.getByRole("status")).toContainText("Made in your squad");
+  for (const id of best.weeks[0].in) await expect(onPitch(page, tools.byId.get(id)!)).toBeVisible();
+  await panel.getByRole("button", { name: "Undo" }).click();
+  for (const id of best.weeks[0].out) await expect(onPitch(page, tools.byId.get(id)!)).toBeVisible();
+  for (const id of best.weeks[0].in) await expect(onPitch(page, tools.byId.get(id)!)).toHaveCount(0);
 });
 
 test("the squad planner enforces the budget and the club limit", async ({ page }) => {

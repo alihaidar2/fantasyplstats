@@ -2,7 +2,8 @@
 // searches and "Cancel" can simply end it. Only loaded when the visitor asks
 // for a plan (use-best-plan.ts).
 
-import { solvePlans, type SolvedPlans, type SolveInput } from "@/lib/stats/transfer-solver";
+import type { SolvedPlans, SolveInput } from "@/lib/stats/transfer-plan";
+import { solvePlans } from "@/lib/stats/transfer-solver";
 
 export type WorkerReply = { plans: SolvedPlans } | { error: string };
 

@@ -2,7 +2,7 @@
 // solver's code, so a plan that passes has been checked by someone else.
 
 import { expect } from "vitest";
-import type { SolveInput, TransferPlan } from "../src/lib/stats/transfer-solver";
+import type { SolveInput, TransferPlan } from "../src/lib/stats/transfer-plan";
 
 const PLACES: Record<number, number> = { 1: 2, 2: 5, 3: 5, 4: 3 };
 const XI: Record<number, [number, number]> = { 1: [1, 1], 2: [3, 5], 3: [2, 5], 4: [1, 3] };

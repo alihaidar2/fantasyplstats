@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { SolvedPlans, SolveInput } from "@/lib/stats/transfer-solver";
+import type { SolvedPlans, SolveInput } from "@/lib/stats/transfer-plan";
 import type { WorkerReply } from "./best-plan.worker";
 
 export type Search =

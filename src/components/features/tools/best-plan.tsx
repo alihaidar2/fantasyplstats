@@ -20,10 +20,13 @@ import {
   type BestPlanOptions,
 } from "@/lib/stats/best-plan";
 import { formatTenths, TRANSFER_HIT, type PlannerState, type ToolPlayer, type ToolsData } from "@/lib/stats/tools";
-import { CLOSE_TO_EVEN, type PlanWeek, type SolvedPlans, type TransferPlan } from "@/lib/stats/transfer-solver";
+import { CLOSE_TO_EVEN, type PlanWeek, type SolvedPlans, type TransferPlan } from "@/lib/stats/transfer-plan";
 import { cn } from "@/lib/utils";
 import { PlannerShirt } from "./planner-shirt";
 import { useBestPlan } from "./use-best-plan";
+
+/** The test of following the plans (docs/transfer-solver.md): copy it from there when it is run again. */
+const EVIDENCE = { managers: 28, from: 5, to: 15, season: "2026/27", next: "+1.4", nextThree: "-0.2" } as const;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** "+7.9", "0.0", "-1.2". */
@@ -38,7 +41,7 @@ const firstMove = (plan: TransferPlan, name: (id: number) => string) => {
   return out.length === 0 ? "No transfer yet" : out.map((id, i) => `${name(id)} → ${name(incoming[i])}`).join(", ");
 };
 
-function Side({ player, coming, onList }: Readonly<{ player: ToolPlayer; coming: boolean; onList: (() => void) | null }>) {
+function Side({ player, coming, onList }: Readonly<{ player: ToolPlayer; coming: boolean; onList: () => void }>) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <PlannerShirt team={player.team} position={player.position} tile="md" />
@@ -55,21 +58,16 @@ function Side({ player, coming, onList }: Readonly<{ player: ToolPlayer; coming:
         >
           {player.name}
         </Link>
-        <div className="text-sm leading-tight text-subtle tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-2.5 text-sm leading-tight text-subtle tabular-nums">
           {player.team}, {formatTenths(player.price)}
-          {onList && (
-            <>
-              {" · "}
-              <button
-                type="button"
-                className="rounded underline underline-offset-2 hover:text-fg"
-                onClick={onList}
-                aria-label={coming ? `Don't buy ${player.name}: search again` : `Keep ${player.name}: search again`}
-              >
-                {coming ? "Avoid" : "Keep"}
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            className="min-h-6 rounded underline underline-offset-2 hover:text-fg"
+            onClick={onList}
+            aria-label={coming ? `Avoid ${player.name} and search again` : `Keep ${player.name} and search again`}
+          >
+            {coming ? "Avoid" : "Keep"}
+          </button>
         </div>
       </div>
     </div>
@@ -263,7 +261,8 @@ export function BestPlan({
           <IntentLink href={PATHS.projections} className={PROSE_LINK_CLASS}>
             expected points
           </IntentLink>{" "}
-          are estimates, and often wrong, so this is not a tip.
+          are estimates, and often wrong, so this is not a tip: tested on {EVIDENCE.to - EVIDENCE.from + 1} gameweeks,
+          following it wasn&apos;t shown to beat making no transfer.
         </p>
       </div>
 
@@ -378,7 +377,11 @@ export function BestPlan({
                         )}
                       >
                         <span className="text-sm text-subtle">
-                          {i === 0 ? "Best plan" : behind < CLOSE_TO_EVEN ? `${behind.toFixed(1)} behind: close to even` : `${behind.toFixed(1)} behind`}
+                          {i === 0
+                            ? "Best plan"
+                            : behind < 0.05
+                              ? "Level with it"
+                              : `${behind.toFixed(1)} behind${behind < CLOSE_TO_EVEN ? ": close to even" : ""}`}
                         </span>
                         <span className="text-[15px] leading-snug font-[650] text-fg">{firstMove(p, name)}</span>
                         <span className="mt-auto text-sm text-fg2 tabular-nums">
@@ -415,7 +418,13 @@ export function BestPlan({
           <details className="text-sm">
             <summary className="more w-fit cursor-pointer rounded font-medium">How this works, and whether it helps</summary>
             <div className="mt-2 flex max-w-prose flex-col gap-2 text-[15px] leading-normal text-fg2">
-              <p>@@EVIDENCE@@</p>
+              <p>
+                Following it hasn&apos;t been shown to help. We tried its first gameweek&apos;s transfers on the real
+                squads of {EVIDENCE.managers} good managers before Gameweeks {EVIDENCE.from} to {EVIDENCE.to} of{" "}
+                {EVIDENCE.season}: against making no transfer they came to {EVIDENCE.next} points in the next gameweek
+                and {EVIDENCE.nextThree} over three, differences luck alone could make, and they did no better than the
+                managers&apos; own transfers or this site&apos;s first transfer idea.
+              </p>
               <p>
                 The plan adds up the XI&apos;s expected points with the highest counted twice, a tenth of what the three
                 outfield substitutes are expected to score, and takes {TRANSFER_HIT} off for each paid transfer.

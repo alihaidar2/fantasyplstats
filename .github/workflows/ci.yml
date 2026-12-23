@@ -100,7 +100,7 @@ jobs:
           python3 -c 'import json, sys; f = json.load(open("out/projections.json")); sys.exit(not (f["v"] == 1 and f["gameweek"] == 4 and len(f["players"]) > 400 and len(f["players"][0]) == len(f["fields"])))' || { echo "::error::out/projections.json isn't the projections for gameweek 4"; exit 1; }
           grep -q '/projections/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Expected points page"; exit 1; }
           grep -q 'How these are made and how they have done' out/players/1/index.html || { echo "::error::Player 1's page has no expected points"; exit 1; }
-          python3 -c 'import json, sys; p = json.load(open("out/tools/data.json")).get("projections") or {}; sys.exit(not (p.get("gameweek") == 4 and len(p.get("players", [])) > 300 and all(len(r) == 4 for r in p["players"])))' || { echo "::error::out/tools/data.json doesn't carry the expected points for gameweek 4"; exit 1; }
+          python3 -c 'import json, sys; p = json.load(open("out/tools/data.json")).get("projections") or {}; sys.exit(not (p.get("gameweek") == 4 and len(p.get("players", [])) > 300 and len(p.get("weights", [])) == 3 and all(len(r) == 6 for r in p["players"])))' || { echo "::error::out/tools/data.json doesn't carry the expected points from gameweek 4, gameweek by gameweek"; exit 1; }
           echo "Build output looks complete."
 
       # There are hundreds of player pages, so growth there is what fills the

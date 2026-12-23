@@ -12,16 +12,8 @@ import {
   type ToolsData,
   type ToolsDataFile,
 } from "../src/lib/stats/tools";
-import {
-  bestLineup,
-  inputProblem,
-  mostTransfers,
-  sameFirstMove,
-  solvePlans,
-  worthBuying,
-  type SolveInput,
-  type SolverPlayer,
-} from "../src/lib/stats/transfer-solver";
+import { inputProblem, type SolveInput, type SolverPlayer } from "../src/lib/stats/transfer-plan";
+import { bestLineup, mostTransfers, sameFirstMove, solvePlans, worthBuying } from "../src/lib/stats/transfer-solver";
 import { checkPlan } from "./plan-rules";
 
 // ─── A small world ──────────────────────────────────────────────────────────

@@ -16,7 +16,7 @@ import {
   type PlayerLookup,
   type ToolsData,
 } from "./tools";
-import { inputProblem, MAX_PAID, type PlanWeek, type SolveInput, type TransferPlan } from "./transfer-solver";
+import { inputProblem, MAX_PAID, type PlanWeek, type SolveInput, type TransferPlan } from "./transfer-plan";
 
 /** Each player's expected points in the gameweeks planned for, unweighted. A player who isn't in it counts as 0. */
 export type PointsByWeek = ReadonlyMap<number, readonly number[]>;
@@ -33,7 +33,7 @@ export interface BestPlanOptions {
   avoid: readonly number[];
 }
 
-/** No paid transfers unless asked for: tested, they gained nothing (docs/transfer-solver.md). */
+/** No paid transfers unless asked for: in the test, plans allowed one did slightly worse (docs/transfer-solver.md). */
 export const DEFAULT_PLAN_OPTIONS: BestPlanOptions = { horizon: 3, maxTransfers: null, maxHits: 0, keep: [], avoid: [] };
 
 /** The published expected points by gameweek; null when the data has none, or only the weighted figure (an older file). */
