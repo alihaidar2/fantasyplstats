@@ -91,3 +91,22 @@ export function mergeCall(calls: readonly CreatorCall[], next: CreatorCall): Cre
   if (!newer) return [...calls];
   return calls.map((c, j) => (j === i ? next : c));
 }
+
+/**
+ * Creators whose calls quote the same words from the same episode. One
+ * sentence has one speaker, so when a shared pod (three hosts, no speaker
+ * labels in the transcript) yields the same quote for two of them, at least
+ * one attribution is wrong and nothing says which: neither call is kept.
+ */
+export function sharedQuoteConflicts(calls: readonly CreatorCall[]): string[] {
+  const owners = new Map<string, Set<string>>();
+  for (const call of calls) {
+    for (const quote of call.evidence) {
+      const key = `${call.episode.url}\n${quote.at}\n${quote.text.trim().toLowerCase()}`;
+      owners.set(key, (owners.get(key) ?? new Set()).add(call.creatorId));
+    }
+  }
+  const conflicted = new Set<string>();
+  for (const creators of owners.values()) if (creators.size > 1) for (const id of creators) conflicted.add(id);
+  return calls.map((c) => c.creatorId).filter((id) => conflicted.has(id));
+}
