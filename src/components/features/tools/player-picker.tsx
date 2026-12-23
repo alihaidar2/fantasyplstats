@@ -20,6 +20,7 @@ import {
 } from "@/lib/stats/tools";
 import { cn } from "@/lib/utils";
 import { FixtureRun } from "./fixture-run";
+import { PlannerShirt } from "./planner-shirt";
 
 const PAGE = 25;
 
@@ -70,6 +71,8 @@ export function PlayerPicker({
   headingId,
   note,
   searchRef,
+  pool,
+  headless = false,
 }: Readonly<{
   data: ToolsData;
   filter: PlayerFilter;
@@ -79,9 +82,16 @@ export function PlayerPicker({
   headingId: string;
   note?: React.ReactNode;
   searchRef?: React.Ref<HTMLInputElement>;
+  /** The players to choose from, when not all of them (the planner's "ones I can buy"). */
+  pool?: readonly ToolPlayer[];
+  /** Leave the heading out: whatever holds the list (a sheet) shows it. The list is still named by it. */
+  headless?: boolean;
 }>) {
   const [shown, setShown] = React.useState(PAGE);
-  const results = React.useMemo(() => filterPlayers(data.players, filter, matchesPlayerSearch), [data.players, filter]);
+  const results = React.useMemo(
+    () => filterPlayers(pool ?? data.players, filter, matchesPlayerSearch),
+    [pool, data.players, filter],
+  );
   const teams = React.useMemo(
     () => [...data.teams.values()].sort((a, b) => a.name.localeCompare(b.name)),
     [data.teams],
@@ -93,11 +103,17 @@ export function PlayerPicker({
   };
 
   return (
-    <section aria-labelledby={headingId} className="panel @container flex min-w-0 flex-col">
+    <section
+      aria-labelledby={headless ? undefined : headingId}
+      aria-label={headless ? heading : undefined}
+      className={cn("@container flex min-w-0 flex-col", !headless && "panel")}
+    >
       <div className="flex flex-col gap-3 px-3.5 pt-3.5 pb-3 md:px-4 md:pt-4">
-        <h2 id={headingId} className="kicker">
-          {heading}
-        </h2>
+        {!headless && (
+          <h2 id={headingId} tabIndex={-1} className="kicker">
+            {heading}
+          </h2>
+        )}
         {note}
         <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-4">
           <Input
@@ -184,6 +200,7 @@ export function PlayerPicker({
             <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 md:px-4">
               <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
                 <div className="flex min-w-0 items-center gap-1.5">
+                  <PlannerShirt teamId={p.teamId} team={p.team} className="size-7 text-[8px]" />
                   <PositionBadge position={p.position} />
                   <Link
                     href={playerPath(p.id)}

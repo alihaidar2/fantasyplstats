@@ -8,8 +8,6 @@ import {
   addBlockReason,
   addPlayer,
   benchPlayer,
-  canAddStarter,
-  canSwap,
   cancelTransfer,
   checkSquad,
   clearReplacement,
@@ -24,20 +22,25 @@ import {
   keepTransfers,
   MAX_FREE_TRANSFERS,
   parseBank,
+  pitchLayout,
   POSITION_RULES,
-  positionCounts,
+  positionRule,
   removePlayer,
+  replacementBudget,
   setCaptain,
   setVice,
   SQUAD_SIZE,
+  startBlockReason,
   startPlayer,
   startSquadMode,
   startTransfers,
+  swapBlockReason,
   swapPlayers,
   transferOut,
   transferSummary,
   XI_SIZE,
   type Chip,
+  type PitchSlot,
   type PlannerState,
   type PlayerFilter,
   type PositionId,
@@ -46,9 +49,12 @@ import {
   type ToolsData,
 } from "@/lib/stats/tools";
 import { cn } from "@/lib/utils";
-import { FixtureRun, FixtureRunHeader } from "./fixture-run";
 import { keepFocus, scrollBehavior } from "./keep-focus";
-import { PlayerPicker, PositionBadge } from "./player-picker";
+import { PickerSheet, useNarrowScreen } from "./picker-sheet";
+import { PlannerPitch, slotKey, type PitchHandle, type SlotMark } from "./planner-pitch";
+import { PlannerShirt } from "./planner-shirt";
+import { PlayerPicker } from "./player-picker";
+import { SquadFixtures } from "./squad-fixtures";
 import { TransferIdeas } from "./transfer-ideas";
 import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, type SavedPlan } from "./planner-storage";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
@@ -61,15 +67,18 @@ function writeSaved(saved: SavedPlan) {
   }
 }
 
-const smallButton =
-  "inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-40";
-const neutralButton = `${smallButton} border-line bg-panel text-fg hover:bg-nav-active`;
-const primaryButton = `${smallButton} border-brand bg-brand font-semibold text-on-brand hover:opacity-90`;
-/** A small mono figure line: price, points, form. */
-const figures = "font-mono text-[11px] tabular-nums text-subtle";
-const subHeading = "kicker border-t border-row-line px-3.5 pt-3 pb-2 md:px-4";
-const rowList = "divide-y divide-row-line border-t border-row-line";
-const emptyNote = "border-t border-row-line px-3.5 py-3 text-sm text-subtle md:px-4";
+const quiet = "btn disabled:cursor-not-allowed disabled:opacity-40";
+const primary = "btn btn-brand disabled:cursor-not-allowed disabled:opacity-40";
+const playerKey = (id: number) => `player-${id}`;
+const openKey = (id: number) => `open-${id}`;
+const one = (position: PositionId) => positionRule(position).plural.toLowerCase().replace(/s$/, "");
+
+/** What the line under the action bar says, and the lineup it can go back to. */
+interface Note {
+  text: string;
+  tone?: "bad";
+  undo?: PlannerState;
+}
 
 export default function SquadPlanner({ version }: Readonly<{ version: string }>) {
   const state = useToolsData(version);
@@ -97,14 +106,22 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
   });
   const [plan, setPlan] = React.useState<PlannerState>(initial.state);
   const [filter, setFilter] = React.useState<PlayerFilter>(DEFAULT_FILTER);
-  const [swapFrom, setSwapFrom] = React.useState<number | null>(null);
+  /** The selected slot on the pitch (see slotKey). */
+  const [selected, setSelected] = React.useState<string | null>(null);
+  const [note, setNote] = React.useState<Note | null>(null);
   const [copied, setCopied] = React.useState<"idle" | "copied" | "failed">("idle");
-  const [ideasOpen, setIdeasOpen] = React.useState(false);
+  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const [fitOnly, setFitOnly] = React.useState(true);
+  const narrow = useNarrowScreen();
   const searchRef = React.useRef<HTMLInputElement>(null);
   const pickerRef = React.useRef<HTMLDivElement>(null);
+  const pitch = React.useRef<PitchHandle>(null);
+  /** The slot the keyboard should be on once the next lineup is drawn. */
+  const focusNext = React.useRef<string | null>(null);
 
   const check = React.useMemo(() => checkSquad(plan, data.byId), [plan, data.byId]);
   const summary = React.useMemo(() => transferSummary(plan, data.byId), [plan, data.byId]);
+  const layout = React.useMemo(() => pitchLayout(plan, data.byId), [plan, data.byId]);
   const transfers = plan.mode === "transfers";
 
   // Keep the URL (a shareable link) in step with the plan, and storage too
@@ -117,15 +134,71 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
     if (!initial.fromUrl || plan !== initial.state) writeSaved({ season: data.season, search });
   }, [plan, data.season, initial]);
 
-  const update = (next: PlannerState) => {
+  // A player who changes line is a new button, so the keyboard is put back on
+  // him here. While the sheet is open it waits: the sheet hands focus back.
+  React.useEffect(() => {
+    if (focusNext.current === null || sheetOpen) return;
+    pitch.current?.focus(focusNext.current);
+    focusNext.current = null;
+  });
+
+  const change = (next: PlannerState, say: Note | null = null) => {
     setPlan(next);
+    setNote(say);
     setCopied("idle");
   };
 
-  const focusPicker = (position: PositionId | null) => {
+  const slots = [...layout.lines.flat(), ...layout.bench];
+  const selectedSlot = slots.find((slot) => slot.kind !== "empty" && slotKey(slot) === selected) as
+    | Exclude<PitchSlot, { kind: "empty" }>
+    | undefined;
+  const selectedPlayer = selectedSlot ? data.byId.get(selectedSlot.id) : undefined;
+  const starts = (id: number) => plan.starters.includes(id);
+
+  // While a player is selected, every player on the other side of the touchline
+  // either can change places with him or can't, for a reason.
+  const marks = new Map<number, SlotMark>();
+  if (selectedSlot?.kind === "player") {
+    const from = selectedSlot.id;
+    for (const slot of slots) {
+      if (slot.kind !== "player" || starts(slot.id) === starts(from)) continue;
+      const reason = starts(from)
+        ? swapBlockReason(plan, from, slot.id, data.byId)
+        : swapBlockReason(plan, slot.id, from, data.byId);
+      marks.set(slot.id, reason === null ? { swap: true } : { swap: false, reason });
+    }
+  }
+
+  const openTransfers = plan.transfers.filter((t) => t.in === null);
+  const fullSquad = check.squad.length === SQUAD_SIZE && openTransfers.length === 0;
+  /** The sale the player list is finding a replacement for. */
+  const replacing =
+    openTransfers.find((t) => data.byId.get(t.out)?.position === filter.position) ?? openTransfers[0];
+  const replacingPlayer = replacing ? data.byId.get(replacing.out) : undefined;
+  const budget = replacementBudget(plan, data.byId);
+  const pool = React.useMemo(
+    () =>
+      transfers && openTransfers.length > 0 && fitOnly
+        ? data.players.filter((p) => p.price <= budget && addBlockReason(plan, p.id, data.byId) === null)
+        : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openTransfers and budget follow from plan
+    [plan, data, fitOnly],
+  );
+
+  const openPicker = (position: PositionId | null) => {
     setFilter((f) => ({ ...f, position, query: "" }));
+    if (narrow) {
+      setSheetOpen(true);
+      return;
+    }
     pickerRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     searchRef.current?.focus({ preventScroll: true });
+  };
+
+  const backToSquad = () => {
+    const heading = document.getElementById("squad-heading");
+    heading?.scrollIntoView({ behavior: scrollBehavior() });
+    heading?.focus({ preventScroll: true });
   };
 
   const copyLink = async () => {
@@ -139,267 +212,199 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
 
   const clearAll = () => {
     if (plan.squad.length === 0 || window.confirm("Clear your squad and start again?")) {
-      update({ ...EMPTY_STATE });
-      setSwapFrom(null);
+      change({ ...EMPTY_STATE });
+      setSelected(null);
     }
   };
 
-  // Swapping: the bench player who wants in, then a starter to make way.
-  const swapping = swapFrom !== null ? data.byId.get(swapFrom) : undefined;
-  const onStart = (id: number) => {
-    if (plan.starters.length < XI_SIZE) {
-      update(startPlayer(plan, id, data.byId));
+  const select = (key: string | null) => {
+    setSelected(key);
+    setNote(null);
+  };
+
+  // Tapping a slot: an empty one opens the player list, the selected one lets
+  // go, a player across the touchline from the selected one changes places
+  // with him, and anyone else becomes the selected one.
+  const onPress = (slot: PitchSlot) => {
+    if (slot.kind === "empty") {
+      select(null);
+      openPicker(slot.position);
+      return;
+    }
+    const key = slotKey(slot);
+    if (key === selected) {
+      select(null);
+      return;
+    }
+    const mark = slot.kind === "player" ? marks.get(slot.id) : undefined;
+    const other = data.byId.get(slot.id);
+    if (!mark || !selectedPlayer || !other) {
+      select(key);
+      return;
+    }
+    if (!mark.swap) {
+      setNote({
+        tone: "bad",
+        text: `${selectedPlayer.name} and ${other.name} can't swap: ${mark.reason}. Tap ${selectedPlayer.name} again to let go of him.`,
+      });
+      return;
+    }
+    const [on, off] = starts(other.id) ? [selectedPlayer, other] : [other, selectedPlayer];
+    focusNext.current = key;
+    setSelected(null);
+    change(swapPlayers(plan, off.id, on.id, data.byId), {
+      text: `${on.name} starts, ${off.name} goes to the bench.`,
+      undo: plan,
+    });
+  };
+
+  const onStart = (p: ToolPlayer) => {
+    const reason = startBlockReason(plan, p.id, data.byId);
+    if (reason === null) {
+      change(startPlayer(plan, p.id, data.byId), { text: `${p.name} starts.`, undo: plan });
+    } else if (plan.starters.length >= XI_SIZE) {
+      setNote({ text: `Your XI is full: tap a starter marked Swap to make way for ${p.name}.` });
     } else {
-      setSwapFrom(id);
+      setNote({ tone: "bad", text: `${p.name} can't start: ${reason}.` });
     }
   };
-  const onSwapWith = (starterId: number) => {
-    if (swapFrom === null) return;
-    update(swapPlayers(plan, starterId, swapFrom, data.byId));
-    setSwapFrom(null);
+
+  const onSell = (p: ToolPlayer) => {
+    change(transferOut(plan, p.id));
+    setSelected(openKey(p.id));
+    setFitOnly(true);
+    openPicker(p.position);
   };
 
-  const starterCounts = positionCounts(plan.starters, data.byId);
-  const openTransfers = plan.transfers.filter((t) => t.in === null);
-  const transferByOut = new Map(plan.transfers.map((t) => [t.out, t]));
-  const transferByIn = new Map(plan.transfers.flatMap((t) => (t.in === null ? [] : [[t.in, t] as const])));
-
-  // Rows: every squad slot, in the squad's order. A player out with no
-  // replacement yet keeps his row, as an open transfer.
-  type Row = { kind: "player"; player: ToolPlayer } | { kind: "open"; player: ToolPlayer };
-  const rows: Row[] = plan.squad.flatMap((id): Row[] => {
-    const t = transferByOut.get(id);
-    const out = data.byId.get(id);
-    if (!out) return [];
-    if (!t) return [{ kind: "player", player: out }];
-    if (t.in === null) return [{ kind: "open", player: out }];
-    const incoming = data.byId.get(t.in);
-    return incoming ? [{ kind: "player", player: incoming }] : [];
-  });
-  const slotId = (r: Row) => r.player.id;
-  const isStarter = (r: Row) => plan.starters.includes(slotId(r));
-  const byPosition = (a: Row, b: Row) => a.player.position - b.player.position;
-  const startingRows = rows.filter(isStarter).sort(byPosition);
-  const benchRows = rows.filter((r) => !isStarter(r)).sort(byPosition);
-  const missing = transfers
-    ? []
-    : POSITION_RULES.flatMap((r) =>
-        Array.from({ length: Math.max(0, r.squad - check.counts[r.id]) }, (_, i) => ({
-          position: r.id,
-          key: `${r.id}-${i}`,
-        })),
-      );
-
-  const renderRow = (row: Row) => {
-    const p = row.player;
-    if (row.kind === "open") {
-      return (
-        <li
-          key={`open-${p.id}`}
-          className="flex flex-wrap items-center gap-2 bg-gold/10 px-3.5 py-2.5 md:px-4"
-        >
-          <PositionBadge position={p.position} />
-          <span className="min-w-0 flex-1 text-sm">
-            <span className="font-medium text-subtle line-through">{p.name}</span>{" "}
-            <span className="text-xs text-subtle">
-              out ({formatTenths(p.price)}): pick a {POSITION_RULES[p.position - 1].short} to bring in
-            </span>
-          </span>
-          <button type="button" className={primaryButton} onClick={() => focusPicker(p.position)}>
-            Choose
-          </button>
-          <button type="button" className={neutralButton} onClick={() => update(cancelTransfer(plan, p.id))}>
-            Undo
-          </button>
-        </li>
-      );
-    }
-
-    const starter = plan.starters.includes(p.id);
-    const incoming = transferByIn.get(p.id);
-    const captain = plan.captain === p.id;
-    const vice = plan.vice === p.id;
-    const swapTarget = swapping !== undefined && starter;
-    const swapAllowed = swapping !== undefined && canSwap(starterCounts, p.position, swapping.position);
-    const canStart = plan.starters.length < XI_SIZE ? canAddStarter(starterCounts, p.position) : true;
-
-    return (
-      <li
-        key={p.id}
-        className={cn(
-          "flex flex-col gap-1.5 px-3.5 py-2.5 md:px-4",
-          swapFrom === p.id && "ring-2 ring-brand ring-inset",
-        )}
-      >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <div className="flex min-w-0 flex-1 basis-28 items-center gap-1.5">
-            <PositionBadge position={p.position} />
-            <Link
-              href={playerPath(p.id)}
-              prefetch={false}
-              className="truncate text-sm font-medium text-fg hover:underline"
-              title={p.fullName}
-            >
-              {p.name}
-            </Link>
-            {captain && (
-              <span
-                className="shrink-0 rounded-full bg-fg px-1.5 font-mono text-[10px] font-bold text-panel"
-                title="Captain"
-              >
-                C
-              </span>
-            )}
-            {vice && (
-              <span
-                className="shrink-0 rounded-full border border-subtle px-1 font-mono text-[10px] font-bold text-fg2"
-                title="Vice-captain"
-              >
-                V
-              </span>
-            )}
-            {incoming && (
-              <span className="shrink-0 rounded bg-badge-bg px-1 font-mono text-[10px] font-semibold text-brand">
-                IN
-              </span>
-            )}
-            <span className="shrink-0 font-mono text-[11px] text-subtle">{p.team}</span>
-            <AvailabilityBadge availability={p.availability} className="shrink-0" />
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {swapTarget ? (
-              <button
-                type="button"
-                className={primaryButton}
-                disabled={!swapAllowed}
-                onClick={() => onSwapWith(p.id)}
-                aria-label={`Swap ${p.name} for ${swapping.name}`}
-                title={swapAllowed ? undefined : "This swap would break the formation rules"}
-              >
-                Swap
-              </button>
-            ) : (
-              <>
-                {starter && (
-                  <>
-                    <button
-                      type="button"
-                      className={cn(
-                        neutralButton,
-                        captain && "border-fg bg-fg font-bold text-panel hover:bg-fg",
-                      )}
-                      aria-pressed={captain}
-                      aria-label={`Captain: ${p.name}`}
-                      title="Captain"
-                      onClick={() => update(setCaptain(plan, p.id))}
-                    >
-                      C
-                    </button>
-                    <button
-                      type="button"
-                      className={cn(neutralButton, vice && "border-subtle bg-nav-active font-bold")}
-                      aria-pressed={vice}
-                      aria-label={`Vice-captain: ${p.name}`}
-                      title="Vice-captain"
-                      onClick={() => update(setVice(plan, p.id))}
-                    >
-                      V
-                    </button>
-                  </>
-                )}
-                {starter ? (
-                  <button
-                    type="button"
-                    className={neutralButton}
-                    onClick={() => update(benchPlayer(plan, p.id))}
-                    aria-label={`Bench ${p.name}`}
-                  >
-                    Bench
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={neutralButton}
-                    disabled={!canStart}
-                    onClick={() => onStart(p.id)}
-                    aria-label={`Start ${p.name}`}
-                    title={canStart ? undefined : "Starting him would break the formation rules"}
-                  >
-                    Start
-                  </button>
-                )}
-                {transfers ? (
-                  incoming ? (
-                    <button
-                      type="button"
-                      className={neutralButton}
-                      onClick={() => update(clearReplacement(plan, incoming.out))}
-                      aria-label={`Undo bringing in ${p.name}`}
-                    >
-                      Undo
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className={neutralButton}
-                      onClick={() => {
-                        update(transferOut(plan, p.id));
-                        focusPicker(p.position);
-                      }}
-                      aria-label={`Transfer out ${p.name}`}
-                    >
-                      Sell
-                    </button>
-                  )
-                ) : (
-                  <button
-                    type="button"
-                    className={neutralButton}
-                    onClick={() => update(removePlayer(plan, p.id))}
-                    aria-label={`Remove ${p.name}`}
-                    title="Remove"
-                  >
-                    ✕
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <div className={cn("flex gap-3", figures)}>
-            <span className="font-semibold text-fg">{formatTenths(p.price)}</span>
-            <span>{p.points} pts</span>
-            <span>Form {p.form.toFixed(1)}</span>
-          </div>
-          <FixtureRun
-            className="sm:ml-auto"
-            gameweeks={data.gameweeks}
-            fixtures={data.teams.get(p.teamId)?.fixtures ?? []}
-          />
-        </div>
-      </li>
+  const onRemove = (p: ToolPlayer) => {
+    const next = removePlayer(plan, p.id);
+    const after = pitchLayout(next, data.byId);
+    const gap = [...after.lines.flat(), ...after.bench].find(
+      (slot) => slot.kind === "empty" && slot.position === p.position,
     );
+    focusNext.current = gap ? slotKey(gap) : null;
+    setSelected(null);
+    change(next, { text: `${p.name} is out of your squad.`, undo: plan });
   };
 
-  const fullSquad = check.squad.length === SQUAD_SIZE && openTransfers.length === 0;
+  const onAdd = (p: ToolPlayer) => {
+    const next = addPlayer(plan, p.id, data.byId);
+    if (next === plan) return;
+    if (transfers) {
+      const out = plan.transfers.find((t) => t.in === null && data.byId.get(t.out)?.position === p.position);
+      const outName = (out && data.byId.get(out.out)?.name) ?? "the player sold";
+      const stillOpen = next.transfers.find((t) => t.in === null);
+      change(next, { text: `${p.name} is in for ${outName}.` });
+      if (stillOpen) {
+        // Another sale is waiting: stay in the list, on his position.
+        setFilter((f) => ({ ...f, position: data.byId.get(stillOpen.out)?.position ?? null, query: "" }));
+        setSelected(openKey(stillOpen.out));
+      } else {
+        // Done: back to the pitch, on the new player.
+        setSelected(playerKey(p.id));
+        focusNext.current = playerKey(p.id);
+        setSheetOpen(false);
+      }
+      return;
+    }
+    change(next, { text: `${p.name} is in your squad.` });
+    const picked = checkSquad(next, data.byId);
+    if (picked.squad.length === SQUAD_SIZE) {
+      if (sheetOpen) {
+        focusNext.current = playerKey(p.id);
+        setSheetOpen(false);
+      }
+    } else if (filter.position === p.position && picked.counts[p.position] >= positionRule(p.position).squad) {
+      // That position is full: move the list on to the next one with a place to fill.
+      const nextRule = POSITION_RULES.find((r) => picked.counts[r.id] < r.squad);
+      setFilter((f) => ({ ...f, position: nextRule?.id ?? null, query: "" }));
+    }
+  };
+
+  const undoNote = () => {
+    if (!note?.undo) return;
+    focusNext.current = selected ?? "";
+    change(note.undo);
+  };
+
+  const pickerHeading = transfers
+    ? replacingPlayer
+      ? `Replace ${replacingPlayer.name}`
+      : "Bring a player in"
+    : "Add players";
+  const openNames = openTransfers.map((t) => data.byId.get(t.out)?.name ?? "").filter(Boolean);
+  const picker = (
+    <PlayerPicker
+      data={data}
+      pool={pool}
+      filter={filter}
+      onFilterChange={setFilter}
+      heading={pickerHeading}
+      headingId="picker-heading"
+      headless={narrow}
+      searchRef={searchRef}
+      note={
+        <>
+          {!narrow && (
+            <button type="button" className="more self-start font-medium" onClick={backToSquad}>
+              ↑ Back to your squad
+            </button>
+          )}
+          {transfers ? (
+            openTransfers.length > 0 ? (
+              <>
+                <p className="text-sm text-fg2" aria-live="polite">
+                  You have <b className="font-semibold text-fg">{formatTenths(budget)}</b> to spend: the{" "}
+                  {formatTenths(budget - summary.bankAfter)} from selling {openNames.join(" and ")} and the{" "}
+                  {formatTenths(summary.bankAfter)} in your bank.
+                </p>
+                <label className="flex min-h-8 w-fit items-center gap-2 text-sm text-fg">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-brand"
+                    checked={fitOnly}
+                    onChange={(e) => setFitOnly(e.target.checked)}
+                  />
+                  Only players I can buy
+                </label>
+              </>
+            ) : (
+              <p className="text-sm text-fg2" aria-live="polite">
+                Tap a player on the pitch and choose Sell, then pick his replacement here.
+              </p>
+            )
+          ) : (
+            <p className="text-sm text-fg2" aria-live="polite">
+              {fullSquad
+                ? "Your squad is full: remove a player to make room."
+                : `${check.squad.length} of ${SQUAD_SIZE} picked, ${formatTenths(check.remaining)} left to spend.`}
+            </p>
+          )}
+        </>
+      }
+      action={(p) => {
+        const reason = addBlockReason(plan, p.id, data.byId);
+        return reason ? (
+          <span className="block max-w-[7rem] text-right text-xs leading-tight text-subtle">{reason}</span>
+        ) : (
+          <button type="button" className={quiet} onClick={() => onAdd(p)} aria-label={`Add ${p.name}`}>
+            Add
+          </button>
+        );
+      }}
+    />
+  );
 
   return (
     <div className="flex flex-col gap-3 md:gap-4" onClick={keepFocus}>
       {initial.otherSeason && (
-        <p
-          role="status"
-          className="panel border-gold/50 bg-gold/10 px-3.5 py-3 text-sm text-fg"
-        >
+        <p role="status" className="panel border-gold/50 bg-gold/10 px-3.5 py-3 text-sm text-fg">
           That link is from another season, so its players aren&apos;t loaded: player ids change every season.
         </p>
       )}
 
       {initial.add && (
-        <p
-          role="status"
-          className="panel px-3.5 py-3 text-sm text-fg2"
-        >
+        <p role="status" className="panel px-3.5 py-3 text-sm text-fg2">
           {initial.add.blocked === null
             ? `Added ${data.byId.get(initial.add.id!)?.name ?? "the player"} to your squad.`
             : `${(initial.add.id !== null && data.byId.get(initial.add.id)?.name) || "That player"} wasn't added: ${initial.add.blocked.charAt(0).toLowerCase()}${initial.add.blocked.slice(1)}.`}
@@ -407,17 +412,14 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       )}
 
       {initial.fromUrl && initial.saved !== "" && plan === initial.state && (
-        <p
-          role="status"
-          className="panel flex flex-wrap items-center gap-2 px-3.5 py-3 text-sm text-fg2"
-        >
+        <p role="status" className="panel flex flex-wrap items-center gap-2 px-3.5 py-3 text-sm text-fg2">
           This squad is from a link. Your own saved squad is untouched until you change this one.
           <button
             type="button"
-            className={neutralButton}
+            className={quiet}
             onClick={() => {
               setPlan(decodePlannerState(initial.saved, data.byId).state);
-              setSwapFrom(null);
+              select(null);
             }}
           >
             Load my saved squad
@@ -426,10 +428,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       )}
 
       {initial.dropped > 0 && (
-        <p
-          role="status"
-          className="panel border-gold/50 bg-gold/10 px-3.5 py-3 text-sm text-fg"
-        >
+        <p role="status" className="panel border-gold/50 bg-gold/10 px-3.5 py-3 text-sm text-fg">
           {initial.dropped} player{initial.dropped === 1 ? "" : "s"} from{" "}
           {initial.fromUrl ? "this link" : "your saved squad"} couldn&apos;t be used (no longer in FPL&apos;s data, or
           breaking a squad rule) and {initial.dropped === 1 ? "was" : "were"} left out.
@@ -443,248 +442,374 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="group"
-          aria-label="Planner mode"
-          className="inline-flex rounded-lg border border-line bg-panel p-0.5"
-        >
-          {(
-            [
-              ["squad", "Build squad"],
-              ["transfers", "Plan transfers"],
-            ] as const
-          ).map(([mode, label]) => {
-            const active = plan.mode === mode;
-            const disabled =
-              !active && (mode === "transfers" ? check.squad.length < SQUAD_SIZE : plan.transfers.length > 0);
-            return (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={active}
-                disabled={disabled}
-                onClick={() => {
-                  setSwapFrom(null);
-                  update(mode === "transfers" ? startTransfers(plan, data.byId) : startSquadMode(plan));
-                }}
-                className={cn(
-                  "min-h-9 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
-                  active ? "bg-brand font-semibold text-on-brand" : "text-fg2 hover:bg-nav-active",
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span aria-live="polite" className="text-xs text-subtle">
-            {copied === "copied" ? "Link copied" : copied === "failed" ? "Copy the address bar to share" : ""}
-          </span>
-          {/* Always here, so nothing moves when the squad fills up. No fixtures left, no ideas. */}
-          {data.gameweeks.length > 0 && (
-            <button
-              type="button"
-              className={ideasOpen ? neutralButton : primaryButton}
-              aria-expanded={ideasOpen}
-              aria-controls={ideasOpen ? "transfer-ideas" : undefined}
-              disabled={!ideasOpen && !fullSquad}
-              onClick={() => setIdeasOpen((open) => !open)}
-            >
-              {ideasOpen ? "Hide transfer ideas" : "Transfer ideas"}
-            </button>
+      <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:grid-rows-[auto_1fr]">
+        <div className="flex flex-col gap-2 lg:col-start-1 lg:row-start-1">
+          <div
+            role="group"
+            aria-label="Planner mode"
+            className="grid w-full grid-cols-2 rounded-full border border-line bg-panel p-1 sm:inline-grid sm:w-fit"
+          >
+            {(
+              [
+                ["squad", "Build squad"],
+                ["transfers", "Plan transfers"],
+              ] as const
+            ).map(([mode, label]) => {
+              const active = plan.mode === mode;
+              const disabled =
+                !active && (mode === "transfers" ? check.squad.length < SQUAD_SIZE : plan.transfers.length > 0);
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={disabled}
+                  onClick={() => {
+                    select(null);
+                    change(mode === "transfers" ? startTransfers(plan, data.byId) : startSquadMode(plan));
+                  }}
+                  className={cn(
+                    "min-h-11 rounded-full px-4 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                    active ? "bg-brand text-on-brand" : "text-fg2 hover:bg-nav-active",
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && (
+            <p className="text-sm text-subtle">
+              Pick all {SQUAD_SIZE} players to plan transfers and see transfer ideas.
+            </p>
           )}
-          <button type="button" className={neutralButton} onClick={copyLink} disabled={plan.squad.length === 0}>
-            Copy share link
-          </button>
-          <button type="button" className={neutralButton} onClick={clearAll} disabled={plan.squad.length === 0}>
-            Start again
-          </button>
+          {transfers && plan.transfers.length > 0 && (
+            <p className="text-sm text-subtle">Keep or undo your transfers to go back to building.</p>
+          )}
+        </div>
+
+        <section
+          aria-labelledby="squad-heading"
+          className="flex min-w-0 scroll-mt-4 flex-col gap-2 max-sm:-mx-2 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || selected === null) return;
+            focusNext.current = selected;
+            select(null);
+          }}
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 max-sm:px-2">
+            <h2 id="squad-heading" tabIndex={-1} className="text-base font-bold text-fg">
+              {transfers ? "Your squad after transfers" : "Your squad"}
+            </h2>
+            <p className="text-sm text-subtle">
+              {check.starters.length === XI_SIZE
+                ? `Formation ${formationLabel(check.starterCounts)}`
+                : `${check.starters.length} of ${XI_SIZE} starting`}
+            </p>
+          </div>
+          <PlannerPitch
+            ref={pitch}
+            layout={layout}
+            data={data}
+            plan={plan}
+            selected={selectedSlot ? selected : null}
+            marks={marks}
+            swapWith={selectedPlayer?.name}
+            onPress={onPress}
+          />
+
+          <div
+            role="group"
+            aria-label={selectedPlayer ? `Actions for ${selectedPlayer.name}` : "Actions for the selected player"}
+            className="panel flex min-h-[4.25rem] flex-wrap items-center gap-x-3 gap-y-2 p-2.5 max-sm:mx-2"
+          >
+            {selectedSlot && selectedPlayer ? (
+              <>
+                <div className="flex min-w-0 flex-1 basis-44 items-center gap-2.5">
+                  <PlannerShirt teamId={selectedPlayer.teamId} team={selectedPlayer.team} className="size-11" />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={playerPath(selectedPlayer.id)}
+                        prefetch={false}
+                        className="truncate text-[17px] leading-snug font-bold tracking-tight text-fg hover:underline"
+                        title={`${selectedPlayer.fullName}: player page`}
+                      >
+                        {selectedPlayer.name}
+                      </Link>
+                      <AvailabilityBadge availability={selectedPlayer.availability} className="shrink-0" />
+                    </div>
+                    <p className="truncate text-sm text-subtle">
+                      {selectedSlot.kind === "open"
+                        ? `Sold for ${formatTenths(selectedPlayer.price)}: pick a ${one(selectedPlayer.position)} to replace him`
+                        : `${data.teams.get(selectedPlayer.teamId)?.name ?? selectedPlayer.team}, ${formatTenths(selectedPlayer.price)}, form ${selectedPlayer.form.toFixed(1)}`}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedSlot.kind === "open" ? (
+                    <>
+                      <button type="button" className={primary} onClick={() => openPicker(selectedPlayer.position)}>
+                        Choose replacement
+                      </button>
+                      <button
+                        type="button"
+                        className={quiet}
+                        aria-label={`Undo selling ${selectedPlayer.name}`}
+                        onClick={() => {
+                          focusNext.current = playerKey(selectedPlayer.id);
+                          setSelected(playerKey(selectedPlayer.id));
+                          change(cancelTransfer(plan, selectedPlayer.id));
+                        }}
+                      >
+                        Undo sale
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {starts(selectedPlayer.id) && (
+                        <>
+                          <button
+                            type="button"
+                            className={cn(quiet, plan.captain === selectedPlayer.id && "border-fg bg-fg font-bold text-panel hover:bg-fg")}
+                            aria-pressed={plan.captain === selectedPlayer.id}
+                            onClick={() => change(setCaptain(plan, selectedPlayer.id))}
+                          >
+                            Captain
+                          </button>
+                          <button
+                            type="button"
+                            className={cn(quiet, plan.vice === selectedPlayer.id && "border-fg font-bold")}
+                            aria-pressed={plan.vice === selectedPlayer.id}
+                            aria-label="Vice-captain"
+                            onClick={() => change(setVice(plan, selectedPlayer.id))}
+                          >
+                            Vice
+                          </button>
+                        </>
+                      )}
+                      {/* One button with a changing label, so the keyboard stays on it when he changes line. */}
+                      <button
+                        type="button"
+                        className={quiet}
+                        onClick={() =>
+                          starts(selectedPlayer.id)
+                            ? change(benchPlayer(plan, selectedPlayer.id), {
+                                text: `${selectedPlayer.name} goes to the bench.`,
+                                undo: plan,
+                              })
+                            : onStart(selectedPlayer)
+                        }
+                      >
+                        {starts(selectedPlayer.id) ? "Bench" : "Start"}
+                      </button>
+                      {!transfers ? (
+                        <button type="button" className={cn(quiet, "text-danger")} onClick={() => onRemove(selectedPlayer)}>
+                          Remove
+                        </button>
+                      ) : selectedSlot.replaces !== null ? (
+                        <button
+                          type="button"
+                          className={quiet}
+                          aria-label={`Undo buying ${selectedPlayer.name}`}
+                          onClick={() => {
+                            const out = selectedSlot.replaces!;
+                            focusNext.current = openKey(out);
+                            setSelected(openKey(out));
+                            change(clearReplacement(plan, out));
+                          }}
+                        >
+                          Undo buy
+                        </button>
+                      ) : (
+                        <button type="button" className={cn(quiet, "text-danger")} onClick={() => onSell(selectedPlayer)}>
+                          Sell
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="px-1.5 text-sm text-fg2">
+                {slots.some((slot) => slot.kind !== "empty")
+                  ? `Tap a player to captain, bench or ${transfers ? "sell" : "remove"} him. Tap a starter and then a bench player to swap them.`
+                  : "Tap an empty place to pick a player for it."}
+              </p>
+            )}
+          </div>
+
+          <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 px-1.5 max-sm:px-3.5">
+            <p role="status" className={cn("text-sm", note?.tone === "bad" ? "font-medium text-danger" : "text-fg2")}>
+              {note
+                ? note.text
+                : selectedPlayer && selectedSlot?.kind === "player"
+                  ? `${selectedPlayer.name} is selected${marks.size > 0 && [...marks.values()].some((m) => m.swap) ? `: tap a player marked Swap to change places with him.` : "."}`
+                  : selectedPlayer
+                    ? `${selectedPlayer.name}'s place is selected.`
+                    : ""}
+            </p>
+            {note?.undo && (
+              <button type="button" className="more font-medium" onClick={undoNote}>
+                Undo
+              </button>
+            )}
+          </div>
+        </section>
+
+        <div className="flex min-w-0 flex-col gap-3 md:gap-4 lg:col-start-1 lg:row-start-2">
+          {transfers && (
+            <section aria-labelledby="transfers-heading" className="panel px-3.5 py-3 md:px-4 md:py-3.5">
+              <h2 id="transfers-heading" tabIndex={-1} className="text-base font-bold text-fg">
+                {plan.transfers.length > 1 ? "Your transfers" : "Your transfer"}
+              </h2>
+              {plan.transfers.length === 0 ? (
+                <p className="mt-1 text-sm text-fg2">
+                  None yet. Tap a player on the pitch and choose Sell to plan one.
+                </p>
+              ) : (
+                <ul className="divide-y divide-row-line">
+                  {plan.transfers.map((t) => {
+                    const out = data.byId.get(t.out);
+                    const incoming = t.in === null ? undefined : data.byId.get(t.in);
+                    if (!out) return null;
+                    return (
+                      <li key={t.out} className="flex items-center gap-2 py-2.5">
+                        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                          <TransferSide label="Out" player={out} />
+                          <span aria-hidden className="text-subtle">
+                            →
+                          </span>
+                          {incoming ? (
+                            <TransferSide label="In" player={incoming} />
+                          ) : (
+                            <button
+                              type="button"
+                              className={primary}
+                              aria-label={`Choose a replacement for ${out.name}`}
+                              onClick={() => {
+                                setSelected(openKey(out.id));
+                                openPicker(out.position);
+                              }}
+                            >
+                              Choose
+                            </button>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className={quiet}
+                          aria-label={`Undo the transfer of ${out.name}`}
+                          onClick={() => {
+                            select(null);
+                            change(cancelTransfer(plan, t.out));
+                          }}
+                        >
+                          Undo
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
+
+          <Issues issues={check.issues} complete={check.complete} />
+
+          <div className="flex flex-wrap items-center gap-2">
+            {transfers && (
+              <button
+                type="button"
+                className={primary}
+                disabled={summary.made === 0}
+                onClick={() => {
+                  select(null);
+                  change(keepTransfers(plan, data.byId));
+                }}
+                title="Make the squad after transfers your squad, as confirming them in FPL would"
+              >
+                {summary.made > 1 ? "Keep these transfers" : "Keep this transfer"}
+              </button>
+            )}
+            {!transfers && check.squad.length < SQUAD_SIZE && (
+              <button
+                type="button"
+                className={primary}
+                onClick={() => openPicker(POSITION_RULES.find((r) => check.counts[r.id] < r.squad)?.id ?? null)}
+              >
+                Add players
+              </button>
+            )}
+            <button type="button" className={quiet} onClick={copyLink} disabled={plan.squad.length === 0}>
+              Copy share link
+            </button>
+            <button type="button" className={quiet} onClick={clearAll} disabled={plan.squad.length === 0}>
+              Start again
+            </button>
+            <span aria-live="polite" className="text-sm text-subtle">
+              {copied === "copied" ? "Link copied" : copied === "failed" ? "Copy the address bar to share" : ""}
+            </span>
+          </div>
         </div>
       </div>
-      {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && (
-        <p className="-mt-1.5 text-xs text-subtle md:-mt-2">
-          Pick all {SQUAD_SIZE} players to plan transfers and see transfer ideas.
-        </p>
-      )}
-      {transfers && plan.transfers.length > 0 && (
-        <p className="-mt-1.5 text-xs text-subtle md:-mt-2">
-          Keep or reset your transfers to go back to building.
-        </p>
-      )}
 
-      <Summary plan={plan} check={check} summary={summary} onChange={update} />
+      <Summary plan={plan} check={check} summary={summary} onChange={change} />
 
-      <Issues issues={check.issues} complete={check.complete} />
-
-      {ideasOpen && (
+      {fullSquad && data.gameweeks.length > 0 && (
         <TransferIdeas
           id="transfer-ideas"
           plan={plan}
           data={data}
           onChange={(next) => {
-            setSwapFrom(null);
-            update(next);
+            setSelected(null);
+            change(next);
           }}
         />
       )}
 
       <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section aria-labelledby="squad-heading" className="panel flex min-w-0 scroll-mt-4 flex-col">
-          <div className="flex flex-wrap items-end justify-between gap-2 px-3.5 pt-3.5 pb-3 md:px-4 md:pt-4">
-            <h2 id="squad-heading" tabIndex={-1} className="kicker">
-              {transfers ? "Your squad after transfers" : "Your squad"}
-            </h2>
-            <FixtureRunHeader gameweeks={data.gameweeks} className="hidden sm:flex" />
+        <SquadFixtures layout={layout} plan={plan} data={data} className="max-lg:order-last" />
+        {!narrow && (
+          <div ref={pickerRef} className="scroll-mt-4">
+            {picker}
           </div>
+        )}
+      </div>
 
-          {swapping && (
-            <div
-              role="status"
-              className="mx-3.5 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-badge-line bg-badge-bg p-2 pl-3 text-sm text-fg md:mx-4"
-            >
-              <span className="flex-1">Pick a starter to swap with {swapping.name}.</span>
-              <button type="button" className={neutralButton} onClick={() => setSwapFrom(null)}>
-                Cancel
-              </button>
-            </div>
-          )}
+      {narrow && (
+        <PickerSheet
+          open={sheetOpen}
+          title={pickerHeading}
+          onClose={() => setSheetOpen(false)}
+          onClosed={() => {
+            pitch.current?.focus(focusNext.current ?? selected ?? "");
+            focusNext.current = null;
+          }}
+        >
+          {picker}
+        </PickerSheet>
+      )}
+    </div>
+  );
+}
 
-          {rows.length === 0 && missing.length === SQUAD_SIZE ? (
-            <div className="mx-3.5 mb-3.5 rounded-lg border border-dashed border-line p-6 text-center text-sm text-subtle md:mx-4 md:mb-4">
-              <p className="font-medium text-fg">Your squad is empty.</p>
-              <p className="mt-1">
-                Add 2 goalkeepers, 5 defenders, 5 midfielders and 3 forwards from the player list, within £100.0m and
-                with no more than 3 from one club.
-              </p>
-            </div>
-          ) : (
-            <>
-              <h3 className={subHeading}>
-                Starting XI{" "}
-                <span className="text-fg">
-                  {check.starters.length === XI_SIZE
-                    ? formationLabel(check.starterCounts)
-                    : `${check.starters.length} of ${XI_SIZE}`}
-                </span>
-              </h3>
-              {startingRows.length > 0 ? (
-                <ul className={rowList}>
-                  {startingRows.map(renderRow)}
-                </ul>
-              ) : (
-                <p className={emptyNote}>No starters yet.</p>
-              )}
-              <h3 className={subHeading}>Bench</h3>
-              {benchRows.length > 0 ? (
-                <ul className={rowList}>
-                  {benchRows.map(renderRow)}
-                </ul>
-              ) : (
-                <p className={emptyNote}>No one on the bench.</p>
-              )}
-            </>
-          )}
-
-          {missing.length > 0 && missing.length < SQUAD_SIZE && (
-            <>
-              <h3 className={subHeading}>Still to pick</h3>
-              <ul className="flex flex-wrap gap-2 px-3.5 pb-3.5 md:px-4 md:pb-4">
-                {missing.map((m) => (
-                  <li key={m.key}>
-                    <button
-                      type="button"
-                      onClick={() => focusPicker(m.position)}
-                      className="flex min-h-8 items-center gap-1.5 rounded-md border border-dashed border-subtle px-2 py-1 text-xs text-fg2 hover:border-brand hover:bg-badge-bg focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
-                    >
-                      <PositionBadge position={m.position} />
-                      Add
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-
-          {transfers && (
-            <div className="flex flex-wrap gap-2 border-t border-row-line px-3.5 py-3 md:px-4">
-              <button
-                type="button"
-                className={primaryButton}
-                disabled={summary.made === 0}
-                onClick={() => update(keepTransfers(plan, data.byId))}
-                title="Make the squad after transfers your squad, as confirming them in FPL would"
-              >
-                Keep these transfers
-              </button>
-              <button
-                type="button"
-                className={neutralButton}
-                disabled={plan.transfers.length === 0}
-                onClick={() => update(plan.transfers.reduce((s, t) => cancelTransfer(s, t.out), plan))}
-              >
-                Reset transfers
-              </button>
-            </div>
-          )}
-        </section>
-
-        <div ref={pickerRef} className="scroll-mt-4">
-          <PlayerPicker
-            data={data}
-            filter={filter}
-            onFilterChange={setFilter}
-            heading={transfers ? "Bring a player in" : "Add players"}
-            headingId="picker-heading"
-            searchRef={searchRef}
-            note={
-              <>
-                <button
-                  type="button"
-                  className="self-start text-xs font-medium text-brand hover:underline lg:hidden"
-                  onClick={() => {
-                    const heading = document.getElementById("squad-heading");
-                    heading?.scrollIntoView({ behavior: scrollBehavior() });
-                    heading?.focus({ preventScroll: true });
-                  }}
-                >
-                  ↑ Back to your squad
-                </button>
-                {transfers ? (
-                  <p className="text-xs text-subtle" aria-live="polite">
-                    {openTransfers.length > 0
-                      ? `Picking a replacement for ${openTransfers.map((t) => data.byId.get(t.out)?.name).join(", ")}. You have ${formatTenths(summary.bankAfter + openTransfers.reduce((n, t) => n + (data.byId.get(t.out)?.price ?? 0), 0))} to spend.`
-                      : "Sell a player from your squad first, then pick his replacement here."}
-                  </p>
-                ) : (
-                  <p className="text-xs text-subtle" aria-live="polite">
-                    {fullSquad
-                      ? "Your squad is full: remove a player to make room."
-                      : `${formatTenths(check.remaining)} left to spend.`}
-                  </p>
-                )}
-              </>
-            }
-            action={(p) => {
-              const reason = addBlockReason(plan, p.id, data.byId);
-              return reason ? (
-                <span className="block max-w-[7rem] text-right text-[11px] leading-tight text-subtle">
-                  {reason}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className={primaryButton}
-                  onClick={() => update(addPlayer(plan, p.id, data.byId))}
-                  aria-label={`Add ${p.name}`}
-                >
-                  Add
-                </button>
-              );
-            }}
-          />
-        </div>
+/** One side of a planned transfer: the shirt, "Out" or "In", the name and the price. */
+function TransferSide({ label, player }: Readonly<{ label: "Out" | "In"; player: ToolPlayer }>) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <PlannerShirt teamId={player.teamId} team={player.team} className="size-9" />
+      <div className="min-w-0">
+        <div className="text-[13px] leading-tight text-subtle">{label}</div>
+        <Link
+          href={playerPath(player.id)}
+          prefetch={false}
+          className="block truncate text-[15px] leading-tight font-semibold text-fg hover:underline"
+          title={player.fullName}
+        >
+          {player.name}
+        </Link>
+        <div className="text-[13px] leading-tight text-subtle tabular-nums">{formatTenths(player.price)}</div>
       </div>
     </div>
   );

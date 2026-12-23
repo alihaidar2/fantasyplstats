@@ -861,22 +861,17 @@ export function startBlockReason(state: PlannerState, id: number, players: Playe
 }
 
 /**
- * What a replacement for the player going out may cost, in tenths: his price
- * plus the bank after the transfers already made. The planner only uses it to
- * narrow the player list; going over still shows as a negative bank.
+ * What can be spent on replacements right now, in tenths: the bank after the
+ * transfers already made, plus the price of every player sold with no
+ * replacement yet. The planner only uses it to narrow the player list; going
+ * over still shows as a negative bank.
  */
 export function replacementBudget(
   state: Pick<PlannerState, "transfers" | "bank" | "freeTransfers" | "chip">,
-  outId: number,
   players: PlayerLookup,
 ): number {
-  return transferSummary(state, players).bankAfter + (players.get(outId)?.price ?? 0);
-}
-
-/** The average difficulty of a run of gameweeks' fixtures (a double counts twice, a blank not at all), or null with none. */
-export function averageDifficulty(weeks: readonly (readonly { difficulty: number }[])[]): number | null {
-  const all = weeks.flat();
-  return all.length === 0 ? null : all.reduce((sum, f) => sum + f.difficulty, 0) / all.length;
+  const open = state.transfers.filter((t) => t.in === null).map((t) => t.out);
+  return transferSummary(state, players).bankAfter + squadCost(open, players);
 }
 
 // ─── Transfers ──────────────────────────────────────────────────────────────

@@ -26,6 +26,7 @@ import {
   type TransferIdea,
   type TransferSuggestion,
 } from "@/lib/stats/transfer-ideas";
+import { PlannerShirt } from "./planner-shirt";
 import { PositionBadge } from "./player-picker";
 
 const costLabel = (tenths: number) =>
@@ -37,23 +38,50 @@ function PlayerName({ player }: Readonly<{ player: ToolPlayer }>) {
       <Link
         href={playerPath(player.id)}
         prefetch={false}
-        className="truncate text-sm font-semibold text-fg hover:underline"
+        className="truncate text-[15px] font-semibold text-fg hover:underline"
         title={player.fullName}
       >
         {player.name}
       </Link>
-      <span className="shrink-0 font-mono text-[11px] text-subtle">
-        {player.team} {formatTenths(player.price)}
+      <span className="shrink-0 text-[13px] text-subtle tabular-nums">
+        {player.team}, {formatTenths(player.price)}
       </span>
     </span>
+  );
+}
+
+/** The player going out or coming in at the top of an idea: shirt, direction, name, club and price. */
+function Who({ direction, player }: Readonly<{ direction: "out" | "in"; player: ToolPlayer }>) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <PlannerShirt teamId={player.teamId} team={player.team} className="size-12" />
+      <div className="min-w-0">
+        <div className={direction === "out" ? "text-sm font-semibold text-danger" : "text-sm font-semibold text-brand"}>
+          <span aria-hidden>{direction === "out" ? "▼" : "▲"}</span> {direction === "out" ? "Out" : "In"}
+          <span className="sr-only">:</span>
+        </div>
+        <Link
+          href={playerPath(player.id)}
+          prefetch={false}
+          className="block truncate text-[17px] leading-snug font-bold tracking-tight text-fg hover:underline"
+          title={player.fullName}
+        >
+          {player.name}
+        </Link>
+        <div className="flex items-center gap-1.5 text-[13px] text-subtle tabular-nums">
+          <PositionBadge position={player.position} />
+          {player.team}, {formatTenths(player.price)}
+        </div>
+      </div>
+    </div>
   );
 }
 
 function Reasons({ title, about, reasons }: Readonly<{ title: string; about: IdeaReason["about"]; reasons: IdeaReason[] }>) {
   return (
     <div className="min-w-0">
-      <h4 className="font-mono text-[11px] text-subtle uppercase">{title}</h4>
-      <ul className="mt-1 flex flex-col gap-0.5 text-[13px] leading-snug text-fg2">
+      <h4 className="text-[13px] font-semibold text-subtle">{title}</h4>
+      <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-sm leading-snug text-fg2 marker:text-subtle">
         {reasons
           .filter((r) => r.about === about)
           .map((r) => (
@@ -66,18 +94,22 @@ function Reasons({ title, about, reasons }: Readonly<{ title: string; about: Ide
 
 function Money({ suggestion }: Readonly<{ suggestion: TransferSuggestion }>) {
   return (
-    <p className="font-mono text-[11px] text-subtle tabular-nums">
-      {costLabel(suggestion.costChange)} · Bank after{" "}
+    <p className="text-sm text-fg2 tabular-nums">
+      {costLabel(suggestion.costChange)}, leaves{" "}
       <span className="font-semibold text-fg">{formatTenths(suggestion.bankAfter)}</span>
     </p>
   );
 }
 
-function ApplyButton({ suggestion, onApply }: Readonly<{ suggestion: TransferSuggestion; onApply: Apply }>) {
+function ApplyButton({
+  suggestion,
+  onApply,
+  main = false,
+}: Readonly<{ suggestion: TransferSuggestion; onApply: Apply; main?: boolean }>) {
   return (
     <button
       type="button"
-      className="btn btn-brand shrink-0"
+      className={main ? "btn btn-brand shrink-0 px-5" : "btn shrink-0"}
       aria-label={`Apply: ${suggestion.out.name} out, ${suggestion.in.name} in`}
       onClick={() => onApply(suggestion)}
     >
@@ -88,42 +120,35 @@ function ApplyButton({ suggestion, onApply }: Readonly<{ suggestion: TransferSug
 
 type Apply = (suggestion: TransferSuggestion) => void;
 
+/** One idea as a card: who goes out and who comes in, why, what it costs, and the button that makes it. */
 function Idea({ idea, onApply }: Readonly<{ idea: TransferIdea; onApply: Apply }>) {
   const { alternatives } = idea;
   return (
-    <li className="px-3.5 py-3.5 md:px-4">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <PositionBadge position={idea.out.position} />
-            <span className="sr-only">Out:</span>
-            <PlayerName player={idea.out} />
-            {/* The arrow stays with the player coming in when the names wrap. */}
-            <span className="inline-flex max-w-full min-w-0 items-baseline gap-2">
-              <span aria-hidden className="text-subtle">
-                →
-              </span>
-              <span className="sr-only">In:</span>
-              <PlayerName player={idea.in} />
-            </span>
-          </h3>
-          <div className="mt-1.5">
-            <Money suggestion={idea} />
-          </div>
+    <li className="panel flex min-w-0 flex-col gap-3 p-3.5 md:p-4">
+      <h3 className="sr-only">
+        {idea.out.name} out, {idea.in.name} in
+      </h3>
+      <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2.5">
+          <Who direction="out" player={idea.out} />
+          <Reasons title="Why out" about="out" reasons={idea.reasons} />
         </div>
-        <ApplyButton suggestion={idea} onApply={onApply} />
+        <div className="flex min-w-0 flex-col gap-2.5">
+          <Who direction="in" player={idea.in} />
+          <Reasons title="Why in" about="in" reasons={idea.reasons} />
+        </div>
       </div>
-      <div className="mt-2.5 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
-        <Reasons title={`Why ${idea.out.name} out`} about="out" reasons={idea.reasons} />
-        <Reasons title={`Why ${idea.in.name} in`} about="in" reasons={idea.reasons} />
+      <div className="mt-auto flex items-center justify-between gap-3 rounded-lg bg-nav-active py-2 pr-2 pl-3.5">
+        <Money suggestion={idea} />
+        <ApplyButton suggestion={idea} onApply={onApply} main />
       </div>
       {alternatives.length > 0 && (
-        <details className="mt-2.5">
-          <summary className="w-fit cursor-pointer rounded text-xs font-medium text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
+        <details>
+          <summary className="more w-fit cursor-pointer rounded font-medium">
             {alternatives.length === 1 ? "1 other replacement" : `${alternatives.length} other replacements`}
             <span className="sr-only"> for {idea.out.name}</span>
           </summary>
-          <ul className="mt-2 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-2 flex flex-col gap-2">
             {alternatives.map((a) => (
               <li key={a.in.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-row-line p-3">
                 <div className="flex items-start gap-3">
@@ -143,6 +168,9 @@ function Idea({ idea, onApply }: Readonly<{ idea: TransferIdea; onApply: Apply }
   );
 }
 
+/** Ideas shown before "Show all": a pair side by side. */
+const FIRST_IDEAS = 2;
+
 const names = (players: readonly ToolPlayer[]) => players.map((p) => p.name).join(", ");
 
 export function TransferIdeas({
@@ -153,6 +181,7 @@ export function TransferIdeas({
 }: Readonly<{ id: string; plan: PlannerState; data: ToolsData; onChange: (next: PlannerState) => void }>) {
   const result = React.useMemo(() => planIdeas(plan, data), [plan, data]);
   const [applied, setApplied] = React.useState<{ text: string; plan: PlannerState } | null>(null);
+  const [all, setAll] = React.useState(false);
   const statusRef = React.useRef<HTMLParagraphElement>(null);
 
   // The button just pressed goes away with its idea, so focus moves to the note saying what it did.
@@ -180,10 +209,12 @@ export function TransferIdeas({
   const weeks = data.gameweeks.slice(0, IDEAS_FIXTURE_WEEKS);
   const window = weeks.length === 1 ? `Gameweek ${weeks[0]}` : `Gameweeks ${weeks[0]} to ${weeks.at(-1)}`;
 
+  const shown = all ? result.ideas : result.ideas.slice(0, FIRST_IDEAS);
+
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className="panel min-w-0">
-      <div className="px-3.5 pt-3.5 pb-3 md:px-4 md:pt-4">
-        <h2 id={`${id}-heading`} className="kicker">
+    <section id={id} aria-labelledby={`${id}-heading`} className="flex min-w-0 flex-col gap-3 md:gap-4">
+      <div>
+        <h2 id={`${id}-heading`} tabIndex={-1} className="text-xl font-bold tracking-tight text-fg">
           Transfer ideas
         </h2>
         {applied && applied.plan === plan && (
@@ -192,13 +223,13 @@ export function TransferIdeas({
           </p>
         )}
         {canSuggest(plan) ? (
-          <p className="mt-2 max-w-prose text-sm leading-normal text-fg2">
+          <p className="mt-1 max-w-prose text-sm leading-normal text-fg2">
             Single transfers for your squad as it stands, found by fixed rules, not predictions. Prices are list prices:
             a player whose price rose since you bought him sells for less.
             {nextCosts && ` Your free transfers are used, so another one costs ${TRANSFER_HIT} points.`}
           </p>
         ) : (
-          <p className="mt-2 text-sm text-fg2">
+          <p className="mt-1 text-sm text-fg2">
             Ideas need a full squad: {SQUAD_SIZE} players, and a replacement picked for everyone you&apos;ve sold.
           </p>
         )}
@@ -207,27 +238,30 @@ export function TransferIdeas({
       {canSuggest(plan) && (
         <>
           {result.ideas.length > 0 && (
-            <ul className="divide-y divide-row-line border-t border-row-line">
-              {result.ideas.map((idea) => (
+            <ul className="grid gap-3 md:gap-4 lg:grid-cols-2">
+              {shown.map((idea) => (
                 <Idea key={idea.out.id} idea={idea} onApply={apply} />
               ))}
             </ul>
           )}
+          {result.ideas.length > FIRST_IDEAS && !all && (
+            <button type="button" className="btn self-start" onClick={() => setAll(true)}>
+              Show all {result.ideas.length} ideas
+            </button>
+          )}
           {result.ideas.length === 0 && result.stuck.length === 0 && (
-            <p className="border-t border-row-line px-3.5 py-3.5 text-sm text-fg md:px-4">
+            <p className="panel px-3.5 py-3.5 text-sm text-fg md:px-4">
               Nothing in your squad stands out as a problem, so there is no transfer to suggest.
             </p>
           )}
           {result.stuck.length > 0 && (
-            <p className="border-t border-row-line px-3.5 py-3 text-sm text-subtle md:px-4">
+            <p className="text-sm text-subtle">
               No better replacement within your money and the club limit for {names(result.stuck)}.
             </p>
           )}
-          <details className="border-t border-row-line px-3.5 py-3 text-sm md:px-4">
-            <summary className="w-fit cursor-pointer rounded text-xs font-medium text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
-              How these are chosen
-            </summary>
-            <div className="mt-2 flex max-w-prose flex-col gap-2 text-[13px] leading-normal text-fg2">
+          <details className="text-sm">
+            <summary className="more w-fit cursor-pointer rounded font-medium">How these are chosen</summary>
+            <div className="mt-2 flex max-w-prose flex-col gap-2 text-sm leading-normal text-fg2">
               <p>
                 Out, most important first: injured, suspended or doubtful; a hard run of fixtures ({window}, with a
                 blank counting as worse than any fixture); poor form for his price and position; few starts. Problems on

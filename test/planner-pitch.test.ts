@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   addPlayer,
-  averageDifficulty,
   benchPlayer,
   defaultStarters,
   EMPTY_STATE,
@@ -200,20 +199,17 @@ describe("swapBlockReason and startBlockReason", () => {
 });
 
 describe("replacementBudget", () => {
-  it("is the sold player's price plus the bank after the transfers made", () => {
+  it("is the bank after the transfers made plus the price of everyone sold and not yet replaced", () => {
     let s = startTransfers(ready(), BY_ID);
     const bank = s.bank;
+    expect(replacementBudget(s, BY_ID)).toBe(bank);
     s = transferOut(s, 302);
-    expect(replacementBudget(s, 302, BY_ID)).toBe(bank + 52);
-    // 306 costs 90: the bank is 38 down, and the next sale has that much less.
-    s = transferOut(addPlayer(s, 306, BY_ID), 401);
-    expect(replacementBudget(s, 401, BY_ID)).toBe(bank - 38 + 51);
-  });
-});
-
-describe("averageDifficulty", () => {
-  it("averages every fixture, counting a double twice and a blank not at all", () => {
-    expect(averageDifficulty([[{ difficulty: 2 }], [], [{ difficulty: 4 }, { difficulty: 3 }]])).toBe(3);
-    expect(averageDifficulty([[], []])).toBeNull();
+    expect(replacementBudget(s, BY_ID)).toBe(bank + 52);
+    // Two sales can pay for one dear player.
+    s = transferOut(s, 401);
+    expect(replacementBudget(s, BY_ID)).toBe(bank + 52 + 51);
+    // 306 costs 90: what is left is for the forward.
+    s = addPlayer(s, 306, BY_ID);
+    expect(replacementBudget(s, BY_ID)).toBe(bank + 52 - 90 + 51);
   });
 });
