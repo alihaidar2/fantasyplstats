@@ -32,7 +32,7 @@ export function expectedRows(
     row("startChance", "Start chance", "Of starting his club's next match", (v) => `${Math.round(v * 100)}%`, 100),
     row("xp", "Expected points", `In Gameweek ${projections.gameweek}`, one, 10),
     ...(projections.gameweeks.length > 1
-      ? [row("xp3", "Expected points, longer", `Over ${horizonLabel(projections.gameweeks)}, later ones counting less`, one, 10)]
+      ? [row("xp3", `Expected points, next ${projections.gameweeks.length}`, `Over ${horizonLabel(projections.gameweeks)}, later ones counting less`, one, 10)]
       : []),
   ];
 }
