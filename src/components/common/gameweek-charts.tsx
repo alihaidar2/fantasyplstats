@@ -4,12 +4,11 @@
 // component for the tooltip, and because a server component's elements would
 // be written into each page's payloads as well as its HTML. The charts
 // themselves are in the HTML, so they show with no JavaScript, and nothing
-// here measures the page: see gameweek-charts.module.css for how they fit
-// their width.
+// here measures the page: see src/app/gameweek-charts.css for how they
+// fit their width.
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { labelTiers, linearScale, niceTicks, round1, seriesInWords, smoothPath, stepPath, type Point, type TickOptions } from "@/lib/stats/chart-geometry";
-import css from "./gameweek-charts.module.css";
 
 interface Row {
   gameweek: number;
@@ -52,7 +51,7 @@ const BAND = 6;
 /** Room for a two-digit gameweek, and the plot widths the CSS shows more of them at (the first is a small phone's). */
 const LABEL_ROOM = 20;
 const LABEL_WIDTHS = [232, 400, 780];
-const LABEL_CLASSES = [undefined, css.mid, css.wide];
+const LABEL_CLASSES = [undefined, "mid", "wide"];
 
 const colour = (color: string | undefined) => ({ "--c": color }) as CSSProperties;
 
@@ -91,15 +90,15 @@ function PlotSvg<T extends Row>({ panel, rows, layout: { ticks, y }, isLast }: P
 
   return (
     <svg role="img" aria-label={label} height={TOP + height + (isLast ? X_AXIS : 0)}>
-      <svg y={TOP} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" overflow="visible" className={css.lines}>
-        <path className={css.grid} d={gridlines.map((t) => `M0 ${round1(y(t))}H${width}`).join("")} />
-        {isLast && <path className={css.axis} d={`M0 ${height}H${width}`} />}
+      <svg y={TOP} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" overflow="visible" className="lines">
+        <path className="rule" d={gridlines.map((t) => `M0 ${round1(y(t))}H${width}`).join("")} />
+        {isLast && <path className="axis" d={`M0 ${height}H${width}`} />}
         {series.map((s) => {
           if (s.mark === "bar") return null;
           const line = s.mark === "step" ? stepPath(points(s)) : smoothPath(points(s));
           return (
             <g key={s.label} style={colour(s.color)}>
-              {s.mark === "area" && rows.length > 1 && <path className={css.area} d={`${line}V${zero}H${BAND / 2}Z`} />}
+              {s.mark === "area" && rows.length > 1 && <path className="area" d={`${line}V${zero}H${BAND / 2}Z`} />}
               <path d={line} />
             </g>
           );
@@ -111,12 +110,12 @@ function PlotSvg<T extends Row>({ panel, rows, layout: { ticks, y }, isLast }: P
           const bars = (sign: 1 | -1, offset: number) =>
             rows.map((r, i) => s.value(r) * sign > 0 && <rect key={r.gameweek} x={middle(i, rows.length)} y={round1(y(s.value(r)) - offset)} />);
           return (
-            <g key={s.label} className={css.bars} style={style}>
+            <g key={s.label} className="bars" style={style}>
               <svg y={TOP} height={zero}>
                 {bars(1, 0)}
               </svg>
               {ticks[0] < 0 && (
-                <svg y={TOP + zero} height={height - zero} className={css.below}>
+                <svg y={TOP + zero} height={height - zero} className="below">
                   {bars(-1, zero)}
                 </svg>
               )}
@@ -126,14 +125,14 @@ function PlotSvg<T extends Row>({ panel, rows, layout: { ticks, y }, isLast }: P
         // A single gameweek has no line to draw, only its point.
         if (rows.length > Math.max(1, panel.dotsUpTo ?? 0)) return null;
         return (
-          <g key={s.label} className={css.dots} style={colour(s.color)}>
+          <g key={s.label} className="dots" style={colour(s.color)}>
             {rows.map((r, i) => (
               <circle key={r.gameweek} cx={middle(i, rows.length)} cy={round1(TOP + y(s.value(r)))} r="4" />
             ))}
           </g>
         );
       })}
-      <g className={css.y} transform={`translate(-8 ${TOP + 4})`}>
+      <g className="y" transform={`translate(-8 ${TOP + 4})`}>
         {ticks.map((t) => (
           <text key={t} y={round1(y(t))}>
             {panel.tickFormat ? panel.tickFormat(t) : t}
@@ -171,7 +170,7 @@ function Tooltip({ row, lines, x }: Readonly<{ row: Row; lines: TooltipLine[]; x
   // The tooltip's box is the plot plus the y axis on its left (54 px) and the margin on its right (8 px).
   const spacer = onLeft ? `calc((100% - 62px) * ${1 - x} + 20px)` : `calc((100% - 62px) * ${x} + 66px)`;
   return (
-    <div className={onLeft ? `${css.tip} ${css.left}` : css.tip} aria-hidden="true">
+    <div className={onLeft ? "tip left" : "tip"} aria-hidden="true">
       <span style={{ flex: `0 1 ${spacer}` }} />
       <div>
         <p>Gameweek {row.gameweek}</p>
@@ -250,28 +249,28 @@ export function GameweekCharts<T extends Row>({
   };
 
   return (
-    <div ref={stack} className={css.stack} onPointerLeave={(e) => e.pointerType !== "touch" && setActive(null)}>
+    <div ref={stack} className="gw-charts" onPointerLeave={(e) => e.pointerType !== "touch" && setActive(null)}>
       {panels.map((panel, i) => (
         <div key={panel.series[0].label}>
-          <ul className={css.legend}>
+          <ul className="legend">
             {panel.series.map((s) => (
               <li key={s.label} style={colour(s.color)}>
-                <i className={s.mark === "bar" ? css.dot : undefined} />
+                <i className={s.mark === "bar" ? "dot" : undefined} />
                 {s.label}
               </li>
             ))}
           </ul>
-          <div className={css.plot}>
+          <div className="plot">
             <Plot panel={panel} rows={rows} layout={layouts[i]} isLast={i === panels.length - 1} />
             {active && (
-              <div className={css.cursor} style={{ left: middle(active.index, rows.length), height: panel.height }} />
+              <div className="cursor" style={{ left: middle(active.index, rows.length), height: panel.height }} />
             )}
             {active && panel.series.some((s) => s.mark !== "bar") && (
               <svg className="pointer-events-none absolute inset-0" height={TOP + panel.height} aria-hidden="true">
                 {panel.series.map(
                   (s) =>
                     s.mark !== "bar" && (
-                      <g key={s.label} className={css.dots} style={colour(s.color)}>
+                      <g key={s.label} className="dots" style={colour(s.color)}>
                         <circle cx={middle(active.index, rows.length)} cy={round1(TOP + layouts[i].y(s.value(current)))} r="4" />
                       </g>
                     ),
@@ -279,7 +278,7 @@ export function GameweekCharts<T extends Row>({
               </svg>
             )}
             {active?.panel === i && <Tooltip row={current} lines={tooltip(current)} x={(active.index + 0.5) / rows.length} />}
-            <div className={css.hit} onPointerDown={point(i)} onPointerMove={point(i)} {...(i === 0 ? keyboard : { "aria-hidden": true })} />
+            <div className="hit" onPointerDown={point(i)} onPointerMove={point(i)} {...(i === 0 ? keyboard : { "aria-hidden": true })} />
           </div>
         </div>
       ))}
