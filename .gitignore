@@ -22,6 +22,9 @@
 # production
 /build
 
+# The rival analysis API, bundled by `npm run build:api`
+/api/dist/
+
 # misc
 .DS_Store
 *.pem

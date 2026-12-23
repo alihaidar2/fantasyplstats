@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CREATORS,
   bestEpisode,
   callsToText,
   captureWindow,
@@ -51,6 +52,64 @@ describe("matchTitle", () => {
     }
     expect(matchTitle(creatorById("pras")!, "Pras' Gameweek 16 Team Selection |The FPL Wire", 16)).toMatchObject({ kind: "final" });
     expect(matchTitle(creatorById("fpl-general")!, pod, 16)).toBeNull();
+  });
+});
+
+// Real 2026/27 titles from the feeds, checked in December 2026.
+describe("FPL Chai's and FPL Harry's episodes", () => {
+  const CHAI: [number, string][] = [
+    [17, "GW17: FPL Chai's Team Reveal | Captain Success! 🔥"],
+    [16, "GW16: FPL Chai's Team Reveal | 1 Transfer Made! ♻️"],
+    [11, "GW11: FPL Chai's Transfer Plans | Haaland Captain?"],
+    [3, "GW3: FPL Chai's Team Selection | Best Wildcard Picks!"],
+    [1, "GW1: FPL Chai's Team Selection | No Fernandes!"],
+  ];
+  const HARRY: [number, string, "final" | "provisional"][] = [
+    [16, "MY FPL GW16 TEAM SELECTION 📝 BENCHING DECISIONS... 🪑 | Fantasy Premier League 2026/27", "final"],
+    [12, "2 TRANSFERS INCOMING? ⏳👀 MY FPL GW12 TEAM SELECTION! 📱 | Fantasy Premier League 2026/27", "final"],
+    [1, "MY FPL GW1 TEAM SELECTION! 💥 LOCK IT IN? 🔒 5X TOP 10K FINISHES 🏆 | Fantasy Premier League 2026/27", "final"],
+    [17, "MY FPL GW17 TRANSFER PLANS! 📝 4 TRANSFERS AVAILABLE OR FREE HIT? 🤔 | Fantasy Premier League 2026/27", "provisional"],
+    [11, "TIME TO SELL PALMER? 🥶 BUT TO WHO? 📝 MY FPL GW11 TRANSFER PLANS | Fantasy Premier League 2026/27", "provisional"],
+  ];
+  const chai = creatorById("fpl-chai")!;
+  const harry = creatorById("fpl-harry")!;
+  /** The gameweeks (1 to 38) a title matches for a creator. */
+  const matched = (c: CreatorFeed, title: string) =>
+    Array.from({ length: 38 }, (_, i) => i + 1).filter((gw) => matchTitle(c, title, gw));
+
+  it("match only their own gameweek, with the right kind", () => {
+    for (const [gw, title] of CHAI) {
+      expect(matched(chai, title), title).toEqual([gw]);
+      expect(matchTitle(chai, title, gw)?.kind, title).toBe("provisional");
+    }
+    for (const [gw, title, kind] of HARRY) {
+      expect(matched(harry, title), title).toEqual([gw]);
+      expect(matchTitle(harry, title, gw)?.kind, title).toBe(kind);
+    }
+  });
+
+  it("aren't mixed up with the other shows on Scout's feed", () => {
+    const others = [
+      "GW16: FPL General's Team Reveal | Transfer out Jackson? 🤔",
+      "GW16: FPL Expert Team Reveal | Best Differentials 🔥",
+      "GW16: FPL Final Thoughts | Best Van Hecke Replacements!",
+      "GW16: The FPL Watchlist | Palmer, Jackson & Calafiori 🔎",
+      "GW16: The FPL Scoutcast | Free Hit Draft!",
+    ];
+    for (const title of others) expect(matchTitle(chai, title, 16), title).toBeNull();
+    const shared = CREATORS.filter((c) => c.feedUrl === chai.feedUrl && c.id !== chai.id);
+    expect(shared.length).toBeGreaterThan(0);
+    for (const c of shared) for (const [gw, title] of CHAI) expect(matchTitle(c, title, gw), `${c.id}: ${title}`).toBeNull();
+  });
+
+  it("leave out Harry's previews, targets and guides", () => {
+    for (const title of [
+      "MY FPL GW16 TRANSFER TARGETS! ♻️ BARNES OUT? ❌ PALMER IN? ✅ | Fantasy Premier League 2026/27",
+      "DCL or THIAGO for JACKSON? ⚽️ 🎯 FPL GAMEWEEK 16 PREVIEW! 🔮 | Fantasy Premier League 2026/27",
+      "40 PLAYER BENCHING RANKING! 🪑 FPL GW16 COMPLETE GUIDE ⁉️ | Fantasy Premier League 2026/27",
+    ]) {
+      expect(matchTitle(harry, title, 16), title).toBeNull();
+    }
   });
 });
 
