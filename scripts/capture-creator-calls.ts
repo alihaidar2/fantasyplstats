@@ -52,7 +52,9 @@ import {
   creatorCallsFileSchema,
   creatorCallsPath,
   directAudioUrl,
+  creatorById,
   mergeCall,
+  sharedQuoteConflicts,
   parseFeed,
   teamEpisodes,
   callsToText,
@@ -227,6 +229,18 @@ async function main(): Promise<number> {
     } else {
       log(`${creator.name}: no call (${result.reason}).`);
       if (result.reason?.startsWith("check failed")) rejected.push(creator.id);
+    }
+  }
+
+  // A shared pod can yield the same sentence for two hosts: drop both (see sharedQuoteConflicts).
+  const conflicts = sharedQuoteConflicts(calls);
+  if (conflicts.length) {
+    const names = conflicts.map((id) => creatorById(id)?.name ?? id).join(", ");
+    log(`Dropped ${names}: their calls quote the same words from one episode, so who said them is unclear.`);
+    calls = calls.filter((c) => !conflicts.includes(c.creatorId));
+    for (const id of conflicts) {
+      if (captured.includes(id)) captured.splice(captured.indexOf(id), 1);
+      if (!rejected.includes(id)) rejected.push(id);
     }
   }
 
