@@ -19,6 +19,9 @@ export type PlayerKpi = [label: string, value: StatValue, note: string, lead?: s
 /** One of the next fixtures in the band: gameweek, opponent's short name, 1 at home, difficulty, "26 Dec". */
 export type PlayerFixture = [gameweek: number, opponent: string, home: 0 | 1, difficulty: number, date?: string];
 
+/** The model's figures in the band: gameweek, expected points, the next three gameweeks' (later ones counting less), start chance in percent (null in a blank). */
+export type PlayerXp = [gameweek: number, points: number, points3: number, start: number | null];
+
 export interface StatRow {
   label: string;
   /** The label is an abbreviation of this. */

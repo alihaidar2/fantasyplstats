@@ -105,6 +105,46 @@
     margin: 10px 0 12px;
   }
 
+  /* The model's estimate under the fixtures: three figures and where they come from. */
+  .xp {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--row-line);
+  }
+  .xp h3 {
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--subtle);
+  }
+  .xp dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 6px 0 8px;
+  }
+  .xp dt {
+    font-size: 13px;
+    color: var(--subtle);
+  }
+  .xp dd {
+    font-size: 22px;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+  .xp p {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--subtle);
+  }
+  .xp a {
+    color: var(--brand);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
   @media (width >= 48rem) {
     .band > div:first-child {
       grid-template-columns: 176px minmax(0, 1fr);

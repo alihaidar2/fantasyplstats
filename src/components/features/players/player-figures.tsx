@@ -8,7 +8,9 @@
 // styles are on the containers (the shared .strip, and .nx and .sg in src/app/player-page.css).
 
 import { Fx, FxKey } from "@/components/common/fx";
-import { STAT_GROUPS, type PlayerFixture, type PlayerKpi, type StatRow, type StatValue } from "./player-stat-groups";
+import { IntentLink } from "@/components/common/intent-link";
+import { PATHS } from "@/lib/site";
+import { STAT_GROUPS, type PlayerFixture, type PlayerKpi, type PlayerXp, type StatRow, type StatValue } from "./player-stat-groups";
 
 /** The six key figures: the figure strip, which overlaps the band (`<Band overlap>`). */
 export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
@@ -29,7 +31,7 @@ export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
 }
 
 /** The band's "one main thing": the club's next fixtures in the difficulty colours, each saying home or away. */
-export function PlayerFixtures({ fixtures }: Readonly<{ fixtures: PlayerFixture[] }>) {
+export function PlayerFixtures({ fixtures, xp }: Readonly<{ fixtures: PlayerFixture[]; xp?: PlayerXp }>) {
   return (
     <section aria-labelledby="next-fixtures" className="nx panel">
       <h2 id="next-fixtures" className="kicker">
@@ -47,6 +49,29 @@ export function PlayerFixtures({ fixtures }: Readonly<{ fixtures: PlayerFixture[
         ))}
       </ol>
       <FxKey />
+      {/* The model's estimate for the next gameweek, beside the fixtures it is made for (styles: .xp in player-page.css). */}
+      {xp && (
+        <div className="xp">
+          <h3>Expected points</h3>
+          <dl>
+            <div>
+              <dt>GW{xp[0]}</dt>
+              <dd>{xp[1].toFixed(1)}</dd>
+            </div>
+            <div>
+              <dt>Next 3</dt>
+              <dd>{xp[2].toFixed(1)}</dd>
+            </div>
+            <div>
+              <dt>Start chance</dt>
+              <dd>{xp[3] === null ? "No match" : `${xp[3]}%`}</dd>
+            </div>
+          </dl>
+          <p>
+            Estimates, later gameweeks counting less. <IntentLink href={PATHS.projections}>How these are made and how they have done</IntentLink>
+          </p>
+        </div>
+      )}
     </section>
   );
 }
