@@ -73,7 +73,6 @@ jobs:
       # always a dry run, so unreviewed code can't touch the records.
       DRY_RUN: ${{ inputs.dry_run == true || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
       FORCE: ${{ inputs.force == true }}
-      ARCHIVE_DIR: ${{ runner.temp }}/deadline-archive
     steps:
       - name: 📥 Checkout code
         uses: actions/checkout@v7
@@ -116,6 +115,8 @@ jobs:
         id: capture
         run: |
           set -euo pipefail
+          # The data branch is checked out here, beside the code.
+          ARCHIVE_DIR="$RUNNER_TEMP/deadline-archive"
 
           sync() {
             local rc=0
