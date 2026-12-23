@@ -12,12 +12,16 @@ import {
   type RivalPlayer,
   type RivalsAnswer,
 } from "@/lib/stats/rivals";
-import type { ToolsData } from "@/lib/stats/tools";
+import { EXAMPLE_RIVALS, type RivalExample } from "@/lib/rival-example";
+import type { ToolPlayer, ToolsData } from "@/lib/stats/tools";
 import { PlannerShirt, POSITION_CLASS } from "./planner-shirt";
 import styles from "./rivals.module.css";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
 const LIST_LENGTH = 12;
+
+/** What a row needs to know about its player: the tools' data has it, and so does the example. */
+type PlayerNames = { byId: ReadonlyMap<number, Pick<ToolPlayer, "name" | "team" | "position">> };
 
 const CHIPS: Record<string, string> = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
 
@@ -27,7 +31,7 @@ const teams = (n: number) => `${n} ${n === 1 ? "rival" : "rivals"}`;
 const nameOf = (data: ToolsData, id: number) => data.byId.get(id)?.name ?? `Player ${id}`;
 
 /** A player in a row: a small shirt on the position's tint, the name (linked) and the club's code. */
-function Player({ id, data, children }: Readonly<{ id: number; data: ToolsData; children?: React.ReactNode }>) {
+function Player({ id, data, children }: Readonly<{ id: number; data: PlayerNames; children?: React.ReactNode }>) {
   const player = data.byId.get(id);
   return (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -53,7 +57,7 @@ function Player({ id, data, children }: Readonly<{ id: number; data: ToolsData; 
   );
 }
 
-const positionOf = (data: ToolsData, id: number) => {
+const positionOf = (data: PlayerNames, id: number) => {
   const player = data.byId.get(id);
   return player ? POSITION_CLASS[player.position] : undefined;
 };
@@ -87,7 +91,7 @@ const EMPTY = "text-[15px] text-subtle";
 const ROW = "border-t border-row-line py-2.5 first:border-t-0 first:pt-0 last:pb-0";
 
 /** A player with a count of rivals out of all of them, and that share as a bar in the position's colour. */
-function ShareRow({ id, count, of, data, yours }: Readonly<{ id: number; count: number; of: number; data: ToolsData; yours?: boolean }>) {
+function ShareRow({ id, count, of, data, yours }: Readonly<{ id: number; count: number; of: number; data: PlayerNames; yours?: boolean }>) {
   return (
     <li className={`${ROW} ${positionOf(data, id) ?? ""}`}>
       <div className="flex items-center justify-between gap-3">
@@ -105,7 +109,7 @@ function ShareRow({ id, count, of, data, yours }: Readonly<{ id: number; count: 
   );
 }
 
-function Differentials({ players, empty, of, data }: Readonly<{ players: RivalPlayer[]; empty: string; of: number; data: ToolsData }>) {
+function Differentials({ players, empty, of, data }: Readonly<{ players: readonly Pick<RivalPlayer, "id" | "owned">[]; empty: string; of: number; data: PlayerNames }>) {
   if (players.length === 0) return <p className={EMPTY}>{empty}</p>;
   return (
     <ul>
@@ -293,6 +297,50 @@ function Elite({ comparison, elite, data, gameweek }: Readonly<{ comparison: Riv
       )}
       {gaps.length > 0 && <p className="mt-3 hidden text-sm text-subtle min-[30rem]:block">Bars: the elite teams above, your rivals below.</p>}
     </Section>
+  );
+}
+
+/**
+ * Before a team id is entered: what the visitor will get, shown with the
+ * results' own cards and a made-up mini-league, which it says plainly. The
+ * players are real, so the shirts and names are the ones people own now.
+ */
+export function RivalExamplePanel({ example }: Readonly<{ example: RivalExample }>) {
+  const { theyHave, youHave, captains } = example;
+  const data: PlayerNames = { byId: new Map([...theyHave, ...youHave, ...captains].map((p) => [p.id, p])) };
+  const owned = (players: RivalExample["theyHave"]) => players.map((p) => ({ id: p.id, owned: p.count }));
+  return (
+    <section aria-labelledby="example" className="flex flex-col gap-3 md:gap-[18px]">
+      <div>
+        <h2 id="example" className="sec-title">
+          What you&apos;ll get
+        </h2>
+        <p className="mt-1.5 max-w-prose text-[15.5px] leading-normal text-fg2">
+          <span className="pill mr-2">Example</span>
+          Real players, but a made-up league of {EXAMPLE_RIVALS} rivals. Enter your id above to see your own: up to {MAX_TEAMS} teams
+          from any of your mini-leagues.
+        </p>
+      </div>
+      <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-3">
+        <Section id="example-they-have" title="They have, you don't" note="The players who hurt you when they score.">
+          <Differentials players={owned(theyHave)} empty="" of={EXAMPLE_RIVALS} data={data} />
+        </Section>
+        <Section id="example-you-have" title="You have, they don't" note="Where you gain on them.">
+          <Differentials players={owned(youHave)} empty="" of={EXAMPLE_RIVALS} data={data} />
+        </Section>
+        <Section id="example-captains" title="Captain split" note="Who really had the armband.">
+          <ul>
+            {captains.map((p, i) => (
+              <ShareRow key={p.id} id={p.id} count={p.count} of={EXAMPLE_RIVALS} data={data} yours={i === 0} />
+            ))}
+          </ul>
+        </Section>
+      </div>
+      <p className="max-w-prose text-[15px] leading-normal text-fg2">
+        You&apos;ll also see your place in the league and your biggest threat, every player&apos;s ownership among these rivals, and each
+        rival in turn: the points between you and the players you don&apos;t share.
+      </p>
+    </section>
   );
 }
 

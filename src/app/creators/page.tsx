@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyCard } from "@/components/common/empty-card";
+import { IntentLink } from "@/components/common/intent-link";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { CallCards, ConsensusPanels, ConsensusPicks, GradedPanel, RecordsPanel } from "@/components/features/creators/creator-calls";
 import { Sec } from "@/components/features/creators/creators-ui";
@@ -7,7 +9,9 @@ import { buildCreatorsPage } from "@/lib/creator-pages";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
 import { buildSaidDidSeason } from "@/lib/elite-records";
 import { creatorsMetadata } from "@/lib/metadata";
-import { PATHS } from "@/lib/site";
+import { CREATORS } from "@/lib/creators/sources";
+import { showName } from "@/lib/creators/shows";
+import { FEED_PATH, PATHS } from "@/lib/site";
 import { Band } from "@/components/layout/band";
 
 export function generateMetadata(): Metadata {
@@ -51,6 +55,36 @@ export default function CreatorsPage() {
       />
 
       <div className="cr">
+        {!latest && (
+          <>
+            <EmptyCard
+              title="No creator calls yet."
+              actions={
+                <>
+                  <IntentLink href={PATHS.briefing} className="btn btn-brand">
+                    Deadline briefing
+                  </IntentLink>
+                  <a href={FEED_PATH} className="btn">
+                    Get calls by RSS
+                  </a>
+                </>
+              }
+            >
+              Calls are added as the podcasts come out, in the last four days before each deadline. Each one lists the transfers, the
+              captain and any chip, and once the gameweek is over it is graded here.
+            </EmptyCard>
+            <Sec id="listening" title="Who we listen to" note="Their free podcasts, read before every deadline.">
+              <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {CREATORS.map((creator) => (
+                  <li key={creator.id} className="panel px-[18px] py-3.5">
+                    <span className="block font-[650]">{creator.name}</span>
+                    <span className="block text-sm text-subtle">{showName(creator.feedUrl) ?? "Podcast"}</span>
+                  </li>
+                ))}
+              </ul>
+            </Sec>
+          </>
+        )}
         {latest && (
           <>
             <Sec id="consensus" title="What most of them are doing" note="How many creators named each player, and the captaincy split among those who named a captain.">
