@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AvailabilityBadge } from "@/components/features/players/availability-badge";
 import { formatPrice } from "@/components/features/players/player-format";
-import { CARD, EmptyState, HubPage, MUTED, Section, STRONG } from "@/components/features/players-hub/hub-ui";
+import { EmptyState, HubPage, Section } from "@/components/features/players-hub/hub-ui";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
@@ -14,7 +14,6 @@ import {
   type HubPlayer,
   type TemplateTeam,
 } from "@/lib/stats/players-hub";
-import { cn } from "@/lib/utils";
 
 const PATH = PLAYERS_HUB_PATHS.template;
 
@@ -27,29 +26,26 @@ export const metadata: Metadata = pageMetadata({
 
 function PitchPlayer({ player, captain }: Readonly<{ player: HubPlayer; captain?: boolean }>) {
   return (
-    <li className="flex w-[6.5rem] flex-col items-center rounded-lg bg-white/95 px-1.5 py-1.5 text-center shadow-sm sm:w-32 dark:bg-gray-900/90">
+    <li className="flex w-[6.5rem] flex-col items-center rounded-lg border border-line bg-panel px-1.5 py-1.5 text-center sm:w-32">
       <Link
         href={playerPath(player.id)}
         prefetch={false}
         title={player.fullName}
-        className={cn("w-full truncate text-sm font-semibold hover:underline", STRONG)}
+        className="w-full truncate text-[13px] font-medium hover:underline"
       >
         {player.name}
       </Link>
-      <span className={cn("text-[11px]", MUTED)}>
+      <span className="font-mono text-[11px] text-subtle">
         {player.team} · {formatPrice(player.price)}
       </span>
-      <span className="text-xs font-medium text-emerald-700 tabular-nums dark:text-emerald-300">
+      <span className="font-mono text-xs font-bold text-brand tabular-nums">
         {formatOwnership(player.ownership)}
         <span className="sr-only"> owned</span>
       </span>
       {(captain || player.availability) && (
-        <span className="mt-0.5 flex items-center gap-1">
+        <span className="mt-1 flex items-center gap-1">
           {captain && (
-            <span
-              className="rounded bg-gray-900 px-1 text-[10px] font-bold text-white dark:bg-white dark:text-gray-900"
-              title="Most captained"
-            >
+            <span className="chip chip-brand px-1.5! py-0! text-[10px]!" title="Most captained">
               C<span className="sr-only">: most captained</span>
             </span>
           )}
@@ -60,18 +56,19 @@ function PitchPlayer({ player, captain }: Readonly<{ player: HubPlayer; captain?
   );
 }
 
+/** The XI by line on the pitch, then the bench under it. */
 function Pitch({ team }: Readonly<{ team: TemplateTeam }>) {
   return (
-    <div className={cn(CARD, "overflow-hidden p-0")}>
+    <>
       <div
-        className="space-y-4 bg-gradient-to-b from-emerald-600 to-emerald-700 px-2 py-5 dark:from-emerald-900 dark:to-emerald-950"
+        className="flex flex-col gap-3 rounded-lg bg-nav-active px-2 py-4"
         aria-label={`Starting XI, ${team.formation}`}
         role="group"
       >
         {team.lines.map((line) => (
           <div key={line.positionId}>
             <h3 className="sr-only">{line.label}</h3>
-            <ul className="flex flex-wrap justify-center gap-2 sm:gap-4">
+            <ul className="flex flex-wrap justify-center gap-2 sm:gap-3">
               {line.players.map((p) => (
                 <PitchPlayer key={p.id} player={p} captain={team.captain?.id === p.id} />
               ))}
@@ -79,24 +76,23 @@ function Pitch({ team }: Readonly<{ team: TemplateTeam }>) {
           </div>
         ))}
       </div>
-      <div className="bg-gray-100 px-2 py-4 dark:bg-gray-800">
-        <h3 className={cn("mb-2 text-center text-xs font-semibold uppercase tracking-wide", MUTED)}>Bench</h3>
-        <ol className="flex flex-wrap justify-center gap-2 sm:gap-4">
-          {team.bench.map((p) => (
-            <PitchPlayer key={p.id} player={p} />
-          ))}
-        </ol>
-      </div>
-    </div>
+      <h3 className="mt-3 text-center font-mono text-[11px] text-subtle uppercase">Bench</h3>
+      <ol className="mt-2 flex flex-wrap justify-center gap-2 sm:gap-3">
+        {team.bench.map((p) => (
+          <PitchPlayer key={p.id} player={p} />
+        ))}
+      </ol>
+    </>
   );
 }
 
 function Stat({ label, value, note }: Readonly<{ label: string; value: string; note?: string }>) {
   return (
-    <div className={cn(CARD, "px-4 py-3")}>
-      <dt className={cn("text-xs font-medium uppercase tracking-wide", MUTED)}>{label}</dt>
-      <dd className={cn("text-xl font-bold tabular-nums", STRONG)}>{value}</dd>
-      {note && <dd className={cn("text-xs", MUTED)}>{note}</dd>}
+    <div className="kpi">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+      {/* The note wraps: on a phone the tile is too narrow for it on one line. */}
+      {note && <dd className="whitespace-normal">{note}</dd>}
     </div>
   );
 }
@@ -125,7 +121,7 @@ export default function TemplatePage() {
         </EmptyState>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
             <Stat label="Formation" value={team.formation} />
             <Stat
               label="Squad cost"
@@ -161,12 +157,12 @@ export default function TemplatePage() {
           </Section>
 
           <Section id="effective-ownership" title="Ownership isn't effective ownership">
-            <div className={cn(CARD, "space-y-2 p-4 text-sm", MUTED)}>
+            <div className="max-w-prose space-y-2 text-sm leading-normal text-fg2">
               <p>
                 The percentages here are FPL&apos;s ownership: the share of all
                 managers with the player somewhere in their 15, including on the bench and in teams nobody manages
                 any more. What decides whether a player&apos;s points gain or cost you rank is{" "}
-                <strong className={STRONG}>effective ownership</strong> (EO): the share of managers who actually
+                <strong className="text-fg">effective ownership</strong> (EO): the share of managers who actually
                 start them, with captains counted twice (three times with Triple Captain).
               </p>
               <p>

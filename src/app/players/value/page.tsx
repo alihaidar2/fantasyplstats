@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
+import { AvailabilityBadge } from "@/components/features/players/availability-badge";
 import { formatNumber, formatPrice } from "@/components/features/players/player-format";
 import {
-  CARD,
   EmptyState,
   HubPage,
-  MUTED,
+  JUMP,
   PlayerName,
   Section,
-  STRONG,
+  SubHeading,
   TeamName,
 } from "@/components/features/players-hub/hub-ui";
 import { getSnapshot } from "@/lib/data";
@@ -49,31 +49,29 @@ function PositionList({
 }: Readonly<{ metric: ValueMetric; label: string; players: ValueRow[] }>) {
   const headingId = `${metric.id}-${label.toLowerCase()}`;
   return (
-    <section aria-labelledby={headingId} className={cn(CARD, "p-3")}>
-      <h3 id={headingId} className={cn("mb-2 px-1 font-semibold", STRONG)}>
-        {label}
-      </h3>
+    <section aria-labelledby={headingId} className="min-w-0">
+      <SubHeading id={headingId}>{label}</SubHeading>
       {players.length === 0 ? (
-        <p className={cn("px-1 text-sm", MUTED)}>No players qualify yet.</p>
+        <p className="text-sm text-subtle">No players qualify yet.</p>
       ) : (
-        <table className={cn("w-full table-fixed text-sm tabular-nums", MUTED)} aria-labelledby={headingId}>
+        <table className="tbl table-fixed" aria-labelledby={headingId}>
           <colgroup>
-            <col className="w-6" />
+            <col className="w-7" />
             <col />
             <col className="w-14" />
-            <col className="w-12" />
-            <col className="w-12" />
+            <col className="w-14" />
+            <col className="w-14" />
           </colgroup>
           <thead>
-            <tr className="border-b text-xs">
-              <th scope="col" className="py-1 text-left font-medium">
+            <tr>
+              <th scope="col">
                 <span className="sr-only">Rank</span>
                 <span aria-hidden>#</span>
               </th>
-              <th scope="col" className="py-1 text-left font-medium">Player</th>
-              <th scope="col" className="py-1 text-right font-medium">Price</th>
-              <th scope="col" className="py-1 text-right font-medium">{metric.baseLabel}</th>
-              <th scope="col" className="py-1 text-right font-medium">
+              <th scope="col">Player</th>
+              <th scope="col" className="num">Price</th>
+              <th scope="col" className="num">{metric.baseLabel}</th>
+              <th scope="col" className="num">
                 <abbr title={metric.label} className="no-underline">
                   Per £m
                 </abbr>
@@ -82,19 +80,18 @@ function PositionList({
           </thead>
           <tbody>
             {players.map((p, i) => (
-              <tr key={p.id} className="border-b last:border-0">
-                <td className="py-1.5">{i + 1}</td>
-                <td className="py-1.5">
-                  <div className="flex min-w-0 flex-col">
-                    <PlayerName player={p} />
-                    <span className="text-xs">
-                      <TeamName player={p} />
-                    </span>
-                  </div>
+              <tr key={p.id}>
+                <td className="font-mono text-subtle">{i + 1}</td>
+                <td>
+                  <PlayerName player={p} showAvailability={false} className="flex" />
+                  <span className="flex items-center gap-1.5 font-mono text-[11px] text-subtle">
+                    <TeamName player={p} />
+                    <AvailabilityBadge availability={p.availability} className="px-1 py-0 text-[10px]" />
+                  </span>
                 </td>
-                <td className="py-1.5 text-right">{formatPrice(p.price)}</td>
-                <td className="py-1.5 text-right">{baseFormat[metric.id](p.base)}</td>
-                <td className={cn("py-1.5 text-right font-semibold", STRONG)}>{formatNumber(p.value, 2)}</td>
+                <td className="num text-fg2">{formatPrice(p.price)}</td>
+                <td className="num text-fg2">{baseFormat[metric.id](p.base)}</td>
+                <td className="num font-bold">{formatNumber(p.value, 2)}</td>
               </tr>
             ))}
           </tbody>
@@ -142,10 +139,10 @@ export default function ValuePage() {
       ) : (
         <>
           <nav aria-label="Rankings">
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <ul className="flex flex-wrap gap-2">
               {rankings.metrics.map((m) => (
                 <li key={m.id}>
-                  <a href={`#${m.id}`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-300">
+                  <a href={`#${m.id}`} className={JUMP}>
                     {m.label}
                   </a>
                 </li>
@@ -156,8 +153,9 @@ export default function ValuePage() {
             <Section key={m.id} id={m.id} title={m.label} description={DESCRIPTIONS[m.id]}>
               <div
                 className={cn(
-                  "grid grid-cols-1 gap-4 md:grid-cols-2",
-                  m.positions.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3",
+                  "grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2",
+                  // Four lists side by side need a wide screen: each has four columns of figures.
+                  m.positions.length === 4 ? "min-[106rem]:grid-cols-4" : "xl:grid-cols-3",
                 )}
               >
                 {m.positions.map((pos) => (
