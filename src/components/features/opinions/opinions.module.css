@@ -152,6 +152,9 @@
 .wrap :is(thead, tbody) :global(.tx) {
   text-align: left;
 }
+.wrap thead :global(:is(.n1, .tx)) {
+  padding: 0 6px;
+}
 .wrap :global(.pos) {
   width: 42px;
   padding: 0;
@@ -307,7 +310,7 @@
     margin: 0 -10px;
   }
   .wrap table {
-    min-width: calc(112px + var(--n) * 48px);
+    min-width: calc(100px + var(--n) * 48px);
     table-layout: fixed;
   }
   .wrap :global(.tx),
@@ -316,9 +319,9 @@
     display: none;
   }
   .wrap thead th:nth-child(n + 4) {
-    width: 52px;
+    width: 48px;
   }
-  .wrap thead th:global(.n1) {
+  .wrap thead tr th:global(.n1) {
     padding-left: 4px;
   }
   .wrap thead button {
@@ -331,7 +334,7 @@
   }
   .wrap tbody :is(td, th) {
     height: 52px;
-    padding: 4px 2px;
+    padding: 4px 1.5px;
   }
   .wrap tbody :global(.n1) {
     padding-left: 4px;
