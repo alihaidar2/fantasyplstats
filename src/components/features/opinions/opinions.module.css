@@ -60,6 +60,11 @@
 .filters :global(.fchip) {
   gap: 8px;
 }
+/* In a card a white chip would vanish, so one that is off is sunk. */
+.filters :global(.fchip):not([aria-pressed="true"]) {
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--row-line);
+}
 .sort {
   display: none;
 }

@@ -18,6 +18,8 @@ export function generateMetadata(): Metadata {
 const RULES_URL = "https://github.com/alihaidar2/fantasyplstats/blob/master/docs/second-opinions.md";
 const POSITIONS = ["", "GKP", "DEF", "MID", "FWD"];
 
+const COUNTS = ["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+
 /** How many of the disagreements the band names. */
 const BAND_APART = 3;
 
@@ -110,7 +112,7 @@ export default function OpinionsPageRoute() {
       title={`Second opinions: Gameweek ${page.gameweek}`}
       intro={
         <p>
-          {page.sources.length} views of the same players, side by side and never blended into one score. Where they disagree is
+          {COUNTS[page.sources.length] ?? page.sources.length} views of the same players, side by side and never blended into one score. Where they disagree is
           where your own judgement matters most.
         </p>
       }
@@ -126,7 +128,7 @@ export default function OpinionsPageRoute() {
         <Section
           id="disagree"
           title="Where they disagree"
-          description="For each source, the player it has high that most others have low, then the player it has low that most others have high. Players FPL has ruled out are left to the table."
+          description="For each source, the player it has high that the most others have low, then the player it has low that the most others have high. Players FPL has ruled out are left to the table."
         >
           <ul className={`${css.root} ${css.cards}`}>
             {page.apart.map((card) => (

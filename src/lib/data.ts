@@ -11,6 +11,8 @@ import type { ManagerTeams } from "@/lib/creators/teams";
 import { eliteStandings } from "@/lib/manager-pages";
 import { buildOpinionsPage, type OpinionsPage } from "@/lib/opinion-pages";
 import { loadManagerTeams, managerTeamsFile } from "@/lib/manager-teams";
+import { loadDeadlineRecord, projectionArchiveDir } from "@/lib/projection-pages";
+import { seasonOf } from "@/lib/recap/context";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
 
 let cached: Snapshot | undefined;
@@ -78,7 +80,13 @@ let cachedOpinions: OpinionsPage | null | undefined;
 /** The Second opinions page's data, worked out once per process; null with fewer than two sources for the next gameweek. */
 export function getOpinions(): OpinionsPage | null {
   if (cachedOpinions === undefined) {
-    cachedOpinions = buildOpinionsPage(getSnapshot(), { managerTeams: getManagerTeams(), creatorCalls: getCreatorCalls() });
+    const snapshot = getSnapshot();
+    const next = snapshot.bootstrap.events.find((e) => e.is_next)?.id;
+    cachedOpinions = buildOpinionsPage(snapshot, {
+      managerTeams: getManagerTeams(),
+      creatorCalls: getCreatorCalls(),
+      deadlineRecord: next === undefined ? null : loadDeadlineRecord(projectionArchiveDir(), seasonOf(snapshot), next),
+    });
   }
   return cachedOpinions;
 }

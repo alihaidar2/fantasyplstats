@@ -13,7 +13,7 @@ import { tallyPlayers } from "./creators/consensus";
 import { CREATORS } from "./creators/sources";
 import { teamStats } from "./creators/team-stats";
 import type { ManagerTeams } from "./creators/teams";
-import { currentGameweek, formatUpdatedAt, type Availability, type Snapshot } from "./fpl";
+import { currentGameweek, formatUpdatedAt, type Availability, type DeadlineArchive, type Snapshot } from "./fpl";
 import { nextProjections } from "./projection-pages";
 import { seasonOf } from "./recap/context";
 import { PATHS } from "./site";
@@ -100,6 +100,8 @@ export interface OpinionsPage {
 export interface OpinionContent {
   managerTeams?: ManagerTeams | null;
   creatorCalls?: readonly CreatorCallsFile[];
+  /** The deadline archive's record of the next gameweek, for FPL's own expected points. */
+  deadlineRecord?: DeadlineArchive | null;
 }
 
 type Element = Snapshot["bootstrap"]["elements"][number];
@@ -109,11 +111,12 @@ interface Context {
   season: string;
   /** The gameweek the readings are for. */
   gameweek: number;
-  /** Players still in the league. */
+  /** Every player in the game, as the places on player pages count them. */
   elements: Element[];
   position: ReadonlyMap<number, number>;
   managerTeams: ManagerTeams | null;
   creatorCalls: readonly CreatorCallsFile[];
+  deadlineRecord: DeadlineArchive | null;
 }
 
 const POSITIONS: Record<number, string> = { 1: "goalkeepers", 2: "defenders", 3: "midfielders", 4: "forwards" };
@@ -173,10 +176,17 @@ function modelSource(context: Context): OpinionSource | null {
   };
 }
 
-/** FPL's own expected points: only when the snapshot carries them for most players, and not all zero. */
+/**
+ * FPL's own expected points. The snapshot leaves them out on purpose, so they
+ * come from the deadline archive's record of the next gameweek, which exists
+ * once its first capture is made (up to three days before the deadline) and
+ * the build has a checkout of the data branch.
+ */
 function fplSource(context: Context): OpinionSource | null {
-  const values = new Map(context.elements.flatMap((e) => (e.ep_next == null ? [] : [[e.id, Number(e.ep_next)] as const])));
-  if (values.size * 2 < context.elements.length || ![...values.values()].some((v) => v > 0)) return null;
+  const { deadlineRecord: record } = context;
+  if (!record || record.season !== context.season || record.gameweek !== context.gameweek) return null;
+  const values = new Map(record.players.flatMap((p) => (p.epNext === null ? [] : [[p.id, p.epNext] as const])));
+  if (![...values.values()].some((v) => v > 0)) return null;
   return {
     id: "fpl",
     name: "FPL's figure",
@@ -184,7 +194,7 @@ function fplSource(context: Context): OpinionSource | null {
     title: "FPL's own expected points for the gameweek: his place in his position",
     about: "The expected points the official game shows for each player.",
     rule: FORECAST_RULE,
-    fresh: `As FPL had it at ${formatUpdatedAt(context.snapshot.generatedAt)}. FPL doesn't say how it is made; it moves closely with form.`,
+    fresh: `As FPL had it at ${formatUpdatedAt(record.generatedAt)}. FPL doesn't say how it is made; it moves closely with form.`,
     tested: "Not judged yet: only one past gameweek could be checked. This site saves it before every deadline and grades it beside its own.",
     links: [{ label: "The graded record", href: `${PATHS.projections}#record` }],
     read: forecastReader(context, values, "FPL's own expected points"),
@@ -324,12 +334,12 @@ export const BAND_LENGTH = 4;
  * The page's data, or null when it has nothing to compare: no next gameweek,
  * or fewer than two sources for it.
  */
-export function buildOpinionsPage(snapshot: Snapshot, { managerTeams = null, creatorCalls = [] }: OpinionContent = {}): OpinionsPage | null {
+export function buildOpinionsPage(snapshot: Snapshot, { managerTeams = null, creatorCalls = [], deadlineRecord = null }: OpinionContent = {}): OpinionsPage | null {
   const { bootstrap } = snapshot;
   const gameweek = bootstrap.events.find((e) => e.is_next)?.id;
   if (gameweek === undefined) return null;
-  // Status "u" is a player who has left; other element types are managers.
-  const elements = bootstrap.elements.filter((e) => e.status !== "u" && POSITIONS[e.element_type]);
+  // Other element types are managers.
+  const elements = bootstrap.elements.filter((e) => POSITIONS[e.element_type]);
   const context: Context = {
     snapshot,
     season: seasonOf(snapshot),
@@ -338,12 +348,14 @@ export function buildOpinionsPage(snapshot: Snapshot, { managerTeams = null, cre
     position: new Map(elements.map((e) => [e.id, e.element_type])),
     managerTeams,
     creatorCalls,
+    deadlineRecord,
   };
   const sources = buildSources(context);
   if (sources.length < 2) return null;
 
   const hubPlayer = hubPlayers(bootstrap);
-  const players = elements.map((e) => {
+  // Status "u" is a player who has left: he keeps his place in the count and nothing else.
+  const players = elements.filter((e) => e.status !== "u").map((e) => {
     const player = hubPlayer(e);
     const readings = sources.map((s) => s.read(e.id));
     return { ...player, readings, owned: player.ownership, views: readings.map((r) => r.view), strengths: readings.map((r) => r.strength) };

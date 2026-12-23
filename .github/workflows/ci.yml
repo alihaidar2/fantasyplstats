@@ -99,6 +99,9 @@ jobs:
           grep -q 'Gameweek <!-- -->4<!-- -->: the\|Gameweek 4: the' out/projections/index.html || { echo "::error::The Expected points page has no table for the next gameweek"; exit 1; }
           python3 -c 'import json, sys; f = json.load(open("out/projections.json")); sys.exit(not (f["v"] == 1 and f["gameweek"] == 4 and len(f["players"]) > 400 and len(f["players"][0]) == len(f["fields"])))' || { echo "::error::out/projections.json isn't the projections for gameweek 4"; exit 1; }
           grep -q '/projections/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Expected points page"; exit 1; }
+          grep -q '>Every source, player by player<' out/players/opinions/index.html || { echo "::error::Second opinions has no table from the model and the crowd"; exit 1; }
+          if grep -q 'id="source-elite"\|id="source-creators"' out/players/opinions/index.html; then echo "::error::Second opinions shows a source this build doesn't have"; exit 1; fi
+          grep -q '/players/opinions/' out/sitemap.xml || { echo "::error::The sitemap doesn't list Second opinions"; exit 1; }
           grep -q 'How these are made and how they have done' out/players/1/index.html || { echo "::error::Player 1's page has no expected points"; exit 1; }
           python3 -c 'import json, sys; p = json.load(open("out/tools/data.json")).get("projections") or {}; sys.exit(not (p.get("gameweek") == 4 and len(p.get("players", [])) > 300 and all(len(r) == 4 for r in p["players"])))' || { echo "::error::out/tools/data.json doesn't carry the expected points for gameweek 4"; exit 1; }
           echo "Build output looks complete."
@@ -181,6 +184,11 @@ jobs:
           grep -q 'The record so far' out/projections/index.html || { echo "::error::The Expected points page has no record summary"; exit 1; }
           if grep -q 'No gameweek has been graded yet' out/projections/index.html; then echo "::error::The Expected points page shows the empty record beside a graded one"; exit 1; fi
           grep -q 'href="/projections/"' out/index.html || { echo "::error::The menu doesn't link to the Expected points page"; exit 1; }
+          for source in model elite creators crowd; do
+            grep -q "id=\"source-$source\"" out/players/opinions/index.html || { echo "::error::Second opinions has no $source source"; exit 1; }
+          done
+          if grep -q 'never shown on the site' out/players/opinions/index.html; then echo "::error::Second opinions shows transcript quotes"; exit 1; fi
+          grep -q 'href="/players/opinions/"' out/players/1/index.html || { echo "::error::Player 1's page doesn't link to Second opinions"; exit 1; }
           echo "Recap and creator pages built."
 
       # The browser smoke tests (smoke/) open the fixtures build above. The
