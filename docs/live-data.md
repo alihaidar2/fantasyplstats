@@ -41,7 +41,7 @@ The number of visitors doesn't change this. The number of instances does, and Az
 
 ## What it costs
 
-Measured on a recorded gameweek: the full feed is 12 KB (4 KB gzipped); `/live/names.json` is about 30 KB (13 KB gzipped), once per visit and build. Whether Azure compresses API answers hasn't been checked, so this uses 12 KB, plus 1 KB for headers.
+Measured on a recorded gameweek: the full feed is 12 KB (4 KB gzipped); `/live/names.json` is 27 KB (11 KB gzipped), once per visit and build. Whether Azure compresses API answers hasn't been checked, so this uses 12 KB, plus 1 KB for headers.
 
 Assumptions: a match-day visitor keeps a live page open and visible for 20 minutes while a match is on (about 18 requests), there are 10 match days a month, and nobody asks at other times.
 
