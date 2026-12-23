@@ -158,7 +158,7 @@ describe("the live page", () => {
       ["Gakpo", 2, 43],
       ["A.Becker", 1, 35],
     ]);
-    expect(first.goals).toEqual([{ id: 379, name: "Isak", side: "away", value: 2 }]);
+    expect(first.goals).toEqual([{ id: 379, code: 219168, name: "Isak", side: "away", value: 2 }]);
     expect(page.goals).toBe(page.matches.reduce((n, m) => n + m.home.score! + m.away.score!, 0));
   });
 

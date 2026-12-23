@@ -318,7 +318,7 @@ describe("the live feed and the build", () => {
   it("give a club in a double two score tiles, and a postponed match none", async () => {
     const s = await buildScenario("busy-week");
     const clubs = Object.fromEntries(s.bootstrap.teams.map((t) => [t.id, t.short_name]));
-    const tiles = (gameweek: number) => scoreTiles(s.fixtures, gameweek, clubs, matchPageIds(s));
+    const tiles = (gameweek: number) => scoreTiles(s.fixtures, gameweek, clubs, matchPageIds(s), "2026-27");
     const playing = (club: string, gameweek: number) => tiles(gameweek).filter((t) => t.home === club || t.away === club);
     expect(playing("ARS", 3).map((t) => [t.when, t.score])).toEqual([["Confirmed", [2, 1]], [`${LIVE_MINUTE}′`, [0, 2]]]);
     expect(playing("CHE", 4)).toHaveLength(2);

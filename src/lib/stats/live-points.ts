@@ -515,6 +515,7 @@ export interface ExampleLine {
 
 export interface PointsExample {
   id: number;
+  code: number;
   name: string;
   team: string;
   position: string;
@@ -656,6 +657,7 @@ function pickExamples(snapshot: Pick<PointsSnapshot, "bootstrap" | "fixtures" | 
     const e = elements.get(id)!;
     return {
       id,
+      code: e.code,
       name: e.web_name.trim() || `${e.first_name} ${e.second_name}`.trim(),
       team: teams.get(e.team) ?? "—",
       position: positions.get(e.element_type) ?? "—",

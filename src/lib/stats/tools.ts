@@ -155,6 +155,8 @@ export interface ToolsDataFile {
   fixtures: Record<string, FixtureTuple[][]>;
   fields: readonly string[];
   players: PlayerTuple[];
+  /** Each player's `code` (his page's address, playerPath), in the order of `players`; missing in older files. */
+  codes?: number[];
   /** What the tracked managers own; left out when the build has no manager teams. */
   elite?: ToolsEliteFile;
   /**
@@ -216,6 +218,8 @@ export interface ToolTeam {
 
 export interface ToolPlayer {
   id: number;
+  /** FPL's number for the player in every season: his page's address (playerPath). Missing in older files. */
+  code?: number;
   name: string;
   fullName: string;
   teamId: number;
@@ -376,12 +380,13 @@ export function decodeToolsData(raw: unknown): ToolsData {
   const noProjection = projections?.info.weights ? { ...NO_PROJECTION, xpWeeks: projections.info.gameweeks.map(() => 0) } : NO_PROJECTION;
 
   const players: ToolPlayer[] = [];
-  for (const t of file.players) {
+  for (const [i, t] of file.players.entries()) {
     const [id, name, fullName, teamId, position, price, points, form, selected, minutes, starts] = t;
     // A row this version can't use (say, a new position) is skipped, not fatal: one odd player shouldn't break the tools.
     if (!isNumber(id) || !isPositionId(position) || !isNumber(price) || !teams.has(teamId)) continue;
     players.push({
       id,
+      ...(isNumber(file.codes?.[i]) ? { code: file.codes[i] } : {}),
       name,
       fullName: fullName || name,
       teamId,
@@ -1248,9 +1253,16 @@ const CHIP_CODES: Record<Exclude<Chip, "none">, string> = { wildcard: "wc", free
  * ids are only stable within a season, so a link from another season would
  * name the wrong players.
  */
-export const linkSeason = (search: string): string | null => new URLSearchParams(search).get("s");
+export const linkSeason = (search: string): string | null => {
+  const params = new URLSearchParams(search);
+  const names = params.has("squad") || params.has("add") || params.has("ids");
+  return params.get("s") ?? (names ? UNTAGGED_LINK_SEASON : null);
+};
 
-/** Whether a link says it was made in a different season from `season`. Links without one are taken as current. */
+/** The season of a link that names players and no season: the first links had none, and they were all made in this one. */
+export const UNTAGGED_LINK_SEASON = "2026-27";
+
+/** Whether a link names players by another season's ids. A link that names none is never from another season. */
 export const isOtherSeason = (search: string, season: string): boolean => {
   const linked = linkSeason(search);
   return linked !== null && linked !== season;

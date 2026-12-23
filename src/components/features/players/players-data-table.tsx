@@ -447,7 +447,7 @@ export function PlayersDataTable({ packed, clubs, opinions }: PlayersDataTablePr
                         <span className="shirt-tile">
                           <Shirt club={player.team} />
                         </span>
-                        <Link href={playerPath(player.id)} prefetch={false} title={player.fullName}>
+                        <Link href={playerPath(player)} prefetch={false} title={player.fullName}>
                           {player.name}
                         </Link>
                         <AvailabilityFlag availability={player.availability} />

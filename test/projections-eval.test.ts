@@ -453,7 +453,7 @@ describe("the Expected points page", () => {
   });
 
   it("is in the menu under Players", () => {
-    const nav = buildNav({ latest: 3, teamOfTheWeek: 2, recaps: false, creators: false, teams: false });
+    const nav = buildNav({ season: "2026-27", latest: 3, teamOfTheWeek: 2, recaps: false, creators: false, teams: false });
     expect(nav.find((s) => s.id === "players")!.links.at(-1)).toEqual({ label: "Expected points", href: "/projections/" });
     expect(sectionOf(PATHS.projections)).toBe("players");
   });

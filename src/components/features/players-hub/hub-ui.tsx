@@ -165,7 +165,7 @@ export function PlayerCell({
   children,
 }: Readonly<{ player: HubPlayer; showAvailability?: boolean; children?: React.ReactNode }>) {
   const link = (
-    <Link href={playerPath(player.id)} prefetch={false} title={player.fullName}>
+    <Link href={playerPath(player)} prefetch={false} title={player.fullName}>
       {player.name}
     </Link>
   );

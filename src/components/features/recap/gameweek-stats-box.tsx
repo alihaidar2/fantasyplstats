@@ -81,7 +81,7 @@ export default function GameweekStatsBox({ stats, className }: { stats: Gameweek
         )}
       </dl>
       {/* Stats only exist for a played gameweek of the snapshot's season, which always has a page. */}
-      <Link href={gameweekPath(stats.gameweek)} prefetch={false} className="btn mt-5">
+      <Link href={gameweekPath(stats.season, stats.gameweek)} prefetch={false} className="btn mt-5">
         Results and team of the week
       </Link>
     </div>

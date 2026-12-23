@@ -77,7 +77,7 @@ export function SquadFixtures({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <Link
-                          href={playerPath(p.id)}
+                          href={playerPath(p)}
                           prefetch={false}
                           className="truncate text-[15px] font-[650] text-fg hover:underline"
                           title={p.fullName}

@@ -26,11 +26,12 @@ describe("buildGameweekStats", () => {
   it("reads the gameweek's numbers from the snapshot's events", () => {
     const stats = buildGameweekStats(loadSnapshot(), "2026-27", 4);
     expect(stats).toEqual({
+      season: "2026-27",
       gameweek: 4,
       averageScore: 69,
       highestScore: 151,
-      mostCaptained: { id: 411, name: "Haaland", team: "MCI", path: "/players/411/" },
-      topScorer: { id: 124, name: "Groß", team: "BHA", path: "/players/124/", points: 17 },
+      mostCaptained: { id: 411, name: "Haaland", team: "MCI", path: "/players/223094/" },
+      topScorer: { id: 124, name: "Groß", team: "BHA", path: "/players/60307/", points: 17 },
       chips: [
         { chip: "wildcard", label: "Wildcard", played: 760682 },
         { chip: "freehit", label: "Free Hit", played: 328740 },
@@ -79,9 +80,9 @@ describe("buildGameweekStats", () => {
 describe("buildRecapEntities", () => {
   it("links and badges every player and club the cards name, from the snapshot", () => {
     const entities = buildRecapEntities(loadSnapshot(), toPublishedRecap(sample()));
-    expect(entities.players.p411).toEqual({ path: "/players/411/", team: "MCI", position: "fwd" });
+    expect(entities.players.p411).toEqual({ path: "/players/223094/", team: "MCI", position: "fwd" });
     expect(entities.players.p1.position).toBe("gk");
-    expect(entities.players.p94).toMatchObject({ path: "/players/94/", team: "BRE" });
+    expect(entities.players.p94).toMatchObject({ path: "/players/513418/", team: "BRE" });
     // Every ref on the sample's cards.
     expect(Object.keys(entities.players).sort()).toEqual(
       ["p1", "p165", "p286", "p330", "p40", "p411", "p426", "p8", "p94"].sort(),

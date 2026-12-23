@@ -19,6 +19,8 @@ type SnapshotParts = Pick<Snapshot, "bootstrap" | "generatedAt">;
 export { playerRefs, type PlayerRef } from "./player-refs";
 
 export interface GameweekStats {
+  /** "2026-27" */
+  season: string;
   gameweek: number;
   averageScore: number;
   highestScore: number | null;
@@ -66,6 +68,7 @@ export function buildGameweekStats(
   const topPlayer = player(top?.id);
 
   return {
+    season,
     gameweek,
     averageScore: event.average_entry_score,
     highestScore: event.highest_score,
@@ -159,7 +162,7 @@ export function buildRecapEntities(snapshot: SnapshotParts, recap: PublishedReca
     const team = element ? teams.get(element.team) : undefined;
     if (element && team) {
       const position = POSITIONS[element.element_type];
-      entities.players[ref] = { path: playerPath(element.id), team: team.short_name, ...(position && { position }) };
+      entities.players[ref] = { path: playerPath(element), team: team.short_name, ...(position && { position }) };
     }
   }
   for (const name of named.clubs) {

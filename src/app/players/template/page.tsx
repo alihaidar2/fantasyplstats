@@ -37,7 +37,7 @@ export const metadata: Metadata = pageMetadata({
 function PitchPlayer({ player, captain }: Readonly<{ player: HubPlayer; captain?: boolean }>) {
   return (
     <li>
-      <Link href={playerPath(player.id)} prefetch={false} title={`${player.fullName}, ${player.team}`}>
+      <Link href={playerPath(player)} prefetch={false} title={`${player.fullName}, ${player.team}`}>
         <Shirt club={player.team} size={36} />
         {captain && (
           <b className={hubCss.cap}>

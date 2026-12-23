@@ -26,7 +26,7 @@ beforeAll(async () => {
   snapshot = (await buildFixtureSnapshot(new Date("2026-11-21T12:00:00Z"))).snapshot;
 });
 
-const names = () => unpackLiveNames(JSON.parse(JSON.stringify(packLiveNames(snapshot.bootstrap))));
+const names = () => unpackLiveNames(JSON.parse(JSON.stringify(packLiveNames(snapshot.bootstrap, "2026-27"))));
 /** What the build would make of the same answers. */
 const builtFrom = (s: Sample): Pick<Snapshot, "bootstrap" | "fixtures" | "live"> => ({
   bootstrap: snapshot.bootstrap,
@@ -218,10 +218,10 @@ describe("the home page's scores", () => {
   it("are one tile per match, linked only when there is a page", () => {
     const sample = sampleGameweek(3, ["live", "full-time", "upcoming"]);
     const clubs = Object.fromEntries(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
-    const [live, over, next, done] = scoreTiles(unpackLiveFeed(feedOf(sample)).fixtures, 3, clubs, sample.fixtures.slice(1).map((f) => f.id));
+    const [live, over, next, done] = scoreTiles(unpackLiveFeed(feedOf(sample)).fixtures, 3, clubs, sample.fixtures.slice(1).map((f) => f.id), "2026-27");
     expect(live).toMatchObject({ state: "live", when: "67′", path: null });
     expect(live.score).toEqual([sample.fixtures[0].team_h_score, sample.fixtures[0].team_a_score]);
-    expect(over).toMatchObject({ when: "Full time", path: `/matches/${sample.fixtures[1].id}/` });
+    expect(over).toMatchObject({ when: "Full time", path: `/matches/2026-27/${sample.fixtures[1].id}/` });
     expect(next).toMatchObject({ state: "upcoming", score: null, path: null });
     expect(next.when).toMatch(/^[A-Z][a-z]{2} \d\d:\d\d$/);
     expect(done.when).toBe("Confirmed");

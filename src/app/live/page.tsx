@@ -9,6 +9,7 @@ import { nextDeadline } from "@/lib/home";
 import { pageMetadata } from "@/lib/metadata";
 import { PATHS } from "@/lib/site";
 import { bonusCheck, buildLivePage } from "@/lib/stats/live";
+import { seasonOf } from "@/lib/recap/context";
 import { openKickoffs } from "@/lib/stats/live-feed";
 import { builtMatchIds, startedGameweeks } from "@/lib/stats/matches";
 
@@ -59,6 +60,7 @@ export default function LivePointsPage() {
   return (
     <div className={md.stack}>
       <LiveBoard
+        season={seasonOf(snapshot)}
         initial={page && { ...page, players: packLiveRows(page.players) }}
         builtAt={generatedAt}
         // The next gameweek too: its first match can kick off before the site is built again.

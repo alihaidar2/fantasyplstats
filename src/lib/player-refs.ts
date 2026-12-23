@@ -7,7 +7,7 @@ import { playerPath } from "./site";
 
 /** What a lookup needs of `bootstrap`: the whole of it, or the live pages' small directory. */
 export interface PlayerNames {
-  elements: readonly Pick<Bootstrap["elements"][number], "id" | "web_name" | "first_name" | "second_name" | "team">[];
+  elements: readonly Pick<Bootstrap["elements"][number], "id" | "code" | "web_name" | "first_name" | "second_name" | "team">[];
   teams: readonly Pick<Bootstrap["teams"][number], "id" | "short_name">[];
 }
 
@@ -28,7 +28,7 @@ export function playerRefs(bootstrap: PlayerNames) {
     id: e.id,
     name: e.web_name.trim() || `${e.first_name} ${e.second_name}`.trim(),
     team: teams.get(e.team) ?? "—",
-    path: playerPath(e.id),
+    path: playerPath(e),
   });
   return (id: number | null | undefined): PlayerRef | null => {
     const element = id == null ? undefined : elements.get(id);

@@ -116,6 +116,11 @@ export function createLive({
     const status = await ask(() => client.getEventStatus());
 
     if (fixtures.length === 0 || fixtures.some((f) => f.event !== gameweek)) throw new BadData(`fixtures/?event=${gameweek} isn't that gameweek`);
+    // The list can be from before FPL opened a new season, whose gameweek of that number is months away.
+    if (gameweekAt(fixtures, at) !== gameweek) {
+      schedule = null;
+      throw new BadData(`gameweek ${gameweek} hasn't started: the fixture list was out of date`);
+    }
     // FPL answers with no players for a gameweek it hasn't started: wrong once someone has played.
     if (fixtures.some((f) => f.minutes > 0) && !live.elements.some((e) => e.stats.minutes > 0)) {
       throw new BadData(`event/${gameweek}/live/ has no points for a match in play`);

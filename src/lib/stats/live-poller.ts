@@ -53,6 +53,19 @@ const MAX_RETRY_MS = 10 * 60_000;
 /** A longer wait is cut into pieces of this: browsers can't hold a timer for more than 24 days. */
 const MAX_TIMER_MS = 6 * 60 * 60_000;
 
+/**
+ * What a page may use of the tab's feed. One that isn't newer than the page's
+ * own figures (`builtAt`) is left out. One from another season can't be used at
+ * all: its ids are other players and matches now. That is a tab left open over
+ * the summer, or a site not rebuilt since FPL opened the new game, and the page
+ * says that updates aren't getting through.
+ */
+export function stateFor(state: LiveState, season: string, builtAt?: string): LiveState {
+  if (state.feed === null) return state;
+  if (state.feed.season !== season) return { ...state, feed: null, data: null, status: "failing" };
+  return builtAt === undefined || state.feed.fetchedAt > Date.parse(builtAt) ? state : { ...state, feed: null, data: null };
+}
+
 /** How old the figures are now, by the server's clock: right even when the device's clock isn't. */
 export const feedAge = (state: Pick<LiveState, "feed" | "receivedAt">, now: number): number | null =>
   state.feed ? Math.max(0, state.feed.sentAt - state.feed.fetchedAt + (now - state.receivedAt)) : null;

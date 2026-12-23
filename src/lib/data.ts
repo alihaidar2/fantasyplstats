@@ -16,6 +16,7 @@ import type { TopManagersFile } from "@/lib/creators/top-managers";
 import { loadDeadlineRecord, projectionArchiveDir } from "@/lib/projection-pages";
 import { seasonOf } from "@/lib/recap/context";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
+import { fillPlayerCodes, loadSeasonArchives } from "@/lib/seasons";
 
 let cached: Snapshot | undefined;
 
@@ -29,7 +30,7 @@ export function getSnapshot(): Snapshot {
   } catch {
     throw new Error(`No FPL snapshot at ${file}. Run \`npm run fetch\` before building.`);
   }
-  cached = parseSnapshot(JSON.parse(raw));
+  cached = fillPlayerCodes(parseSnapshot(JSON.parse(raw)), loadSeasonArchives());
   return cached;
 }
 

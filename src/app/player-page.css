@@ -1,5 +1,5 @@
 /*
- * The player page (src/app/players/[id]/page.tsx and
+ * The player page (src/app/players/[code]/page.tsx and
  * src/components/features/players/). Part of the site's one stylesheet, like
  * the charts' styles that import it, and for the same reason: there is a page
  * per player (~700), so its elements carry a handful of short classes and

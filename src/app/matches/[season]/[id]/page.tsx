@@ -7,6 +7,8 @@ import { MatchStats, PlayerTable, ScoreDetails, ScoreTitle } from "@/components/
 import { LiveMatch } from "@/components/features/matches/live-match";
 import { md } from "@/components/features/matches/md";
 import { getSnapshot } from "@/lib/data";
+import { seasonOf } from "@/lib/recap/context";
+import { formatSeason } from "@/lib/recaps";
 import {
   buildMatchPageOrSoon,
   builtMatchIds,
@@ -16,7 +18,6 @@ import {
   matchMetadata,
   matchPath,
   matchTitle,
-  seasonLabel,
   startedGameweeks,
 } from "@/lib/stats/matches";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
@@ -29,29 +30,35 @@ export const dynamicParams = false;
 // A static export refuses a dynamic route with no params, so before the first
 // kickoff the route gets one placeholder ("0"), which renders the not-found page.
 export function generateStaticParams() {
-  const ids = builtMatchIds(getSnapshot());
-  return ids.length ? ids.map((id) => ({ id: String(id) })) : [{ id: "0" }];
+  const snapshot = getSnapshot();
+  const season = seasonOf(snapshot);
+  const ids = builtMatchIds(snapshot);
+  return ids.length ? ids.map((id) => ({ season, id: String(id) })) : [{ season, id: "0" }];
 }
 
-function findMatch(param: string) {
-  if (!/^[1-9]\d*$/.test(param)) return null;
-  return buildMatchPageOrSoon(getSnapshot(), Number(param));
+type Params = Awaited<PageProps<"/matches/[season]/[id]">["params"]>;
+
+/** Only this season's matches: FPL reuses fixture ids, so another season's address must never show one of them. */
+function findMatch({ season, id }: Params) {
+  const snapshot = getSnapshot();
+  if (season !== seasonOf(snapshot) || !/^[1-9]\d*$/.test(id)) return null;
+  return buildMatchPageOrSoon(snapshot, Number(id));
 }
 
-export async function generateMetadata({ params }: PageProps<"/matches/[id]">): Promise<Metadata> {
-  const match = findMatch((await params).id);
-  return match ? matchMetadata(match, seasonLabel(getSnapshot())) : matchesNotFoundMetadata;
+export async function generateMetadata({ params }: PageProps<"/matches/[season]/[id]">): Promise<Metadata> {
+  const match = findMatch(await params);
+  return match ? matchMetadata(match, seasonOf(getSnapshot())) : matchesNotFoundMetadata;
 }
 
-export default async function MatchPage({ params }: PageProps<"/matches/[id]">) {
-  const match = findMatch((await params).id);
+export default async function MatchPage({ params }: PageProps<"/matches/[season]/[id]">) {
+  const match = findMatch(await params);
   if (!match) notFound();
   const snapshot = getSnapshot();
-  const season = seasonLabel(snapshot);
+  const season = seasonOf(snapshot);
   // The page can come before its gameweek's: that one waits for the deadline.
   const gameweekHref =
     match.gameweek && startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures).includes(match.gameweek)
-      ? gameweekPath(match.gameweek)
+      ? gameweekPath(season, match.gameweek)
       : MATCHES_PATHS.gameweeks;
   const crumb = (
     <>
@@ -59,7 +66,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         <ArrowLeft className="h-4 w-4" aria-hidden />
         {match.gameweek ? `Gameweek ${match.gameweek}` : "All gameweeks"}
       </Link>
-      {season && <span>· {season}</span>}
+      <span>· {formatSeason(season)}</span>
     </>
   );
 
@@ -68,7 +75,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
       <JsonLd
         data={breadcrumbJsonLd(
           [match.gameweek && gameweekHref !== MATCHES_PATHS.gameweeks ? `Gameweek ${match.gameweek}` : "Gameweeks", gameweekHref],
-          [matchTitle(match), matchPath(match.id)],
+          [matchTitle(match), matchPath(season, match.id)],
         )}
       />
       {match.state === "finished" ? (
@@ -82,7 +89,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
           </div>
         </>
       ) : (
-        <LiveMatch initial={match} builtAt={snapshot.generatedAt} crumb={crumb} />
+        <LiveMatch season={season} initial={match} builtAt={snapshot.generatedAt} crumb={crumb} />
       )}
     </div>
   );

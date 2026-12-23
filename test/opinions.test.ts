@@ -193,7 +193,7 @@ describe("the page", async () => {
 
   it("is in the menu, the sitemap and search results only when it has something to show", () => {
     const links = (opinions: boolean) =>
-      buildNav({ latest: 3, teamOfTheWeek: 2, recaps: false, creators: false, teams: false, opinions }).flatMap((s) => s.links.map((l) => l.href));
+      buildNav({ season: "2026-27", latest: 3, teamOfTheWeek: 2, recaps: false, creators: false, teams: false, opinions }).flatMap((s) => s.links.map((l) => l.href));
     expect(links(true)).toContain(PATHS.opinions);
     expect(links(false)).not.toContain(PATHS.opinions);
     expect(sectionOf(PATHS.opinions)).toBe("players");

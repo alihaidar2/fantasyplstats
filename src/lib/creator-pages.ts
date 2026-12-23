@@ -62,6 +62,8 @@ export interface PageCall {
 
 export interface PageGameweek {
   season: string;
+  /** From an earlier season than the snapshot's: until the new one has calls of its own. */
+  lastSeason: boolean;
   seasonLabel: string;
   gameweek: number;
   deadline: { time: string; label: string; passed: boolean };
@@ -243,10 +245,19 @@ function gradedGameweek(file: CreatorCallsFile, scores: readonly CallScore[], li
 
 type Linker = (p: { id: number; name: string }) => PagePlayer;
 
-function playerLinker(snapshot: Pick<Snapshot, "bootstrap">): Linker {
-  const known = new Set(snapshot.bootstrap.elements.map((e) => e.id));
+/**
+ * Links the players a file's calls name. A file holds FPL ids, which name
+ * other players in another season, so an earlier season's calls keep their
+ * names with no links or shirts.
+ */
+function playerLinker(snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">, season: string | undefined): Linker {
+  if (season !== seasonOf(snapshot)) return (p) => ({ name: p.name, path: null });
+  const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
   const kit = playerKits(snapshot);
-  return (p) => ({ name: p.name, path: known.has(p.id) ? playerPath(p.id) : null, ...kit(p.id) });
+  return (p) => {
+    const e = elements.get(p.id);
+    return { name: p.name, path: e ? playerPath(e) : null, ...kit(p.id) };
+  };
 }
 
 /** A call as a card shows it. Never its transcript quotes. */
@@ -318,8 +329,8 @@ export function buildCreatorsPage(
   snapshot: SnapshotInput,
   files: readonly CreatorCallsFile[],
 ): CreatorsPage {
-  const link = playerLinker(snapshot);
   const [newest, ...rest] = files;
+  const link = playerLinker(snapshot, newest?.season);
 
   const latest: PageGameweek | null = newest
     ? (() => {
@@ -328,6 +339,7 @@ export function buildCreatorsPage(
         const finalCount = newest.calls.filter((c) => c.status === "final").length;
         return {
           season: newest.season,
+          lastSeason: newest.season !== seasonOf(snapshot),
           seasonLabel: formatSeason(newest.season),
           gameweek: newest.gameweek,
           deadline: {
@@ -367,7 +379,7 @@ export function buildCreatorsPage(
   return {
     latest,
     earlier,
-    graded: newestGraded ? gradedGameweek(newestGraded.file, newestGraded.scores, link) : null,
+    graded: newestGraded ? gradedGameweek(newestGraded.file, newestGraded.scores, playerLinker(snapshot, newestGraded.file.season)) : null,
     records,
   };
 }
@@ -405,7 +417,6 @@ export function buildCreatorPage(
   managerIds: readonly string[],
   id: string,
 ): CreatorPage | null {
-  const link = playerLinker(snapshot);
   const { scored, records, season, settled } = gradeSeason(snapshot, files);
   const weeks = files.flatMap((file): CreatorWeek[] => {
     const call = file.calls.find((c) => c.creatorId === id);
@@ -416,7 +427,7 @@ export function buildCreatorPage(
       {
         seasonLabel: formatSeason(file.season),
         gameweek: file.gameweek,
-        call: pageCall(call, link),
+        call: pageCall(call, playerLinker(snapshot, file.season)),
         result: pending ? "pending" : score ? callResult(score) : null,
       },
     ];

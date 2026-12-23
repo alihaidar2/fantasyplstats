@@ -162,7 +162,7 @@ export function LivePlayersTable({
                           <Shirt club={p.team} />
                         </i>
                         <span className="min-w-0">
-                          <Link href={playerPath(p.id)} prefetch={false} className="block hover:underline" title={p.fullName}>
+                          <Link href={playerPath(p)} prefetch={false} className="block hover:underline" title={p.fullName}>
                             {p.name}
                           </Link>
                           <small className="block leading-tight">

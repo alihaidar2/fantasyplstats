@@ -14,6 +14,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { OLD_ADDRESS_MARK } from "../src/lib/old-addresses";
 
 /** The kinds of page, in the order they're reported; the first match wins. */
 const PAGE_TYPES: [type: string, pattern: RegExp][] = [
@@ -21,7 +22,7 @@ const PAGE_TYPES: [type: string, pattern: RegExp][] = [
   ["player", /^\/players\/\d+\/$/],
   ["players table and hub", /^\/players\//],
   ["match", /^\/matches\//],
-  ["gameweek", /^\/gameweeks\/\d+\/$/],
+  ["gameweek", /^\/gameweeks\/[^/]+\/\d+\/$/],
   ["club", /^\/teams\/[^/]+\/$/],
   ["recap", /^\/recap\/.+/],
   ["elite teams", /^\/creators\/teams\/$/],
@@ -30,6 +31,8 @@ const PAGE_TYPES: [type: string, pattern: RegExp][] = [
   ["manager", /^\/creators\/teams\/[^/]+\/$/],
   ["tools", /^\/tools\//],
   ["fixtures", /^\/fixtures\//],
+  // By what the page says, not its path: see sizeReport.
+  ["old address", /^$/],
 ];
 
 export const pageType = (path: string) => PAGE_TYPES.find(([, re]) => re.test(path))?.[0] ?? "other";
@@ -110,7 +113,7 @@ export function sizeReport(dir: string): SizeReport {
     if (!html) return;
     const rel = relative(dir, folder).split(sep).join("/");
     const path = rel ? `/${rel}/` : "/";
-    const type = pageType(path);
+    const type = html.subarray(0, 200).includes(OLD_ADDRESS_MARK) ? "old address" : pageType(path);
     const size = { raw: html.length, gzip: gzipSync(html).length };
     const assets = pageAssets(html.toString("utf8"));
     const js = total(assets.js);

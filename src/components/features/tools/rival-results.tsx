@@ -25,7 +25,7 @@ import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 const LIST_LENGTH = 12;
 
 /** What a row needs to know about its player: the tools' data has it, and so does the example. */
-type PlayerNames = { byId: ReadonlyMap<number, Pick<ToolPlayer, "name" | "team" | "position">> };
+type PlayerNames = { byId: ReadonlyMap<number, Pick<ToolPlayer, "name" | "team" | "position" | "code">> };
 
 const CHIPS: Record<string, string> = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
 
@@ -43,7 +43,7 @@ function Player({ id, data, children }: Readonly<{ id: number; data: PlayerNames
       {/* One line on wide screens; on a phone the club and "You" go under the name, so neither is cut off. */}
       <span className="min-w-0 max-sm:flex max-sm:flex-col sm:truncate">
         {player ? (
-          <Link href={playerPath(id)} prefetch={false} className="truncate font-[650] underline-offset-[3px] hover:underline">
+          <Link href={playerPath(player)} prefetch={false} className="truncate font-[650] underline-offset-[3px] hover:underline">
             {player.name}
           </Link>
         ) : (
@@ -310,7 +310,7 @@ function Elite({ comparison, elite, data, gameweek }: Readonly<{ comparison: Riv
  */
 function GameweekPoints({ answer, data }: Readonly<{ answer: RivalsAnswer; data: ToolsData }>) {
   // The page has no points of its own, so it asks once even with nothing on.
-  const live = useLive(FOLLOW);
+  const live = useLive(FOLLOW, data.season);
   const points = React.useMemo(
     () => (live.data?.live.gameweek === answer.gameweek ? projectedPoints(live.data) : null),
     [live.data, answer.gameweek],

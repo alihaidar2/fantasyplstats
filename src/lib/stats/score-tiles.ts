@@ -55,6 +55,8 @@ export function scoreTiles(
   gameweek: number,
   clubs: Readonly<Record<number, string>>,
   pages: readonly number[],
+  /** The season `fixtures` are from, for the pages' addresses. */
+  season: string,
 ): ScoreTile[] {
   return fixturesInGameweek({ fixtures }, gameweek).map((f) => {
     const state = matchState(f);
@@ -66,7 +68,7 @@ export function scoreTiles(
       home: clubs[f.team_h] ?? "—",
       away: clubs[f.team_a] ?? "—",
       score: scored ? [f.team_h_score!, f.team_a_score!] : null,
-      path: state !== "upcoming" && pages.includes(f.id) ? matchPath(f.id) : null,
+      path: state !== "upcoming" && pages.includes(f.id) ? matchPath(season, f.id) : null,
     };
   });
 }

@@ -26,10 +26,10 @@ import { livePhoneColumns } from "../src/components/features/live/live-table-dat
 describe("players table views", () => {
   it("shows every PlayerRow field in some view", () => {
     const row = buildPlayerRows(loadBootstrap())[0];
-    // Shown inside other cells: the id in the link, the full name as the
+    // Shown inside other cells: the code in the link, the full name as the
     // name's tooltip (and in search), positionId as the badge
     // colour and sort key, availability as the badge next to the name.
-    const inOtherCells = ["id", "fullName", "positionId", "availability"];
+    const inOtherCells = ["id", "code", "fullName", "positionId", "availability"];
     const shown = new Set([...ALWAYS_VISIBLE, ...PLAYERS_TABLE_VIEWS.flatMap((v) => v.columns)]);
     const missing = Object.keys(row).filter((k) => !inOtherCells.includes(k) && !shown.has(k as never));
     expect(missing).toEqual([]);

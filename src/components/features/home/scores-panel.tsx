@@ -47,6 +47,7 @@ function Tile({ tile }: Readonly<{ tile: ScoreTile }>) {
 }
 
 export function ScoresPanel({
+  season,
   gameweek,
   tiles,
   clubs,
@@ -55,6 +56,8 @@ export function ScoresPanel({
   matchPages,
   className,
 }: Readonly<{
+  /** The snapshot's: "2026-27". */
+  season: string;
   gameweek: number;
   tiles: ScoreTile[];
   /** Every club's code by id, for the feed's matches. */
@@ -64,12 +67,12 @@ export function ScoresPanel({
   matchPages: number[];
   className?: string;
 }>) {
-  const state = useLive({ kickoffs }, builtAt);
+  const state = useLive({ kickoffs }, season, builtAt);
   const { data } = state;
   const isNews = data !== null && data.live.gameweek >= gameweek;
   const shown = React.useMemo(
-    () => (isNews && data ? scoreTiles(data.fixtures, data.live.gameweek, clubs, matchPages) : tiles),
-    [isNews, data, clubs, matchPages, tiles],
+    () => (isNews && data ? scoreTiles(data.fixtures, data.live.gameweek, clubs, matchPages, season) : tiles),
+    [isNews, data, clubs, matchPages, season, tiles],
   );
   return (
     <section aria-labelledby="scores" className={className}>

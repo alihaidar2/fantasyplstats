@@ -43,7 +43,7 @@ export default function EliteTeamsPage() {
     const kits = playerKits(getSnapshot());
     const pitchPlayer = (p: HubPlayer) => ({
       name: p.name,
-      path: playerPath(p.id),
+      path: playerPath(p),
       ...kits(p.id),
       count: Math.round(p.ownership),
       captain: p.id === template?.captain?.id,

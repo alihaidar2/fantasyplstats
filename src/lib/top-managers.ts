@@ -133,7 +133,7 @@ export function buildTopManagersPage(snapshot: Pick<Snapshot, "bootstrap" | "gen
   const kit = playerKits(snapshot);
   const player = (id: number): PagePlayer => {
     const e = elements.get(id);
-    return e ? { name: e.web_name, path: playerPath(id), ...kit(id) } : { name: `Player ${id}`, path: null };
+    return e ? { name: e.web_name, path: playerPath(e), ...kit(id) } : { name: `Player ${id}`, path: null };
   };
   const overallOf = (id: number) => Number(elements.get(id)?.selected_by_percent ?? 0);
 

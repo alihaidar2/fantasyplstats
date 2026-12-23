@@ -65,12 +65,13 @@ export interface OpinionSource {
   read: (playerId: number) => Reading;
 }
 
-/** One table row: [id, name, club, position, FPL's news or null, one tuple per source]. Compact: it is a client component's props. */
-export type OpinionRow = [id: number, name: string, club: string, position: number, availability: Availability | null, readings: OpinionCell[]];
+/** One table row: [id, name, club, position, FPL's news or null, one tuple per source, code]. Compact: it is a client component's props. */
+export type OpinionRow = [id: number, name: string, club: string, position: number, availability: Availability | null, readings: OpinionCell[], code: number];
 export type OpinionCell = [view: View, strength: number | null, figure: string, detail: string];
 
 export interface OpinionFigurehead {
   id: number;
+  code: number;
   name: string;
   club: string;
   position: number;
@@ -364,7 +365,7 @@ export function buildOpinionsPage(snapshot: Snapshot, { managerTeams = null, cre
   // A player FPL has ruled out isn't a judgement call, so the lists leave him to the table.
   const mayPlay = listed.filter((p) => p.availability?.chance !== 0);
 
-  const figurehead = (p: (typeof players)[number]): OpinionFigurehead => ({ id: p.id, name: p.name, club: p.team, position: p.positionId, availability: p.availability });
+  const figurehead = (p: (typeof players)[number]): OpinionFigurehead => ({ id: p.id, code: p.code, name: p.name, club: p.team, position: p.positionId, availability: p.availability });
   const names = (indexes: readonly number[]) => list(indexes.map((i) => sources[i].name));
 
   return {
@@ -378,6 +379,7 @@ export function buildOpinionsPage(snapshot: Snapshot, { managerTeams = null, cre
       p.positionId,
       p.availability,
       p.readings.map((r): OpinionCell => [r.view, r.strength, r.figure, r.detail]),
+      p.code,
     ]),
     split: listed.filter((p) => disagree(p.views)).length,
     agreed: agreedPlayers(mayPlay).slice(0, BAND_LENGTH).map(figurehead),

@@ -3,7 +3,8 @@
 // ../tools.ts). Anything that reads it treats it as optional: `decode` returns
 // null for a missing, older or malformed file rather than throwing.
 
-import { HORIZON_WEIGHTS, PROJECTION_MODEL } from "./constants";
+import { seasonOfEvents } from "../../fpl/deadline-archive";
+import { FIRST_PROJECTED_GAMEWEEK, HORIZON_WEIGHTS, PROJECTION_MODEL, PROJECTIONS_SEASON } from "./constants";
 import { project, type PlayerProjection, type Projections } from "./engine";
 import { liveInput, type ProjectionSnapshot } from "./from-snapshot";
 
@@ -54,8 +55,29 @@ export function publish(projection: PlayerProjection): PublishedProjection {
   };
 }
 
-/** The model run on the snapshot as it stands; null when no gameweek is next. */
+/**
+ * Why there are no expected points to show, or null when there are some:
+ *
+ * - `over`: FPL names no next gameweek.
+ * - `constants`: the model's constants haven't been checked for this season
+ *   (PROJECTIONS_SEASON). FPL changes its scoring in the summer, so last
+ *   season's numbers may be wrong without looking it.
+ * - `early`: too little of the season has been played to rate the clubs, and
+ *   every player would read as the average for his position and price.
+ */
+export type NoProjectionsReason = "over" | "constants" | "early";
+
+export function whyNoProjections({ bootstrap }: Pick<ProjectionSnapshot, "bootstrap">): NoProjectionsReason | null {
+  const next = bootstrap.events.find((e) => e.is_next);
+  if (!next) return "over";
+  const season = seasonOfEvents(bootstrap.events);
+  if (season !== null && season !== PROJECTIONS_SEASON) return "constants";
+  return next.id < FIRST_PROJECTED_GAMEWEEK ? "early" : null;
+}
+
+/** The model run on the snapshot as it stands; null when there is nothing it can honestly project (whyNoProjections). */
 export function projectSnapshot(snapshot: ProjectionSnapshot): Projections | null {
+  if (whyNoProjections(snapshot)) return null;
   const input = liveInput(snapshot);
   return input ? project(input) : null;
 }
