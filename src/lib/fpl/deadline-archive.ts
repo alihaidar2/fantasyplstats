@@ -36,7 +36,6 @@ const optionalInt = z.number().int().nullable().optional();
  * rest (that column is null, and the script warns).
  */
 export const archiveElementSchema = elementSchema.extend({
-  code: optionalInt,
   chance_of_playing_this_round: z.number().int().min(0).max(100).nullable().optional(),
   ep_this: optionalDecimal,
   ep_next: optionalDecimal,
@@ -630,7 +629,7 @@ const toNumber = (value: string | null | undefined): number | null => (value == 
 export function toArchivedPlayer(e: ArchiveElement): ArchivedPlayer {
   return {
     id: e.id,
-    code: e.code ?? null,
+    code: e.code || null,
     webName: e.web_name,
     team: e.team,
     position: e.element_type,

@@ -62,7 +62,7 @@ function TopScorers({ page }: Readonly<{ page: LivePage }>) {
               <Shirt club={p.team} />
             </span>
             <span>
-              <PlayerLink id={p.id} name={p.name} />
+              <PlayerLink code={p.code} name={p.name} />
               <small>
                 {p.team} · {p.position}
                 {p.provisionalBonus > 0 && ` · incl. ${p.provisionalBonus} provisional bonus`}
@@ -120,7 +120,7 @@ export default function LivePointsPage() {
         crumb={
           page &&
           (startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures).includes(page.gameweek) ? (
-            <Link href={gameweekPath(page.gameweek)}>Gameweek {page.gameweek}</Link>
+            <Link href={gameweekPath(page.season, page.gameweek)}>Gameweek {page.gameweek}</Link>
           ) : (
             `Gameweek ${page.gameweek}`
           ))

@@ -48,7 +48,7 @@ function ClubCard({ club }: Readonly<{ club: ClubSetPieces }>) {
                       <b className={t.order === 1 ? "first" : undefined} title={`${ordinal(t.order)} choice`}>
                         {t.order}
                       </b>
-                      <Link href={playerPath(t.id)} prefetch={false} title={t.fullName}>
+                      <Link href={playerPath(t)} prefetch={false} title={t.fullName}>
                         {t.name}
                       </Link>
                       <AvailabilityFlag availability={t.availability} />

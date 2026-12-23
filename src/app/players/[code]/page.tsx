@@ -25,7 +25,7 @@ import { playerMetadata, playerNotFoundMetadata } from "@/lib/metadata";
 import { playerExpected } from "@/lib/projection-pages";
 import { Band } from "@/components/layout/band";
 
-// Every player page is generated at build time; unknown ids are a 404.
+// Every player page is generated at build time; unknown codes are a 404.
 export const dynamicParams = false;
 
 // There is one of these pages per player (~700), each written to out/ several
@@ -36,18 +36,21 @@ export const dynamicParams = false;
 // space in each page's payloads.
 
 export function generateStaticParams() {
-  return getSnapshot().bootstrap.elements.map((e) => ({ id: String(e.id) }));
+  const players = getSnapshot().bootstrap.elements.filter((e) => e.code > 0);
+  if (players.length === 0) throw new Error("The FPL snapshot has no player codes, which player pages are named by. Run `npm run fetch`.");
+  return players.map((e) => ({ code: String(e.code) }));
 }
 
-function findPlayer(id: string): PlayerDetail | null {
+/** By `code`, which stays with a player for good; FPL gives his `id` to someone else next season. */
+function findPlayer(code: string): PlayerDetail | null {
   const snapshot = getSnapshot();
-  const element = snapshot.bootstrap.elements.find((e) => String(e.id) === id);
+  const element = snapshot.bootstrap.elements.find((e) => e.code > 0 && String(e.code) === code);
   if (!element) return null;
   return buildPlayerDetail(snapshot.bootstrap, element, snapshot.summaries[element.id]);
 }
 
-export async function generateMetadata({ params }: PageProps<"/players/[id]">): Promise<Metadata> {
-  const player = findPlayer((await params).id);
+export async function generateMetadata({ params }: PageProps<"/players/[code]">): Promise<Metadata> {
+  const player = findPlayer((await params).code);
   return player ? playerMetadata(player) : playerNotFoundMetadata;
 }
 
@@ -91,8 +94,8 @@ function nextFixtures({ bootstrap, fixtures }: Snapshot, teamId: number): Player
     });
 }
 
-export default async function PlayerPage({ params }: PageProps<"/players/[id]">) {
-  const player = findPlayer((await params).id);
+export default async function PlayerPage({ params }: PageProps<"/players/[code]">) {
+  const player = findPlayer((await params).code);
   if (!player) notFound();
   const snapshot = getSnapshot();
   const s = player.stats;
@@ -141,7 +144,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
 
   return (
     <div className="pp">
-      <JsonLd data={breadcrumbJsonLd(["Players", PATHS.players], [player.name, playerPath(player.id)])} />
+      <JsonLd data={breadcrumbJsonLd(["Players", PATHS.players], [player.name, playerPath(player)])} />
       <Band
         overlap
         title={player.name}

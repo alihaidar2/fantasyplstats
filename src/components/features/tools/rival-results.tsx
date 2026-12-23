@@ -35,7 +35,7 @@ function Player({ id, data, children }: Readonly<{ id: number; data: ToolsData; 
       {/* One line on wide screens; on a phone the club and "You" go under the name, so neither is cut off. */}
       <span className="min-w-0 max-sm:flex max-sm:flex-col sm:truncate">
         {player ? (
-          <Link href={playerPath(id)} prefetch={false} className="truncate font-[650] underline-offset-[3px] hover:underline">
+          <Link href={playerPath(player)} prefetch={false} className="truncate font-[650] underline-offset-[3px] hover:underline">
             {player.name}
           </Link>
         ) : (

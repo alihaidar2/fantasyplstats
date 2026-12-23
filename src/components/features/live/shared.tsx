@@ -10,9 +10,9 @@ export const LIVE_PATHS = {
   points: PATHS.points,
 } as const;
 
-export function PlayerLink({ id, name, className }: Readonly<{ id: number; name: string; className?: string }>) {
+export function PlayerLink({ code, name, className }: Readonly<{ code: number; name: string; className?: string }>) {
   return (
-    <Link href={playerPath(id)} prefetch={false} className={className}>
+    <Link href={playerPath({ code })} prefetch={false} className={className}>
       {name}
     </Link>
   );

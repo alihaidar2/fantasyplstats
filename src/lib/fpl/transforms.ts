@@ -188,6 +188,8 @@ export function setPieceDuties(
 /** One row of the players table. Each group of fields feeds one table view. */
 export interface PlayerRow {
   id: number;
+  /** FPL's number for the player in every season: his page's address (playerPath). */
+  code: number;
   /** FPL's short display name ("Raya", "B.Fernandes"), as the table shows it. */
   name: string;
   /** First and second name, for the name's tooltip and for search. */
@@ -300,6 +302,7 @@ export function buildPlayerRows(
     const xg = Number(e.expected_goals);
     return {
       id: e.id,
+      code: e.code,
       name: shortName(e),
       fullName: fullName(e),
       team: teams.get(e.team)?.short_name ?? "—",
@@ -441,6 +444,7 @@ export function buildPlayerGameweeks(summary: ElementSummary | undefined): Playe
 
 export interface PlayerDetail {
   id: number;
+  code: number;
   name: string;
   teamName: string;
   teamCode: number;
@@ -497,6 +501,7 @@ export function buildPlayerDetail(
 
   return {
     id: element.id,
+    code: element.code,
     name: fullName(element),
     teamName: teams.get(element.team)?.name ?? "—",
     teamCode: element.team_code,

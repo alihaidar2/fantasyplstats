@@ -1,4 +1,4 @@
-// One page per match that has kicked off (/matches/[id]/): the score and each
+// One page per match that has kicked off (/matches/[season]/[id]/): the score and each
 // side's goals, assists, cards, saves, bonus and defensive contributions, and
 // every player's BPS and defensive contributions, from the fixture's per-player `stats` (snapshot v4).
 
@@ -18,6 +18,8 @@ import { bonusFromBps } from "../live";
 /** A player and a count, e.g. two goals or 41 BPS. */
 export interface MatchPlayer {
   id: number;
+  /** FPL's number for the player in every season (playerPath); 0 for one FPL no longer lists. */
+  code: number;
   name: string;
   value: number;
 }
@@ -48,6 +50,7 @@ export interface MatchSide {
 /** One player in the match's player table: BPS, bonus and defensive contributions. */
 export interface PlayerLine {
   id: number;
+  code: number;
   name: string;
   side: "home" | "away";
   bps: number;
@@ -110,7 +113,7 @@ const STAT_IDS = {
   defensiveContributions: "defensive_contribution",
 } as const satisfies Record<string, StatIdentifier>;
 
-/** Everything /matches/[id]/ shows, or null for an unknown fixture or one that hasn't kicked off. */
+/** Everything /matches/[season]/[id]/ shows, or null for an unknown fixture or one that hasn't kicked off. */
 export function buildMatchPage(snapshot: Pick<Snapshot, "bootstrap" | "fixtures">, fixtureId: number): MatchPageData | null {
   const fixture = snapshot.fixtures.find((f) => f.id === fixtureId);
   if (!fixture || !hasMatchPage(fixture)) return null;
@@ -120,9 +123,11 @@ export function buildMatchPage(snapshot: Pick<Snapshot, "bootstrap" | "fixtures"
 export function buildMatch(snapshot: Pick<Snapshot, "bootstrap">, fixture: Fixture): MatchPageData {
   const team = teamRefs(snapshot.bootstrap);
   const player = playerLookup(snapshot.bootstrap);
+  const codes = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e.code]));
+  const code = (id: number) => codes.get(id) ?? 0;
   const line = (r: { element: number; value: number }): MatchPlayer => {
     const p: PlayerRef = player(r.element);
-    return { id: p.id, name: p.name, value: r.value };
+    return { id: p.id, code: code(r.element), name: p.name, value: r.value };
   };
   const bySide = (id: StatIdentifier) => {
     const { home, away } = matchStat(fixture, id);
@@ -156,6 +161,7 @@ export function buildMatch(snapshot: Pick<Snapshot, "bootstrap">, fixture: Fixtu
   ].sort((a, b) => b.value - a.value || a.element - b.element);
   const players: PlayerLine[] = merged.map((r, i) => ({
     id: r.element,
+    code: code(r.element),
     name: player(r.element).name,
     side: r.side,
     bps: r.value,
@@ -167,7 +173,7 @@ export function buildMatch(snapshot: Pick<Snapshot, "bootstrap">, fixture: Fixtu
   const bonusFor = (side: "home" | "away"): MatchPlayer[] =>
     bonusSource === "fpl"
       ? confirmed[side]
-      : players.filter((r) => r.side === side && r.bonus > 0).map(({ id, name, bonus }) => ({ id, name, value: bonus }));
+      : players.filter((r) => r.side === side && r.bonus > 0).map(({ id, code, name, bonus }) => ({ id, code, name, value: bonus }));
 
   const goals = bySide(STAT_IDS.goals);
   const ownGoals = bySide(STAT_IDS.ownGoals);

@@ -1,6 +1,6 @@
 // Site-wide constants for metadata, the sitemap, robots.txt and OG images.
 // Paths end with "/" because next.config.ts sets trailingSlash: true, so these
-// match the URLs the static site actually serves (players/1/index.html).
+// match the URLs the static site actually serves (players/223094/index.html).
 
 export const SITE_URL = "https://fantasyplstats.com";
 export const SITE_NAME = "FPL Stats";
@@ -58,7 +58,13 @@ export const SITE_OG_IMAGE = {
   alt: `${SITE_NAME}: Fantasy Premier League fixture difficulty and player stats`,
 } as const;
 
-export const playerPath = (id: number | string) => `/players/${id}/`;
+/**
+ * A player's page: /players/223094/. The number is FPL's `code`, which stays
+ * with a player from season to season, never his `id`, which FPL gives to
+ * someone else every August. That is why this takes the player, not a number.
+ * A player whose code isn't known (0) has no page, so his link is the list's.
+ */
+export const playerPath = ({ code = 0 }: { code?: number }) => (code > 0 ? `/players/${code}/` : PATHS.players);
 
 /** A tracked manager's page: /creators/teams/fpl-harry/ (ids come from src/lib/creators/managers.ts). */
 export const managerPath = (id: string) => `${PATHS.creatorTeams}${id}/`;
@@ -69,11 +75,11 @@ export const creatorPath = (id: string) => `${PATHS.creators}${id}/`;
 /** A club page: /teams/manchester-city/ (slugs come from src/lib/stats/teams.ts). */
 export const teamPath = (slug: string) => `${PATHS.teams}${slug}/`;
 
-/** A gameweek page: /gameweeks/7/. */
-export const gameweekPath = (gameweek: number) => `${PATHS.gameweeks}${gameweek}/`;
+/** A gameweek page: /gameweeks/2026-27/7/. The season is in it because gameweek numbers restart every August. */
+export const gameweekPath = (season: string, gameweek: number) => `${PATHS.gameweeks}${season}/${gameweek}/`;
 
-/** A match page: /matches/123/ (FPL's fixture id, which restarts each season). */
-export const matchPath = (fixtureId: number) => `/matches/${fixtureId}/`;
+/** A match page: /matches/2026-27/123/ (FPL's fixture id, which restarts each season). */
+export const matchPath = (season: string, fixtureId: number) => `/matches/${season}/${fixtureId}/`;
 
 /** A recap's permanent page: /recap/2026-27/gw4/ (the gameweek is not zero-padded). */
 export const recapPath = (season: string, gameweek: number) => `/recap/${season}/gw${gameweek}/`;

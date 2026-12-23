@@ -1,6 +1,6 @@
 import { sectionOf } from "../src/lib/nav";
 import { creatorPath, gameweekPath, managerPath, matchPath, PATHS, playerPath, recapPath } from "../src/lib/site";
-import { club, creatorId, gameweek, managerId, matchId, player, recap } from "./site";
+import { club, creatorId, gameweek, managerId, matchId, player, recap, season } from "./site";
 import { expect, test } from "./test";
 
 // Every fixed page and one of each repeated kind, on a phone's screen. One
@@ -9,9 +9,9 @@ import { expect, test } from "./test";
 
 const PAGES: string[] = [
   ...Object.values(PATHS),
-  playerPath(player.id),
-  matchPath(matchId),
-  gameweekPath(gameweek),
+  playerPath(player),
+  matchPath(season, matchId),
+  gameweekPath(season, gameweek),
   club.path,
   recapPath(recap.season, recap.gameweek),
   managerPath(managerId),

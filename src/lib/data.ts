@@ -11,6 +11,7 @@ import type { ManagerTeams } from "@/lib/creators/teams";
 import { eliteStandings } from "@/lib/manager-pages";
 import { loadManagerTeams, managerTeamsFile } from "@/lib/manager-teams";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
+import { fillPlayerCodes, loadSeasonArchives } from "@/lib/seasons";
 
 let cached: Snapshot | undefined;
 
@@ -24,7 +25,7 @@ export function getSnapshot(): Snapshot {
   } catch {
     throw new Error(`No FPL snapshot at ${file}. Run \`npm run fetch\` before building.`);
   }
-  cached = parseSnapshot(JSON.parse(raw));
+  cached = fillPlayerCodes(parseSnapshot(JSON.parse(raw)), loadSeasonArchives());
   return cached;
 }
 

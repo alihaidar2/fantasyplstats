@@ -25,6 +25,8 @@ export interface PlayerRef {
 }
 
 export interface GameweekStats {
+  /** "2026-27" */
+  season: string;
   gameweek: number;
   averageScore: number;
   highestScore: number | null;
@@ -50,7 +52,7 @@ export function playerRefs(bootstrap: Pick<SnapshotParts["bootstrap"], "elements
     id: e.id,
     name: e.web_name.trim() || `${e.first_name} ${e.second_name}`.trim(),
     team: teams.get(e.team) ?? "—",
-    path: playerPath(e.id),
+    path: playerPath(e),
   });
   return (id: number | null | undefined): PlayerRef | null => {
     const element = id == null ? undefined : elements.get(id);
@@ -88,6 +90,7 @@ export function buildGameweekStats(
   const topPlayer = player(top?.id);
 
   return {
+    season,
     gameweek,
     averageScore: event.average_entry_score,
     highestScore: event.highest_score,
@@ -181,7 +184,7 @@ export function buildRecapEntities(snapshot: SnapshotParts, recap: PublishedReca
     const team = element ? teams.get(element.team) : undefined;
     if (element && team) {
       const position = POSITIONS[element.element_type];
-      entities.players[ref] = { path: playerPath(element.id), team: team.short_name, ...(position && { position }) };
+      entities.players[ref] = { path: playerPath(element), team: team.short_name, ...(position && { position }) };
     }
   }
   for (const name of named.clubs) {

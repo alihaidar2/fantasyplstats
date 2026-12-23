@@ -452,7 +452,7 @@ function AbsenceRow({ player, flag, children }: { player: HubPlayer; flag?: Avai
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
           <span className="flex min-w-0 items-center gap-1.5">
-            <Link href={playerPath(player.id)} prefetch={false} title={player.fullName} className={cn(NAME, UNDERLINE)}>
+            <Link href={playerPath(player)} prefetch={false} title={player.fullName} className={cn(NAME, UNDERLINE)}>
               {player.name}
             </Link>
             <AvailabilityFlag availability={flag} />

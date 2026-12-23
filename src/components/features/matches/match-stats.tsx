@@ -8,8 +8,8 @@ import { Shirt } from "@/components/common/shirt";
 import { playerPath } from "@/lib/site";
 import { md } from "./md";
 
-/** [player id, name, count when it's more than one] */
-export type StatPlayer = [id: number, name: string, count?: number];
+/** [player code, name, count when it's more than one] */
+export type StatPlayer = [code: number, name: string, count?: number];
 /** [label, the home side's players, the away side's] */
 export type StatRow = [label: string, home: StatPlayer[], away: StatPlayer[]];
 
@@ -18,9 +18,9 @@ function Players({ players, empty = "—" }: Readonly<{ players: StatPlayer[]; e
   if (players.length === 0) return <span className="none">{empty}</span>;
   return (
     <ul>
-      {players.map(([id, name, count]) => (
-        <li key={id}>
-          <a href={playerPath(id)}>{name}</a>
+      {players.map(([code, name, count]) => (
+        <li key={`${code} ${name}`}>
+          <a href={playerPath({ code })}>{name}</a>
           {count && ` (${count})`}
         </li>
       ))}

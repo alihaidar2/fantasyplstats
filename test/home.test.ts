@@ -17,6 +17,7 @@ import {
   recapLine,
   topScorers,
 } from "../src/lib/home";
+import { playerPath } from "../src/lib/site";
 import { formatCountdown } from "../src/lib/countdown";
 import { cardTitle, formatNumbersInText } from "../src/lib/recap/cards";
 import { cardToText } from "../src/lib/recap/text";
@@ -72,7 +73,7 @@ describe("buildHomePage", () => {
   it("is about the recap's gameweek, with FPL's numbers as KPI tiles and the chips played", () => {
     const snapshot = loadSnapshot();
     const home = buildHomePage(snapshot, [toPublishedRecap({ ...sample(), gameweek: 3 })]);
-    expect(home.gameweek).toMatchObject({ gameweek: 3, path: "/gameweeks/3/" });
+    expect(home.gameweek).toMatchObject({ gameweek: 3, path: "/gameweeks/2026-27/3/" });
     const event = snapshot.bootstrap.events.find((e) => e.id === 3)!;
     const kpis = Object.fromEntries(home.gameweek!.kpis.map((k) => [k.label, k]));
     expect(kpis.Average.value).toBe(String(event.average_entry_score));
@@ -206,7 +207,7 @@ describe("this week", () => {
     expect(risers[0]).toMatchObject({
       price: top.now_cost / 10,
       change: top.cost_change_event / 10,
-      path: `/players/${top.id}/`,
+      path: playerPath(top),
     });
   });
 
@@ -271,7 +272,7 @@ describe("the band", () => {
     for (const s of scorers) {
       const element = snapshot.bootstrap.elements.find((e) => e.id === s.id)!;
       const club = snapshot.bootstrap.teams.find((t) => t.id === element.team)!;
-      expect(s).toMatchObject({ path: `/players/${s.id}/`, team: club.short_name, clubName: club.name });
+      expect(s).toMatchObject({ path: playerPath(snapshot.bootstrap.elements.find((e) => e.id === s.id)!), team: club.short_name, clubName: club.name });
       expect(["GKP", "DEF", "MID", "FWD"][element.element_type - 1]).toBe(s.position);
       const rows = snapshot.summaries[s.id].history.filter((h) => h.round === 4);
       const goals = rows.reduce((n, h) => n + h.goals_scored, 0);
@@ -319,7 +320,7 @@ describe("shirts", () => {
     const kits = playerKits(bootstrap);
     const haaland = bootstrap.elements.find((e) => e.id === 411)!;
     const club = bootstrap.teams.find((t) => t.id === haaland.team)!;
-    expect(kits("/players/411/")).toEqual({ club: club.short_name, clubName: club.name, position: "FWD" });
+    expect(kits("/players/223094/")).toEqual({ club: club.short_name, clubName: club.name, position: "FWD" });
     expect(kits("/players/999999/")).toBeNull();
     expect(kits(null)).toBeNull();
   });
@@ -346,7 +347,7 @@ describe("the story of the week", () => {
     if (captaincy.type !== "captaincy") throw new Error("no captaincy card");
     expect(home.latest!.captain).toMatchObject({
       name: captaincy.player,
-      path: "/players/411/",
+      path: "/players/223094/",
       kit: { position: "FWD" },
       points: captaincy.points,
       ownership: captaincy.ownership,
@@ -370,7 +371,7 @@ describe("the story of the week", () => {
     });
     const players = home.latest!.stories.find((s) => s.kind === "players");
     if (players?.kind !== "players") throw new Error("no players card");
-    expect(players.players[0]).toMatchObject({ name: "João Pedro", path: "/players/165/", points: 12, detail: "1 goal, 1 assist", kit: { club: "CHE" } });
+    expect(players.players[0]).toMatchObject({ name: "João Pedro", path: "/players/475168/", points: 12, detail: "1 goal, 1 assist", kit: { club: "CHE" } });
   });
 
   it("shows names without links or shirts when the recap is from another season", () => {

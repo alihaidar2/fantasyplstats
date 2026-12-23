@@ -9,6 +9,8 @@ import { Card, md } from "@/components/features/matches/md";
 import ResultsList from "@/components/features/matches/results-list";
 import TeamOfTheWeek from "@/components/features/matches/team-of-the-week";
 import { getSnapshot } from "@/lib/data";
+import { seasonOf } from "@/lib/recap/context";
+import { formatSeason } from "@/lib/recaps";
 import { PATHS } from "@/lib/site";
 import {
   buildGameweekPage,
@@ -17,7 +19,6 @@ import {
   gameweekPath,
   matchesNotFoundMetadata,
   MATCHES_PATHS,
-  seasonLabel,
   startedGameweeks,
 } from "@/lib/stats/matches";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
@@ -29,25 +30,30 @@ export const dynamicParams = false;
 // A static export refuses a dynamic route with no params, so before the season
 // starts the route gets one placeholder ("0"), which renders the not-found page.
 export function generateStaticParams() {
-  const { bootstrap, fixtures } = getSnapshot();
-  const started = startedGameweeks(bootstrap.events, fixtures);
-  return started.length ? started.map((gw) => ({ gw: String(gw) })) : [{ gw: "0" }];
+  const snapshot = getSnapshot();
+  const season = seasonOf(snapshot);
+  const started = startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures);
+  return started.length ? started.map((gw) => ({ season, gw: String(gw) })) : [{ season, gw: "0" }];
 }
 
-function findPage(param: string) {
-  if (!/^[1-9]\d?$/.test(param)) return null;
-  return buildGameweekPage(getSnapshot(), Number(param));
+type Params = Awaited<PageProps<"/gameweeks/[season]/[gw]">["params"]>;
+
+/** Only this season's gameweeks: their numbers restart every August. */
+function findPage({ season, gw }: Params) {
+  const snapshot = getSnapshot();
+  if (season !== seasonOf(snapshot) || !/^[1-9]\d?$/.test(gw)) return null;
+  return buildGameweekPage(snapshot, Number(gw));
 }
 
-export async function generateMetadata({ params }: PageProps<"/gameweeks/[gw]">): Promise<Metadata> {
-  const page = findPage((await params).gw);
-  return page ? gameweekMetadata(page.summary, seasonLabel(getSnapshot())) : matchesNotFoundMetadata;
+export async function generateMetadata({ params }: PageProps<"/gameweeks/[season]/[gw]">): Promise<Metadata> {
+  const page = findPage(await params);
+  return page ? gameweekMetadata(page.summary, seasonOf(getSnapshot())) : matchesNotFoundMetadata;
 }
 
-function Neighbour({ gameweek, direction }: Readonly<{ gameweek: number; direction: "previous" | "next" }>) {
+function Neighbour({ season, gameweek, direction }: Readonly<{ season: string; gameweek: number; direction: "previous" | "next" }>) {
   const previous = direction === "previous";
   return (
-    <Link href={gameweekPath(gameweek)} rel={previous ? "prev" : "next"} className="btn">
+    <Link href={gameweekPath(season, gameweek)} rel={previous ? "prev" : "next"} className="btn">
       {previous && <span aria-hidden>←</span>}
       Gameweek {gameweek}
       {!previous && <span aria-hidden>→</span>}
@@ -55,17 +61,17 @@ function Neighbour({ gameweek, direction }: Readonly<{ gameweek: number; directi
   );
 }
 
-export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw]">) {
-  const page = findPage((await params).gw);
+export default async function GameweekPage({ params }: PageProps<"/gameweeks/[season]/[gw]">) {
+  const page = findPage(await params);
   if (!page) notFound();
   const { summary, results, teamOfTheWeek, previous, next } = page;
-  const season = seasonLabel(getSnapshot());
+  const season = seasonOf(getSnapshot());
   const live = getSnapshot().live?.gameweek === summary.gameweek && summary.state !== "settled";
 
   return (
     <div className={md.stack}>
       <JsonLd
-        data={breadcrumbJsonLd(["Gameweeks", MATCHES_PATHS.gameweeks], [`Gameweek ${summary.gameweek}`, gameweekPath(summary.gameweek)])}
+        data={breadcrumbJsonLd(["Gameweeks", MATCHES_PATHS.gameweeks], [`Gameweek ${summary.gameweek}`, gameweekPath(season, summary.gameweek)])}
       />
       <Band
         overlap
@@ -77,7 +83,7 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw
               <ArrowLeft className="h-4 w-4" aria-hidden />
               All gameweeks
             </Link>
-            <span>· {season ? `${season} ` : ""}Fantasy Premier League</span>
+            <span>· {formatSeason(season)} Fantasy Premier League</span>
           </>
         }
         lead={summary.deadline ? `Deadline ${summary.deadline}` : undefined}
@@ -116,8 +122,8 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw
 
       {(previous || next) && (
         <nav aria-label="Other gameweeks" className="mt-2 flex justify-between gap-3">
-          {previous ? <Neighbour gameweek={previous} direction="previous" /> : <span />}
-          {next ? <Neighbour gameweek={next} direction="next" /> : <span />}
+          {previous ? <Neighbour season={season} gameweek={previous} direction="previous" /> : <span />}
+          {next ? <Neighbour season={season} gameweek={next} direction="next" /> : <span />}
         </nav>
       )}
     </div>

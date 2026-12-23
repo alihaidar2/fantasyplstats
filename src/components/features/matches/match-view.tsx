@@ -20,7 +20,7 @@ function Scorers({ goals }: Readonly<{ goals: GoalLine[] }>) {
     <ul>
       {goals.map((g) => (
         <li key={`${g.id}-${g.ownGoal}`}>
-          <a href={playerPath(g.id)}>{g.name}</a>
+          <a href={playerPath(g)}>{g.name}</a>
           {g.value > 1 && ` ×${g.value}`}
           {g.ownGoal && " (og)"}
         </li>
@@ -131,7 +131,7 @@ const STAT_ROWS: { key: ListKey; label: string; top?: number }[] = [
 /** The stats as compact lists for match-stats.tsx, leaving out the rows nobody is in (bonus always shows). */
 export function MatchStats({ match }: Readonly<{ match: MatchPageData }>) {
   const { home, away } = match;
-  const pack = (players: MatchPlayer[]): StatPlayer[] => players.map((p) => (p.value > 1 ? [p.id, p.name, p.value] : [p.id, p.name]));
+  const pack = (players: MatchPlayer[]): StatPlayer[] => players.map((p) => (p.value > 1 ? [p.code, p.name, p.value] : [p.code, p.name]));
   const rows = STAT_ROWS.filter((r) => home[r.key].length + away[r.key].length > 0 || r.key === "bonus").map(
     (r): StatRow => [r.label, pack(home[r.key].slice(0, r.top)), pack(away[r.key].slice(0, r.top))],
   );
@@ -150,7 +150,7 @@ export function MatchStats({ match }: Readonly<{ match: MatchPageData }>) {
 export function PlayerTable({ match }: Readonly<{ match: MatchPageData }>) {
   const provisional = match.bonusSource === "provisional";
   const rows: PlayerTuple[] = match.players.map((p) => [
-    p.id,
+    p.code,
     p.name,
     p.side === "home" ? 0 : 1,
     p.rank,

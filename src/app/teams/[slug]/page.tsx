@@ -11,6 +11,7 @@ import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { formatNumber, formatPrice, formatSigned } from "@/components/features/players/player-format";
 import { FormGuide } from "@/components/features/teams/team-bits";
 import { getSnapshot } from "@/lib/data";
+import { seasonOf } from "@/lib/recap/context";
 import { pageMetadata } from "@/lib/metadata";
 import { gameweekPath, matchPath, PATHS, playerPath } from "@/lib/site";
 import {
@@ -115,6 +116,9 @@ function SplitTable({ home, away }: Readonly<{ home: ClubRecord; away: ClubRecor
   );
 }
 
+/** "2026-27", for links to matches and gameweeks. */
+const season = () => seasonOf(getSnapshot());
+
 function Results({ page }: Readonly<{ page: ClubPage }>) {
   if (page.results.length === 0) return <EmptyNote>No results yet this season.</EmptyNote>;
   const provisional = page.results.some((r) => r.provisional);
@@ -128,11 +132,11 @@ function Results({ page }: Readonly<{ page: ClubPage }>) {
               <Opponent club={r.opponent} />
               {r.home ? "home" : "away"}
               <small>
-                {r.gameweek ? <a href={gameweekPath(r.gameweek)}>Gameweek {r.gameweek}</a> : "No gameweek"} ·{" "}
+                {r.gameweek ? <a href={gameweekPath(season(), r.gameweek)}>Gameweek {r.gameweek}</a> : "No gameweek"} ·{" "}
                 {formatMatchDate(r.kickoff)}
               </small>
             </span>
-            <a href={matchPath(r.fixtureId)} title="Match stats">
+            <a href={matchPath(season(), r.fixtureId)} title="Match stats">
               {r.goalsFor}–{r.goalsAgainst}
               {r.provisional && <span title="Full time; FPL hasn't confirmed the result yet">*</span>}
               <span className="sr-only">
@@ -168,7 +172,7 @@ function TopPlayers({ page }: Readonly<{ page: ClubPage }>) {
           {page.topPlayers.map((p) => (
             <tr key={p.id}>
               <th scope="row">
-                <a href={playerPath(p.id)} title={p.fullName}>
+                <a href={playerPath(p)} title={p.fullName}>
                   {p.name}
                 </a>{" "}
                 <AvailabilityFlag availability={p.availability} />
@@ -328,7 +332,7 @@ export default async function ClubPageView({ params }: PageProps<"/teams/[slug]"
                 In progress at the last update: {m.home ? "home to" : "away at"} {m.opponent.name}
                 {m.goalsFor !== null && m.goalsAgainst !== null ? `, ${m.goalsFor}–${m.goalsAgainst}` : ""}. Not
                 counted until full time.{" "}
-                <a href={matchPath(m.fixtureId)} className={PROSE_LINK_CLASS}>
+                <a href={matchPath(season(), m.fixtureId)} className={PROSE_LINK_CLASS}>
                   Live match stats
                 </a>
               </span>

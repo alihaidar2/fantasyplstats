@@ -77,7 +77,7 @@ export function playerKits(bootstrap: Pick<SnapshotParts["bootstrap"], "elements
   const kits = new Map<string, PlayerKit>();
   for (const e of bootstrap.elements) {
     const team = teams.get(e.team);
-    if (team) kits.set(playerPath(e.id), { club: team.short_name, clubName: team.name, position: POSITION_CODES[e.element_type] ?? null });
+    if (team) kits.set(playerPath(e), { club: team.short_name, clubName: team.name, position: POSITION_CODES[e.element_type] ?? null });
   }
   return (path) => (path ? (kits.get(path) ?? null) : null);
 }
@@ -414,7 +414,7 @@ export function topScorers(
         name: element.web_name.trim() || `${element.first_name} ${element.second_name}`.trim(),
         team: team?.short_name ?? "—",
         clubName: team?.name ?? "",
-        path: playerPath(id),
+        path: playerPath(element),
         points,
         position,
         // Two at most, so the line fits a card a third of a phone wide.
@@ -457,12 +457,7 @@ export function homeGameweek(
   recap: PublishedRecap | null,
 ): HomeGameweek | null {
   const summaries = buildGameweekSummaries(snapshot);
-  let season: string | null = null;
-  try {
-    season = seasonOf(snapshot);
-  } catch {
-    season = null;
-  }
+  const season = seasonOf(snapshot);
   const current = snapshot.bootstrap.events.find((e) => e.is_current)?.id;
   const summary =
     (recap && recap.season === season ? summaries.find((s) => s.gameweek === recap.gameweek) : undefined) ??
@@ -475,7 +470,7 @@ export function homeGameweek(
     stateLabel: summary.state === "settled" ? "settled" : GAMEWEEK_STATE_LABELS[summary.state].toLowerCase(),
     title: gameweekTitle(summary.gameweek, summary.state),
     lead: gameweekLead(snapshot, summary),
-    path: gameweekPath(summary.gameweek),
+    path: gameweekPath(season, summary.gameweek),
     kpis: gameweekKpis(snapshot, summary),
     topScorers: topScorers(snapshot, summary.gameweek),
     chips: summary.chips,

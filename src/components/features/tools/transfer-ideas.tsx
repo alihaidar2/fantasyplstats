@@ -38,7 +38,7 @@ function PlayerName({ player }: Readonly<{ player: ToolPlayer }>) {
   return (
     <span className="inline-flex min-w-0 max-w-full items-baseline gap-1.5">
       <Link
-        href={playerPath(player.id)}
+        href={playerPath(player)}
         prefetch={false}
         className="truncate text-[15px] font-semibold text-fg hover:underline"
         title={player.fullName}
@@ -63,7 +63,7 @@ function Who({ direction, player }: Readonly<{ direction: "out" | "in"; player: 
           <span className="sr-only">:</span>
         </div>
         <Link
-          href={playerPath(player.id)}
+          href={playerPath(player)}
           prefetch={false}
           className="block truncate text-[19px] leading-tight font-[750] tracking-[-0.02em] text-fg hover:underline"
           title={player.fullName}

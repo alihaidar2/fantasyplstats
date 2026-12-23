@@ -426,6 +426,7 @@ export interface FixtureWeek {
 
 export interface ClubPlayer {
   id: number;
+  code: number;
   name: string;
   fullName: string;
   position: string;
@@ -482,6 +483,7 @@ export function topPlayers(
     .map((p) => ({
       id: p.id,
       name: p.name,
+      code: p.code,
       fullName: p.fullName,
       position: p.position,
       positionId: p.positionId,

@@ -7,6 +7,8 @@ import { MatchStats, PlayerTable, ProvisionalNote, ScoreDetails, ScoreTitle } fr
 import { md } from "@/components/features/matches/md";
 import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
+import { seasonOf } from "@/lib/recap/context";
+import { formatSeason } from "@/lib/recaps";
 import {
   buildMatchPage,
   gameweekPath,
@@ -16,7 +18,6 @@ import {
   matchPath,
   matchPageIds,
   matchTitle,
-  seasonLabel,
 } from "@/lib/stats/matches";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 import { Band } from "@/components/layout/band";
@@ -27,43 +28,49 @@ export const dynamicParams = false;
 // A static export refuses a dynamic route with no params, so before the first
 // kickoff the route gets one placeholder ("0"), which renders the not-found page.
 export function generateStaticParams() {
-  const ids = matchPageIds(getSnapshot());
-  return ids.length ? ids.map((id) => ({ id: String(id) })) : [{ id: "0" }];
+  const snapshot = getSnapshot();
+  const season = seasonOf(snapshot);
+  const ids = matchPageIds(snapshot);
+  return ids.length ? ids.map((id) => ({ season, id: String(id) })) : [{ season, id: "0" }];
 }
 
-function findMatch(param: string) {
-  if (!/^[1-9]\d*$/.test(param)) return null;
-  return buildMatchPage(getSnapshot(), Number(param));
+type Params = Awaited<PageProps<"/matches/[season]/[id]">["params"]>;
+
+/** Only this season's matches: FPL reuses fixture ids, so another season's address must never show one of them. */
+function findMatch({ season, id }: Params) {
+  const snapshot = getSnapshot();
+  if (season !== seasonOf(snapshot) || !/^[1-9]\d*$/.test(id)) return null;
+  return buildMatchPage(snapshot, Number(id));
 }
 
-export async function generateMetadata({ params }: PageProps<"/matches/[id]">): Promise<Metadata> {
-  const match = findMatch((await params).id);
-  return match ? matchMetadata(match, seasonLabel(getSnapshot())) : matchesNotFoundMetadata;
+export async function generateMetadata({ params }: PageProps<"/matches/[season]/[id]">): Promise<Metadata> {
+  const match = findMatch(await params);
+  return match ? matchMetadata(match, seasonOf(getSnapshot())) : matchesNotFoundMetadata;
 }
 
-export default async function MatchPage({ params }: PageProps<"/matches/[id]">) {
-  const match = findMatch((await params).id);
+export default async function MatchPage({ params }: PageProps<"/matches/[season]/[id]">) {
+  const match = findMatch(await params);
   if (!match) notFound();
   const snapshot = getSnapshot();
-  const season = seasonLabel(snapshot);
+  const season = seasonOf(snapshot);
 
   return (
     <div className={md.stack}>
       <JsonLd
         data={breadcrumbJsonLd(
-          match.gameweek ? [`Gameweek ${match.gameweek}`, gameweekPath(match.gameweek)] : ["Gameweeks", MATCHES_PATHS.gameweeks],
-          [matchTitle(match), matchPath(match.id)],
+          match.gameweek ? [`Gameweek ${match.gameweek}`, gameweekPath(season, match.gameweek)] : ["Gameweeks", MATCHES_PATHS.gameweeks],
+          [matchTitle(match), matchPath(season, match.id)],
         )}
       />
       <Band
         title={<ScoreTitle match={match} />}
         crumb={
           <>
-            <Link href={match.gameweek ? gameweekPath(match.gameweek) : MATCHES_PATHS.gameweeks} className="inline-flex items-center gap-1">
+            <Link href={match.gameweek ? gameweekPath(season, match.gameweek) : MATCHES_PATHS.gameweeks} className="inline-flex items-center gap-1">
               <ArrowLeft className="h-4 w-4" aria-hidden />
               {match.gameweek ? `Gameweek ${match.gameweek}` : "All gameweeks"}
             </Link>
-            {season && <span>· {season}</span>}
+            <span>· {formatSeason(season)}</span>
           </>
         }
       >

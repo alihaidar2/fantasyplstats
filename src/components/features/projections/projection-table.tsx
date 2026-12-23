@@ -144,7 +144,7 @@ export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly Pr
                     <span className="shirt-tile">
                       <Shirt club={row.team} />
                     </span>
-                    <Link href={playerPath(row.id)} prefetch={false}>
+                    <Link href={playerPath(row)} prefetch={false}>
                       {row.name}
                     </Link>
                     {/* The phone's second line: the club, the position and the match, which have no column there. */}

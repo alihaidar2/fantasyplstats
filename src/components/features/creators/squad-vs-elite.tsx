@@ -9,7 +9,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Shirt } from "@/components/common/shirt";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
-import { readSavedPlan } from "@/components/features/tools/planner-storage";
+import { readSavedPlan, savedPlanFromOtherSeason } from "@/components/features/tools/planner-storage";
 import { useToolsData } from "@/components/features/tools/use-tools-data";
 import { playerPath } from "@/lib/site";
 import { compareWithElite, type ComparedPlayer, type EliteOwnership } from "@/lib/stats/squad-vs-elite";
@@ -34,9 +34,13 @@ function PlayerList({ title, note, players, data, of }: { title: string; note: s
                   <Shirt club={player?.team ?? ""} />
                 </span>
                 <span>
-                  <Link href={playerPath(p.id)} prefetch={false}>
-                    {player?.name ?? `Player ${p.id}`}
-                  </Link>{" "}
+                  {player ? (
+                    <Link href={playerPath(player)} prefetch={false}>
+                      {player.name}
+                    </Link>
+                  ) : (
+                    `Player ${p.id}`
+                  )}{" "}
                   <small>{player?.team}</small>
                 </span>
                 <span>
@@ -61,7 +65,9 @@ function Comparison({ data, elite }: { data: ToolsData; elite: EliteOwnership })
   if (squad.length === 0) {
     return (
       <p className="text-base text-fg2">
-        No squad is saved in this browser yet.{" "}
+        {savedPlanFromOtherSeason(data.season)
+          ? "The squad saved in this browser is from another season, when its player ids meant other players."
+          : "No squad is saved in this browser yet."}{" "}
         <Link href={TOOLS_PATHS.planner} className={PROSE_LINK_CLASS}>
           Build yours in the squad planner
         </Link>
