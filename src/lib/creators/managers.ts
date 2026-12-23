@@ -34,12 +34,10 @@ const OTHERS: readonly TrackedManager[] = [
   { id: "simon-march", name: "Simon March", entryId: 5593 },
   { id: "greyhead", name: "Greyhead", entryId: 134817 },
   { id: "fpl-milanista", name: "FPL Milanista", entryId: 2570 },
-  { id: "lee-bonfield", name: "Lee Bonfield", entryId: 2913 },
   { id: "abinav-c", name: "Abinav C", entryId: 806 },
   { id: "john-walsh", name: "John Walsh", entryId: 1519295 },
   { id: "fpl-surgery-iceman", name: "Iceman (FPL Surgery)", entryId: 2195 },
   { id: "fpl-editor", name: "FPL Editor", entryId: 753000 },
-  { id: "fpltips", name: "FPLtips", entryId: 1527 },
   { id: "holly-shand", name: "Holly Shand", entryId: 70063 },
 ];
 
