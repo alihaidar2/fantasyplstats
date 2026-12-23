@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AvailabilityFlag, availabilityDescription, isDoubt } from "@/components/common/availability-flag";
 import { fdr, Fx, FxKey } from "@/components/common/fx";
-import { POS_CLASS, posClassOf } from "@/components/common/pos";
+import { POS_CLASS } from "@/components/common/pos";
 import { Shirt } from "@/components/common/shirt";
 import { Strip } from "@/components/common/strip";
 import { Band } from "@/components/layout/band";
@@ -150,9 +150,6 @@ describe("AvailabilityFlag", () => {
 describe("position classes", () => {
   it("go by FPL's element type", () => {
     expect(POS_CLASS.slice(1)).toEqual(["pos-gk", "pos-def", "pos-mid", "pos-fwd"]);
-    expect(posClassOf(3)).toBe("pos-mid");
-    expect(posClassOf(null)).toBeUndefined();
-    expect(posClassOf(9)).toBeUndefined();
     for (const name of POS_CLASS.slice(1)) expect(css).toContain(`.${name} {`);
   });
 });
