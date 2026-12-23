@@ -89,13 +89,13 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
           (previous || next) && (
             <>
               {previous && (
-                <Link href={previous.path} className="btn">
+                <Link href={previous.path} prefetch={false} className="btn">
                   <ArrowLeft className="h-4 w-4" aria-hidden />
                   {previous.label}
                 </Link>
               )}
               {next && (
-                <Link href={next.path} className="btn">
+                <Link href={next.path} prefetch={false} className="btn">
                   {next.label}
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </Link>

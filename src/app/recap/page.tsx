@@ -116,7 +116,7 @@ export default function RecapArchivePage() {
         lead="A short recap of every Fantasy Premier League gameweek, written by AI from verified FPL data. Every number is checked automatically, and a person reviews each recap before it is published."
         actions={
           latest && (
-            <Link href={latest.path} className="btn btn-brand">
+            <Link href={latest.path} prefetch={false} className="btn btn-brand">
               Read the Gameweek {latest.gameweek} recap
             </Link>
           )
