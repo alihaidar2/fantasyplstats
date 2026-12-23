@@ -36,9 +36,11 @@ export const metadata: Metadata = pageMetadata({
 
 const fixed = (value: number, digits: number) => value.toFixed(digits);
 const signed = (value: number, digits: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(digits)}`;
-/** "0.47 (0.43 to 0.51)" */
-const range = (i: Interval, digits: number) => `${fixed(i.value, digits)} (${fixed(i.low, digits)} to ${fixed(i.high, digits)})`;
-const signedRange = (i: Interval, digits: number) => `${signed(i.value, digits)} (${signed(i.low, digits)} to ${signed(i.high, digits)})`;
+/** "0.47 (0.43 to 0.51)"; just "0.47" when there is no interval to give (a single gameweek). */
+const range = (i: Interval, digits: number) =>
+  i.low === i.high ? fixed(i.value, digits) : `${fixed(i.value, digits)} (${fixed(i.low, digits)} to ${fixed(i.high, digits)})`;
+const signedRange = (i: Interval, digits: number) =>
+  i.low === i.high ? signed(i.value, digits) : `${signed(i.value, digits)} (${signed(i.low, digits)} to ${signed(i.high, digits)})`;
 const points = (value: number | null) => (value === null ? "–" : String(value));
 
 function Kpi({ label, value, note }: Readonly<{ label: string; value: string; note: string }>) {
@@ -247,6 +249,7 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
         </table>
       </div>
       <h3 className="mt-4 mb-1.5 text-sm font-semibold">The record so far</h3>
+      {count > 1 && <p className="mb-1.5 max-w-prose text-xs text-subtle">In brackets: 95% intervals from resampling the gameweeks.</p>}
       <dl className="stats max-w-prose">
         {GRADED.map((name) => (
           <div key={`rho-${name}`}>
@@ -339,7 +342,7 @@ export default function ProjectionsPage() {
       <Section
         id="next-gameweek"
         title={projections ? `Gameweek ${projections.gameweek}: the ${rows.length} highest expected points` : "Next gameweek"}
-        note={projections && `Model ${snapshot.generatedAt.slice(0, 10)}`}
+        note={projections && `Data from ${snapshot.generatedAt.slice(0, 10)}`}
         description={
           projections ? (
             <>

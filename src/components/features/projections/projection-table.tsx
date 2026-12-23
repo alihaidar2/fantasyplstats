@@ -9,11 +9,11 @@ import { playerPath } from "@/lib/site";
 type SortKey = "points" | "points3" | "startChance" | "minutes" | "price";
 
 const COLUMNS: readonly { key: SortKey; label: string; title: string }[] = [
-  { key: "price", label: "Price", title: "Price now" },
-  { key: "startChance", label: "Start chance", title: "Chance he starts his club's next match" },
-  { key: "minutes", label: "Exp. mins", title: "Expected minutes in the gameweek" },
   { key: "points", label: "Exp. points", title: "Expected points in the gameweek" },
+  { key: "startChance", label: "Start chance", title: "Chance he starts his club's next match" },
   { key: "points3", label: "Next 3", title: "Expected points over the next three gameweeks, later ones counting less" },
+  { key: "minutes", label: "Exp. mins", title: "Expected minutes in the gameweek" },
+  { key: "price", label: "Price", title: "Price now" },
 ];
 
 const percent = (share: number | null) => (share === null ? "–" : `${Math.round(share * 100)}%`);
@@ -39,9 +39,6 @@ export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly Pr
               #
             </th>
             <th scope="col">Player</th>
-            <th scope="col">Club</th>
-            <th scope="col">Pos</th>
-            <th scope="col">Gameweek {gameweek}</th>
             {COLUMNS.map((column) => {
               const active = sort.key === column.key;
               return (
@@ -61,6 +58,9 @@ export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly Pr
                 </th>
               );
             })}
+            <th scope="col">Club</th>
+            <th scope="col">Pos</th>
+            <th scope="col">Gameweek {gameweek}</th>
           </tr>
         </thead>
         <tbody>
@@ -77,14 +77,14 @@ export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly Pr
                   </span>
                 )}
               </td>
+              <td className="num font-bold text-fg">{formatNumber(row.points, 1)}</td>
+              <td className="num">{percent(row.startChance)}</td>
+              <td className="num">{formatNumber(row.points3, 1)}</td>
+              <td className="num">{row.minutes}</td>
+              <td className="num">{formatPrice(row.price / 10)}</td>
               <td className="text-fg2">{row.team}</td>
               <td className="text-fg2">{row.position}</td>
               <td className="text-fg2">{row.fixtures}</td>
-              <td className="num">{formatPrice(row.price / 10)}</td>
-              <td className="num">{percent(row.startChance)}</td>
-              <td className="num">{row.minutes}</td>
-              <td className="num font-bold text-fg">{formatNumber(row.points, 1)}</td>
-              <td className="num">{formatNumber(row.points3, 1)}</td>
             </tr>
           ))}
         </tbody>

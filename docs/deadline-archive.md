@@ -30,16 +30,23 @@ flowchart LR
 | `season`, `gameweek`, `deadline` | Which deadline this is the view before. |
 | `generatedAt` | When FPL was read for the tables below: the last capture before the deadline, normally about 4 minutes before it. |
 | `game` | `totalManagers` (turns an ownership percentage into a count), and for this gameweek so far `transfersMade` and `chipPlays`. |
-| `playerFields`, `players` | One row per player in `bootstrap-static` (52 columns, listed below). |
+| `playerFields`, `players` | One row per player in `bootstrap-static` (56 columns, listed below). The last four are the site's own projection for the gameweek. |
 | `teamFields`, `teams` | Each club's `strength_*` ratings. |
 | `fixtureFields`, `fixtures` | Every fixture not yet started, this gameweek's first: gameweek, kickoff, clubs and FPL's difficulty rating for each side. Every later gameweek to the end of the season is kept too, because FPL revises those ratings and dates as well (45 of the 200 ratings of gameweeks 1 to 10 were changed within a month). This is what the fixture pages, the swings and a double or blank looked like at the time. |
 | `managers` | The tracked managers' squads, counted per player, from the last gameweek played (their teams for the coming gameweek aren't public before its deadline). `null` when no teams file was at hand. |
 | `creators` | How many captured creators bought, sold and captained each player for this gameweek, from the calls file on master. `null` when there was none. |
 | `seriesFields`, `series` | Earlier captures of the fast-moving figures: see below. |
+| `projections` | Which model made the players' projection columns (`model`) and when the match histories it read were fetched (`historyAt`). `null` when the capture has none; absent in records from before they were added. |
 
-Player columns: `id`, `code`, `webName`, `team`, `position`, `status`, `news`, `newsAdded`, `chanceThis`, `chanceNext`, `nowCost`, `costChangeEvent`, `costChangeStart`, `selectedByPercent`, `transfersIn`, `transfersOut`, `transfersInEvent`, `transfersOutEvent`, `priceChangePercent`, `priceChangeHourlyRate`, `priceChangeProjections`, `priceChangeLockedUntil`, `epThis`, `epNext`, `form`, `pointsPerGame`, `totalPoints`, `eventPoints`, `minutes`, `starts`, `goals`, `assists`, `cleanSheets`, `goalsConceded`, `yellowCards`, `redCards`, `saves`, `bonus`, `bps`, `defensiveContribution`, `influence`, `creativity`, `threat`, `ictIndex`, `xg`, `xa`, `xgi`, `xgc`, `penaltiesOrder`, `directFreekicksOrder`, `cornersOrder`, `risks`.
+Player columns: `id`, `code`, `webName`, `team`, `position`, `status`, `news`, `newsAdded`, `chanceThis`, `chanceNext`, `nowCost`, `costChangeEvent`, `costChangeStart`, `selectedByPercent`, `transfersIn`, `transfersOut`, `transfersInEvent`, `transfersOutEvent`, `priceChangePercent`, `priceChangeHourlyRate`, `priceChangeProjections`, `priceChangeLockedUntil`, `epThis`, `epNext`, `form`, `pointsPerGame`, `totalPoints`, `eventPoints`, `minutes`, `starts`, `goals`, `assists`, `cleanSheets`, `goalsConceded`, `yellowCards`, `redCards`, `saves`, `bonus`, `bps`, `defensiveContribution`, `influence`, `creativity`, `threat`, `ictIndex`, `xg`, `xa`, `xgi`, `xgc`, `penaltiesOrder`, `directFreekicksOrder`, `cornersOrder`, `risks`, `startChance`, `xMins`, `xPts`, `xPts3`.
 
 Values are FPL's own, with decimals as numbers (`epNext: 4.2`, not `"4.2"`). Prices stay in FPL's unit, tenths of a million (`nowCost: 62` is £6.2m). `priceChangeProjections` is FPL's `price_change_projections` in `offset` order, each `[projected_percent, likelihood]`; FPL doesn't document these, so they are kept as sent to be studied. `epNext` is the expected points for the gameweek the record is for.
+
+### The site's projections
+
+`startChance` (0 to 1; null when the club has no match), `xMins`, `xPts` and `xPts3` are the site's own start chance, expected minutes, expected points and three-gameweek figure for the gameweek, worked out at each capture by the code the build runs ([projections.md](projections.md)). They are here so that what the site said before a deadline can't be changed afterwards: `/projections/` grades them against what happened, beside `epNext` and `form` from the same record.
+
+They are made from the players and fixtures just read from FPL and the match histories in the deploy's last snapshot (restored from its cache). When there is no snapshot, or it is missing a finished match of an earlier gameweek, the four columns are null in that capture and the run logs why; the rest of the record is written as usual. Records from before these columns existed read them as null.
 
 ### The series
 
