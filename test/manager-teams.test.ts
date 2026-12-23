@@ -284,6 +284,21 @@ describe("the Elite teams page", () => {
     for (const p of page.avoided) expect(p.elite).toBeLessThan(p.overall);
     expect(page.captains[0]).toMatchObject({ name: "Saka", count: 2, percent: 67 });
 
+    // The template: a valid 15 with an XI in a legal formation, led by the players all three own.
+    const template = page.template!;
+    const xi = template.lines.flatMap((l) => l.players);
+    expect(xi).toHaveLength(11);
+    expect(template.bench).toHaveLength(4);
+    expect(template.lines[0].players).toHaveLength(1);
+    expect(template.formation).toMatch(/^[3-5]-[2-5]-[1-3]$/);
+    expect(template.cost).toMatch(/^£\d+\.\dm$/);
+    expect(xi.map((p) => p.name)).toEqual(expect.arrayContaining(["Raya", "Gabriel", "Saka"]));
+    expect(xi.find((p) => p.name === "Gabriel")).toMatchObject({ club: "ARS", count: 3 });
+    expect(xi.filter((p) => p.captain).map((p) => p.name)).toEqual(["Saka"]);
+    const squad = [...xi, ...template.bench];
+    expect(new Set(squad.map((p) => p.path)).size).toBe(15);
+    for (const club of new Set(squad.map((p) => p.club))) expect(squad.filter((p) => p.club === club).length).toBeLessThanOrEqual(3);
+
     // The season so far, best rank first, with each manager's earlier record.
     expect(page.season.map((l) => l.name)).toEqual(["FPL Harry", "FPL General", "Pras"]);
     expect(page.season[0]).toMatchObject({

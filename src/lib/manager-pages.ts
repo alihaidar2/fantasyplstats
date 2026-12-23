@@ -12,6 +12,7 @@ import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
 import { formatSeason } from "./recaps";
 import { playerPath } from "./site";
+import { pickMaxWeightSquad, pickStartingXI, SQUAD_SIZE } from "./stats/players-hub/template";
 import type { EliteOwnership } from "./stats/squad-vs-elite";
 
 export interface OwnedPlayer extends PagePlayer {
@@ -78,6 +79,24 @@ export interface SeasonLine {
   record: string | null;
 }
 
+export interface TemplatePlayer extends PagePlayer {
+  club: string;
+  /** Managers who own the player. */
+  count: number;
+  captain: boolean;
+}
+
+/** The valid 15 these managers own most, with its most-owned XI. */
+export interface EliteTemplate {
+  /** The XI by line, goalkeeper first. */
+  lines: { label: string; players: TemplatePlayer[] }[];
+  bench: TemplatePlayer[];
+  /** "3-5-2". */
+  formation: string;
+  /** "£99.8m": the 15 at today's prices. */
+  cost: string;
+}
+
 export interface TeamsPage {
   seasonLabel: string;
   gameweek: number;
@@ -96,6 +115,8 @@ export interface TeamsPage {
   movers: number;
   lines: ManagerLine[];
   saidDid: SaidDidLine[];
+  /** Null when their players can't fill a valid squad. */
+  template: EliteTemplate | null;
   /** Each manager's season so far, best rank first; empty without their histories. */
   season: SeasonLine[];
   /** How many gameweeks the rank trend covers. */
@@ -204,6 +225,41 @@ export function buildTeamsPage(
     ];
   });
 
+  // The template: the valid squad with the most combined ownership among these managers.
+  // Starts, then points, settle ties, so each weight is ownership first.
+  const candidates = stats.ownership
+    .flatMap((o) => {
+      const element = elements.get(o.element);
+      return element && element.status !== "u" && element.element_type >= 1 && element.element_type <= 4 ? [{ element, o }] : [];
+    })
+    .sort((a, b) => b.o.owned - a.o.owned || b.o.started - a.o.started || b.element.total_points - a.element.total_points || a.element.id - b.element.id);
+  const scale = (SQUAD_SIZE + 1) * (candidates.length + 1);
+  const picked = pickMaxWeightSquad(candidates.map((c, rank) => ({ element: c.element, weight: c.o.owned * scale + (candidates.length - rank) })));
+  let template: EliteTemplate | null = null;
+  if (picked) {
+    const rank = new Map(candidates.map((c, i) => [c.element.id, i]));
+    const squad = [...picked].sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    const { starting, bench } = pickStartingXI(squad);
+    const topCaptain = [...stats.ownership].sort((a, b) => b.captained - a.captained || a.element - b.element)[0];
+    const captainId = topCaptain && topCaptain.captained > 0 ? topCaptain.element : null;
+    const toPlayer = (e: (typeof squad)[number]): TemplatePlayer => ({
+      ...player(e.id),
+      club: clubs.get(e.team) ?? "",
+      count: ownedById.get(e.id)?.owned ?? 0,
+      captain: e.id === captainId,
+    });
+    const lines = [1, 2, 3, 4].map((type) => ({
+      label: ["Goalkeeper", "Defenders", "Midfielders", "Forwards"][type - 1],
+      players: starting.filter((e) => e.element_type === type).map(toPlayer),
+    }));
+    template = {
+      lines,
+      bench: bench.map(toPlayer),
+      formation: lines.slice(1).map((l) => l.players.length).join("-"),
+      cost: `£${(squad.reduce((sum, e) => sum + e.now_cost, 0) / 10).toFixed(1)}m`,
+    };
+  }
+
   const averages = new Map(
     snapshot.bootstrap.events.filter((e) => e.finished && e.average_entry_score > 0).map((e) => [e.id, e.average_entry_score]),
   );
@@ -237,6 +293,7 @@ export function buildTeamsPage(
   return {
     seasonLabel: formatSeason(teams.season),
     gameweek: teams.gameweek,
+    template,
     season,
     trendWeeks: RANK_TREND_WEEKS,
     updated: teams.generatedAt,
