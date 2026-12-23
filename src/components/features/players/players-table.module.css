@@ -511,7 +511,7 @@
     width: 60px !important;
   }
   .wrap thead :global(.on.wd) {
-    width: 74px !important;
+    width: 70px !important;
   }
   .wrap thead :global(.on.xl) {
     width: 146px !important;

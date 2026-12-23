@@ -246,6 +246,28 @@
 .value tbody tr:first-child td {
   border-top-color: var(--field-line);
 }
+/* Rank, player, then three figures; the widths are set on the heading row. */
+.value th:first-child {
+  width: 28px;
+}
+.value th:nth-child(n + 3) {
+  width: 64px;
+}
+.value :is(th, td):nth-child(n + 3) {
+  text-align: right;
+}
+.value :global(.pn) i {
+  display: none;
+  font-style: normal;
+}
+@media (width < 48rem) {
+  .value :is(th, td):nth-child(3) {
+    display: none;
+  }
+  .value :global(.pn) i {
+    display: inline;
+  }
+}
 .value :global(.pn) > span:last-child {
   display: grid;
   min-width: 0;

@@ -58,13 +58,6 @@ function PositionList({
         <p className="text-[15px] text-subtle">No players qualify yet.</p>
       ) : (
         <table className={`tbl ${hubCss.value}`} aria-labelledby={headingId}>
-          <colgroup>
-            <col className="w-7" />
-            <col />
-            <col className="w-[62px]" />
-            <col className="w-[58px]" />
-            <col className="w-[66px]" />
-          </colgroup>
           <thead>
             <tr>
               <th scope="col">
@@ -72,9 +65,9 @@ function PositionList({
                 <span aria-hidden>#</span>
               </th>
               <th scope="col">Player</th>
-              <th scope="col" className="num">Price</th>
-              <th scope="col" className="num">{metric.baseLabel}</th>
-              <th scope="col" className="num">
+              <th scope="col">Price</th>
+              <th scope="col">{metric.baseLabel}</th>
+              <th scope="col">
                 <abbr title={metric.label}>Per £m</abbr>
               </th>
             </tr>
@@ -87,13 +80,15 @@ function PositionList({
                   <PlayerCell player={p}>
                     <small>
                       <TeamName player={p} />
+                      {/* On a phone the price moves here from its column. */}
+                      <i>{formatPrice(p.price)}</i>
                       <AvailabilityFlag availability={p.availability} />
                     </small>
                   </PlayerCell>
                 </td>
-                <td className="num">{formatPrice(p.price)}</td>
-                <td className="num">{baseFormat[metric.id](p.base)}</td>
-                <td className="num sorted">{formatNumber(p.value, 2)}</td>
+                <td>{formatPrice(p.price)}</td>
+                <td>{baseFormat[metric.id](p.base)}</td>
+                <td className="sorted">{formatNumber(p.value, 2)}</td>
               </tr>
             ))}
           </tbody>

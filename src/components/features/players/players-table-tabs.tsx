@@ -25,6 +25,15 @@ export function PlayersTableTabs({
 }>) {
   const tabs = React.useRef<(HTMLButtonElement | null)[]>([]);
 
+  // On a phone the track scrolls sideways: keep the chosen tab in view (a hash link can choose the last one).
+  const track = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const list = track.current;
+    const tab = tabs.current[views.findIndex((v) => v.id === selected)];
+    if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+    list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+  }, [selected, views]);
+
   function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     const count = views.length;
     const targets: Record<string, number> = {
@@ -41,7 +50,7 @@ export function PlayersTableTabs({
   }
 
   return (
-    <div role="tablist" aria-label="Player stats" className="seg">
+    <div ref={track} role="tablist" aria-label="Player stats" className="seg relative">
       {views.map((view, index) => {
         const active = view.id === selected;
         return (

@@ -11,7 +11,7 @@ import {
   type Column,
   TeamName,
 } from "@/components/features/players-hub/hub-ui";
-import { formatNewsDate, formatOwnership } from "@/components/features/players-hub/hub-format";
+import { formatNewsDate, formatOwnership, toMinute } from "@/components/features/players-hub/hub-format";
 import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
@@ -55,7 +55,8 @@ const COLUMNS: Column<AvailabilityRow>[] = [
     title: "When FPL last updated the news (UK time)",
     tone: "muted",
     cell: (p) =>
-      p.newsAdded ? <time dateTime={p.newsAdded}>{formatNewsDate(p.newsAdded)}</time> : "—",
+      // To the minute: FPL's microseconds would be written into the page twice per row.
+      p.newsAdded ? <time dateTime={toMinute(p.newsAdded)}>{formatNewsDate(p.newsAdded)}</time> : "—",
   },
 ];
 

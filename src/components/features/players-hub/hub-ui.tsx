@@ -315,8 +315,9 @@ export function HubTable<T extends { id: number; positionId?: number }>({
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className={row.positionId ? POSITION_CLASS[row.positionId] : undefined}>
-              {columns.map((c) => (
-                <td key={c.header}>{c.cell(row)}</td>
+              {columns.map((c, i) => (
+                // Index keys: the columns never change order, and a key is written into the page for every cell.
+                <td key={i}>{c.cell(row)}</td>
               ))}
             </tr>
           ))}

@@ -94,7 +94,7 @@ export default function PricesPage() {
   const { bootstrap, generatedAt } = getSnapshot();
   const prices = buildPriceChanges(bootstrap);
   const gameweek = currentGameweek(bootstrap.events);
-  const sinceShort = gameweek ? `Since the GW${gameweek} deadline` : "Before the first deadline";
+  const sinceShort = gameweek ? `Since GW${gameweek} deadline` : "Before the first deadline";
   const since = gameweek ? `since the Gameweek ${gameweek} deadline` : "before the first deadline";
 
   return (

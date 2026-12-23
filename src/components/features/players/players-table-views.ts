@@ -91,7 +91,7 @@ export const PLAYERS_TABLE_VIEWS: readonly PlayersTableView[] = [
       "priceChangeStart",
     ],
     defaultSort: { id: "netTransfersEvent", desc: true },
-    phone: ["netTransfersEvent", "price", "priceChangeEvent"],
+    phone: ["netTransfersEvent", "transfersInEvent", "transfersOutEvent"],
   },
   {
     id: "minutes",
