@@ -104,6 +104,24 @@ jobs:
         if: steps.plan.outputs.run == 'true'
         run: npm run fetch -- ${{ inputs.full && '--full' || '' }}
 
+      # The tracked managers' real teams for /creators/teams/. Optional: the
+      # site builds without the file, so a failure here never stops a deploy
+      # (the script removes a file it can't read, and the previous one is
+      # reused while it is fresh).
+      - name: ♻️ Restore previous manager teams
+        if: steps.plan.outputs.run == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: .data/managers.json
+          key: fpl-managers-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fpl-managers-
+
+      - name: 🧑‍🤝‍🧑 Fetch manager teams
+        id: managers
+        if: steps.plan.outputs.run == 'true'
+        continue-on-error: true
+        run: npm run fetch:managers
+
       - name: 🛠️ Build static site
         if: steps.plan.outputs.run == 'true'
         run: npm run build
@@ -119,6 +137,13 @@ jobs:
         with:
           path: .data/snapshot.json
           key: fpl-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: 💾 Save manager teams
+        if: steps.plan.outputs.run == 'true' && hashFiles('.data/managers.json') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: .data/managers.json
+          key: fpl-managers-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 🚀 Deploy to Azure Static Web Apps
         if: steps.plan.outputs.run == 'true'
