@@ -123,7 +123,7 @@ export function LivePlayersTable({
       )}
 
       <div className="rounded-md border border-gray-200 dark:border-gray-700">
-        <Table aria-label="Players this gameweek" className="min-w-[36rem]">
+        <Table aria-label="Players this gameweek" className="min-w-[36rem] [&_th_button]:scroll-ml-44">
           <TableHeader>
             <TableRow>
               <TableHead className="sticky left-0 z-10 w-44 bg-white dark:bg-gray-800">Player</TableHead>

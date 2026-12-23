@@ -94,10 +94,9 @@ export default function FixtureMatrix({ matrix }: { matrix: FixtureMatrixData })
         </div>
       </div>
 
-      <Card className="overflow-x-auto flex-1 min-h-0 flex flex-col dark:bg-gray-900 border-line">
+      <Card className="relative overflow-x-auto flex-1 min-h-0 flex flex-col dark:bg-gray-900 border-line">
         <CardContent className="p-4 flex-1 flex flex-col min-h-0">
-          <table className="table-fixed border-separate border-spacing-x-1 border-spacing-y-1 text-xs min-w-max flex-1 w-full">
-            <caption className="sr-only">Fixtures by gameweek for every club, with their average difficulty: 1 is easiest, 5 hardest</caption>
+          <table aria-label="Fixtures by gameweek for every club, with their average difficulty: 1 is easiest, 5 hardest" className="table-fixed border-separate border-spacing-x-1 border-spacing-y-1 text-xs min-w-max flex-1 w-full">
             <colgroup>
               <col style={{ width: "4rem" }} />
               <col style={{ width: "4rem" }} />
