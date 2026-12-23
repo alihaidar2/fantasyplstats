@@ -10,6 +10,7 @@ import {
   creatorById,
   matchTitle,
   mergeCall,
+  sharedQuoteConflicts,
   parseFeed,
   teamEpisodes,
   type CreatorCall,
@@ -332,5 +333,36 @@ describe("callsToText", () => {
     expect(text).toContain("No team episode yet: Zophar.");
     expect(text).toContain("[GW16 \\| Team](https://traffic.megaphone.fm/a.mp3)");
     expect(text).toContain('- 13:00: "is to sell Jackson"');
+  });
+});
+
+describe("sharedQuoteConflicts", () => {
+  const call = (creatorId: string, url: string, quotes: [string, string][]): CreatorCall => ({
+    creatorId,
+    status: "provisional",
+    episode: { title: "Gameweek 16 Pod", url, published: "2026-12-16T01:30:00Z" },
+    transfersOut: [],
+    transfersIn: [],
+    captain: null,
+    viceCaptain: null,
+    chip: null,
+    notes: "",
+    evidence: quotes.map(([at, text]) => ({ at, text })),
+  });
+  const pod = "https://example.com/pod.mp3";
+
+  it("names every creator whose call quotes the same words from the same episode", () => {
+    const calls = [
+      call("pras", pod, [["77:24", "I'll be doing jackson to tiago"]]),
+      call("lateriser", pod, [["79:32", "gross rogers jackson and harland captain"]]),
+      call("zophar", pod, [["77:24", "I'll be doing Jackson to Tiago "]]),
+      call("fpl-general", "https://example.com/other.mp3", [["77:24", "I'll be doing jackson to tiago"]]),
+    ];
+    expect(sharedQuoteConflicts(calls)).toEqual(["pras", "zophar"]);
+  });
+
+  it("finds nothing when quotes differ, even at the same timestamp", () => {
+    expect(sharedQuoteConflicts([call("pras", pod, [["77:24", "one two three"]]), call("zophar", pod, [["77:24", "four five six"]])])).toEqual([]);
+    expect(sharedQuoteConflicts([])).toEqual([]);
   });
 });

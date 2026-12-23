@@ -8,10 +8,10 @@
 // Hit the week before that is kept too, to compare against.
 
 import { z } from "zod";
-import type { EntryPicks, FplEntryClient } from "../fpl";
+import type { EntryHistory, EntryPicks, FplEntryClient } from "../fpl";
 import { MANAGERS, type TrackedManager } from "./managers";
 
-export const MANAGER_TEAMS_VERSION = 1;
+export const MANAGER_TEAMS_VERSION = 2;
 export const DEFAULT_MANAGER_TEAMS_FILE = ".data/managers.json";
 
 const pickSchema = z.object({
@@ -34,6 +34,21 @@ export const managerGameweekSchema = z.object({
   picks: z.array(pickSchema).min(11).max(15),
 });
 
+/** One gameweek of a manager's season, from their history. */
+export const managerWeekSchema = z.object({
+  gameweek: z.number().int().min(1).max(38),
+  /** Points before any transfer cost. */
+  points: z.number().int(),
+  totalPoints: z.number().int(),
+  overallRank: z.number().int().nullable(),
+  transferCost: z.number().int(),
+  benchPoints: z.number().int(),
+  chip: z.string().nullable(),
+});
+
+/** An earlier season's finish: "2024/25" and the overall rank. */
+export const pastSeasonSchema = z.object({ season: z.string(), rank: z.number().int().nullable() });
+
 export const managerTeamsSchema = z.object({
   version: z.literal(MANAGER_TEAMS_VERSION),
   season: z.string().regex(/^\d{4}-\d{2}$/),
@@ -48,6 +63,10 @@ export const managerTeamsSchema = z.object({
       entryId: z.number().int().positive(),
       /** Keyed by gameweek. */
       gameweeks: z.record(z.string().regex(/^\d{1,2}$/), managerGameweekSchema),
+      /** Every gameweek so far, oldest first; empty when their history couldn't be fetched. */
+      season: z.array(managerWeekSchema),
+      /** Earlier seasons' finishes, oldest first. */
+      past: z.array(pastSeasonSchema),
     }),
   ),
 });
@@ -55,6 +74,26 @@ export const managerTeamsSchema = z.object({
 export type ManagerPick = z.infer<typeof pickSchema>;
 export type ManagerGameweek = z.infer<typeof managerGameweekSchema>;
 export type ManagerTeams = z.infer<typeof managerTeamsSchema>;
+export type ManagerWeek = z.infer<typeof managerWeekSchema>;
+
+export function toManagerSeason(history: EntryHistory): { season: ManagerWeek[]; past: { season: string; rank: number | null }[] } {
+  const chips = new Map(history.chips.map((c) => [c.event, c.name]));
+  return {
+    season: [...history.current]
+      .sort((a, b) => a.event - b.event)
+      .filter((w) => w.event >= 1 && w.event <= 38)
+      .map((w) => ({
+        gameweek: w.event,
+        points: w.points,
+        totalPoints: w.total_points,
+        overallRank: w.overall_rank,
+        transferCost: w.event_transfers_cost,
+        benchPoints: w.points_on_bench,
+        chip: chips.get(w.event) ?? null,
+      })),
+    past: history.past.map((p) => ({ season: p.season_name, rank: p.rank })),
+  };
+}
 
 export function toManagerGameweek(picks: EntryPicks): ManagerGameweek {
   return {
@@ -150,7 +189,15 @@ export async function buildManagerTeams(args: BuildManagerTeamsArgs): Promise<Bu
           }
           if (gameweeks[gw].chip !== "freehit") break;
         }
-        return { id: manager.id, entryId: manager.entryId, gameweeks };
+        // Their season so far is a bonus: without it the manager's team still counts.
+        let history: ReturnType<typeof toManagerSeason> = { season: [], past: [] };
+        try {
+          requests++;
+          history = toManagerSeason(await client.getEntryHistory(manager.entryId));
+        } catch (error) {
+          log(`${manager.name}: no season history (${error instanceof Error ? error.message : error}).`);
+        }
+        return { id: manager.id, entryId: manager.entryId, gameweeks, ...history };
       } catch (error) {
         log(`${manager.name}: skipped (${error instanceof Error ? error.message : error}).`);
         return manager.id;

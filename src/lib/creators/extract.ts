@@ -67,6 +67,7 @@ export function systemPrompt(creator: CreatorFeed, gameweek: number): string {
     "Each pick needs a quote and its mm:ss timestamp from the transcript line it's on.",
     "When they name no transfers and no captain (they're rolling the transfer, or haven't decided), give planQuote: the words where they say so.",
     "Give a club only when two players share the name, and take it from the transcript, not from memory: players move.",
+    `Several people may speak, and the transcript doesn't say who. Record a move only when the transcript shows it is ${creator.name}'s own (they're named, or the host hands over to them). If you'd be guessing which speaker is ${creator.name}, submit with mentioned false.`,
     "Mark the call provisional when they're still deciding, or a move depends on news.",
     `If ${creator.name} doesn't share their own plans, submit with mentioned false and empty lists.`,
     `Reply only by calling ${SUBMIT_TOOL}.`,

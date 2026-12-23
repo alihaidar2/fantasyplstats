@@ -2,7 +2,7 @@
 // Server-side only: the FPL API must never be called from the browser.
 
 import type { z } from "zod";
-import { entryPicksSchema, type EntryPicks } from "./entry";
+import { entryHistorySchema, entryPicksSchema, type EntryHistory, type EntryPicks } from "./entry";
 import {
   dreamTeamSchema,
   eventLiveSchema,
@@ -60,6 +60,8 @@ export interface FplGameweekClient {
 export interface FplEntryClient {
   /** The 15 picks, chip and summary for a gameweek. FPL answers 404 until its deadline has passed. */
   getEntryPicks(entryId: number, gameweek: number): Promise<EntryPicks>;
+  /** Every gameweek of the season so far, earlier seasons' finishes, and chips played. */
+  getEntryHistory(entryId: number): Promise<EntryHistory>;
 }
 
 export class FplRequestError extends Error {
@@ -232,6 +234,10 @@ export function createFplClient(options: FplClientOptions = {}): FplClient & Fpl
       checkGameweek(gameweek);
       if (!Number.isInteger(entryId) || entryId < 1) throw new Error(`Invalid entry id: ${entryId}`);
       return getJson(`entry/${entryId}/event/${gameweek}/picks/`, entryPicksSchema);
+    },
+    getEntryHistory: async (entryId) => {
+      if (!Number.isInteger(entryId) || entryId < 1) throw new Error(`Invalid entry id: ${entryId}`);
+      return getJson(`entry/${entryId}/history/`, entryHistorySchema);
     },
   };
 }

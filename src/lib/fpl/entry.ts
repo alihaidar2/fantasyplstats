@@ -33,5 +33,24 @@ export const entryPicksSchema = z.object({
   picks: z.array(entryPickSchema).min(11).max(15),
 });
 
+/** A manager's season so far and earlier seasons: entry/{team_id}/history/. */
+export const entryHistorySchema = z.object({
+  current: z.array(
+    z.object({
+      event: z.number().int(),
+      /** The gameweek's points before any transfer cost. */
+      points: z.number().int(),
+      total_points: z.number().int(),
+      overall_rank: z.number().int().nullable(),
+      event_transfers: z.number().int(),
+      event_transfers_cost: z.number().int(),
+      points_on_bench: z.number().int(),
+    }),
+  ),
+  past: z.array(z.object({ season_name: z.string(), total_points: z.number().int(), rank: z.number().int().nullable() })),
+  chips: z.array(z.object({ name: z.string(), event: z.number().int() })),
+});
+
+export type EntryHistory = z.infer<typeof entryHistorySchema>;
 export type EntryPick = z.infer<typeof entryPickSchema>;
 export type EntryPicks = z.infer<typeof entryPicksSchema>;

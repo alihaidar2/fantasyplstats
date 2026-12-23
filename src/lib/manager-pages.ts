@@ -6,12 +6,14 @@
 import { signed, type PageCount, type PagePlayer } from "./creator-pages";
 import type { CreatorCallsFile } from "./creators/calls";
 import { MANAGERS } from "./creators/managers";
-import { saidAndDid, teamStats, type TransferCount } from "./creators/team-stats";
+import { RANK_TREND_WEEKS, saidAndDid, seasonStats, teamStats, type TransferCount } from "./creators/team-stats";
 import type { ManagerTeams } from "./creators/teams";
 import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
 import { formatSeason } from "./recaps";
 import { playerPath } from "./site";
+import { pickMaxWeightSquad, pickStartingXI, SQUAD_SIZE } from "./stats/players-hub/template";
+import type { EliteOwnership } from "./stats/squad-vs-elite";
 
 export interface OwnedPlayer extends PagePlayer {
   club: string;
@@ -55,6 +57,46 @@ export interface SaidDidLine {
   captain: string | null;
 }
 
+export interface SeasonLine {
+  name: string;
+  url: string;
+  rank: string | null;
+  total: number;
+  /** Points a gameweek above the game's average: "+12.4". */
+  perWeek: string;
+  perWeekSign: -1 | 0 | 1;
+  /** "14 of 16": gameweeks above the average. */
+  weeksAbove: string;
+  /** "GW9, 104". */
+  best: string | null;
+  hits: number;
+  /** "TC3, WC6" (chip code and gameweek), or null. */
+  chips: string | null;
+  /** Places climbed over the last few gameweeks: "+42,000" or "−8,000"; null without both ranks. */
+  rankGain: string | null;
+  rankGainSign: -1 | 0 | 1;
+  /** "9 seasons, 3 top-10k, best 1,200", or null for a first season. */
+  record: string | null;
+}
+
+export interface TemplatePlayer extends PagePlayer {
+  club: string;
+  /** Managers who own the player. */
+  count: number;
+  captain: boolean;
+}
+
+/** The valid 15 these managers own most, with its most-owned XI. */
+export interface EliteTemplate {
+  /** The XI by line, goalkeeper first. */
+  lines: { label: string; players: TemplatePlayer[] }[];
+  bench: TemplatePlayer[];
+  /** "3-5-2". */
+  formation: string;
+  /** "£99.8m": the 15 at today's prices. */
+  cost: string;
+}
+
 export interface TeamsPage {
   seasonLabel: string;
   gameweek: number;
@@ -73,10 +115,20 @@ export interface TeamsPage {
   movers: number;
   lines: ManagerLine[];
   saidDid: SaidDidLine[];
+  /** Null when their players can't fill a valid squad. */
+  template: EliteTemplate | null;
+  /** Each manager's season so far, best rank first; empty without their histories. */
+  season: SeasonLine[];
+  /** How many gameweeks the rank trend covers. */
+  trendWeeks: number;
+  /** Every owned player as tuples, for the browser's "your squad" comparison. */
+  ownership: EliteOwnership;
 }
 
 const POSITIONS: Record<number, string> = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
 const CHIPS: Record<string, string> = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
+/** Short codes for the season table, where a manager may have played four: "WC6" is a Wildcard in Gameweek 6. */
+const CHIP_CODES: Record<string, string> = { wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" };
 const RANK = new Intl.NumberFormat("en-GB");
 
 /** How many players the "backed" and "avoided" lists and the transfer lists hold. */
@@ -173,9 +225,77 @@ export function buildTeamsPage(
     ];
   });
 
+  // The template: the valid squad with the most combined ownership among these managers.
+  // Starts, then points, settle ties, so each weight is ownership first.
+  const candidates = stats.ownership
+    .flatMap((o) => {
+      const element = elements.get(o.element);
+      return element && element.status !== "u" && element.element_type >= 1 && element.element_type <= 4 ? [{ element, o }] : [];
+    })
+    .sort((a, b) => b.o.owned - a.o.owned || b.o.started - a.o.started || b.element.total_points - a.element.total_points || a.element.id - b.element.id);
+  const scale = (SQUAD_SIZE + 1) * (candidates.length + 1);
+  const picked = pickMaxWeightSquad(candidates.map((c, rank) => ({ element: c.element, weight: c.o.owned * scale + (candidates.length - rank) })));
+  let template: EliteTemplate | null = null;
+  if (picked) {
+    const rank = new Map(candidates.map((c, i) => [c.element.id, i]));
+    const squad = [...picked].sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    const { starting, bench } = pickStartingXI(squad);
+    const topCaptain = [...stats.ownership].sort((a, b) => b.captained - a.captained || a.element - b.element)[0];
+    const captainId = topCaptain && topCaptain.captained > 0 ? topCaptain.element : null;
+    const toPlayer = (e: (typeof squad)[number]): TemplatePlayer => ({
+      ...player(e.id),
+      club: clubs.get(e.team) ?? "",
+      count: ownedById.get(e.id)?.owned ?? 0,
+      captain: e.id === captainId,
+    });
+    const lines = [1, 2, 3, 4].map((type) => ({
+      label: ["Goalkeeper", "Defenders", "Midfielders", "Forwards"][type - 1],
+      players: starting.filter((e) => e.element_type === type).map(toPlayer),
+    }));
+    template = {
+      lines,
+      bench: bench.map(toPlayer),
+      formation: lines.slice(1).map((l) => l.players.length).join("-"),
+      cost: `£${(squad.reduce((sum, e) => sum + e.now_cost, 0) / 10).toFixed(1)}m`,
+    };
+  }
+
+  const averages = new Map(
+    snapshot.bootstrap.events.filter((e) => e.finished && e.average_entry_score > 0).map((e) => [e.id, e.average_entry_score]),
+  );
+  const season = seasonStats(teams, averages).map((r): SeasonLine => {
+    const compared = [...averages.keys()].filter((gw) => gw <= r.played).length;
+    return {
+      name: names.get(r.id) ?? r.id,
+      url: `https://fantasy.premierleague.com/entry/${r.entryId}/history`,
+      rank: r.overallRank === null ? null : RANK.format(r.overallRank),
+      total: r.totalPoints,
+      perWeek: signed(r.aboveAveragePerWeek),
+      perWeekSign: Math.sign(Math.round(r.aboveAveragePerWeek * 10)) as -1 | 0 | 1,
+      weeksAbove: `${r.weeksAbove} of ${compared}`,
+      best: r.best ? `GW${r.best.gameweek}, ${r.best.points}` : null,
+      hits: r.hits,
+      chips: r.chips.length ? r.chips.map((c) => `${CHIP_CODES[c.name] ?? c.name}${c.gameweek}`).join(", ") : null,
+      rankGain: r.rankGain === null ? null : `${r.rankGain > 0 ? "+" : r.rankGain < 0 ? "−" : ""}${RANK.format(Math.abs(r.rankGain))}`,
+      rankGainSign: r.rankGain === null ? 0 : (Math.sign(r.rankGain) as -1 | 0 | 1),
+      record: r.past.seasons
+        ? [
+            `${r.past.seasons} ${r.past.seasons === 1 ? "season" : "seasons"}`,
+            `${r.past.top10k} top-10k`,
+            r.past.bestRank !== null ? `best ${RANK.format(r.past.bestRank)}` : null,
+          ]
+            .filter(Boolean)
+            .join(", ")
+        : null,
+    };
+  });
+
   return {
     seasonLabel: formatSeason(teams.season),
     gameweek: teams.gameweek,
+    template,
+    season,
+    trendWeeks: RANK_TREND_WEEKS,
     updated: teams.generatedAt,
     managers: stats.managers,
     owned: everyone.filter((p) => p.count >= 2),
@@ -201,5 +321,55 @@ export function buildTeamsPage(
       out: r.moves.out.map(player),
     })),
     saidDid,
+    ownership: { gameweek: teams.gameweek, managers: stats.managers, owned: stats.ownership.map((o) => [o.element, o.owned, o.captained] as const) },
+  };
+}
+
+/** How one player stands among the tracked managers, for their page. */
+export interface EliteStanding {
+  owned: number;
+  captained: number;
+  managers: number;
+  gameweek: number;
+}
+
+/**
+ * Every owned player's standing among the tracked managers, by player id, or
+ * null when there is nothing to show (as buildTeamsPage). Players nobody owns
+ * aren't in the map: read a miss as 0 of `managers`.
+ */
+export function eliteStandings(
+  snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">,
+  teams: ManagerTeams | null,
+): { managers: number; gameweek: number; byPlayer: Map<number, EliteStanding> } | null {
+  if (!teams || teams.season !== seasonOf(snapshot)) return null;
+  const stats = teamStats(teams);
+  if (stats.managers === 0) return null;
+  const { managers, gameweek } = stats;
+  return {
+    managers,
+    gameweek,
+    byPlayer: new Map(stats.ownership.map((o) => [o.element, { owned: o.owned, captained: o.captained, managers, gameweek }])),
+  };
+}
+
+/** The home page's panel: what the tracked managers bought and sold this gameweek. */
+export interface EliteMoves {
+  gameweek: number;
+  managers: number;
+  bought: PageCount[];
+  sold: PageCount[];
+}
+
+/** How many players each side of the home panel lists. */
+export const HOME_ELITE_LENGTH = 3;
+
+export function eliteMoves(page: TeamsPage | null): EliteMoves | null {
+  if (!page || (page.bought.length === 0 && page.sold.length === 0)) return null;
+  return {
+    gameweek: page.gameweek,
+    managers: page.movers,
+    bought: page.bought.slice(0, HOME_ELITE_LENGTH),
+    sold: page.sold.slice(0, HOME_ELITE_LENGTH),
   };
 }

@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "season": "2026-27",
  "gameweek": 3,
  "generatedAt": "2026-09-05T12:00:00Z",
@@ -239,7 +239,50 @@
       }
      ]
     }
-   }
+   },
+   "season": [
+    {
+     "gameweek": 1,
+     "points": 59,
+     "totalPoints": 120,
+     "overallRank": 150000,
+     "transferCost": 0,
+     "benchPoints": 0,
+     "chip": null
+    },
+    {
+     "gameweek": 2,
+     "points": 61,
+     "totalPoints": 180,
+     "overallRank": 90000,
+     "transferCost": 0,
+     "benchPoints": 3,
+     "chip": null
+    },
+    {
+     "gameweek": 3,
+     "points": 48,
+     "totalPoints": 228,
+     "overallRank": 70000,
+     "transferCost": 0,
+     "benchPoints": 6,
+     "chip": null
+    }
+   ],
+   "past": [
+    {
+     "season": "2023/24",
+     "rank": 8500
+    },
+    {
+     "season": "2024/25",
+     "rank": 40210
+    },
+    {
+     "season": "2025/26",
+     "rank": 9100
+    }
+   ]
   },
   {
    "id": "fpl-harry",
@@ -475,7 +518,46 @@
       }
      ]
     }
-   }
+   },
+   "season": [
+    {
+     "gameweek": 1,
+     "points": 61,
+     "totalPoints": 61,
+     "overallRank": 200000,
+     "transferCost": 0,
+     "benchPoints": 0,
+     "chip": null
+    },
+    {
+     "gameweek": 2,
+     "points": 70,
+     "totalPoints": 131,
+     "overallRank": 40000,
+     "transferCost": 0,
+     "benchPoints": 3,
+     "chip": null
+    },
+    {
+     "gameweek": 3,
+     "points": 66,
+     "totalPoints": 197,
+     "overallRank": 12140,
+     "transferCost": 0,
+     "benchPoints": 6,
+     "chip": "bboost"
+    }
+   ],
+   "past": [
+    {
+     "season": "2024/25",
+     "rank": 1200
+    },
+    {
+     "season": "2025/26",
+     "rank": 150000
+    }
+   ]
   },
   {
    "id": "pras",
@@ -711,7 +793,37 @@
       }
      ]
     }
-   }
+   },
+   "season": [
+    {
+     "gameweek": 1,
+     "points": 55,
+     "totalPoints": 55,
+     "overallRank": 300000,
+     "transferCost": 0,
+     "benchPoints": 0,
+     "chip": null
+    },
+    {
+     "gameweek": 2,
+     "points": 55,
+     "totalPoints": 110,
+     "overallRank": 150000,
+     "transferCost": 0,
+     "benchPoints": 3,
+     "chip": null
+    },
+    {
+     "gameweek": 3,
+     "points": 52,
+     "totalPoints": 158,
+     "overallRank": 110000,
+     "transferCost": 4,
+     "benchPoints": 6,
+     "chip": null
+    }
+   ],
+   "past": []
   }
  ]
 }
