@@ -10,7 +10,6 @@ import { packPlayerStats, type PlayerFixture, type PlayerKpi } from "@/component
 import {
   formatNumber,
   formatPrice,
-  formatPriceChange,
   ordinal,
 } from "@/components/features/players/player-format";
 import { getEliteStandings, getSnapshot } from "@/lib/data";

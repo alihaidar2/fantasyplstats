@@ -132,7 +132,7 @@ export function barLayout(values: readonly number[], [min, max]: readonly [numbe
   const perUnit = span > 0 ? height / span : 0;
   return {
     heights: values.map((v) => (v === 0 ? 0 : Math.max(2, Math.round(Math.abs(v) * perUnit)))),
-    below: Math.round(-low * perUnit),
+    below: Math.round(-low * perUnit) || 0,
   };
 }
 
