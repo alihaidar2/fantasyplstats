@@ -191,6 +191,8 @@ Whether the current gameweek's points are final, per day: `status: [{ date, even
 
 Picks for a gameweek aren't public until its deadline has passed.
 
+Used by `npm run fetch:managers` (`src/lib/fpl/entry.ts`, `getEntryPicks`) for the tracked managers on `/creators/teams/`. Extra fields seen in December 2026 and dropped: `element_type` on each pick, and `rank`, `rank_sort`, `percentile_rank`, `overall_rank_percentage` and `points_on_bench` in `entry_history`.
+
 ### leagues-classic/{league_id}/standings/
 
 - `league`: `id`, `name`, `created`, `closed`, `max_entries`, `league_type`, `scoring`, `admin_entry`, `start_event`, `code_privacy`, `has_cup`, `cup_league`, `rank`.

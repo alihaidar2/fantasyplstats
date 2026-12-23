@@ -177,6 +177,17 @@ export function creatorsMetadata(gameweeks: number): Metadata {
   return gameweeks > 0 ? metadata : { ...metadata, robots: { index: false } };
 }
 
+/** The Elite teams page. Without the managers' teams it is a short explanation, so keep it out of search results. */
+export function creatorTeamsMetadata(hasTeams: boolean): Metadata {
+  const metadata = pageMetadata({
+    title: "FPL elite teams: what top managers own, captain and transfer",
+    description:
+      "The real Fantasy Premier League teams of well-known top managers after each deadline: who they own and captain against overall ownership, the transfers they made, and whether creators did what they said.",
+    path: PATHS.creatorTeams,
+  });
+  return hasTeams ? metadata : { ...metadata, robots: { index: false } };
+}
+
 /** The 404 page: no canonical. Next adds <meta name="robots" content="noindex"> to not-found pages itself. */
 export const notFoundMetadata: Metadata = {
   title: { absolute: `Page not found | ${SITE_NAME}` },

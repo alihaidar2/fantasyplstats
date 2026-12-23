@@ -58,6 +58,7 @@ jobs:
         env:
           RECAP_CONTENT_DIR: test/fixtures/no-recaps
           CREATOR_CALLS_CONTENT_DIR: test/fixtures/no-creator-calls
+          MANAGER_TEAMS_FILE: test/fixtures/no-managers.json
 
       # Player 1 (Raya) is in test/fixtures/bootstrap-static.json.
       - name: ✅ Check build output
@@ -65,6 +66,8 @@ jobs:
           for file in out/index.html out/health.json out/players/1/index.html out/recap/index.html out/creators/index.html; do
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
+          test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
+          if grep -q 'href="/creators/teams/"' out/index.html; then echo "::error::The build with no manager teams links to them"; exit 1; fi
           if grep -q 'href="/creators/"' out/index.html; then echo "::error::The build with no creator calls links to them"; exit 1; fi
           if grep -q 'Latest recap' out/index.html; then echo "::error::The no-recap build shows a recap"; exit 1; fi
           echo "Build output looks complete."
@@ -79,6 +82,7 @@ jobs:
         env:
           RECAP_CONTENT_DIR: test/fixtures/recaps
           CREATOR_CALLS_CONTENT_DIR: test/fixtures/creator-calls
+          MANAGER_TEAMS_FILE: test/fixtures/managers.json
 
       - name: ✅ Check recap build output
         run: |
@@ -90,6 +94,9 @@ jobs:
           grep -q 'Creator calls<!-- -->: Gameweek <!-- -->4\|Creator calls: Gameweek 4' out/creators/index.html || { echo "::error::The creators page doesn't show the fixture gameweek"; exit 1; }
           grep -q 'How GW<!-- -->2<!-- --> went\|How GW2 went' out/creators/index.html || { echo "::error::The creators page doesn't grade the settled fixture gameweek"; exit 1; }
           grep -q 'href="/creators/"' out/index.html || { echo "::error::The menu doesn't link to the creators page"; exit 1; }
+          grep -q 'Elite teams: Gameweek <!-- -->3\|Elite teams: Gameweek 3' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't show the fixture gameweek"; exit 1; }
+          grep -q 'Did what they said' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't compare calls with teams"; exit 1; }
+          grep -q '/creators/teams/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Elite teams page"; exit 1; }
           grep -q '/creators/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the creators page"; exit 1; }
           if grep -q 'never shown on the site' out/creators/index.html; then echo "::error::The creators page shows transcript quotes"; exit 1; fi
           echo "Recap and creator pages built."

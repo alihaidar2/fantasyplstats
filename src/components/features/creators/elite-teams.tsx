@@ -1,0 +1,188 @@
+// The Elite teams page's panels: what the tracked managers own beside overall
+// ownership, each manager's week, and creators' calls beside what they did.
+// Server components with no hooks: they ship no client JavaScript.
+
+import { cn } from "@/lib/utils";
+import type { ManagerLine, OwnedPlayer, SaidDidLine } from "@/lib/manager-pages";
+import { Player, TD, TH } from "./creator-calls";
+
+const TONE = { [-1]: "text-danger", 0: "text-subtle", 1: "text-brand" } as const;
+
+/** A short list of players with their share here against overall ownership. */
+export function GapList({ id, title, note, players }: { id: string; title: string; note: string; players: OwnedPlayer[] }) {
+  return (
+    <section aria-labelledby={id} className="panel min-w-0 flex-[1_1_300px] p-4 md:p-5">
+      <h2 id={id} className="kicker">
+        {title}
+      </h2>
+      <p className="mt-1.5 text-xs text-subtle">{note}</p>
+      {players.length ? (
+        <dl className="stats mt-3">
+          {players.map((p) => (
+            <div key={p.name + p.club}>
+              <dt className="min-w-0 truncate">
+                <Player player={p} className="text-fg" /> <span className="font-mono text-[11px] text-subtle">{p.club}</span>
+              </dt>
+              <dd className="flex-none whitespace-nowrap">
+                {p.elite}% <span className="text-subtle">v {p.overall}%</span> <span className={TONE[p.gapSign]}>{p.gap}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-3 text-sm text-subtle">None this week.</p>
+      )}
+    </section>
+  );
+}
+
+/** Every player at least two of the managers own, with overall ownership beside it. */
+export function OwnershipTable({ players, managers }: { players: OwnedPlayer[]; managers: number }) {
+  return (
+    <section aria-labelledby="ownership" className="panel p-4 md:p-5">
+      <h2 id="ownership" className="kicker">
+        Ownership among the {managers}
+      </h2>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="font-mono text-[11px] text-subtle uppercase">
+            <tr>
+              <th className={TH}>Player</th>
+              <th className={TH}>Club</th>
+              <th className={TH}>Pos</th>
+              <th className={TH}>Here</th>
+              <th className={TH}>Overall</th>
+              <th className={TH}>Gap</th>
+              <th className={TH}>Started</th>
+              <th className={TH}>Captain</th>
+            </tr>
+          </thead>
+          <tbody>
+            {players.map((p) => (
+              <tr key={p.name + p.club} className="border-t border-row-line">
+                <td className="py-1.5 pr-4 whitespace-nowrap">
+                  <Player player={p} />
+                </td>
+                <td className={cn(TD, "text-subtle")}>{p.club}</td>
+                <td className={cn(TD, "text-subtle")}>{p.position}</td>
+                <td className={TD}>
+                  {p.elite}% <span className="text-subtle">({p.count})</span>
+                </td>
+                <td className={TD}>{p.overall}%</td>
+                <td className={cn(TD, TONE[p.gapSign])}>{p.gap}</td>
+                <td className={TD}>{p.started}</td>
+                <td className={TD}>{p.captained || <span className="text-subtle">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Names({ players }: { players: ManagerLine["in"] }) {
+  return players.map((p, i) => (
+    <span key={i}>
+      {i > 0 && ", "}
+      <Player player={p} />
+    </span>
+  ));
+}
+
+/** One row per manager, best overall rank first: their week, chip, captain and moves. */
+export function ManagersTable({ lines }: { lines: ManagerLine[] }) {
+  return (
+    <section aria-labelledby="managers" className="panel p-4 md:p-5">
+      <h2 id="managers" className="kicker">
+        Each manager&apos;s week
+      </h2>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="font-mono text-[11px] text-subtle uppercase">
+            <tr>
+              <th className={TH}>Manager</th>
+              <th className={TH}>Rank</th>
+              <th className={TH}>Points</th>
+              <th className={TH}>Captain</th>
+              <th className={TH}>Out</th>
+              <th className={TH}>In</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line) => (
+              <tr key={line.url} className="border-t border-row-line align-top">
+                <td className="py-1.5 pr-4 whitespace-nowrap">
+                  <a href={line.url} rel="noopener nofollow" className="hover:underline">
+                    {line.name}
+                  </a>
+                  {line.chip && <span className="chip chip-brand ml-2">{line.chip}</span>}
+                </td>
+                <td className={TD}>{line.rank ?? <span className="text-subtle">—</span>}</td>
+                <td className={TD}>
+                  {line.points}
+                  {line.hit > 0 && <span className="text-danger"> (−{line.hit})</span>}
+                </td>
+                <td className="py-1.5 pr-4 whitespace-nowrap">{line.captain ? <Player player={line.captain} /> : "—"}</td>
+                <td className="py-1.5 pr-4">{line.out.length ? <Names players={line.out} /> : <span className="text-subtle">—</span>}</td>
+                <td className="py-1.5">{line.in.length ? <Names players={line.in} /> : <span className="text-subtle">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** Creators' podcast calls beside the team they fielded. */
+export function SaidDidPanel({ lines, gameweek }: { lines: SaidDidLine[]; gameweek: number }) {
+  return (
+    <section aria-labelledby="said-did" className="panel p-4 md:p-5">
+      <h2 id="said-did" className="kicker">
+        Said and did · GW{gameweek}
+      </h2>
+      <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">
+        What creators said on their podcasts beside the team they fielded. Early thoughts often change before the
+        deadline: that is what they are for.
+      </p>
+      <ul className="mt-3 flex flex-col">
+        {lines.map((line) => (
+          <li key={line.creator} className="border-t border-row-line py-2.5 text-[13px]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-medium">{line.creator}</span>
+              <span className={cn("chip", line.asSaid ? "chip-brand" : "chip-plain")}>{line.verdict}</span>
+              {line.status === "provisional" && <span className="text-xs text-subtle">from early thoughts</span>}
+            </div>
+            <dl className="mt-1.5 flex flex-col gap-0.5 text-fg2">
+              {line.made && (
+                <div>
+                  <dt className="inline text-subtle">Made as said: </dt>
+                  <dd className="inline">{line.made}</dd>
+                </div>
+              )}
+              {line.notMade && (
+                <div>
+                  <dt className="inline text-subtle">Said, not made: </dt>
+                  <dd className="inline">{line.notMade}</dd>
+                </div>
+              )}
+              {line.unannounced && (
+                <div>
+                  <dt className="inline text-subtle">Made, not said: </dt>
+                  <dd className="inline">{line.unannounced}</dd>
+                </div>
+              )}
+              {line.captain && (
+                <div>
+                  <dt className="inline text-subtle">Captain: </dt>
+                  <dd className="inline">{line.captain}</dd>
+                </div>
+              )}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { GradedGameweek, PageCall, PageCount, PageGameweek, PagePlayer, PageRecord, PageStat } from "@/lib/creator-pages";
 import { cn } from "@/lib/utils";
 
-function Player({ player, className }: { player: PagePlayer; className?: string }) {
+export function Player({ player, className }: { player: PagePlayer; className?: string }) {
   return player.path ? (
     <Link href={player.path} prefetch={false} className={cn("hover:underline", className)}>
       {player.name}
@@ -25,7 +25,7 @@ function Players({ players }: { players: PagePlayer[] }) {
   ));
 }
 
-function CountList({ id, title, players, of, empty }: { id: string; title: string; players: PageCount[]; of: string; empty: string }) {
+export function CountList({ id, title, players, of, empty }: { id: string; title: string; players: PageCount[]; of: string; empty: string }) {
   return (
     <section aria-labelledby={id} className="panel min-w-0 flex-[1_1_240px] p-4 md:p-5">
       <h2 id={id} className="kicker">
@@ -133,7 +133,7 @@ export function CallCards({ calls }: { calls: PageCall[] }) {
 const TONE = { [-1]: "text-danger", 0: "text-subtle", 1: "text-brand" } as const;
 
 /** A signed number, green above zero and red below; "—" when there is none. With `count`, its sample size beside it. */
-function Stat({ stat, count }: { stat: PageStat | null; count?: boolean }) {
+export function Stat({ stat, count }: { stat: PageStat | null; count?: boolean }) {
   if (!stat) return <span className="text-subtle">—</span>;
   return (
     <>
@@ -143,8 +143,8 @@ function Stat({ stat, count }: { stat: PageStat | null; count?: boolean }) {
   );
 }
 
-const TH = "py-1.5 pr-4 font-normal last:pr-0";
-const TD = "py-1.5 pr-4 font-mono whitespace-nowrap tabular-nums last:pr-0";
+export const TH = "py-1.5 pr-4 font-normal last:pr-0";
+export const TD = "py-1.5 pr-4 font-mono whitespace-nowrap tabular-nums last:pr-0";
 
 /** How the newest settled gameweek's calls did: each captain against the consensus captain, and the transfers' points that week. */
 export function GradedPanel({ graded }: { graded: GradedGameweek }) {
