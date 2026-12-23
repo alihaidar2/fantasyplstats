@@ -3,6 +3,7 @@ import RivalAnalysis from "@/components/features/tools/rival-analysis";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
 import { seasonOf } from "@/lib/recap/context";
+import { buildRivalExample } from "@/lib/rival-example";
 import { TOOLS_PATHS } from "@/lib/stats/tools";
 
 export const metadata: Metadata = pageMetadata({
@@ -17,5 +18,5 @@ export default function RivalsPage() {
   const snapshot = getSnapshot();
 
   // The band, with the team id form in it, is the client component's: the form drives everything under it.
-  return <RivalAnalysis version={snapshot.generatedAt} season={seasonOf(snapshot)} />;
+  return <RivalAnalysis version={snapshot.generatedAt} season={seasonOf(snapshot)} example={buildRivalExample(snapshot.bootstrap)} />;
 }

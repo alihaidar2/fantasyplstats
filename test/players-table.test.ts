@@ -21,6 +21,8 @@ import {
 } from "../src/components/features/players/players-table-views";
 import { loadBootstrap } from "./helpers";
 
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_SCRIPT, parsePageSize, priceCaps } from "../src/components/features/players/players-table-rows";
+import { livePhoneColumns } from "../src/components/features/live/live-table-data";
 describe("players table views", () => {
   it("shows every PlayerRow field in some view", () => {
     const row = buildPlayerRows(loadBootstrap())[0];
@@ -142,5 +144,41 @@ describe("players table formatting", () => {
     const rows = [[], [crn3], [pen1], [fk2, crn3], [pen1, fk2]];
     const descending = [...rows].sort((a, b) => compareSetPieces(b, a));
     expect(descending).toEqual([[pen1, fk2], [fk2, crn3], [pen1], [crn3], []]);
+  });
+});
+
+describe("players table rows per page and price filter", () => {
+  it("uses a saved choice only when it is one of the sizes", () => {
+    expect(DEFAULT_PAGE_SIZE).toBe(25);
+    for (const size of PAGE_SIZES) expect(parsePageSize(String(size))).toBe(size);
+    for (const saved of [null, "", "0", "1000", "25.0", "many"]) expect(parsePageSize(saved)).toBe(DEFAULT_PAGE_SIZE);
+  });
+
+  it("marks <html> before the first paint only for a saved choice other than the default", () => {
+    const run = (getItem: () => string | null) => {
+      const dataset: Record<string, string> = {};
+      new Function("localStorage", "document", PAGE_SIZE_SCRIPT)({ getItem }, { documentElement: { dataset } });
+      return dataset;
+    };
+    expect(run(() => "50")).toEqual({ rows: "50" });
+    expect(run(() => "25")).toEqual({});
+    expect(run(() => "7")).toEqual({});
+    expect(run(() => null)).toEqual({});
+    // A browser that blocks storage throws.
+    expect(run(() => { throw new Error("blocked"); })).toEqual({});
+  });
+
+  it("offers half-million price caps, then whole millions from £10m, each leaving someone in and someone out", () => {
+    expect(priceCaps([3.9, 4.6, 14.2])).toEqual([4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 11, 12, 13, 14]);
+    expect(priceCaps([4.5, 6])).toEqual([4.5, 5, 5.5]);
+    expect(priceCaps([])).toEqual([]);
+  });
+});
+
+describe("the live table on a phone", () => {
+  const columns = ["projected", "points", "bonus", "minutes", "bps"] as const;
+  it("shows three figures, always with the sorted one", () => {
+    expect(livePhoneColumns(columns, "points")).toEqual(["projected", "points", "bonus"]);
+    expect(livePhoneColumns(columns, "bps")).toEqual(["projected", "points", "bps"]);
   });
 });

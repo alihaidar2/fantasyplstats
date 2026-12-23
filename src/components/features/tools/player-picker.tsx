@@ -34,8 +34,8 @@ const SORTS: { id: PlayerSort; label: string }[] = [
 
 /** Offered only when the data has the site's expected points and the page asks for them. */
 const EXPECTED_SORTS: { id: PlayerSort; label: string }[] = [
-  { id: "xp", label: "Expected points" },
-  { id: "xp3", label: "Expected, next 3" },
+  { id: "xp", label: "Expected" },
+  { id: "xp3", label: "Next 3" },
 ];
 
 /** The filter selects, as Matchday form fields: 48 px, the field's border and colours in both themes. */
