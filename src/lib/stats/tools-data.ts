@@ -5,10 +5,21 @@
 import type { Snapshot } from "../fpl/snapshot-schema";
 import { buildFixtureMatrix, foldForSearch } from "../fpl/transforms";
 import { seasonOf } from "../recap/context";
-import { PLAYER_FIELDS, TOOLS_DATA_VERSION, type FixtureTuple, type PlayerTuple, type ToolsDataFile, type ToolsEliteFile } from "./tools";
+import {
+  PLAYER_FIELDS,
+  TOOLS_DATA_VERSION,
+  type FixtureRecordTuple,
+  type FixtureTuple,
+  type PlayerTuple,
+  type ToolsDataFile,
+  type ToolsEliteFile,
+} from "./tools";
 
 /** How many gameweeks of fixtures the tools show. */
 export const TOOLS_FIXTURE_WEEKS = 6;
+
+/** Recent minutes are counted over this many of a club's latest finished matches. */
+export const RECENT_MATCHES = 3;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -24,15 +35,80 @@ export function upcomingGameweeks(events: Snapshot["bootstrap"]["events"], count
   return Array.from({ length: Math.min(count, last - next + 1) }, (_, i) => next + i);
 }
 
-/** Drops trailing fields at their default (available, no chance, no news) to keep the file small. */
+/**
+ * Drops trailing fields at their default (available, no chance, no news; no transfers either way, no
+ * recent minutes) to keep the file small.
+ */
 function trimTuple(t: PlayerTuple): PlayerTuple {
   const out = [...t];
   const defaults: unknown[] = [];
   defaults[20] = "a";
   defaults[21] = null;
   defaults[22] = "";
+  defaults[23] = 0;
+  defaults[24] = 0;
+  defaults[25] = 0;
   while (out.length > 20 && out[out.length - 1] === defaults[out.length - 1]) out.pop();
   return out as PlayerTuple;
+}
+
+type Fixtures = Snapshot["fixtures"];
+
+const isOver = (f: Fixtures[number]) => f.finished || f.finished_provisional;
+
+/**
+ * Each player's minutes in his club's latest `matches` finished matches, by player id (players with
+ * none are left out). Only matches the players' histories already hold count, so a result that is in
+ * before the histories are doesn't read as nobody having played. Null until every club has that many:
+ * the figure would mean different things for different clubs. A player who joined since has no minutes
+ * for the matches before he came.
+ */
+export function recentMinutes(snapshot: Snapshot, matches = RECENT_MATCHES): Map<number, number> | null {
+  const inHistories = new Set<number>();
+  for (const summary of Object.values(snapshot.summaries)) for (const h of summary.history) inHistories.add(h.fixture);
+  const latest = new Map<number, number[]>(snapshot.bootstrap.teams.map((t) => [t.id, []]));
+  const over = snapshot.fixtures
+    .filter((f) => isOver(f) && f.kickoff_time !== null && inHistories.has(f.id))
+    .sort((a, b) => (a.kickoff_time! < b.kickoff_time! ? 1 : a.kickoff_time! > b.kickoff_time! ? -1 : b.id - a.id));
+  for (const f of over) {
+    for (const id of [f.team_h, f.team_a]) {
+      const list = latest.get(id);
+      if (list && list.length < matches) list.push(f.id);
+    }
+  }
+  if (latest.size === 0 || [...latest.values()].some((list) => list.length < matches)) return null;
+  const minutes = new Map<number, number>();
+  for (const e of snapshot.bootstrap.elements) {
+    const wanted = new Set(latest.get(e.team));
+    let sum = 0;
+    for (const h of snapshot.summaries[String(e.id)]?.history ?? []) if (wanted.has(h.fixture)) sum += h.minutes;
+    if (sum > 0) minutes.set(e.id, sum);
+  }
+  return minutes;
+}
+
+/**
+ * What each difficulty rating has meant so far: per rating, the finished team-matches that had it,
+ * the goals those teams scored and how often they conceded none. The ratings are today's, which FPL
+ * revises, so this looks back with what is known now.
+ */
+export function fixtureRecord(fixtures: Fixtures): FixtureRecordTuple[] {
+  const byDifficulty = new Map<number, FixtureRecordTuple>();
+  for (const f of fixtures) {
+    if (!f.finished || f.team_h_score === null || f.team_a_score === null) continue;
+    const sides = [
+      [f.team_h_difficulty, f.team_h_score, f.team_a_score],
+      [f.team_a_difficulty, f.team_a_score, f.team_h_score],
+    ];
+    for (const [difficulty, scored, conceded] of sides) {
+      const row = byDifficulty.get(difficulty) ?? [difficulty, 0, 0, 0];
+      row[1] += 1;
+      row[2] += scored;
+      row[3] += conceded === 0 ? 1 : 0;
+      byDifficulty.set(difficulty, row);
+    }
+  }
+  return [...byDifficulty.values()].sort((a, b) => a[0] - b[0]);
 }
 
 /** `elite` is the tracked managers' ownership, when the build has their teams. */
@@ -65,6 +141,9 @@ export function buildToolsData(snapshot: Snapshot, elite: ToolsEliteFile | null 
     for (const id of [f.team_h, f.team_a]) played.set(id, (played.get(id) ?? 0) + 1);
   }
 
+  const recent = recentMinutes(snapshot);
+  const record = fixtureRecord(fixtures);
+
   // Only the four squad positions: FPL added managers as type 5 in 2024/25, and they can't be picked.
   const players = bootstrap.elements.filter((e) => e.element_type >= 1 && e.element_type <= 4).map((e) => {
     const fullName = `${e.first_name} ${e.second_name}`.trim();
@@ -94,6 +173,9 @@ export function buildToolsData(snapshot: Snapshot, elite: ToolsEliteFile | null 
       e.status,
       e.chance_of_playing_next_round,
       e.news,
+      e.transfers_in_event,
+      e.transfers_out_event,
+      recent?.get(e.id) ?? 0,
     ]);
   });
 
@@ -109,5 +191,7 @@ export function buildToolsData(snapshot: Snapshot, elite: ToolsEliteFile | null 
     fields: PLAYER_FIELDS,
     players,
     ...(elite ? { elite } : {}),
+    ...(recent ? { recentMatches: RECENT_MATCHES } : {}),
+    ...(record.length > 0 ? { fixtureRecord: record } : {}),
   };
 }
