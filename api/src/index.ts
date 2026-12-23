@@ -19,6 +19,13 @@ app.http("entry", {
   handler: async (request) => respond(await service.entry(caller(request), request.params.id)),
 });
 
+app.http("team", {
+  route: "team/{id}",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  handler: async (request) => respond(await service.team(caller(request), request.params.id)),
+});
+
 app.http("live", {
   route: "live",
   methods: ["GET"],

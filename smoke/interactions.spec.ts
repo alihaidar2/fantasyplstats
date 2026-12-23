@@ -293,6 +293,66 @@ test("the squad planner fills a squad, keeps it after a reload and suggests tran
   await expect(panel.getByText("How these are chosen")).toBeVisible();
 });
 
+test("the squad planner imports a team by its FPL id, explains what it can't know, and undoes it", async ({ page, problems }) => {
+  // The API's "FPL is updating" answer is a 503, which the browser logs.
+  problems.allowMissing("/api/team/41");
+  const { state } = cheapest;
+  const order = [...state.starters, ...state.squad.filter((id) => !state.starters.includes(id))];
+  const answer = {
+    id: 42,
+    team: "Sample United",
+    season: tools.season,
+    gameweek: 6,
+    squadGameweek: 6,
+    freeHit: false,
+    chip: null,
+    picks: order,
+    captain: order[3],
+    vice: order[4],
+    bank: 17,
+    value: 1000,
+    transfers: 0,
+    cost: 0,
+  };
+  await page.route("**/api/team/41", (route) => route.fulfill({ status: 503, json: { error: "fpl_updating" } }));
+  await page.route("**/api/team/42", (route) => route.fulfill({ json: answer }));
+  await page.route("**/api/team/43", (route) => route.fulfill({ json: { ...answer, picks: [...order.slice(0, 14), 99_999_999] } }));
+
+  // A squad from a link is already there, so the import is one button and loading can be undone.
+  await page.goto(`${PATHS.planner}?${encodePlannerState(dearest.state, tools.season)}`);
+  const box = page.getByRole("region", { name: "Import your team" });
+  await box.getByRole("button", { name: "Enter your team id" }).click();
+  const field = box.getByLabel("FPL team id or team link");
+  await expect(field).toBeFocused();
+
+  await field.fill("my team");
+  await box.getByRole("button", { name: "Load my team" }).click();
+  await expect(box.getByRole("alert")).toContainText("That isn't a team id");
+  await field.fill("41");
+  await field.press("Enter");
+  await expect(box.getByRole("alert")).toContainText("FPL is updating the game");
+  // A player this build doesn't know: nothing is loaded.
+  await field.fill("43");
+  await field.press("Enter");
+  await expect(box.getByRole("alert")).toContainText("One player in that team isn't in this page's data yet");
+  await expect(inSquad(page, dearest.players[0])).toBeVisible();
+
+  await field.fill("https://fantasy.premierleague.com/entry/42/event/6");
+  await field.press("Enter");
+  await expect(box.getByRole("heading", { name: "Sample United is loaded" })).toBeFocused();
+  await expect(
+    box.getByText("Your team as it was at the Gameweek 6 deadline. Transfers made since then aren't public: add them yourself."),
+  ).toBeVisible();
+  await expect(box.getByText(/Free transfers aren't public/)).toBeVisible();
+  for (const p of cheapest.players) await expect(inSquad(page, p)).toBeVisible();
+  const captain = tools.byId.get(order[3])!;
+  await expect(page.getByRole("region", { name: /^Your squad/ }).getByRole("button", { name: new RegExp(`^${escaped(captain.name)},.*captain`, "i") })).toBeVisible();
+  await expect(page.getByLabel("Money in the bank now, in millions")).toHaveValue("1.7");
+
+  await page.getByRole("region", { name: /^Your squad/ }).getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(inSquad(page, dearest.players[0])).toBeVisible();
+});
+
 test("the squad planner adds up the lineup's expected points and follows the captain", async ({ page }) => {
   // The sample data has a next gameweek, so the tools data carries the model's figures.
   expect(tools.projections).not.toBeNull();

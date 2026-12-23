@@ -4,6 +4,8 @@
 
 import { errorCodeOf, isEntryAnswer, isRivalsAnswer, type ApiErrorCode, type EntryAnswer, type RivalsAnswer } from "@/lib/stats/rivals";
 
+import { isTeamAnswer, type TeamAnswer } from "@/lib/stats/team-import";
+
 export type Result<T> = { ok: true; data: T } | { ok: false; error: ApiErrorCode };
 
 /** Longer than the API's own limit (25 seconds), so its explanation arrives first. */
@@ -23,3 +25,6 @@ export const fetchEntry = (id: number): Promise<Result<EntryAnswer>> => call(`/a
 
 export const fetchRivals = (entry: number, league: number): Promise<Result<RivalsAnswer>> =>
   call(`/api/rivals?entry=${entry}&league=${league}`, isRivalsAnswer);
+
+/** A team for the squad planner's import. */
+export const fetchTeam = (id: number): Promise<Result<TeamAnswer>> => call(`/api/team/${id}`, isTeamAnswer);

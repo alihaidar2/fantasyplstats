@@ -70,6 +70,8 @@ export const entrySchema = z.object({
   name: z.string(),
   player_first_name: z.string(),
   player_last_name: z.string(),
+  /** When the team was entered this season; a team's id lasts one season. */
+  joined_time: z.string().nullish(),
   /** The newest gameweek the team has played in; null before its first. */
   current_event: z.number().int().nullable(),
   leagues: z.object({ classic: z.array(entryLeagueSchema) }),
