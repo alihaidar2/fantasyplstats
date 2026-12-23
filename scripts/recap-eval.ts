@@ -13,10 +13,13 @@ import {
   type ReadabilityRubricVersion,
   type RubricKey,
 } from "../src/lib/recap/judge";
+import { buildGameweekContext } from "../src/lib/recap/context";
 import type { RecapModel } from "../src/lib/recap/model";
+import type { PickSources } from "../src/lib/recap/picks";
 import { roundUsd } from "../src/lib/recap/pricing";
 import type { Recap, RecapRun } from "../src/lib/recap/recap";
 import { recapJudgeView, recapTextBlocks } from "../src/lib/recap/text";
+import { describePicks } from "./pick-sources";
 import { loadRecording, type Recording } from "./recorded-gameweeks";
 
 export const DEFAULT_REFERENCES_DIR = path.join(__dirname, "..", "evals", "references");
@@ -30,6 +33,8 @@ export interface EvalOptions {
   gameweeks?: readonly number[];
   limits?: Partial<AgentLimits>;
   recording?: Recording;
+  /** The tracked managers' teams and the creators' calls, when there are any for the recorded gameweeks. */
+  picks?: PickSources;
   referencesDir?: string;
   /** The report goes in a new `<timestamp>-<model>` folder under this one. */
   resultsDir?: string;
@@ -149,10 +154,10 @@ export async function runEval(options: EvalOptions): Promise<EvalRun> {
   const results: GameweekEval[] = [];
   let priced = true;
   for (const gameweek of gameweeks) {
-    log(`GW${gameweek}: writing with ${writer.id}...`);
     let recap: Recap;
     try {
-      const context = recording.context(gameweek);
+      const context = buildGameweekContext(gameweek, { ...recording.sources(gameweek), picks: options.picks });
+      log(`GW${gameweek}: writing with ${writer.id} (${describePicks(context)})...`);
       recap = await runRecapAgent({ context, model: writer, limits, now });
     } catch (error) {
       log(`GW${gameweek}: failed. ${message(error)}`);

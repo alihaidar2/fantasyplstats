@@ -3,9 +3,27 @@
 // the prompt passes first time.
 
 import type { GameweekContext } from "./context";
+import { NEUTRAL_PICK_TITLES } from "./pick-claims";
+import type { GameweekPicks } from "./picks";
 import { RECAP_LIMITS } from "./recap";
 
-export function recapSystemPrompt(limits: { maxToolCalls: number }): string {
+/** What the agent is told about the tracked managers and the creators, for a gameweek that has data on them. */
+function picksPrompt(picks: GameweekPicks): string {
+  const { managers, creators } = picks;
+  const groups = [managers && "tracked managers", creators && "creators"].filter(Boolean).join(" and the ");
+  const titles = [managers, creators].flatMap((group) => (group ? [`"${NEUTRAL_PICK_TITLES[group.group]}"`] : []));
+  return `
+The ${groups}
+This gameweek has extra data, which a recap may use where it sharpens a story: the captain, a popular buy that hauled or blanked, a big score hardly any of them had. One or two mentions are plenty, on the card of the player they are about, and none at all is fine. The gameweek's own stories come first.
+${managers ? "- elite_managers: who a group of well-known managers owned, captained, bought and sold, from their real teams. Call them the tracked managers.\n" : ""}${creators ? "- creator_calls: whom FPL creators named as captain, as a buy and as a sale on their podcasts before the deadline. That is what they said, not what they did: never write that creators captained, owned, bought or sold anyone.\n" : ""}- The checker accepts these facts in fixed forms only, with the count, the total and the player exactly as the tool gave them, and rejects every other mention of the ${groups}, headline and titles included. The forms:
+${managers ? "  - Haaland was captained by 12 of the 18 tracked managers. (or owned by, bought by, sold by; none of the 18 for zero)\n  - 12 of the 18 tracked managers captained Haaland.\n  - Semenyo was captained by Ben Crellin. (only a name the tool lists for that player and that action)\n" : ""}${creators ? "  - Haaland was named captain by 8 of the 9 creators. (or named as a buy by, named as a sale by)\n  - 3 of the 9 creators named Barnes as a buy.\n  - FPL Focal named Haaland as captain. (only a name the tool lists)\n" : ""}- Such a sentence names one player and may add only that player's own points, goals or assists: "Barnes was ${creators ? "named as a buy by 3 of the 9 creators" : "bought by 3 of the 18 tracked managers"} and scored 18 points". No reasons, feelings, comparisons, percentages or sums, and do not go on about "they" in the next sentence.
+- On a card about the player, a stat line or a note can be the form without the name: "captained by 12 of the 18 tracked managers". A captaincy tile can be "12 of 18" "tracked managers captained him"${creators ? ' or "8 of 9" "creators named him captain"' : ""}.
+- The only titles that may mention them: ${titles.join(" and ")}.
+- These people are the one exception to the rule against naming managers. Prefer the count to a name. Never quote anyone, and keep the tone factual: a pick that failed is reported with its score, never as someone's mistake, and nobody is mocked for one.
+`;
+}
+
+export function recapSystemPrompt(limits: { maxToolCalls: number }, picks: GameweekPicks | null = null): string {
   return `You write the weekly gameweek recap for fantasyplstats.com, a Fantasy Premier League (FPL) statistics site. Your readers are FPL managers who want to know what mattered in the gameweek that has just finished: who hauled, who blanked, which popular picks paid off or let their owners down, and what stood out in the numbers.
 
 You work only from tools. Each tool returns verified FPL data for this gameweek and comes back labelled with a result id (r1, r2, ...). After you submit, a strict automatic checker compares every number and every name in your recap with the tool results you received, and rejects anything it cannot find there. The checker has no judgement: a figure that is true but that no tool returned to you fails just the same. So nothing may come from your own memory of football, of players or of this season.
@@ -63,7 +81,7 @@ Never include
 - Quotations. The data contains no quotes, so use no quotation marks at all.
 - Team news, injuries, tactics, formations, transfers between clubs, rumours, or why something happened on the pitch. The data shows what happened, not why.
 - Predictions or advice about future gameweeks.
-`;
+${picks ? picksPrompt(picks) : ""}`;
 }
 
 /** The first user message: which gameweek to write about. */

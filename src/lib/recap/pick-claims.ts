@@ -1,0 +1,286 @@
+// Checks what a recap says about the tracked managers and the creators
+// (picks.ts). The general rules in checker.ts tie a number to a player and a
+// stat, which is not enough here: "12 of the 18 tracked managers captained
+// Haaland" is a count, a total, a group, an action and a player that must all
+// belong together. So these statements are allowed only in fixed forms, read
+// back into those five parts and compared with one row of a cited result:
+//
+//   Haaland was captained by 12 of the 18 tracked managers.
+//   12 of the 18 tracked managers captained Haaland.          (or "him")
+//   Ben Crellin captained Semenyo. / Semenyo was captained by Ben Crellin.
+//   Haaland was named captain by 8 of the 9 creators.
+//   3 of the 9 creators named Barnes as a buy.                (or "as a sale")
+//
+// Any other mention of either group, or of one of the people, is rejected,
+// and so is anything else a sentence adds beyond the player's own gameweek.
+// This holds with no such data too: then no form can be right.
+
+import type { NameMention, PersonMention } from "./names";
+import { fold } from "./names";
+import { GROUP_ACTIONS, PICK_GROUPS, type PickAction, type PickGroupName } from "./picks";
+
+/** One player's picks by one group, read from a tool result. */
+export interface PickRow {
+  playerId: number;
+  group: PickGroupName;
+  of: number;
+  counts: Partial<Record<PickAction, number>>;
+  names: Partial<Record<PickAction, string[]>>;
+}
+
+/** Reads a `picks` object (pickFact in picks.ts). Null when it isn't one. */
+export function readPickFact(value: Record<string, unknown>, playerId: number): PickRow | null {
+  const group = PICK_GROUPS.find((g) => g === value.group);
+  if (!group || typeof value.of !== "number") return null;
+  const row: PickRow = { playerId, group, of: value.of, counts: {}, names: {} };
+  for (const action of GROUP_ACTIONS[group]) {
+    const count = value[action];
+    if (typeof count === "number") row.counts[action] = count;
+    const by = value[`${action}By`];
+    if (Array.isArray(by)) row.names[action] = by.filter((n): n is string => typeof n === "string");
+  }
+  return row;
+}
+
+/** Titles that say what a card is about and claim nothing. */
+export const NEUTRAL_PICK_TITLES: Record<PickGroupName, string> = {
+  "tracked managers": "What the tracked managers did",
+  creators: "What the creators said",
+};
+
+const WORD_NUMBERS =
+  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ");
+const NUM = `(?:\\d{1,3}|${WORD_NUMBERS.slice(1).join("|")})`;
+const numberOf = (text: string) => (/^\d/.test(text) ? Number(text) : WORD_NUMBERS.indexOf(text.toLowerCase()));
+
+/** Words that make a sentence one about either group. */
+const TRIGGER = new RegExp(
+  [
+    String.raw`\btracked\b`,
+    String.raw`\belites?\b(?=\s+(?:fpl\s+)?(?:managers?|teams?|squads?|names?|group|players))`,
+    String.raw`\bthe\s+elites?\b(?=\s*(?:[.,;:]|$|(?:all|had|have|captain|own|b[ou]ught|buy|sold|sell|back|trust)))`,
+    String.raw`\b(?:expert|famous|well-known|pro)\s+(?:fpl\s+)?managers?\b`,
+    String.raw`(?<!\b(?:chance|goal)[\s-])\bcreators?\b`,
+    String.raw`\b(?:influencers?|podcast\w*|pundits?|experts?)\b`,
+    // "12 of the 18 managers": no FPL figure is written like that.
+    String.raw`\b(?:of|all)\s+(?:of\s+)?(?:the\s+)?${NUM}\s+(?:fpl\s+)?managers\b`,
+  ].join("|"),
+  "i",
+);
+
+/** A sentence that carries on about whoever the last one was about. */
+const CARRIES_ON = /\b(?:they|them|their|theirs|the others?|the rest|the remaining)\b/i;
+
+/**
+ * Everything else such a sentence may say: how the player did. Figures are
+ * checked by the ordinary rules. No "not", no feelings, no reasons.
+ */
+const PLAIN_WORDS = new Set(
+  (
+    "a an and but while who he his was were is the this that in for on it at before deadline gameweek " +
+    "scored returned returning hauled blanked blank got point points pts goal goals assist assists bonus clean sheet sheets minutes played also"
+  ).split(" "),
+);
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+
+/** What a sentence claims: who, what and whom, with where it says so. */
+interface Claim {
+  start: number;
+  end: number;
+  group: PickGroupName;
+  action: PickAction;
+  by: { count: number; of: number } | { names: string[]; only: boolean };
+}
+
+const VERBS: Record<PickGroupName, (object: string, by: string) => { pattern: string; action: PickAction | null }[]> = {
+  "tracked managers": (object, by) => [
+    { pattern: `(?<verb>owned|captained|bought|sold)\\s+by\\s+${by}`, action: null },
+    { pattern: `${by}\\s+(?<verb>owned|captained|bought|sold)\\s+${object}`, action: null },
+  ],
+  creators: (object, by) => [
+    { pattern: `(?:named|called)\\s+(?:as\\s+)?(?:(?:the|their)\\s+)?captain\\s+by\\s+${by}`, action: "captain" },
+    { pattern: `${by}\\s+(?:named|called)\\s+${object}\\s+(?:as\\s+)?(?:(?:the|their)\\s+)?captain`, action: "captain" },
+    { pattern: `(?:named|called)\\s+as\\s+a\\s+(?<verb>buy|sale)\\s+by\\s+${by}`, action: null },
+    { pattern: `${by}\\s+(?:named|called)\\s+${object}\\s+as\\s+a\\s+(?<verb>buy|sale)`, action: null },
+  ],
+};
+const NOUN: Record<PickGroupName, string> = { "tracked managers": "tracked\\s+managers?", creators: "creators?" };
+
+/** Every statement in the sentence that is in one of the forms. `player` is the player's name as written there. */
+function readClaims(sentence: string, player: string | null, people: readonly string[]): Claim[] {
+  const claims: Claim[] = [];
+  const object = `(?:${player ? `${escape(player)}|` : ""}him)`;
+  const some = people.length ? `(?:${people.map(escape).join("|")})` : null;
+  const subjects = (group: PickGroupName) => [
+    `(?:(?:only|just)\\s+)?(?<count>${NUM}|none)\\s+of\\s+(?:the\\s+)?(?<of>${NUM})\\s+${NOUN[group]}`,
+    `all\\s+(?:of\\s+)?(?:the\\s+)?(?<all>${NUM})\\s+${NOUN[group]}`,
+    ...(some ? [`(?<only>(?:only|just)\\s+)?(?<names>${some}(?:(?:,\\s+|,?\\s+and\\s+)${some})*)`] : []),
+  ];
+  for (const group of PICK_GROUPS) {
+    for (const by of subjects(group)) {
+      for (const { pattern, action } of VERBS[group](object, by)) {
+        for (const match of sentence.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, "giu"))) {
+          const g = match.groups ?? {};
+          const total = g.of ?? g.all;
+          claims.push({
+            start: match.index,
+            end: match.index + match[0].length,
+            group,
+            action: action ?? (g.verb.toLowerCase() as PickAction),
+            by:
+              total !== undefined
+                ? { count: g.all ? numberOf(g.all) : g.count.toLowerCase() === "none" ? 0 : numberOf(g.count), of: numberOf(total) }
+                : { names: people.filter((name) => new RegExp(escape(name), "iu").test(g.names)), only: Boolean(g.only) },
+          });
+        }
+      }
+    }
+  }
+  return claims.sort((a, b) => a.start - b.start);
+}
+
+const PHRASE: Record<PickAction, string> = {
+  owned: "owned by",
+  captained: "captained by",
+  bought: "bought by",
+  sold: "sold by",
+  captain: "named captain by",
+  buy: "named as a buy by",
+  sale: "named as a sale by",
+};
+const countPhrase = (row: PickRow, action: PickAction) => `${PHRASE[action]} ${row.counts[action] || "none"} of the ${row.of} ${row.group}`;
+
+export interface PickSentence {
+  text: string;
+  /** Where the sentence starts in the whole text; every offset below is in the whole text. */
+  start: number;
+  /** Players and clubs named in it, players narrowed to who they are. */
+  mentions: readonly { mention: NameMention; ids: readonly number[] }[];
+  people: readonly PersonMention[];
+  /** Gameweeks and other figures named in it. */
+  numbers: readonly { start: number; end: number; kind: string; value: number }[];
+}
+
+export interface PickVerdict {
+  /** Parts of the text that were read as a statement, so its numbers need no other check. */
+  spans: { start: number; end: number }[];
+  issues: { code: string; message: string }[];
+}
+
+/**
+ * Checks one sentence. Null when it isn't about either group. `previous` says
+ * the sentence before it, in the same text, was.
+ */
+export function checkPickSentence(
+  sentence: PickSentence,
+  rows: readonly PickRow[],
+  options: { gameweek: number; source: string; previous: boolean },
+): PickVerdict | null {
+  const { text, start } = sentence;
+  const mentioned = TRIGGER.test(text) || sentence.people.length > 0;
+  if (!mentioned && !(options.previous && CARRIES_ON.test(text))) return null;
+
+  const spans: PickVerdict["spans"] = [];
+  const issues: PickVerdict["issues"] = [];
+  const reject = (code: string, message: string) => issues.push({ code, message });
+  const shown = `"${text.trim()}"`;
+
+  const players = sentence.mentions.filter((m) => m.mention.kind === "player");
+  const ids = new Set(players.flatMap((m) => m.ids));
+  const playerId = ids.size === 1 ? [...ids][0] : null;
+  const name = players[0]?.mention.text ?? null;
+  const theirs = rows.filter((r) => r.playerId === playerId);
+  /** What the evidence would let this sentence say. */
+  const allowed = theirs.flatMap((row) =>
+    GROUP_ACTIONS[row.group].filter((a) => row.counts[a] !== undefined).map((a) => countPhrase(row, a)),
+  );
+  const suggestion =
+    playerId !== null && allowed.length > 0
+      ? ` For ${name} the evidence allows: ${allowed.map((a) => `"${a}"`).join(", ")}.`
+      : " Give one player, and a count exactly as elite_managers or creator_calls returned it, or leave it out.";
+
+  if (!mentioned) {
+    reject("pick-claim", `${shown} carries on about the managers or creators in the sentence before it. Say only what a tool returned about them, in a sentence of its own form.`);
+    return { spans, issues };
+  }
+
+  const people = [...new Set(sentence.people.flatMap((p) => [p.name, fold(p.name)]))].sort((a, b) => b.length - a.length);
+  const claims = readClaims(text, name, people);
+  if (claims.length === 0 || playerId === null) {
+    reject(
+      "pick-claim",
+      `${shown} mentions the tracked managers or the creators in a form that can't be verified. Name one player and write it like ` +
+        `"Haaland was captained by 12 of the 18 tracked managers" or "Haaland was named captain by 8 of the 9 creators".${suggestion}`,
+    );
+    return { spans: claims.map((c) => ({ start: start + c.start, end: start + c.end })), issues };
+  }
+
+  for (const claim of claims) {
+    spans.push({ start: start + claim.start, end: start + claim.end });
+    const said = `"${text.slice(claim.start, claim.end)}"`;
+    const candidates = theirs.filter((r) => r.group === claim.group && r.counts[claim.action] !== undefined);
+    if (candidates.length === 0) {
+      reject(
+        "pick-not-in-evidence",
+        `${said}: ${options.source} ${options.source.startsWith("the results") ? "have" : "has"} nothing on ${name} for the ${claim.group}. ` +
+          `Call ${claim.group === "creators" ? "creator_calls" : "elite_managers"} with ${name} and cite it, or leave it out.`,
+      );
+      continue;
+    }
+    const by = claim.by;
+    if ("count" in by) {
+      if (candidates.some((r) => r.counts[claim.action] === by.count && r.of === by.of)) continue;
+      reject("pick-mismatch", `${said} is wrong: ${name} was ${countPhrase(candidates[0], claim.action)}.`);
+      continue;
+    }
+    const known = (r: PickRow) => (r.names[claim.action] ?? []).map(fold);
+    const named = new Set(by.names.map(fold));
+    if (candidates.some((r) => [...named].every((n) => known(r).includes(n)) && (!by.only || r.counts[claim.action] === named.size))) continue;
+    const listed = candidates[0].names[claim.action] ?? [];
+    reject(
+      "pick-mismatch",
+      `${said} is not what the evidence says: ${name} was ${countPhrase(candidates[0], claim.action)}` +
+        `${listed.length ? `, and the only names given are ${listed.join(", ")}` : ", with no names given"}. Name nobody else for it.`,
+    );
+  }
+
+  // What is left once the statements, names and figures are taken out may
+  // only say how the player did.
+  const cut = [
+    ...spans,
+    ...sentence.mentions.map((m) => m.mention),
+    ...sentence.numbers,
+  ];
+  let rest = "";
+  for (let i = 0; i < text.length; i++) rest += cut.some((c) => start + i >= c.start && start + i < c.end) ? " " : text[i];
+  // "owned by 79.5%" is the player's own ownership, checked as a figure.
+  for (const n of sentence.numbers) {
+    if (n.kind !== "percent") continue;
+    const at = n.start - start;
+    const before = /\bowned\s+by\s+$/i.exec(rest.slice(0, at));
+    if (before) rest = rest.slice(0, before.index) + " ".repeat(at - before.index) + rest.slice(at);
+  }
+  const extra = [...new Set((rest.match(/[\p{L}][\p{L}'’-]*/gu) ?? []).filter((w) => !/^['’]?s$/i.test(w) && !PLAIN_WORDS.has(w.toLowerCase())))];
+  if (extra.length > 0) {
+    reject(
+      "pick-claim",
+      `${shown} says more about the tracked managers or the creators than the data does (${extra.map((w) => `"${w}"`).join(", ")}). ` +
+        `Keep the sentence to the statement itself and the player's own points, goals or assists.${suggestion}`,
+    );
+  }
+  // "12 of the 18 tracked managers captained Haaland and scored 4 points": who scored?
+  for (const claim of claims) {
+    const active = !/\bby\b/i.test(text.slice(claim.start, claim.end));
+    if (active && /^[\s,]*(?:and|but|then)\s+(?!(?:he|who|was)\b)\p{L}/iu.test(text.slice(claim.end))) {
+      reject("pick-claim", `${shown} reads as if the managers or creators did what follows. Write "and he ...", or give it a sentence of its own.`);
+    }
+  }
+  const other = sentence.numbers.find((n) => n.kind === "gameweek" && n.value !== options.gameweek);
+  if (other) reject("pick-claim", `${shown} is about another gameweek: what the tools say about these managers and creators is for Gameweek ${options.gameweek} only.`);
+  return { spans, issues };
+}
+
+/** One of the titles above, on a card that cites that group's data. Nothing else gets out of the check. */
+export const isNeutralPickTitle = (text: string, rows: readonly PickRow[]) =>
+  PICK_GROUPS.some((group) => text.trim() === NEUTRAL_PICK_TITLES[group] && rows.some((r) => r.group === group));

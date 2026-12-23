@@ -23,6 +23,10 @@
 // - Names. Every player or club named must be in a tool result. Any other
 //   capitalised name (a manager, a pundit, a stadium, an FPL manager's real
 //   name) is rejected, since nothing in the data could have supplied it.
+// - The tracked managers and the creators (picks.ts). A sentence about either
+//   must be one of the fixed forms in pick-claims.ts, and its count, total,
+//   group, action, player and names must all match one row of a tool result.
+//   Their numbers never count as evidence for anything else.
 // - Content. Length limits; nothing about betting or odds; no links; no
 //   quotes.
 //
@@ -57,6 +61,7 @@
 
 import type { NameEntry } from "./context";
 import type { NameIndex, NameMention } from "./names";
+import { checkPickSentence, isNeutralPickTitle, readPickFact, type PickRow } from "./pick-claims";
 import { extractNumbers, numberToken, numbersAgree, type NumberToken } from "./numbers";
 import {
   PART_POINTS,
@@ -130,6 +135,8 @@ interface ResultFacts {
   id: string;
   numbers: Fact[];
   matches: MatchResult[];
+  /** What the tracked managers or the creators did with a player. */
+  picks: PickRow[];
   players: Set<number>;
   teams: Set<number>;
 }
@@ -139,7 +146,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** Reads a tool result, following the conventions in tools/shared.ts. */
 function readResult(entry: EvidenceEntry, names: NameIndex): ResultFacts {
-  const facts: ResultFacts = { id: entry.id, numbers: [], matches: [], players: new Set(), teams: new Set() };
+  const facts: ResultFacts = { id: entry.id, numbers: [], matches: [], picks: [], players: new Set(), teams: new Set() };
 
   interface Place {
     owners: readonly number[] | null;
@@ -194,6 +201,12 @@ function readResult(entry: EvidenceEntry, names: NameIndex): ResultFacts {
       }
       for (const [field, child] of Object.entries(value)) {
         if (field === "ref" || field === "player") continue;
+        // Read whole, never as loose numbers: a 12 of "12 of the 18" is not a figure of the player's.
+        if (field === "picks" && isRecord(child)) {
+          const row = owners?.length === 1 ? readPickFact(child, owners[0]) : null;
+          if (row) facts.picks.push(row);
+          continue;
+        }
         // A nested object or list keeps its own field names; a number or string takes this one.
         walk(child, {
           owners,
@@ -324,7 +337,7 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
   const teamNames = new Map<number, string>();
   for (const entry of options.nameEntries) {
     if (entry.kind === "player") playerNames.set(entry.id, entry.webName);
-    else teamNames.set(entry.id, entry.name);
+    else if (entry.kind === "team") teamNames.set(entry.id, entry.name);
   }
 
   // Clubs the recap names in full, to settle which club a shared nickname ("City", "United") means.
@@ -426,8 +439,36 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
     // Numbers.
     const sentences = sentencesOf(text);
     const numbers = extractNumbers(text);
+
+    // The tracked managers and the creators, sentence by sentence.
+    const pickSpans: { start: number; end: number }[] = [];
+    let aboutPicks = false;
+    const pickRows = scope.flatMap((f) => f.picks);
+    for (const sentence of isNeutralPickTitle(text, pickRows) ? [] : sentences) {
+      const within = (at: { start: number }) => at.start >= sentence.start && at.start < sentence.end;
+      const people = scan.people.filter(within);
+      const verdict = checkPickSentence(
+        {
+          text: text.slice(sentence.start, sentence.end),
+          start: sentence.start,
+          mentions: mentions.filter((m) => within(m.mention)),
+          people,
+          numbers: numbers.filter(within),
+        },
+        pickRows,
+        { gameweek: options.gameweek, source, previous: aboutPicks },
+      );
+      aboutPicks = verdict !== null;
+      if (!verdict) continue;
+      namesChecked += people.length;
+      pickSpans.push(...verdict.spans);
+      for (const issue of verdict.issues) report(issue.code, where, issue.message);
+    }
+
     for (const token of numbers) {
       numbersChecked++;
+      // Already checked as part of a statement about a group.
+      if (pickSpans.some((s) => token.start >= s.start && token.end <= s.end)) continue;
       const sentence = sentences.find((s) => token.start >= s.start && token.start < s.end) ?? { start: 0, end: text.length };
       const here = mentions.filter((m) => m.mention.start >= sentence.start && m.mention.start < sentence.end);
       const players = here.filter((m) => m.mention.kind === "player");
@@ -914,7 +955,10 @@ function listBounds(card: RecapCard, limits: RecapLimits): { count: number; min:
  */
 export function checkRecap(draft: RecapDraft, options: CheckOptions): CheckReport {
   const limits: RecapLimits = { ...RECAP_LIMITS, ...options.limits };
-  const startsWithName = (text: string) => options.names.scan(text).mentions.some((m) => m.start === 0 && !m.weak);
+  const startsWithName = (text: string) => {
+    const { mentions, people } = options.names.scan(text);
+    return mentions.some((m) => m.start === 0 && !m.weak) || people.some((p) => p.start === 0);
+  };
   const statements = draft.cards.map((card, i) => cardStatements(card, `card ${i + 1} (${card.type})`, startsWithName));
   const checker = textChecker(
     options,
