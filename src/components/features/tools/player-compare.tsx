@@ -1,12 +1,13 @@
 "use client";
 
+import { POS_CLASS } from "@/components/common/pos";
 import "./player-compare.css";
 import * as React from "react";
 import Link from "next/link";
 import { Shirt } from "@/components/common/shirt";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
+import { Fx } from "@/components/common/fx";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { Band } from "@/components/layout/band";
-import type { MatrixFixture } from "@/lib/fpl/transforms";
 import { playerPath } from "@/lib/site";
 import {
   compareRows,
@@ -31,7 +32,6 @@ import { PlayerPicker } from "./player-picker";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
 /** The pos-* class (globals.css) by position: it tints the tile behind a shirt. */
-const POSITION_CLASSES = ["", "pos-gk", "pos-def", "pos-mid", "pos-fwd"];
 
 function format(value: number | null, kind: MetricFormat): string {
   if (value === null) return "—";
@@ -78,27 +78,6 @@ export default function PlayerCompare({ version }: Readonly<{ version: string }>
   return <Compare data={state.data} />;
 }
 
-/** One gameweek's fixtures for a club as difficulty cells: a dash in a blank, two cells in a double. */
-function Fixtures({ gameweek, week }: Readonly<{ gameweek: number; week: readonly MatrixFixture[] }>) {
-  if (week.length === 0) {
-    return (
-      <span className="fx fdr-3">
-        <span aria-hidden>—</span>
-        <span className="sr-only">No fixture in gameweek {gameweek}</span>
-      </span>
-    );
-  }
-  return week.map((f, i) => (
-    <span key={i} className={`fx fdr-${f.difficulty <= 2 ? 2 : f.difficulty === 3 ? 3 : 4}`}>
-      <b>{f.opponent}</b>
-      <small>
-        {f.home ? "home" : "away"}
-        <span className="sr-only">, difficulty {f.difficulty}</span>
-      </small>
-    </span>
-  ));
-}
-
 function Compare({ data }: Readonly<{ data: ToolsData }>) {
   // Mounted only in the browser once the data has loaded, so the URL can be read here.
   const [otherSeason] = React.useState(() => isOtherSeason(window.location.search, data.season));
@@ -138,10 +117,10 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
         aside={
           <ol aria-label="Players picked" className="picks">
             {players.map((p) => (
-              <li key={p.id} className={POSITION_CLASSES[p.position]}>
+              <li key={p.id} className={POS_CLASS[p.position]}>
                 <span className="tile">
                   <span className="pos">{positionRule(p.position).short}</span>
-                  <Shirt club={p.team} size={64} />
+                  <Shirt club={p.team} />
                 </span>
                 <Link href={playerPath(p.id)} prefetch={false} title={p.fullName}>
                   {p.name}
@@ -213,9 +192,9 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                   Stat
                 </th>
                 {players.map((p) => (
-                  <th key={p.id} role="columnheader" scope="col" className={POSITION_CLASSES[p.position]}>
+                  <th key={p.id} role="columnheader" scope="col" className={POS_CLASS[p.position]}>
                     <span className="shirt-tile">
-                      <Shirt club={p.team} size={24} />
+                      <Shirt club={p.team} />
                     </span>
                     <Link href={playerPath(p.id)} prefetch={false} title={p.fullName}>
                       {p.name}
@@ -223,7 +202,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                     <small>
                       {positionRule(p.position).short}, {p.team}
                     </small>
-                    <AvailabilityBadge availability={p.availability} />
+                    <AvailabilityFlag availability={p.availability} />
                   </th>
                 ))}
               </tr>
@@ -257,7 +236,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                       </th>
                       {players.map((p) => (
                         <td key={p.id} role="cell">
-                          <Fixtures gameweek={gameweek} week={data.teams.get(p.teamId)?.fixtures[i] ?? []} />
+                          <Fx week={data.teams.get(p.teamId)?.fixtures[i] ?? []} />
                         </td>
                       ))}
                     </tr>

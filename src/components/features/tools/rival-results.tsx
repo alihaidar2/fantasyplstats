@@ -338,12 +338,12 @@ export function RivalResults({ answer, version }: Readonly<{ answer: RivalsAnswe
         </p>
       </div>
 
-      <dl className={`panel px-[18px] py-4 md:px-7 md:py-5 ${styles.figures}`}>
+      <dl className="strip">
         {figures.map((f) => (
           <div key={f.label}>
-            <dt className="text-sm text-subtle">{f.label}</dt>
-            <dd className="truncate text-[26px] leading-[1.15] font-[850] tracking-[-0.04em] md:text-[32px]">{f.value}</dd>
-            <dd className="truncate text-sm text-subtle">{f.note}</dd>
+            <dt>{f.label}</dt>
+            <dd>{f.value}</dd>
+            <dd className="truncate">{f.note}</dd>
           </div>
         ))}
       </dl>

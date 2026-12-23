@@ -149,7 +149,7 @@ export default function TemplatePage() {
         </EmptyState>
       ) : (
         <>
-          <dl className={`panel ${hubCss.strip}`}>
+          <dl className="strip">
             <Stat label="Formation" value={team.formation} />
             <Stat
               label="Squad cost"

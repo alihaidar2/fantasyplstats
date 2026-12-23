@@ -4,40 +4,6 @@
  */
 
 /*
- * The figure strip that sits half on the band's grass, half on the page. The
- * band ends above it; this paints the same mown grass behind the strip's top
- * part, as wide as the window (the shell clips the overflow), so the strip
- * reads as overlapping the band.
- */
-.strip {
-  min-width: 0;
-  position: relative;
-  isolation: isolate;
-  margin-top: -1.5rem;
-}
-.strip::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  left: 50%;
-  width: 100vw;
-  height: 58px;
-  transform: translateX(-50%);
-  background:
-    repeating-linear-gradient(90deg, var(--grass-stripe) 0 120px, transparent 120px 240px) center / 480px 100%,
-    var(--grass);
-}
-@media (width >= 48rem) {
-  .strip {
-    margin-top: -2rem;
-  }
-  .strip::before {
-    height: 64px;
-  }
-}
-
-/*
  * A row of player cards: a grid from 700 px, and on phones one line that
  * swipes sideways to the edges of the screen.
  */

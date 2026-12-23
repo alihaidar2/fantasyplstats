@@ -1,3 +1,4 @@
+import { POS_CLASS } from "@/components/common/pos";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -60,7 +61,6 @@ const SET_PIECE_CHIPS: Record<SetPieceKind, string> = {
 const POSITION_PLURALS: Record<number, string> = { 1: "goalkeepers", 2: "defenders", 3: "midfielders", 4: "forwards" };
 
 /** The pos-* class (globals.css) by FPL's element_type; none for a manager (type 5). */
-const POSITION_CLASSES = ["", "pos-gk", "pos-def", "pos-mid", "pos-fwd"];
 
 const FIXTURE_DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
 
@@ -140,6 +140,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
     <div className="pp">
       <JsonLd data={breadcrumbJsonLd(["Players", PATHS.players], [player.name, playerPath(player.id)])} />
       <Band
+        overlap
         title={player.name}
         crumb={
           <nav aria-label="Breadcrumb">
@@ -173,7 +174,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
         aside={fixtures.length > 0 && <PlayerFixtures fixtures={fixtures} />}
       >
         {/* The shirt is decoration: the club is named in the breadcrumb and the chips. */}
-        <span className={`tile ${POSITION_CLASSES[player.positionId] ?? ""}`}>
+        <span className={`tile ${POS_CLASS[player.positionId] ?? ""}`}>
           <abbr title={player.position} className="pos">
             {positionShort}
           </abbr>

@@ -42,7 +42,7 @@ export function GameweekStrip({ summary }: Readonly<{ summary: GameweekSummary }
     },
     { label: "Matches", value: `${summary.matches.played} of ${summary.matches.total}`, note: "played", word: true },
   ];
-  return <Strip label="In numbers" figures={figures} lift />;
+  return <Strip label="In numbers" figures={figures} />;
 }
 
 /** The rest of the gameweek's numbers: who managers picked, and the chips they played. */

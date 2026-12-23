@@ -69,7 +69,7 @@ function Examples({ page }: Readonly<{ page: PointsPage }>) {
             <p className="text-sm font-[650] text-subtle">{ex.reason}</p>
             <div className={`flex items-center gap-3 ${POSITION_CLASS[ex.position] ?? ""}`}>
               <span className="shirt-tile">
-                <Shirt club={ex.team} size={28} />
+                <Shirt club={ex.team} />
               </span>
               <h3 id={`example-${ex.id}`} className="min-w-0 leading-tight">
                 <PlayerLink id={ex.id} name={ex.name} className="text-[19px] font-[750] tracking-[-0.02em] hover:underline" />

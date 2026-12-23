@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AvailabilityFlag } from "@/components/features/players/availability-flag";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { formatNumber, formatPrice } from "@/components/features/players/player-format";
 import {
   BandFigures,

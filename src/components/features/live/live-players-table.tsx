@@ -140,8 +140,8 @@ export function LivePlayersTable({
                   <tr key={p.id}>
                     <td>
                       <span className={positionClass}>
-                        <i className="shirt-tile size-[34px]! rounded-[11px]!">
-                          <Shirt club={p.team} size={24} />
+                        <i className="shirt-tile shirt-tile-sm">
+                          <Shirt club={p.team} />
                         </i>
                         <span className="min-w-0">
                           <Link href={playerPath(p.id)} prefetch={false} className="block hover:underline" title={p.fullName}>

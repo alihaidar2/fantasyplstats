@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { availabilityDescription } from "@/components/features/players/availability-badge";
+import { availabilityDescription, isDoubt } from "@/components/common/availability-flag";
 import type { MatrixFixture } from "@/lib/fpl/transforms";
 import {
   pitchMove,
@@ -15,6 +15,7 @@ import {
   type ToolsData,
 } from "@/lib/stats/tools";
 import { cn } from "@/lib/utils";
+import { fdr } from "@/components/common/fx";
 import { PlannerShirt } from "./planner-shirt";
 
 /** A slot's name in the DOM (`data-slot`) and in the planner's selection. */
@@ -41,7 +42,6 @@ const KEYS: Record<string, PitchMove> = {
 /** How many gameweeks a shirt shows under the name: three, one on a phone. */
 const WEEKS_SHOWN = 3;
 
-const difficultyClass = (d: number) => (d <= 2 ? "fdr-2" : d === 3 ? "fdr-3" : "fdr-4");
 const describeWeek = (week: readonly MatrixFixture[]) =>
   week.length === 0 ? "no fixture" : week.map((f) => `${f.opponent} ${f.home ? "home" : "away"}`).join(" and ");
 
@@ -61,7 +61,7 @@ function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
                 className={cn(
                   "flex-1 overflow-hidden px-px leading-[1.15] whitespace-nowrap",
                   week.length > 1 ? "py-px text-xs" : "py-1 text-[13px] sm:pt-[3px] sm:pb-1",
-                  difficultyClass(f.difficulty),
+                  fdr(f.difficulty),
                 )}
               >
                 <b className="font-[650]">{f.opponent}</b>{" "}
@@ -161,7 +161,7 @@ function PlayerTile({
           )}
           {!open && player.availability && (
             <span className="grid size-5 place-items-center rounded-full bg-(--plate) text-xs font-extrabold text-(--plate-ink) shadow-[0_0_0_1.5px_var(--plate-ink)]">
-              {player.availability.status === "doubtful" ? "?" : "!"}
+              {isDoubt(player.availability) ? "?" : "!"}
             </span>
           )}
         </span>

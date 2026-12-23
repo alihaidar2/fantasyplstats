@@ -6,7 +6,7 @@
 // repeats them, so decorative pieces are plain spans with aria-hidden. Every
 // word and figure of a card is rendered as the recap gives it.
 
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Shirt } from "@/components/common/shirt";
 import {
@@ -89,17 +89,15 @@ function Owned({ ownership, player }: { ownership: number; player: RecapPlayer |
 
 function NumbersCard({ card, id, heading: H, className }: CardProps<"numbers">) {
   return (
-    <section aria-labelledby={id} className={cn("panel min-w-0 px-[18px] py-4 md:px-7 md:py-5", className)}>
+    <section aria-labelledby={id} className={cn("min-w-0", className)}>
       <H id={id} className="sr-only">
         {cardTitle(card)}
       </H>
-      <dl className={styles.figures} style={{ "--n": card.items.length } as CSSProperties}>
+      <dl className="strip strip-rev">
         {card.items.map((item, i) => (
-          <div key={i} className="flex flex-col-reverse justify-end">
-            <dt className="text-sm text-subtle first-letter:uppercase">{item.label}</dt>
-            <dd className="text-[29px] leading-[1.1] font-[850] tracking-[-0.04em] md:text-[38px]">
-              {formatNumbersInText(item.value)}
-            </dd>
+          <div key={i}>
+            <dt className="first-letter:uppercase">{item.label}</dt>
+            <dd>{formatNumbersInText(item.value)}</dd>
           </div>
         ))}
       </dl>
@@ -363,10 +361,10 @@ function OneCard({ card, ...props }: { card: PublishedCard; id: string; heading:
  * each card's title: h2 on the recap page (under the headline's h1), h3
  * inside another section.
  *
- * With `overlap`, a figure strip that opens the recap is lifted onto the
- * page band above it (render the cards straight after the band). `aside` is
- * a column beside the cards on wide screens (the gameweek's numbers), under
- * them on narrow ones.
+ * A figure strip that opens the recap comes first, on its own line: after a
+ * `<Band overlap>` it straddles the band's lower edge. `aside` is a column
+ * beside the cards on wide screens (the gameweek's numbers), under them on
+ * narrow ones.
  */
 export default function RecapCards({
   cards,
@@ -375,7 +373,6 @@ export default function RecapCards({
   idPrefix = "recap-card",
   footer,
   className,
-  overlap = false,
   aside,
 }: {
   cards: readonly PublishedCard[];
@@ -385,7 +382,6 @@ export default function RecapCards({
   /** A small line under the cards: who wrote the recap and how it was checked. */
   footer?: string;
   className?: string;
-  overlap?: boolean;
   aside?: ReactNode;
 }) {
   const lead = cards[0]?.type === "numbers" ? 1 : 0;
@@ -393,11 +389,7 @@ export default function RecapCards({
   const props = (i: number) => ({ id: `${idPrefix}-${i + 1}`, heading, entities });
   return (
     <div className={cn("flex flex-col gap-3 md:gap-[18px]", className)}>
-      {lead === 1 && (
-        <div className={overlap ? styles.strip : undefined}>
-          <OneCard card={cards[0]} {...props(0)} />
-        </div>
-      )}
+      {lead === 1 && <OneCard card={cards[0]} {...props(0)} />}
       <div className={cn("grid items-start gap-3 md:gap-[18px]", aside ? "lg:grid-cols-[minmax(0,1fr)_320px]" : undefined)}>
         <div className="flex min-w-0 flex-col gap-3 md:gap-[18px]">
           <div className="grid gap-3 md:grid-cols-2 md:gap-[18px]">

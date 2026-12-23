@@ -22,7 +22,7 @@ function Row({ match }: Readonly<{ match: MatchListItem }>) {
     <>
       <span>
         <Name team={match.home} />
-        <Shirt club={match.home.short} size={30} />
+        <Shirt club={match.home.short} />
       </span>
       {scored ? (
         <b>
@@ -32,7 +32,7 @@ function Row({ match }: Readonly<{ match: MatchListItem }>) {
         <b className="v">v</b>
       )}
       <span>
-        <Shirt club={match.away.short} size={30} />
+        <Shirt club={match.away.short} />
         <Name team={match.away} />
       </span>
       <small>

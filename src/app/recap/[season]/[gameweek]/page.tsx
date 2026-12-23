@@ -72,6 +72,7 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
     <div className="flex flex-col">
       <JsonLd data={recapJsonLd(recap)} />
       <Band
+        overlap={body.kind === "cards" && body.cards[0]?.type === "numbers"}
         title={recap.headline}
         long
         crumb={
@@ -113,7 +114,7 @@ export default async function RecapPage({ params }: PageProps<"/recap/[season]/[
 
       <article>
         {body.kind === "cards" ? (
-          <RecapCards cards={body.cards} entities={entities} footer={note} overlap aside={statsBox} />
+          <RecapCards cards={body.cards} entities={entities} footer={note} aside={statsBox} />
         ) : (
           <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="flex min-w-0 flex-col gap-3 md:gap-[18px]">

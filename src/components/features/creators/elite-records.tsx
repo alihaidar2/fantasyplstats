@@ -274,7 +274,7 @@ export function ManagerCaptaincyPanel({ captaincy }: { captaincy: ManagerCaptain
               <td>
                 <span className="cr-chips">
                   <span>
-                    <Shirt club={w.captain.club ?? ""} size={20} />
+                    <Shirt club={w.captain.club ?? ""} />
                     <Player player={w.captain} />
                   </span>
                 </span>

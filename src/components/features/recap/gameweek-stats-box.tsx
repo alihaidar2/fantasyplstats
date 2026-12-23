@@ -8,8 +8,8 @@ import { gameweekPath } from "@/lib/site";
 function Player({ player }: { player: PlayerRef }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <span className="shirt-tile size-[34px] rounded-[11px]">
-        <Shirt club={player.team} size={24} />
+      <span className="shirt-tile shirt-tile-sm">
+        <Shirt club={player.team} />
       </span>
       <span className="min-w-0 truncate">
         <Link href={player.path} prefetch={false} className="font-[650] underline-offset-[3px] hover:underline">

@@ -383,7 +383,7 @@ export function CreatorRecord({ record }: { record: CreatorPage["record"] }) {
     <Sec id="record" title="Their record this season">
       {record ? (
         <>
-          <dl className="panel cr-strip">
+          <dl className="strip">
             <div>
               <dt>Captain average</dt>
               <dd>{record.captainAverage?.text ?? "—"}</dd>

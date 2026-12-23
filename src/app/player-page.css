@@ -12,10 +12,6 @@
   flex-direction: column;
 
   /* ── The band: shirt tile, name, chips, actions; the next fixtures on the right. ── */
-  .band {
-    margin-bottom: 0;
-    padding-bottom: 82px;
-  }
   .band > div:first-child {
     display: grid;
     grid-template-columns: 104px minmax(0, 1fr);
@@ -104,42 +100,12 @@
   /* The next fixtures: a card on the grass. */
   .nx {
     padding: 14px;
-    color: var(--fg);
   }
   .nx ol {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    margin-top: 10px;
-  }
-  .nx .fx {
-    height: 72px;
-    gap: 1px;
-    border-radius: 12px;
-  }
-  .nx small {
-    font-size: 13px;
-  }
-  .nx b {
-    font-size: 19px;
-    letter-spacing: -0.02em;
-  }
-  .nx p {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 10px;
-    font-size: 13px;
-  }
-  .nx p span {
-    padding: 1px 8px;
-    border-radius: 7px;
+    margin: 10px 0 12px;
   }
 
   @media (width >= 48rem) {
-    .band {
-      padding-bottom: 104px;
-    }
     .band > div:first-child {
       grid-template-columns: 176px minmax(0, 1fr);
       align-items: end;
@@ -185,12 +151,8 @@
       padding: 20px 22px 22px;
     }
     .nx ol {
-      gap: 8px;
-      margin-top: 12px;
-    }
-    .nx .fx {
-      height: 78px;
-      border-radius: 14px;
+      gap: 10px 8px;
+      margin: 12px 0 14px;
     }
   }
   @media (width >= 62.5rem) {
@@ -200,72 +162,16 @@
     }
   }
 
-  /* ── The six key figures: one divided strip that overlaps the band. ── */
-  .kps {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 14px;
-    margin-top: -58px;
-    padding: 16px 4px;
-  }
-  .kps > div {
-    min-width: 0;
-    padding: 0 12px;
-  }
-  .kps > div + div {
-    border-left: 1px solid var(--row-line);
-  }
-  .kps > div:nth-child(4) {
-    border-left: 0;
-  }
-  .kps dt,
-  .kps dd + dd {
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--subtle);
-  }
-  .kps dd {
-    font-size: clamp(21px, 6.6vw, 29px);
-    line-height: 1.1;
-    font-weight: 850;
-    letter-spacing: -0.04em;
-    white-space: nowrap;
-  }
-  .kps dd + dd {
-    font-weight: 400;
-    letter-spacing: 0;
-    white-space: normal;
-  }
-  .kps b {
+  /* ── The six key figures: the shared figure strip, with a coloured lead in a note ("▲ £0.4m since GW1"). ── */
+  .strip b {
     font-weight: 650;
     color: var(--fg);
   }
-  .kps .up {
+  .strip .up {
     color: var(--brand);
   }
-  .kps .dn {
+  .strip .dn {
     color: var(--danger);
-  }
-  @media (width >= 62.5rem) {
-    .kps {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      margin-top: -64px;
-      padding: 20px 8px;
-    }
-    .kps > div {
-      padding: 2px 20px;
-    }
-    .kps > div:nth-child(4) {
-      border-left: 1px solid var(--row-line);
-    }
-    .kps dt,
-    .kps dd + dd {
-      font-size: 14px;
-    }
-    .kps dd {
-      font-size: clamp(30px, 2.9vw, 38px);
-    }
   }
 
   /* ── Sections: a title on the page, then cards. ── */

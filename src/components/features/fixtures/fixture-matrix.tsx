@@ -120,7 +120,7 @@ export default function FixtureMatrix({ matrix, clubs }: Readonly<{ matrix: Fixt
         <div className={md.scroll} role="region" aria-label="Fixture difficulty by club and gameweek">
           <table
             aria-label="Fixtures by gameweek for every club, with their average difficulty: 1 is easiest, 5 hardest"
-            className={`${md.grid} ${md.matrix} ${md.fxs} ${md.dense}`}
+            className={`${md.grid} ${md.matrix} fx-dense`}
             style={{ "--weeks": to - from + 1 } as CSSProperties}
           >
             <thead>

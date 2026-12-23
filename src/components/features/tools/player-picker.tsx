@@ -4,8 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
-import { getPositionColor } from "@/hooks/use-player-utils";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
+import { POS_CLASS } from "@/components/common/pos";
 import { matchesPlayerSearch } from "@/lib/fpl/transforms";
 import { playerPath } from "@/lib/site";
 import {
@@ -37,24 +37,6 @@ const trigger =
 
 /** £4.0m to £15.0m in £0.5m steps, in tenths. */
 const PRICE_STEPS = Array.from({ length: 23 }, (_, i) => 40 + i * 5);
-
-/** Position badge in the players table's colours. */
-export function PositionBadge({
-  position,
-  className,
-}: Readonly<{ position: ToolPlayer["position"]; className?: string }>) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-5 w-[42px] shrink-0 items-center justify-center rounded-[7px] text-xs font-bold",
-        getPositionColor(position),
-        className,
-      )}
-    >
-      {positionRule(position).short}
-    </span>
-  );
-}
 
 /**
  * Search, filter and sort every player, with an action per row (add to the
@@ -199,7 +181,7 @@ export function PlayerPicker({
             <li key={p.id} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 md:px-6">
               <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
                 <div className="flex min-w-0 items-center gap-2">
-                  <PositionBadge position={p.position} />
+                  <span className={`pos ${POS_CLASS[p.position]}`}>{positionRule(p.position).short}</span>
                   <Link
                     href={playerPath(p.id)}
                     prefetch={false}
@@ -209,7 +191,7 @@ export function PlayerPicker({
                     {p.name}
                   </Link>
                   <span className="shrink-0 text-sm text-subtle">{p.team}</span>
-                  <AvailabilityBadge availability={p.availability} className="shrink-0" />
+                  <AvailabilityFlag availability={p.availability} />
                 </div>
                 <div className="flex flex-wrap gap-x-3 text-[13px] text-subtle tabular-nums">
                   <span className="font-semibold text-fg">{formatTenths(p.price)}</span>

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
+import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { Band } from "@/components/layout/band";
 import { playerPath } from "@/lib/site";
 import {
@@ -59,7 +59,6 @@ import { SquadFixtures } from "./squad-fixtures";
 import { TransferIdeas } from "./transfer-ideas";
 import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, type SavedPlan } from "./planner-storage";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
-import "./planner.css";
 
 function writeSaved(saved: SavedPlan) {
   try {
@@ -461,7 +460,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                   >
                     {selectedPlayer.name}
                   </Link>
-                  <AvailabilityBadge availability={selectedPlayer.availability} className="shrink-0" />
+                  <AvailabilityFlag availability={selectedPlayer.availability} />
                 </div>
                 <p className="truncate text-sm text-subtle">
                   {selectedSlot.kind === "open"
@@ -585,99 +584,14 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
 
   return (
     <div className="flex flex-col" onClick={keepFocus}>
-      <div className="planner-band">
-        <Band title={TITLE} long lead={LEAD} aside={squadSection}>
-          <div className="mt-5 flex flex-col gap-3 md:mt-6">
-            {initial.otherSeason && (
-              <p role="status" className={notice}>
-                That link is from another season, so its players aren&apos;t loaded: player ids change every season.
-              </p>
-            )}
-
-            {initial.add && (
-              <p role="status" className={notice}>
-                {initial.add.blocked === null
-                  ? `Added ${data.byId.get(initial.add.id!)?.name ?? "the player"} to your squad.`
-                  : `${(initial.add.id !== null && data.byId.get(initial.add.id)?.name) || "That player"} wasn't added: ${initial.add.blocked.charAt(0).toLowerCase()}${initial.add.blocked.slice(1)}.`}
-              </p>
-            )}
-
-            {initial.fromUrl && initial.saved !== "" && plan === initial.state && (
-              <p role="status" className={cn(notice, "flex flex-wrap items-center gap-2")}>
-                This squad is from a link. Your own saved squad is untouched until you change this one.
-                <button
-                  type="button"
-                  className={quiet}
-                  onClick={() => {
-                    setPlan(decodePlannerState(initial.saved, data.byId).state);
-                    select(null);
-                  }}
-                >
-                  Load my saved squad
-                </button>
-              </p>
-            )}
-
-            {initial.dropped > 0 && (
-              <p role="status" className={notice}>
-                {initial.dropped} player{initial.dropped === 1 ? "" : "s"} from{" "}
-                {initial.fromUrl ? "this link" : "your saved squad"} couldn&apos;t be used (no longer in FPL&apos;s data,
-                or breaking a squad rule) and {initial.dropped === 1 ? "was" : "were"} left out.
-              </p>
-            )}
-
-            {data.gameweeks.length === 0 && (
-              <p className={notice}>
-                The season is over, so there are no fixtures left to plan for. The planner still checks squads against
-                FPL&apos;s rules at this season&apos;s final prices.
-              </p>
-            )}
-
-            <div
-              role="group"
-              aria-label="Planner mode"
-              className="grid w-full grid-cols-2 gap-1 rounded-full bg-[#000]/20 p-1 sm:inline-grid sm:w-fit"
-            >
-              {(
-                [
-                  ["squad", "Build squad"],
-                  ["transfers", "Plan transfers"],
-                ] as const
-              ).map(([mode, label]) => {
-                const active = plan.mode === mode;
-                const disabled =
-                  !active && (mode === "transfers" ? check.squad.length < SQUAD_SIZE : plan.transfers.length > 0);
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={active}
-                    disabled={disabled}
-                    onClick={() => {
-                      select(null);
-                      change(mode === "transfers" ? startTransfers(plan, data.byId) : startSquadMode(plan));
-                    }}
-                    className={cn(
-                      "btn px-5! disabled:cursor-not-allowed disabled:opacity-60",
-                      active ? "btn-brand shadow-none! active:translate-y-0!" : "bg-transparent!",
-                    )}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-            {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && (
-              <p className="text-[15px] opacity-85">
-                Pick all {SQUAD_SIZE} players to plan transfers and see transfer ideas.
-              </p>
-            )}
-            {transfers && plan.transfers.length > 0 && (
-              <p className="text-[15px] opacity-85">Keep or undo your transfers to go back to building.</p>
-            )}
-          </div>
-
-          <div className="planner-after mt-4 flex min-w-0 flex-col gap-4">
+      <Band
+        overlap
+        title={TITLE}
+        long
+        lead={LEAD}
+        aside={squadSection}
+        after={
+          <div className="flex min-w-0 flex-col gap-4">
             {transfers && (
               <section aria-labelledby="transfers-heading" className="panel px-4 pt-3.5 pb-2 md:px-5 md:pt-4">
                 <h2 id="transfers-heading" tabIndex={-1} className="kicker">
@@ -771,9 +685,100 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                 {copied === "copied" ? "Link copied" : copied === "failed" ? "Copy the address bar to share" : ""}
               </span>
             </div>
+                    </div>
+        }
+      >
+          <div className="mt-5 flex flex-col gap-3 md:mt-6">
+            {initial.otherSeason && (
+              <p role="status" className={notice}>
+                That link is from another season, so its players aren&apos;t loaded: player ids change every season.
+              </p>
+            )}
+
+            {initial.add && (
+              <p role="status" className={notice}>
+                {initial.add.blocked === null
+                  ? `Added ${data.byId.get(initial.add.id!)?.name ?? "the player"} to your squad.`
+                  : `${(initial.add.id !== null && data.byId.get(initial.add.id)?.name) || "That player"} wasn't added: ${initial.add.blocked.charAt(0).toLowerCase()}${initial.add.blocked.slice(1)}.`}
+              </p>
+            )}
+
+            {initial.fromUrl && initial.saved !== "" && plan === initial.state && (
+              <p role="status" className={cn(notice, "flex flex-wrap items-center gap-2")}>
+                This squad is from a link. Your own saved squad is untouched until you change this one.
+                <button
+                  type="button"
+                  className={quiet}
+                  onClick={() => {
+                    setPlan(decodePlannerState(initial.saved, data.byId).state);
+                    select(null);
+                  }}
+                >
+                  Load my saved squad
+                </button>
+              </p>
+            )}
+
+            {initial.dropped > 0 && (
+              <p role="status" className={notice}>
+                {initial.dropped} player{initial.dropped === 1 ? "" : "s"} from{" "}
+                {initial.fromUrl ? "this link" : "your saved squad"} couldn&apos;t be used (no longer in FPL&apos;s data,
+                or breaking a squad rule) and {initial.dropped === 1 ? "was" : "were"} left out.
+              </p>
+            )}
+
+            {data.gameweeks.length === 0 && (
+              <p className={notice}>
+                The season is over, so there are no fixtures left to plan for. The planner still checks squads against
+                FPL&apos;s rules at this season&apos;s final prices.
+              </p>
+            )}
+
+            <div
+              role="group"
+              aria-label="Planner mode"
+              className="grid w-full grid-cols-2 gap-1 rounded-full bg-[#000]/20 p-1 sm:inline-grid sm:w-fit"
+            >
+              {(
+                [
+                  ["squad", "Build squad"],
+                  ["transfers", "Plan transfers"],
+                ] as const
+              ).map(([mode, label]) => {
+                const active = plan.mode === mode;
+                const disabled =
+                  !active && (mode === "transfers" ? check.squad.length < SQUAD_SIZE : plan.transfers.length > 0);
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={disabled}
+                    onClick={() => {
+                      select(null);
+                      change(mode === "transfers" ? startTransfers(plan, data.byId) : startSquadMode(plan));
+                    }}
+                    className={cn(
+                      "btn px-5! disabled:cursor-not-allowed disabled:opacity-60",
+                      active ? "btn-brand shadow-none! active:translate-y-0!" : "bg-transparent!",
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && (
+              <p className="text-[15px] opacity-85">
+                Pick all {SQUAD_SIZE} players to plan transfers and see transfer ideas.
+              </p>
+            )}
+            {transfers && plan.transfers.length > 0 && (
+              <p className="text-[15px] opacity-85">Keep or undo your transfers to go back to building.</p>
+            )}
           </div>
-        </Band>
-      </div>
+
+      </Band>
 
       <Summary plan={plan} check={check} summary={summary} onChange={change} />
 
@@ -856,14 +861,9 @@ function Stat({
   children,
 }: Readonly<{ label: string; value?: React.ReactNode; tone?: "bad"; children?: React.ReactNode }>) {
   return (
-    <div className="px-4 py-3.5 shadow-[-1px_-1px_0_var(--row-line)] md:px-6 md:py-5">
-      <dt className="text-sm text-subtle">{label}</dt>
-      <dd
-        className={cn(
-          "mt-1 flex h-12 items-center gap-1.5 text-[29px] font-[850] tracking-[-0.04em] whitespace-nowrap tabular-nums xl:text-[38px]",
-          tone === "bad" && "text-danger",
-        )}
-      >
+    <div>
+      <dt>{label}</dt>
+      <dd className={cn("flex h-12 items-center gap-1.5 overflow-visible", tone === "bad" && "text-danger")}>
         {value}
         {children}
       </dd>
@@ -871,7 +871,7 @@ function Stat({
   );
 }
 
-/** The money strip: one card, a figure a cell. The figures that can be set are fields in the same place. */
+/** The money strip: the shared figure strip, straddling the band's lower edge (`<Band overlap>`). The figures that can be set are fields in the same place. */
 function Summary({
   plan,
   check,
@@ -891,12 +891,10 @@ function Summary({
     setBankText((plan.bank / 10).toFixed(1));
   }
   const bankValid = parseBank(bankText) !== null;
-  // Straddles the band's lower edge, as its last thing and the page's first.
-  const strip = "panel relative z-10 -mt-10 grid grid-cols-2 overflow-hidden md:-mt-14";
 
   if (plan.mode === "squad") {
     return (
-      <dl className={cn(strip, "sm:grid-cols-4")}>
+      <dl className="strip">
         <Stat label="Squad cost" value={formatTenths(check.cost)} />
         <Stat
           label="Left to spend"
@@ -919,7 +917,7 @@ function Summary({
   const small = "text-[15px] font-medium tracking-normal text-subtle";
   return (
     <>
-      <dl className={cn(strip, "sm:grid-cols-3 xl:grid-cols-6")}>
+      <dl className="strip strip-2 sm:max-lg:grid-cols-3">
         <Stat label="In the bank now">
           <span aria-hidden className="text-lg font-[750] tracking-normal">
             £

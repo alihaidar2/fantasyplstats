@@ -86,6 +86,7 @@ export default function GameweeksPage() {
   return (
     <div className={md.stack}>
       <Band
+        overlap={Boolean(latest)}
         title={`Gameweeks${season ? ` ${season}` : ""}`}
         lead="Every Fantasy Premier League gameweek so far, from FPL's own figures: average and highest scores, the most captained, selected and transferred-in players, and how many managers played each chip."
         actions={
@@ -117,7 +118,7 @@ export default function GameweeksPage() {
         </Message>
       ) : (
         <>
-          <Strip label={`Gameweek ${latest.gameweek} in numbers`} figures={latestFigures(latest)} lift />
+          <Strip label={`Gameweek ${latest.gameweek} in numbers`} figures={latestFigures(latest)} />
 
           <Card id="season-scores" title="Average and highest score">
             {chart.length > 1 ? (
