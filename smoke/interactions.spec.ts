@@ -475,7 +475,7 @@ test("a squad or link from another season is explained, not loaded", async ({ pa
   await page.evaluate((saved) => localStorage.setItem("fplstats-planner", saved), JSON.stringify({ season: "2025-26", search: squadLink }));
   await page.goto(PATHS.planner);
   await expect(page.getByText("The squad saved in this browser is from the 2025/26 season")).toBeVisible();
-  await expect(squad(page)).toContainText("0/15");
+  await expect(squad(page)).toContainText("0 of 11 starting");
   // Looking doesn't wipe it.
   expect(await page.evaluate(() => localStorage.getItem("fplstats-planner"))).toContain("2025-26");
 
