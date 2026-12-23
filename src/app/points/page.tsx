@@ -15,6 +15,7 @@ import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
 import { bonusCheck } from "@/lib/stats/live";
 import { buildPointsPage, POSITION_IDS, type PointsPage, type RuleRow } from "@/lib/stats/live-points";
+import { Band } from "@/components/layout/band";
 
 export const metadata: Metadata = pageMetadata({
   title: "How FPL points work",
@@ -129,23 +130,23 @@ export default function PointsPageRoute() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="max-w-prose">
-        <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">How FPL points work</h1>
-        <p className="mt-2 text-gray-600 dark:text-gray-400">
-          What each action is worth in Fantasy Premier League, by position. Nothing here is copied from a rule book:
-          every number is worked out from the points FPL actually awarded
-          {sources.length > 0 && <>, using {sources.join(" and ")}</>}. Where the data doesn&apos;t show a rule yet,
-          the table says so instead of guessing.
-        </p>
-        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-          Data as of <time dateTime={snapshot.generatedAt}>{formatUpdatedAt(snapshot.generatedAt)}</time>. See it in
-          action on the{" "}
-          <Link href={LIVE_PATHS.live} className={linkClass}>
-            live gameweek page
-          </Link>
-          .
-        </p>
-      </header>
+      <Band
+        title="How FPL points work"
+        lead={
+          <>
+            <p>
+              What each action is worth in Fantasy Premier League, by position. Nothing here is copied from a rule
+              book: every number is worked out from the points FPL actually awarded
+              {sources.length > 0 && <>, using {sources.join(" and ")}</>}. Where the data doesn&apos;t show a rule
+              yet, the table says so instead of guessing.
+            </p>
+            <p className="text-base">
+              Data as of <time dateTime={snapshot.generatedAt}>{formatUpdatedAt(snapshot.generatedAt)}</time>. See it
+              in action on the <Link href={LIVE_PATHS.live}>live gameweek page</Link>.
+            </p>
+          </>
+        }
+      />
 
       {!page.hasData ? (
         <NoData />

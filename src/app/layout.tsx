@@ -24,19 +24,18 @@ export default function RootLayout({
       <body className="antialiased">
         <a
           href="#main"
-          className="sr-only z-50 rounded-md bg-brand px-3 py-2 font-medium text-on-brand focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+          className="sr-only z-50 rounded-full bg-panel px-4 py-2 font-semibold text-fg shadow-card focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
         >
           Skip to content
         </a>
         <ThemeProvider defaultTheme="system">
-          <div className="min-h-dvh md:flex">
+          {/* overflow-x-clip: each page's band paints its grass as wide as the window (see .band in globals.css). */}
+          <div className="flex min-h-dvh flex-col overflow-x-clip pb-[5.5rem] nav:pb-0">
             <Header />
-            <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
-              <main id="main" tabIndex={-1} className="page outline-none">
-                {children}
-              </main>
-              <Footer />
-            </div>
+            <main id="main" tabIndex={-1} className="page outline-none">
+              {children}
+            </main>
+            <Footer />
           </div>
         </ThemeProvider>
         <Analytics />

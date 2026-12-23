@@ -21,28 +21,23 @@ import type { OwnershipShift } from "@/lib/manager-pages";
 import { PATHS } from "@/lib/site";
 import type { ClubSwing } from "@/lib/stats/fixture-swings";
 import { cn } from "@/lib/utils";
+import { Band } from "@/components/layout/band";
 
 /** The gameweek, its deadline and what the page is. */
 export function BriefingHeader({ deadline }: { deadline: Briefing["deadline"] }) {
   return (
-    <header>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">
-          Deadline briefing{deadline && <>: Gameweek {deadline.gameweek}</>}
-        </h1>
-        {deadline && (
-          <p className="font-mono text-[13px] text-subtle">
-            {deadline.passed ? "deadline was" : "deadline"}{" "}
-            <time dateTime={deadline.time} className="font-bold text-gold">
-              {deadline.label}
-            </time>
+    <Band
+      title={deadline ? `Deadline briefing: Gameweek ${deadline.gameweek}` : "Deadline briefing"}
+      long={false}
+      crumb={
+        deadline && (
+          <p>
+            {deadline.passed ? "Deadline was" : "Deadline"} <time dateTime={deadline.time}>{deadline.label}</time>
           </p>
-        )}
-      </div>
-      <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
-        What to check before you confirm your team. Each block links to the full page.
-      </p>
-    </header>
+        )
+      }
+      lead="What to check before you confirm your team. Each block links to the full page."
+    />
   );
 }
 

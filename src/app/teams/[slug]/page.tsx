@@ -36,6 +36,7 @@ import {
 } from "@/lib/stats/teams";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 import { cn, getDifficultyColor } from "@/lib/utils";
+import { Band } from "@/components/layout/band";
 
 // Every club page is generated at build time; any other slug is a 404.
 export const dynamicParams = false;
@@ -287,32 +288,29 @@ export default async function ClubPageView({ params }: PageProps<"/teams/[slug]"
   return (
     <div className="flex flex-col">
       <JsonLd data={breadcrumbJsonLd(["Teams", TEAMS_PATH], [club.fullName, club.path])} />
-      <Link
-        href={TEAMS_PATH}
-        className="mb-4 inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300"
+      <Band
+        title={club.fullName}
+        crumb={
+          <Link href={TEAMS_PATH} className="inline-flex items-center gap-1">
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            Premier League table
+          </Link>
+        }
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        Premier League table
-      </Link>
-
-      <header className="mb-6 flex flex-wrap items-center gap-4">
-        <ClubBadge code={club.code} size={56} />
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl dark:text-white">{club.fullName}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
-            {played ? (
-              <>
-                <span>
-                  {positionLabel(row)} of {page.clubs} · {row.points} pts
-                </span>
-                <FormGuide form={row.form} />
-              </>
-            ) : (
-              <span>No results yet this season</span>
-            )}
-          </p>
-        </div>
-      </header>
+        <p className="lead flex flex-wrap items-center gap-x-3 gap-y-1">
+          <ClubBadge code={club.code} size={40} />
+          {played ? (
+            <>
+              <span>
+                {positionLabel(row)} of {page.clubs} · {row.points} pts
+              </span>
+              <FormGuide form={row.form} />
+            </>
+          ) : (
+            <span>No results yet this season</span>
+          )}
+        </p>
+      </Band>
 
       {page.inProgress.length > 0 && (
         <p className="mb-4 flex gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">

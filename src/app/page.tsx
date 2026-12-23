@@ -20,7 +20,7 @@ export const metadata: Metadata = homeMetadata;
 
 // The gameweek at a glance: its header and numbers, the latest AI recap and
 // the chips played, then the easiest fixtures, price moves and transfers in.
-// The tools are in the sidebar (the menu on phones). With no recap published
+// The tools are in the top bar's menus (the menu on phones). With no recap published
 // yet, the recap panel is left out and the rest stays. With the tracked
 // managers' teams fetched, what they bought and sold sits beside the chips.
 export default function Home() {

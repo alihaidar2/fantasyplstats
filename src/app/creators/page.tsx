@@ -7,6 +7,7 @@ import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
 import { buildSaidDidSeason } from "@/lib/elite-records";
 import { creatorsMetadata } from "@/lib/metadata";
 import { PATHS } from "@/lib/site";
+import { Band } from "@/components/layout/band";
 
 export function generateMetadata(): Metadata {
   return creatorsMetadata(getCreatorCalls().length);
@@ -22,22 +23,18 @@ export default function CreatorsPage() {
 
   return (
     <div className="flex flex-col gap-3 md:gap-4">
-      <div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">
-            Creator calls{latest && <>: Gameweek {latest.gameweek}</>}
-          </h1>
-          {latest && (
-            <p className="font-mono text-[13px] text-subtle">
-              {latest.deadline.passed ? "deadline was" : "deadline"}{" "}
-              <time dateTime={latest.deadline.time} className="font-bold text-gold">
-                {latest.deadline.label}
-              </time>
+      <Band
+        title={latest ? `Creator calls: Gameweek ${latest.gameweek}` : "Creator calls"}
+        crumb={
+          latest && (
+            <p>
+              {latest.deadline.passed ? "Deadline was" : "Deadline"}{" "}
+              <time dateTime={latest.deadline.time}>{latest.deadline.label}</time>
             </p>
-          )}
-        </div>
-        <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
-          {latest ? (
+          )
+        }
+        lead={
+          latest ? (
             <>
               What {latest.calls.length} well-known FPL {latest.calls.length === 1 ? "manager" : "managers"}{" "}
               {latest.deadline.passed ? "said they were doing" : "say they're doing"} this gameweek, taken from their
@@ -47,9 +44,9 @@ export default function CreatorsPage() {
             </>
           ) : (
             "What well-known FPL managers say they're doing before each deadline, taken from their free podcasts. Nothing has been captured yet: check back before the next deadline."
-          )}
-        </p>
-      </div>
+          )
+        }
+      />
 
       {latest && (
         <>

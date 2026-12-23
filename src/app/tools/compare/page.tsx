@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import PlayerCompare from "@/components/features/tools/player-compare";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
 import { TOOLS_PATHS } from "@/lib/stats/tools";
+import { Band } from "@/components/layout/band";
 
 export const metadata: Metadata = pageMetadata({
   title: "Compare FPL players",
@@ -19,17 +19,15 @@ export default function ComparePage() {
 
   return (
     <div className="flex flex-col gap-3 md:gap-4">
-      <div>
-        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">Compare players</h1>
-        <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
-          Put two to four players side by side, with the better number in each row highlighted. The page link keeps your
-          selection, so you can share it. Ready to choose?{" "}
-          <Link href={TOOLS_PATHS.planner} className={PROSE_LINK_CLASS}>
-            Plan your squad
-          </Link>
-          .
-        </p>
-      </div>
+      <Band
+        title="Compare players"
+        lead={
+          <>
+            Put two to four players side by side, with the better number in each row highlighted. The page link keeps
+            your selection, so you can share it. Ready to choose? <Link href={TOOLS_PATHS.planner}>Plan your squad</Link>.
+          </>
+        }
+      />
       <PlayerCompare version={generatedAt} />
     </div>
   );
