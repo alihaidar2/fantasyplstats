@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  PaginationState,
   SortingState,
   getCoreRowModel,
   getPaginationRowModel,
@@ -17,11 +16,19 @@ import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { HubNav } from "@/components/features/players-hub/hub-nav";
 import { Band } from "@/components/layout/band";
 import { matchesPlayerSearch, type PlayerRow } from "@/lib/fpl/transforms";
-import { PATHS, playerPath } from "@/lib/site";
+import { PATHS, playerPath, teamPath } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { PLAYER_COLUMNS, PLAYER_COLUMN_IDS, PLAYER_COLUMN_SPECS } from "./players-table-columns";
 import { unpackPlayers, type PackedPlayers } from "./players-table-data";
 import { formatInteger } from "./players-table-format";
+import {
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE_KEY,
+  PAGE_SIZES,
+  parsePageSize,
+  priceCaps,
+  type PageSize,
+} from "./players-table-rows";
 import { PlayersTableTabs, tabIdFor } from "./players-table-tabs";
 import {
   DEFAULT_VIEW,
@@ -106,6 +113,55 @@ function useCompactRows(): [boolean, (compact: boolean) => void] {
   return [compact, setCompact];
 }
 
+const PAGE_SIZE_CHANGE_EVENT = "players-table-rows-change";
+/** The choice made on this page, which also stands in for storage when the browser blocks it. */
+let chosenPageSize: PageSize | null = null;
+
+function subscribeToPageSize(onChange: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== PAGE_SIZE_KEY) return;
+    chosenPageSize = null;
+    onChange();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(PAGE_SIZE_CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(PAGE_SIZE_CHANGE_EVENT, onChange);
+  };
+}
+
+function readPageSize(): PageSize {
+  if (chosenPageSize !== null) return chosenPageSize;
+  try {
+    return parsePageSize(window.localStorage.getItem(PAGE_SIZE_KEY));
+  } catch {
+    return DEFAULT_PAGE_SIZE;
+  }
+}
+
+/**
+ * Rows per page, remembered in this browser. The static HTML and hydration use
+ * the default; PAGE_SIZE_SCRIPT holds a saved choice's room until it takes over.
+ */
+function useRowsPerPage(): [PageSize, (size: PageSize) => void] {
+  const pageSize = React.useSyncExternalStore(subscribeToPageSize, readPageSize, () => DEFAULT_PAGE_SIZE);
+  React.useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    if (dataset.rows === String(pageSize)) delete dataset.rows;
+  }, [pageSize]);
+  const setPageSize = (size: PageSize) => {
+    chosenPageSize = size;
+    try {
+      window.localStorage.setItem(PAGE_SIZE_KEY, String(size));
+    } catch {
+      // Storage is blocked: the choice lasts until the page is reloaded.
+    }
+    window.dispatchEvent(new Event(PAGE_SIZE_CHANGE_EVENT));
+  };
+  return [pageSize, setPageSize];
+}
+
 /** The filter chips, in FPL's position order, with the row class that carries each position's colours. */
 const POSITIONS = [
   { id: 1, label: "Goalkeepers", className: "pos-gk" },
@@ -114,8 +170,6 @@ const POSITIONS = [
   { id: 4, label: "Forwards", className: "pos-fwd" },
 ] as const;
 const POSITION_CLASS: Record<number, string> = Object.fromEntries(POSITIONS.map((p) => [p.id, p.className]));
-
-const PAGE_SIZES = [10, 25, 50, 100] as const;
 
 /** Page numbers to offer around the current one; null is a gap. Pages count from 1. */
 function pageList(current: number, count: number): (number | null)[] {
@@ -132,24 +186,25 @@ const firstSortIsDescending = (column: Column<PlayerRow, unknown>) => column.get
 interface PlayersDataTableProps {
   /** Every player, packed by packPlayers. */
   packed: PackedPlayers;
-  /** Clubs' full names by short name ("ARS"), for the club filter. */
-  clubs: Readonly<Record<string, string>>;
+  /** Each club's name and its page's slug by short name ("ARS"), for the club filter and the club codes' links. */
+  clubs: Readonly<Record<string, readonly [name: string, slug: string]>>;
+  /** Whether the Second opinions page is linked. */
+  opinions: boolean;
 }
 
 /** The whole players page: the band with the search, the players pages' links, the position chips and the table. */
-export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
+export function PlayersDataTable({ packed, clubs, opinions }: PlayersDataTableProps) {
   const players = React.useMemo(() => unpackPlayers(packed), [packed]);
   const [viewId, selectView] = useSelectedView();
   const view = getView(viewId);
   const [compact, setCompact] = useCompactRows();
 
   const [sorting, setSorting] = React.useState<SortingState>([{ ...view.defaultSort }]);
-  const [pagination, setPagination] = React.useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: 10,
-  });
+  const [pageSize, setPageSize] = useRowsPerPage();
+  const [pageIndex, setPageIndex] = React.useState(0);
   const [query, setQuery] = React.useState("");
   const [club, setClub] = React.useState("all");
+  const [maxPrice, setMaxPrice] = React.useState<number | null>(null);
   const [positionFilter, setPositionFilter] = React.useState<number | null>(null);
 
   // On a view change (tab, hash link or the hash read after hydration), keep
@@ -160,7 +215,7 @@ export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
   if (renderedViewId !== viewId) {
     setRenderedViewId(viewId);
     setSorting((current) => sortingForView(current, view));
-    setPagination((current) => ({ ...current, pageIndex: 0 }));
+    setPageIndex(0);
   }
 
   const columnVisibility = React.useMemo(
@@ -171,27 +226,34 @@ export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
   const clubOptions = React.useMemo(
     () =>
       [...new Set(players.map((p) => p.team))]
-        .map((code) => ({ code, name: clubs[code] ?? code }))
+        .map((code) => ({ code, name: clubs[code]?.[0] ?? code }))
         .sort((a, b) => a.name.localeCompare(b.name, "en")),
     [players, clubs],
   );
 
-  // The search (short, first, second and full names) and the club narrow the
+  const caps = React.useMemo(() => priceCaps(players.map((p) => p.price)), [players]);
+
+  // The search (short, first, second and full names), the club and the price narrow the
   // list; the chips' counts are of what is left, by position.
   const searched = React.useMemo(
-    () => players.filter((p) => (club === "all" || p.team === club) && matchesPlayerSearch(p, query)),
-    [players, club, query],
+    () =>
+      players.filter(
+        (p) =>
+          (club === "all" || p.team === club) && (maxPrice === null || p.price <= maxPrice) && matchesPlayerSearch(p, query),
+      ),
+    [players, club, maxPrice, query],
   );
   const filteredPlayers = React.useMemo(
     () => (positionFilter === null ? searched : searched.filter((p) => p.positionId === positionFilter)),
     [searched, positionFilter],
   );
 
+  const pagination = { pageIndex, pageSize };
   const table = useReactTable({
     data: filteredPlayers,
     columns: PLAYER_COLUMNS,
     onSortingChange: setSorting,
-    onPaginationChange: setPagination,
+    onPaginationChange: (update) => setPageIndex((typeof update === "function" ? update(pagination) : update).pageIndex),
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -208,9 +270,9 @@ export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
   const sortedId = sorting[0]?.id;
   const rows = table.getRowModel().rows;
   const total = filteredPlayers.length;
-  const firstRank = pagination.pageIndex * pagination.pageSize + 1;
+  const firstRank = pageIndex * pageSize + 1;
   const pageCount = Math.max(1, table.getPageCount());
-  const page = pagination.pageIndex + 1;
+  const page = pageIndex + 1;
 
   const ariaSort = (column: Column<PlayerRow, unknown>) => {
     const sorted = column.getIsSorted();
@@ -252,10 +314,23 @@ export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
                 </option>
               ))}
             </select>
+            <select
+              className="field"
+              aria-label="Filter by price"
+              value={maxPrice ?? ""}
+              onChange={(event) => setMaxPrice(event.target.value ? Number(event.target.value) : null)}
+            >
+              <option value="">Any price</option>
+              {caps.map((cap) => (
+                <option key={cap} value={cap}>
+                  Up to £{cap.toFixed(1)}m
+                </option>
+              ))}
+            </select>
           </div>
         }
       />
-      <HubNav current={PATHS.players} />
+      <HubNav current={PATHS.players} opinions={opinions} />
 
       <div role="group" aria-label="Filter by position" className={css.chips}>
         <button
@@ -384,7 +459,15 @@ export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
                     {statColumns.map((column) => {
                       const spec = PLAYER_COLUMN_SPECS.get(column.id);
                       if (!spec) return null;
-                      const value = spec.format(player);
+                      // The club's code links to its page: a plain cell for a club with none.
+                      const slug = column.id === "team" ? clubs[player.team]?.[1] : undefined;
+                      const value = slug ? (
+                        <Link href={teamPath(slug)} prefetch={false} title={clubs[player.team][0]}>
+                          {player.team}
+                        </Link>
+                      ) : (
+                        spec.format(player)
+                      );
                       const className =
                         cn(
                           onPhones.has(column.id) && "on",
@@ -409,7 +492,7 @@ export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
               ) : (
                 <tr>
                   <td colSpan={statColumns.length + 2} className={`on ${css.empty}`}>
-                    No results. Try another name, club or position.
+                    No results. Try another name, club, price or position.
                   </td>
                 </tr>
               )}
@@ -423,8 +506,13 @@ export function PlayersDataTable({ packed, clubs }: PlayersDataTableProps) {
             <select
               className="field"
               aria-label="Players per page"
-              value={pagination.pageSize}
-              onChange={(event) => table.setPageSize(Number(event.target.value))}
+              value={pageSize}
+              onChange={(event) => {
+                const size = parsePageSize(event.target.value);
+                // Keep the first player on the page in view.
+                setPageIndex(Math.floor((pageIndex * pageSize) / size));
+                setPageSize(size);
+              }}
             >
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>

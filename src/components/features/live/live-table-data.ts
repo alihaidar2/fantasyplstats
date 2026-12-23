@@ -79,3 +79,15 @@ export function unpackLiveRows(rows: readonly PackedLiveRow[]): LiveTableRow[] {
     matches,
   }));
 }
+
+/** The figures the live table can be sorted by. */
+export type LiveSortKey = "projected" | "points" | "bonus" | "minutes" | "goals" | "assists" | "cleanSheets" | "bps";
+
+/**
+ * The three figures a phone shows beside the player, from the table's columns
+ * in order: the first three, or the first two and the sorted one.
+ */
+export function livePhoneColumns(columns: readonly LiveSortKey[], sorted: LiveSortKey): readonly LiveSortKey[] {
+  const usual = columns.slice(0, 3);
+  return usual.includes(sorted) ? usual : [...usual.slice(0, 2), sorted];
+}

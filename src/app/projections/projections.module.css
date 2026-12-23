@@ -59,3 +59,60 @@
 .grid thead abbr {
   text-decoration: none;
 }
+
+/* The same two tables on a phone: a block per gameweek, a short row per forecast, the site's own in ink. */
+.phone {
+  width: 100%;
+  margin-top: 12px;
+  font-size: 15px;
+}
+@media (width >= 48rem) {
+  .phone {
+    display: none;
+  }
+}
+.phone :is(td, thead th) {
+  width: 52px;
+  padding: 0 0 0 4px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.phone thead th {
+  padding-bottom: 6px;
+  color: var(--subtle);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  vertical-align: bottom;
+}
+.phone thead th:first-child {
+  width: auto;
+  padding-left: 0;
+  text-align: left;
+}
+.phone abbr {
+  text-decoration: none;
+}
+.phone th {
+  padding: 0;
+  text-align: left;
+}
+.phone tbody tr {
+  height: 28px;
+}
+.phone tbody tr:first-child > * {
+  height: 38px;
+  border-top: 1px solid var(--row-line);
+  padding-top: 6px;
+  font-weight: 750;
+}
+.phone tbody tr:last-child > * {
+  padding-bottom: 8px;
+}
+.phone tbody tr:nth-child(2) > * {
+  font-weight: 650;
+}
+.phone tbody tr:nth-child(n + 3) > * {
+  color: var(--fg2);
+  font-weight: 400;
+}

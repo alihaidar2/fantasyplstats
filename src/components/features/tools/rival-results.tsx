@@ -2,22 +2,30 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { LiveLine } from "@/components/features/live/live-age";
+import { useLive } from "@/components/features/live/use-live";
 import { playerPath } from "@/lib/site";
+import { projectedPoints } from "@/lib/stats/live";
 import {
   compareRivals,
   DIFFERENTIAL_SHARE,
   eliteGaps,
+  liveTeams,
   MAX_TEAMS,
   type RivalComparison,
   type RivalPlayer,
   type RivalsAnswer,
 } from "@/lib/stats/rivals";
-import type { ToolsData } from "@/lib/stats/tools";
+import { EXAMPLE_RIVALS, type RivalExample } from "@/lib/rival-example";
+import type { ToolPlayer, ToolsData } from "@/lib/stats/tools";
 import { PlannerShirt, POSITION_CLASS } from "./planner-shirt";
 import styles from "./rivals.module.css";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
 const LIST_LENGTH = 12;
+
+/** What a row needs to know about its player: the tools' data has it, and so does the example. */
+type PlayerNames = { byId: ReadonlyMap<number, Pick<ToolPlayer, "name" | "team" | "position">> };
 
 const CHIPS: Record<string, string> = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
 
@@ -27,7 +35,7 @@ const teams = (n: number) => `${n} ${n === 1 ? "rival" : "rivals"}`;
 const nameOf = (data: ToolsData, id: number) => data.byId.get(id)?.name ?? `Player ${id}`;
 
 /** A player in a row: a small shirt on the position's tint, the name (linked) and the club's code. */
-function Player({ id, data, children }: Readonly<{ id: number; data: ToolsData; children?: React.ReactNode }>) {
+function Player({ id, data, children }: Readonly<{ id: number; data: PlayerNames; children?: React.ReactNode }>) {
   const player = data.byId.get(id);
   return (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -53,7 +61,7 @@ function Player({ id, data, children }: Readonly<{ id: number; data: ToolsData; 
   );
 }
 
-const positionOf = (data: ToolsData, id: number) => {
+const positionOf = (data: PlayerNames, id: number) => {
   const player = data.byId.get(id);
   return player ? POSITION_CLASS[player.position] : undefined;
 };
@@ -87,7 +95,7 @@ const EMPTY = "text-[15px] text-subtle";
 const ROW = "border-t border-row-line py-2.5 first:border-t-0 first:pt-0 last:pb-0";
 
 /** A player with a count of rivals out of all of them, and that share as a bar in the position's colour. */
-function ShareRow({ id, count, of, data, yours }: Readonly<{ id: number; count: number; of: number; data: ToolsData; yours?: boolean }>) {
+function ShareRow({ id, count, of, data, yours }: Readonly<{ id: number; count: number; of: number; data: PlayerNames; yours?: boolean }>) {
   return (
     <li className={`${ROW} ${positionOf(data, id) ?? ""}`}>
       <div className="flex items-center justify-between gap-3">
@@ -105,7 +113,7 @@ function ShareRow({ id, count, of, data, yours }: Readonly<{ id: number; count: 
   );
 }
 
-function Differentials({ players, empty, of, data }: Readonly<{ players: RivalPlayer[]; empty: string; of: number; data: ToolsData }>) {
+function Differentials({ players, empty, of, data }: Readonly<{ players: readonly Pick<RivalPlayer, "id" | "owned">[]; empty: string; of: number; data: PlayerNames }>) {
   if (players.length === 0) return <p className={EMPTY}>{empty}</p>;
   return (
     <ul>
@@ -296,6 +304,110 @@ function Elite({ comparison, elite, data, gameweek }: Readonly<{ comparison: Riv
   );
 }
 
+/**
+ * The gameweek's points so far, you among the rivals compared. The table is
+ * its full height from the start: only the figures arrive.
+ */
+function GameweekPoints({ answer, data }: Readonly<{ answer: RivalsAnswer; data: ToolsData }>) {
+  // The page has no points of its own, so it asks once even with nothing on.
+  const live = useLive(FOLLOW);
+  const points = React.useMemo(
+    () => (live.data?.live.gameweek === answer.gameweek ? projectedPoints(live.data) : null),
+    [live.data, answer.gameweek],
+  );
+  const rows = React.useMemo(() => liveTeams(answer, points ?? new Map()), [answer, points]);
+  const missed = !points && (live.status === "failing" || live.data !== null);
+  return (
+    <section aria-labelledby="gameweek-points" className="panel min-w-0 p-[18px] md:p-6">
+      <h2 id="gameweek-points" className="kicker">
+        Gameweek {answer.gameweek} points
+      </h2>
+      <p className="mt-1.5 text-sm leading-normal text-subtle">
+        {points && live.feed ? (
+          <LiveLine state={live} builtAt={new Date(live.feed.fetchedAt).toISOString()} />
+        ) : missed ? (
+          "The gameweek's points can't be read right now. Everything below still works."
+        ) : (
+          "Loading the points…"
+        )}
+      </p>
+      {!missed && (
+        <ol className="mt-3.5 gap-x-10 md:columns-2">
+          {rows.map((r) => (
+            <li key={r.entry} className="flex min-h-13 break-inside-avoid items-center gap-3 border-b border-row-line py-1.5 text-[15px]">
+              <span className="w-6 flex-none text-right text-subtle">{points ? r.place : ""}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-[650]">{r.team}</span>
+                  {r.yours && <span className="chip chip-plain flex-none">You</span>}
+                </span>
+                <span className="block truncate text-sm text-subtle">
+                  {r.captain ? `${nameOf(data, r.captain.id)} (C)${points ? ` ${r.captain.points}` : ""}` : "No captain played"}
+                  {r.cost > 0 && `, ${r.cost}-point hit taken off`}
+                </span>
+              </span>
+              <span className="flex-none text-lg font-[800]">
+                {points ? r.points : <span className="text-subtle">–</span>}
+                <span className="sr-only"> points</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="mt-3 max-w-prose text-sm leading-normal text-subtle">
+        FPL&apos;s points with provisional bonus, less transfer costs. Automatic substitutions, and an armband passing to the
+        vice-captain, count only once FPL has made them after the gameweek, so a team can still gain from those.
+      </p>
+    </section>
+  );
+}
+
+const FOLLOW = { kickoffs: [], always: true };
+
+/**
+ * Before a team id is entered: what the visitor will get, shown with the
+ * results' own cards and a made-up mini-league, which it says plainly. The
+ * players are real, so the shirts and names are the ones people own now.
+ */
+export function RivalExamplePanel({ example }: Readonly<{ example: RivalExample }>) {
+  const { theyHave, youHave, captains } = example;
+  const data: PlayerNames = { byId: new Map([...theyHave, ...youHave, ...captains].map((p) => [p.id, p])) };
+  const owned = (players: RivalExample["theyHave"]) => players.map((p) => ({ id: p.id, owned: p.count }));
+  return (
+    <section aria-labelledby="example" className="flex flex-col gap-3 md:gap-[18px]">
+      <div>
+        <h2 id="example" className="sec-title">
+          What you&apos;ll get
+        </h2>
+        <p className="mt-1.5 max-w-prose text-[15.5px] leading-normal text-fg2">
+          <span className="pill mr-2">Example</span>
+          Real players, but a made-up league of {EXAMPLE_RIVALS} rivals. Enter your id above to see your own: up to {MAX_TEAMS} teams
+          from any of your mini-leagues.
+        </p>
+      </div>
+      <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-3">
+        <Section id="example-they-have" title="They have, you don't" note="The players who hurt you when they score.">
+          <Differentials players={owned(theyHave)} empty="" of={EXAMPLE_RIVALS} data={data} />
+        </Section>
+        <Section id="example-you-have" title="You have, they don't" note="Where you gain on them.">
+          <Differentials players={owned(youHave)} empty="" of={EXAMPLE_RIVALS} data={data} />
+        </Section>
+        <Section id="example-captains" title="Captain split" note="Who really had the armband.">
+          <ul>
+            {captains.map((p, i) => (
+              <ShareRow key={p.id} id={p.id} count={p.count} of={EXAMPLE_RIVALS} data={data} yours={i === 0} />
+            ))}
+          </ul>
+        </Section>
+      </div>
+      <p className="max-w-prose text-[15px] leading-normal text-fg2">
+        You&apos;ll also see your place in the league and your biggest threat, every player&apos;s ownership among these rivals, and each
+        rival in turn: the points between you and the players you don&apos;t share.
+      </p>
+    </section>
+  );
+}
+
 /** What was compared, and what was left out. */
 function scope({ league, rivals, missing }: RivalsAnswer): string {
   const compared = rivals.length + missing;
@@ -347,6 +459,8 @@ export function RivalResults({ answer, version }: Readonly<{ answer: RivalsAnswe
           </div>
         ))}
       </dl>
+
+      <GameweekPoints answer={answer} data={data} />
 
       <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-3">
         <Section id="they-have" title="They have, you don't" note="Most owned among these rivals first.">

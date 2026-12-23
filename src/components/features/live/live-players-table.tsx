@@ -6,13 +6,14 @@ import { Shirt } from "@/components/common/shirt";
 import { md } from "@/components/features/matches/md";
 import { matchesPlayerSearch } from "@/lib/fpl/transforms";
 import { playerPath } from "@/lib/site";
-import { unpackLiveRows, type PackedLiveRow } from "./live-table-data";
-
-type SortKey = "projected" | "points" | "bonus" | "minutes" | "goals" | "assists" | "cleanSheets" | "bps";
+import { livePhoneColumns, unpackLiveRows, type LiveSortKey as SortKey, type PackedLiveRow } from "./live-table-data";
 
 interface Column {
   key: SortKey;
+  /** The heading: short, because the table has up to eight figures. */
   label: string;
+  /** The "Sort by" menu's name for it, where there is room for the word. */
+  name: string;
   title: string;
 }
 
@@ -23,6 +24,8 @@ const POSITIONS: Record<number, [label: string, className: string]> = {
   3: ["MID", "pos-mid"],
   4: ["FWD", "pos-fwd"],
 };
+
+const cellClass = (...names: (string | false)[]) => names.filter(Boolean).join(" ") || undefined;
 
 export function LivePlayersTable({
   rows: packed,
@@ -37,25 +40,27 @@ export function LivePlayersTable({
 }>) {
   const columns: Column[] = [
     ...(hasProvisional
-      ? [{ key: "projected" as const, label: "Proj.", title: "Points including provisional bonus" }]
+      ? [{ key: "projected" as const, label: "Proj.", name: "Projected points", title: "Points including provisional bonus" }]
       : []),
-    { key: "points", label: "Pts", title: hasProvisional ? "FPL's live points (bonus only where FPL has added it)" : "Points" },
-    { key: "bonus", label: "Bonus", title: "Bonus points (provisional ones marked *)" },
-    { key: "minutes", label: "Min", title: "Minutes played" },
-    { key: "goals", label: "G", title: "Goals" },
-    { key: "assists", label: "A", title: "Assists" },
-    { key: "cleanSheets", label: "CS", title: "Clean sheets" },
-    { key: "bps", label: "BPS", title: "Bonus points system score" },
+    { key: "points", label: "Pts", name: "Points", title: hasProvisional ? "FPL's live points (bonus only where FPL has added it)" : "Points" },
+    { key: "bonus", label: "Bonus", name: "Bonus", title: "Bonus points (provisional ones marked *)" },
+    { key: "minutes", label: "Min", name: "Minutes", title: "Minutes played" },
+    { key: "goals", label: "G", name: "Goals", title: "Goals" },
+    { key: "assists", label: "A", name: "Assists", title: "Assists" },
+    { key: "cleanSheets", label: "CS", name: "Clean sheets", title: "Clean sheets" },
+    { key: "bps", label: "BPS", name: "BPS", title: "Bonus points system score" },
   ];
 
   const players = React.useMemo(() => unpackLiveRows(packed), [packed]);
   const [query, setQuery] = React.useState("");
   const [match, setMatch] = React.useState("all");
   const [position, setPosition] = React.useState("all");
-  const [sort, setSort] = React.useState<{ key: SortKey; desc: boolean }>({
-    key: hasProvisional ? "projected" : "points",
-    desc: true,
-  });
+  // Until the visitor picks a column, and if the one they picked has gone, it's the projected points while there are any.
+  const [picked, setSort] = React.useState<{ key: SortKey; desc: boolean } | null>(null);
+  const sort = React.useMemo(
+    () => (picked && (hasProvisional || picked.key !== "projected") ? picked : { key: hasProvisional ? ("projected" as const) : ("points" as const), desc: true }),
+    [picked, hasProvisional],
+  );
   const [showAll, setShowAll] = React.useState(false);
 
   const rows = React.useMemo(() => {
@@ -69,14 +74,15 @@ export function LivePlayersTable({
     return filtered.sort((a, b) => dir * (a[sort.key] - b[sort.key]) || b.projected - a.projected || a.id - b.id);
   }, [players, match, position, query, sort]);
 
+  const onPhones = livePhoneColumns(columns.map((c) => c.key), sort.key);
   const shown = showAll ? rows : rows.slice(0, PAGE);
   // The columns are gameweek totals: a player in a double gameweek has both matches in them, whichever one is filtered to.
   const doubleInFilter = match !== "all" && rows.some((p) => p.matches.length > 1);
   const toggleSort = (key: SortKey) =>
-    setSort((current) => (current.key === key ? { key, desc: !current.desc } : { key, desc: true }));
+    setSort(sort.key === key ? { key, desc: !sort.desc } : { key, desc: true });
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className={`flex flex-col gap-3.5 ${md.livemenus}`}>
       <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <input
           type="search"
@@ -108,6 +114,18 @@ export function LivePlayersTable({
           ". The figures are gameweek totals: players marked ×2 played twice this gameweek, so theirs include both matches, not just this one."}
       </p>
 
+      {/* Phones show three figures, so the rest are sorted from this menu. */}
+      <label className={md.livesort}>
+        Sort by
+        <select className="field" value={sort.key} onChange={(e) => setSort({ key: e.target.value as SortKey, desc: true })}>
+          {columns.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <div className="scroll-x" role="region" aria-label="Players this gameweek">
         <table aria-label="Players this gameweek" className={`${md.table} ${md.live}`}>
           <thead>
@@ -116,7 +134,7 @@ export function LivePlayersTable({
               {columns.map((c) => {
                 const active = sort.key === c.key;
                 return (
-                  <th key={c.key} scope="col" aria-sort={active ? (sort.desc ? "descending" : "ascending") : undefined} className={active ? "sorted" : undefined}>
+                  <th key={c.key} scope="col" aria-sort={active ? (sort.desc ? "descending" : "ascending") : undefined} className={cellClass(onPhones.includes(c.key) && "on", active && "sorted")}>
                     <button type="button" onClick={() => toggleSort(c.key)} title={c.title}>
                       {c.label}
                       {active && <span aria-hidden>{sort.desc ? "▼" : "▲"}</span>}
@@ -129,7 +147,7 @@ export function LivePlayersTable({
           <tbody>
             {shown.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + 1} className="left text-subtle">
+                <td colSpan={columns.length + 1} className="on left text-subtle">
                   No players match these filters.
                 </td>
               </tr>
@@ -157,7 +175,7 @@ export function LivePlayersTable({
                       </span>
                     </td>
                     {columns.map((c) => (
-                      <td key={c.key} className={sort.key === c.key ? "sorted" : p[c.key] === 0 ? "text-subtle" : undefined}>
+                      <td key={c.key} className={cellClass(onPhones.includes(c.key) && "on", sort.key === c.key ? "sorted" : p[c.key] === 0 && "text-subtle")}>
                         {c.key === "bonus" && p.provisionalBonus > 0 ? (
                           <span title={`${p.provisionalBonus} provisional`}>
                             {p.bonus}

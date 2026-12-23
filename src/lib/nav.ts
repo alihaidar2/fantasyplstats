@@ -32,13 +32,17 @@ export interface NavGameweeks {
   creators: boolean;
   /** Whether the tracked managers' teams are fetched; the Elite teams item is left out until they are. */
   teams: boolean;
+  /** Whether the top managers' group counts are there; the Top managers item is left out until they are. */
+  topManagers?: boolean;
+  /** Whether at least two sources have a view on the next gameweek; the Second opinions item is left out otherwise. */
+  opinions?: boolean;
 }
 
 /**
  * The navigation's sections, in order (the top bar's items). The gameweek links depend on the snapshot,
  * so they are passed in (and left out before the season starts).
  */
-export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: NavGameweeks): NavSection[] {
+export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams, opinions, topManagers = false }: NavGameweeks): NavSection[] {
   return [
     {
       id: "fixtures",
@@ -63,6 +67,7 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
         { label: "Set pieces", href: PATHS.setPieces },
         { label: "Template team", href: PATHS.template },
         { label: "Expected points", href: PATHS.projections },
+        ...(opinions ? [{ label: "Second opinions", href: PATHS.opinions }] : []),
       ],
     },
     { id: "teams", label: "Clubs", href: PATHS.teams, links: [{ label: "Table and clubs", href: PATHS.teams }] },
@@ -94,15 +99,16 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
     ...(recaps
       ? [{ id: "recap" as const, label: "Recaps", href: PATHS.recaps, links: [{ label: "Gameweek recaps", href: PATHS.recaps }] }]
       : []),
-    ...(creators || teams
+    ...(creators || teams || topManagers
       ? [
           {
             id: "creators" as const,
             label: "Creators",
-            href: creators ? PATHS.creators : PATHS.creatorTeams,
+            href: creators ? PATHS.creators : teams ? PATHS.creatorTeams : PATHS.topManagers,
             links: [
               ...(creators ? [{ label: "Creator calls", href: PATHS.creators }] : []),
               ...(teams ? [{ label: "Elite teams", href: PATHS.creatorTeams }] : []),
+              ...(topManagers ? [{ label: "Top managers", href: PATHS.topManagers }] : []),
             ],
           },
         ]

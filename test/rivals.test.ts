@@ -8,6 +8,7 @@ import {
   errorCodeOf,
   isEntryAnswer,
   isRivalsAnswer,
+  liveTeams,
   MAX_TEAMS,
   parseId,
   parseTeamInput,
@@ -156,7 +157,7 @@ describe("GET /api/rivals", () => {
 
   it("returns only what the page needs: no managers' names", async () => {
     const body = (await ask(setup().api)).body as RivalsAnswer;
-    expect(Object.keys(body.rivals[0]).sort()).toEqual(["chip", "entry", "picks", "rank", "team", "total"]);
+    expect(Object.keys(body.rivals[0]).sort()).toEqual(["chip", "cost", "entry", "picks", "rank", "team", "total"]);
     expect(JSON.stringify(body)).not.toContain("Sample");
   });
 
@@ -321,5 +322,25 @@ describe("compareRivals", () => {
       [22, 0, 50, false],
       [12, 0, 25, true],
     ]);
+  });
+});
+
+describe("liveTeams", () => {
+  const team = (entry: number, picks: [number, number][], cost?: number): RivalTeam => ({ entry, team: `T${entry}`, rank: entry, total: 0, chip: null, cost, picks });
+  const points = new Map([[10, 9], [11, 2], [12, 6], [20, 1]]);
+
+  it("adds up the players by FPL's multipliers, less the transfer cost", () => {
+    const rows = liveTeams({ you: team(1, [[10, 2], [11, 1], [12, 0]], 4), rivals: [team(2, [[10, 3], [20, 1], [99, 1]]), team(3, [[12, 1], [10, 1], [11, 0]])] }, points);
+    expect(rows.map((r) => [r.entry, r.place, r.points, r.captain])).toEqual([
+      [2, 1, 28, { id: 10, points: 9 }],
+      [1, 2, 16, { id: 10, points: 9 }],
+      // No armband: neither the captain nor the vice-captain played.
+      [3, 3, 15, null],
+    ]);
+  });
+
+  it("shares a place between level teams, yours first", () => {
+    const rows = liveTeams({ you: team(5, [[12, 1]]), rivals: [team(2, [[12, 1]]), team(3, [[20, 1]])] }, points);
+    expect(rows.map((r) => [r.entry, r.place, r.yours])).toEqual([[5, 1, true], [2, 1, false], [3, 3, false]]);
   });
 });

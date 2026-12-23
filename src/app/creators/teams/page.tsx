@@ -1,16 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CountList } from "@/components/features/creators/creator-calls";
 import { Pitch, posClass, Sec, Tile } from "@/components/features/creators/creators-ui";
 import { ChipsPanel, JumpList, RankChartPanel, TrendsPanel } from "@/components/features/creators/elite-trends";
 import { GapList, ManagerCards, OwnershipShiftsPanel, OwnershipTable, SaidDidCards, SeasonTable } from "@/components/features/creators/elite-teams";
 import { CaptaincyPanel, SaidDidSeasonPanel } from "@/components/features/creators/elite-records";
 import SquadVsElite from "@/components/features/creators/squad-vs-elite";
-import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
+import { getCreatorCalls, getManagerTeams, getSnapshot, getTopManagersPage } from "@/lib/data";
 import { buildCaptaincyPage, buildSaidDidSeason } from "@/lib/elite-records";
 import { buildEliteTrends } from "@/lib/elite-trends";
 import { buildTeamsPage } from "@/lib/manager-pages";
+import { playerKits } from "@/lib/creator-pages";
 import { creatorTeamsMetadata } from "@/lib/metadata";
+import { PATHS, playerPath } from "@/lib/site";
 import { Band } from "@/components/layout/band";
+import { EmptyCard } from "@/components/common/empty-card";
+import { IntentLink } from "@/components/common/intent-link";
+import { buildTemplateTeam, type HubPlayer } from "@/lib/stats/players-hub";
 
 const page = () => buildTeamsPage(getSnapshot(), getManagerTeams(), getCreatorCalls());
 
@@ -32,11 +38,56 @@ export default function EliteTeamsPage() {
   const teams = page();
 
   if (!teams) {
+    // Until there are elite teams, the pitch holds the whole game's most-owned squad, and says so.
+    const template = buildTemplateTeam(getSnapshot().bootstrap);
+    const kits = playerKits(getSnapshot());
+    const pitchPlayer = (p: HubPlayer) => ({
+      name: p.name,
+      path: playerPath(p.id),
+      ...kits(p.id),
+      count: Math.round(p.ownership),
+      captain: p.id === template?.captain?.id,
+    });
     return (
-      <Band
-        title="Elite teams"
-        lead="The real teams of well-known top FPL managers, after each deadline. Nothing has been fetched yet: check back after the next deadline."
-      />
+      <>
+        <Band
+          title="Elite teams"
+          lead="The real teams of well-known top FPL managers, after each deadline. Nothing has been fetched yet: check back after the next deadline."
+          aside={
+            template && (
+              <>
+              <p className="mb-2.5 text-[15px] font-[650]">Meanwhile, the whole game&apos;s template team</p>
+              <Pitch
+                id="template"
+                title="The whole game's template team"
+                lines={template.lines.map((line) => ({ label: line.label, players: line.players.map(pitchPlayer) }))}
+                bench={template.bench.map(pitchPlayer)}
+                formation={template.formation}
+                of={100}
+                mark="most captained"
+                note="Not the elite's: this is the squad all FPL managers own most between them, with how many in every 100 own each player. The elite's own takes its place here."
+              />
+              </>
+            )
+          }
+        />
+        <EmptyCard
+          title="No elite teams yet."
+          actions={
+            <>
+              <IntentLink href={PATHS.template} className="btn">
+                Template team
+              </IntentLink>
+              <IntentLink href={PATHS.planner} className="btn">
+                Squad planner
+              </IntentLink>
+            </>
+          }
+        >
+          Once a deadline passes, this page shows who these managers own and captain beside everyone else, the transfers they made, and
+          how your own squad compares.
+        </EmptyCard>
+      </>
     );
   }
 
@@ -93,6 +144,11 @@ export default function EliteTeamsPage() {
           <a href="#your-squad" className="btn btn-brand">
             Compare my squad
           </a>
+          {getTopManagersPage() && (
+            <Link href={PATHS.topManagers} prefetch={false} className="btn">
+              The top 1,000 as a group
+            </Link>
+          )}
         </div>
         {captain && (
           <p className={`panel cr-call ${posClass(captain) ?? ""}`}>

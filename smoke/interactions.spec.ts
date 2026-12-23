@@ -143,6 +143,20 @@ test("the theme changes and is kept after a reload", async ({ page }) => {
   await expect.poll(pageLightness).toBeGreaterThan(155);
 });
 
+test("the home page lists the highest expected points and links to how they have done", async ({ page }) => {
+  await page.goto(PATHS.home);
+  const card = page.getByRole("region", { name: "Highest expected points" });
+  await expect(card.getByRole("listitem")).toHaveCount(4);
+  await expect(card.getByRole("link", { name: "See the top 50" })).toHaveAttribute("href", PATHS.projections);
+});
+
+test("rival analysis shows a labelled example until a team is looked up", async ({ page }) => {
+  await page.goto(PATHS.rivals);
+  const example = page.getByRole("region", { name: "What you'll get" });
+  await expect(example).toContainText("Real players, but a made-up league");
+  await expect(example.getByRole("heading", { name: "They have, you don't" })).toBeVisible();
+});
+
 // ─── Players table ──────────────────────────────────────────────────────────
 
 test.describe("the players table", () => {
@@ -184,10 +198,30 @@ test.describe("the players table", () => {
     const matches = tools.players.filter((p) => matchesPlayerSearch(p, player.web_name)).map((p) => p.name);
     expect(matches).toContain(player.web_name);
     await page.getByLabel("Search players by name").fill(player.web_name);
-    await expect(page.getByRole("table").getByRole("link")).toHaveCount(matches.length);
+    // One player to a row; the club's code beside it is a link of its own.
+    await expect(page.getByRole("table").getByRole("rowheader").getByRole("link")).toHaveCount(matches.length);
     for (const name of matches) await expect(page.getByRole("table").getByRole("link", { name }).first()).toBeVisible();
     await page.getByLabel("Search players by name").fill("zzzz");
     await expect(page.getByRole("table")).toContainText("No results");
+  });
+
+  test("filters by price", async ({ page }) => {
+    await page.getByLabel("Filter by price").selectOption({ label: "Up to £4.5m" });
+    const prices = async () => (await column(page, /price/i)).map((text) => Number(text.replace(/[^\d.]/g, "")));
+    await expect.poll(async () => Math.max(...(await prices()))).toBeLessThanOrEqual(4.5);
+    expect((await prices()).length).toBeGreaterThan(1);
+  });
+
+  test("opens on 25 rows and remembers another choice", async ({ page }) => {
+    const rows = page.getByRole("table").getByRole("rowheader");
+    await expect(rows).toHaveCount(25);
+    await page.getByLabel("Players per page").selectOption("50");
+    await expect(rows).toHaveCount(50);
+    await page.reload();
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByLabel("Players per page")).toHaveValue("50");
+    // The room held for them while the page loaded has been handed back.
+    await expect(page.locator("html")).not.toHaveAttribute("data-rows");
   });
 
   test("pages forwards and back", async ({ page }) => {
@@ -469,6 +503,10 @@ test("the comparison puts two players side by side", async ({ page }) => {
   // A header and a value for each of them in every row of figures.
   const price = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /price/i }) }).first();
   await expect(price.getByRole("cell")).toHaveCount(2);
+  // The site's estimates sit beside the season's figures, with the way to their record.
+  const expected = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /^Expected points\s*In Gameweek/ }) });
+  await expect(expected.getByRole("cell").first()).toContainText(two[0].xp!.toFixed(1));
+  await expect(page.getByRole("link", { name: "how these are made and how they have done" })).toHaveAttribute("href", PATHS.projections);
 });
 
 test("Elite teams compares the squad saved by the planner", async ({ page }) => {
@@ -590,4 +628,42 @@ test("the expected points table sorts by a column", async ({ page }) => {
   const up = await chances();
   expect(up).toEqual([...up].sort((a, b) => a - b));
   await expect(page.getByRole("heading", { name: "The record so far" })).toBeVisible();
+});
+
+test("the live table fits a phone and shows the figure it is sorted by", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(PATHS.live);
+  const table = page.getByRole("table", { name: "Players this gameweek" });
+  const headers = () => table.getByRole("columnheader").allInnerTexts();
+  expect(await headers()).toHaveLength(4);
+  await page.getByLabel("Sort by").selectOption({ label: "Minutes" });
+  await expect(table.getByRole("columnheader", { name: "Min" })).toHaveAttribute("aria-sort", "descending");
+  expect(await headers()).toHaveLength(4);
+  expect(await table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("Second opinions narrows to the players its sources disagree on, and sorts by one source", async ({ page }) => {
+  await page.goto(PATHS.opinions);
+  const table = page.getByRole("table", { name: /How each source reads players/ });
+  const rows = table.locator("tbody tr");
+  const all = await rows.count();
+  const filter = page.getByRole("button", { name: "Sources disagree" });
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status")).toContainText(`of ${all} players`);
+  const kept = await rows.count();
+  expect(kept).toBeGreaterThan(0);
+  expect(kept).toBeLessThan(all);
+  // Each row left has a source on each side (the level is in the cell's text for screen readers).
+  for (const text of await rows.allTextContents()) {
+    expect(text).toContain(", high");
+    expect(text).toContain(", low");
+  }
+  await filter.click();
+  await expect(rows).toHaveCount(all);
+
+  await table.getByRole("button", { name: "Crowd" }).click();
+  await expect(table.getByRole("columnheader", { name: "Crowd" })).toHaveAttribute("aria-sort", "descending");
+  const owned = (await rows.locator("td:last-child").allTextContents()).map(parseFloat);
+  expect(owned).toEqual([...owned].sort((a, b) => b - a));
 });

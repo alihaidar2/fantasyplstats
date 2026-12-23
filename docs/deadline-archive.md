@@ -90,7 +90,7 @@ Each capture replaces the gameweek's two files and carries the series over. The 
 - never when one of its matches has started;
 - `--force` skips the marks, not these rules.
 
-If a deadline passes with no record, the next runs (for a day) log a warning saying so and write nothing.
+If a deadline passes with no record, the next runs (for a day) log a warning saying so and write nothing. The Data jobs check opens a GitHub issue for that, and for a capture that is overdue, too early or incomplete: see [data-branch.md](data-branch.md#when-a-job-fails-quietly).
 
 ## Where it lives
 
@@ -142,4 +142,4 @@ Never reuse a column's name for a different meaning, and never remove a column o
 - The two files of a full gameweek come to about 105 KB gzipped (80 + 24), a little over the 100 KB first aimed at; the tools copy is the part that was added for replaying the planner.
 - Club `strength_attack_*` and `strength_defence_*` were 0 for every club, and `strength` was null, when this was built (December 2026). They are kept as sent.
 - The tracked managers' counts are a gameweek behind by nature, and are only present when the deploy's cached teams file is available to the run.
-- Nothing is kept between deadlines beyond the marks above. Nightly price changes would need their own daily capture.
+- Nothing is kept here between deadlines beyond the marks above. Each night's price changes have their own record on the same branch: [data-branch.md](data-branch.md).

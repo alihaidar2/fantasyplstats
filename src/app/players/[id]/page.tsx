@@ -13,7 +13,7 @@ import {
   formatPrice,
   ordinal,
 } from "@/components/features/players/player-format";
-import { getEliteStandings, getSnapshot } from "@/lib/data";
+import { getEliteStandings, getOpinions, getProvenOwnership, getSnapshot } from "@/lib/data";
 import { AVAILABILITY_LABELS, buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
 import type { Snapshot } from "@/lib/fpl/snapshot-schema";
 import { seasonOf } from "@/lib/recap/context";
@@ -112,6 +112,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
 
   const elite = getEliteStandings();
   const eliteOwned = elite ? (elite.byPlayer.get(player.id)?.owned ?? 0) : 0;
+  const proven = getProvenOwnership();
   const goalsAndAssists = s.goals_scored + s.assists;
   const kpis: PlayerKpi[] = [
     ["Points", formatNumber(s.total_points), `${ordinal(rank)} of ${inPosition.length} ${POSITION_PLURALS[player.positionId] ?? "players"}`],
@@ -174,7 +175,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
             </Link>
           </>
         }
-        aside={(fixtures.length > 0 || xp) && <PlayerFixtures fixtures={fixtures} xp={xp} />}
+        aside={(fixtures.length > 0 || xp) && <PlayerFixtures fixtures={fixtures} xp={xp} opinions={getOpinions()?.lines.get(player.id)} />}
       >
         {/* The shirt is decoration: the club is named in the breadcrumb and the chips. */}
         <span className={`tile ${POS_CLASS[player.positionId] ?? ""}`}>
@@ -210,6 +211,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
           packed={packPlayerGameweeks(player.history)}
           position={player.positionId}
           owned={elite ? [eliteOwned, elite.managers, Number(s.selected_by_percent)] : undefined}
+          {...(proven && { proven: [proven.teams, proven.percent.get(player.id) ?? 0] as const })}
         />
       )}
 

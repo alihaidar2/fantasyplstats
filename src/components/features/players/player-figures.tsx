@@ -35,7 +35,7 @@ export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
  * away, and under them the model's estimate for the next gameweek (styles: .xp in player-page.css).
  * Either can be missing: the card is drawn when there is one of them.
  */
-export function PlayerFixtures({ fixtures, xp }: Readonly<{ fixtures: PlayerFixture[]; xp?: PlayerXp }>) {
+export function PlayerFixtures({ fixtures, xp, opinions }: Readonly<{ fixtures: PlayerFixture[]; xp?: PlayerXp; /** His place and the creators' calls ("2nd of 80 forwards; creators: 3 buying"), linking to Second opinions. */ opinions?: string }>) {
   const listed = fixtures.length > 0;
   const Title = listed ? "h3" : "h2";
   return (
@@ -81,6 +81,11 @@ export function PlayerFixtures({ fixtures, xp }: Readonly<{ fixtures: PlayerFixt
           <p>
             Estimates, later gameweeks counting less. <IntentLink href={PATHS.projections}>How these are made and how they have done</IntentLink>
           </p>
+          {opinions && (
+            <p>
+              <IntentLink href={PATHS.opinions}>Second opinions</IntentLink>: {opinions}
+            </p>
+          )}
         </div>
       )}
     </section>

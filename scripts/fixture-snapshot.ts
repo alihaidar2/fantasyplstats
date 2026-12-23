@@ -22,6 +22,15 @@ async function main() {
   const out = resolve(values.out!);
 
   const { snapshot } = await buildFixtureSnapshot();
+  // The recordings have the next gameweek played already, which can't be while
+  // this one is current. Not started, it is what the live pages wait for
+  // (smoke/live.spec.ts), and what a real build has in it.
+  const next = snapshot.bootstrap.events.find((e) => e.is_next)?.id;
+  snapshot.fixtures = snapshot.fixtures.map((f) =>
+    f.event === next
+      ? { ...f, started: false, finished: false, finished_provisional: false, minutes: 0, team_h_score: null, team_a_score: null, stats: [] }
+      : f,
+  );
 
   mkdirSync(dirname(out), { recursive: true });
   const tmp = `${out}.tmp`;

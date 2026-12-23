@@ -32,6 +32,7 @@ const FIXED_PAGES: readonly [path: string, priority: number, changeFrequency: Ch
   [PATHS.prices, 0.8, "daily"],
   [PATHS.template, 0.8, "daily"],
   [PATHS.projections, 0.8, "daily"],
+  [PATHS.opinions, 0.7, "daily"],
   [PATHS.planner, 0.8, "daily"],
   [PATHS.value, 0.7, "daily"],
   [PATHS.setPieces, 0.7, "daily"],
@@ -62,6 +63,10 @@ export function buildSitemap(
   managerIds: readonly string[] = [],
   /** The build time: no content file's date may be later. (They can be newer than the snapshot.) */
   now: Date = new Date(),
+  /** Whether Second opinions has enough sources; without them it is a short noindex page and isn't listed. */
+  hasOpinions = true,
+  /** When the top managers' groups were last counted; null when that page has nothing to show. */
+  topManagersAt: string | null = null,
 ): MetadataRoute.Sitemap {
   const dates = sitemapDates(snapshot);
   const players = [...new Map(snapshot.bootstrap.elements.map((e) => [e.id, e])).values()].sort((a, b) => a.id - b.id);
@@ -79,7 +84,7 @@ export function buildSitemap(
   });
 
   return [
-    ...FIXED_PAGES.map(([path, priority, changeFrequency]) => ({
+    ...FIXED_PAGES.filter(([path]) => hasOpinions || path !== PATHS.opinions).map(([path, priority, changeFrequency]) => ({
       url: absoluteUrl(path),
       lastModified: dates.fixedPage(path),
       changeFrequency,
@@ -123,6 +128,9 @@ export function buildSitemap(
             priority: 0.5,
           })),
         ]
+      : []),
+    ...(topManagersAt
+      ? [{ url: absoluteUrl(PATHS.topManagers), lastModified: fileDate(topManagersAt), changeFrequency: "daily" as const, priority: 0.7 }]
       : []),
     ...buildClubs(snapshot.bootstrap.teams).map((club) => ({
       url: absoluteUrl(club.path),
