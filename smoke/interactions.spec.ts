@@ -17,6 +17,7 @@ import {
 } from "../src/lib/stats/tools";
 import { DEFAULT_PLAN_OPTIONS, planInput } from "../src/lib/stats/best-plan";
 import { solvePlans } from "../src/lib/stats/transfer-solver";
+import { applyViews, canHaveView } from "../src/lib/stats/your-view";
 import { gameweek, loadTools, matchId, player, season } from "./site";
 import { expect, test } from "./test";
 
@@ -351,6 +352,68 @@ test("the squad planner finds the best plan, makes its transfers and takes them 
   for (const id of best.weeks[0].in) await expect(onPitch(page, tools.byId.get(id)!)).toHaveCount(0);
 });
 
+test("a visitor's own figures replace the site's in the planner, and can be taken back", async ({ page }) => {
+  const start: PlannerState = { ...startTransfers(cheapest.state, tools.byId), bank: 100, freeTransfers: 1 };
+  const link = encodePlannerState(start, tools.season);
+  const state = decodePlannerState(link, tools.byId).state;
+  const starter = state.starters.map((id) => tools.byId.get(id)!).find((p) => canHaveView(p, tools) && p.startChance! > 0.2)!;
+  const siteTotal = expectedTotal(state, tools.byId)!.points.toFixed(1);
+  const total = (value: string) => page.getByRole("definition").filter({ hasText: new RegExp(`^${escaped(value)}GW`) });
+  await page.goto(`${PATHS.planner}?${link}`);
+  const list = page.getByRole("region", { name: "Your view", exact: true });
+  await expect(total(siteTotal)).toBeVisible();
+  await expect(list).toHaveCount(0);
+
+  const plans = page.getByRole("region", { name: "Best plan" });
+  await plans.getByLabel("Look ahead").selectOption("1");
+  await plans.getByRole("button", { name: "Find the best plan" }).click();
+  await expect(plans.getByRole("group", { name: "The best plan" })).toBeVisible();
+
+  // From the squad: a start chance alone, and the points follow it.
+  await onPitch(page, starter).click();
+  const open = actions(page, starter).getByRole("button", { name: `Your view of ${starter.name}` });
+  await open.click();
+  const form = page.getByRole("dialog", { name: `Your view of ${starter.name}` });
+  await form.getByLabel("Start chance, %").fill("500");
+  await form.getByRole("button", { name: "Use my figures" }).click();
+  await expect(form.getByLabel("Start chance, %")).toBeFocused();
+  await form.getByLabel("Start chance, %").fill("10");
+  const mine = applyViews(tools, new Map([[starter.code!, { start: 0.1, all: false }]]));
+  await expect(form.getByLabel("Expected points", { exact: true })).toHaveValue(mine.byId.get(starter.id)!.xp!.toFixed(1));
+  await form.getByRole("button", { name: "Use my figures" }).click();
+  await expect(form).toBeHidden();
+  await expect(open).toBeFocused();
+  await expect(total(expectedTotal(state, mine.byId)!.points.toFixed(1))).toBeVisible();
+  await expect(onPitch(page, starter)).toHaveAccessibleName(/start chance 10% in your view, \d+% the site's/);
+  await expect(list).toContainText(starter.name);
+  await expect(plans).toContainText("have changed since the last plan");
+  await expect(plans.getByRole("group", { name: "The best plan" })).toHaveCount(0);
+
+  // From the player list: his expected points, which put him first and into the best plan.
+  const wanted = [...named].filter((p) => canHaveView(p, tools) && !state.squad.includes(p.id) && p.position === 3 && p.price <= 100).sort((a, b) => a.xp! - b.xp!)[0];
+  const picked = page.getByRole("region", { name: "Bring a player in" });
+  await picked.getByLabel("Search players by name").fill(wanted.name);
+  await picked.getByRole("button", { name: `Your view of ${wanted.name}`, exact: true }).click();
+  const other = page.getByRole("dialog", { name: `Your view of ${wanted.name}` });
+  await other.getByLabel("Expected points", { exact: true }).fill("25");
+  await page.keyboard.press("Enter");
+  await expect(picked).toContainText(`25.0 expected (yours, site ${wanted.xp!.toFixed(1)})`);
+  await plans.getByRole("button", { name: "Find the best plan" }).click();
+  await expect(plans.getByRole("link", { name: wanted.name, exact: true })).toBeVisible();
+  // Never in the link that is shared.
+  expect(new URL(page.url()).search).toBe(`?${link}`);
+
+  // Kept in this browser, taken back one at a time or all at once.
+  await page.reload();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await list.getByRole("button", { name: `Reset ${wanted.name} to the site's figures` }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await list.getByRole("button", { name: "Reset it" }).click();
+  await expect(list).toHaveCount(0);
+  await expect(total(siteTotal)).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("fplstats-planner-views"))).toBeNull();
+});
+
 test("the squad planner enforces the budget and the club limit", async ({ page }) => {
   await page.goto(`${PATHS.planner}?${encodePlannerState(dearest.state, tools.season)}`);
   await expect(page.getByRole("region", { name: "Squad rules" })).toContainText(/over budget by £/i);
@@ -491,6 +554,22 @@ test.describe("the squad planner on a phone", () => {
     await replace.getByRole("button", { name: /^Add / }).first().tap();
     await expect(replace).toBeHidden();
     await expect(squad2(page).getByRole("button", { name: /, new/ })).toBeFocused();
+  });
+
+  test("opens a player's figures over the list, and goes back to it", async ({ page }) => {
+    await page.goto(PATHS.planner);
+    await squad(page).getByRole("button", { name: /^Add a midfielder/ }).first().tap();
+    const sheet = page.getByRole("dialog", { name: "Add players" });
+    const p = named.filter((q) => q.position === 3 && canHaveView(q, tools)).sort((a, b) => b.points - a.points)[0];
+    await sheet.getByLabel("Search players by name").fill(p.name);
+    const open = sheet.getByRole("button", { name: `Your view of ${p.name}`, exact: true });
+    await open.tap();
+    const form = page.getByRole("dialog", { name: `Your view of ${p.name}` });
+    await form.getByLabel("Expected points", { exact: true }).fill("9.5");
+    await form.getByRole("button", { name: "Use my figures" }).tap();
+    await expect(form).toBeHidden();
+    await expect(sheet).toContainText(`9.5 expected (yours, site ${p.xp!.toFixed(1)})`);
+    await expect(open).toBeFocused();
   });
 });
 

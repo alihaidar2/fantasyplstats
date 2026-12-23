@@ -106,6 +106,7 @@ interface Expected {
 function Money({ suggestion, expected }: Readonly<{ suggestion: TransferSuggestion; expected: Expected | null }>) {
   const gain = expected ? suggestion.expectedGain : null;
   const cost = costLabel(suggestion.costChange);
+  const own = [suggestion.out, suggestion.in].filter((p) => p.own).map((p) => p.name);
   return (
     <p className="text-[15px] text-fg2 tabular-nums">
       {gain !== null && (
@@ -113,7 +114,8 @@ function Money({ suggestion, expected }: Readonly<{ suggestion: TransferSuggesti
           <span className={gain < 0 ? "font-semibold text-danger" : "font-semibold text-fg"}>
             {formatGain(gain)} expected points
           </span>{" "}
-          over {expected!.short},{" "}
+          over {expected!.short}
+          {own.length > 0 && ` (with your figures for ${own.join(" and ")})`},{" "}
         </>
       )}
       {gain === null ? cost : cost.charAt(0).toLowerCase() + cost.slice(1)}, leaves{" "}

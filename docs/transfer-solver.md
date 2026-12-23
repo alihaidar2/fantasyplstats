@@ -22,6 +22,8 @@ flowchart LR
 
 The expected points are an argument (`PointsByWeek` in `planInput`), so other figures can be planned with: a changed start chance, or someone's own numbers.
 
+The planner does this with "Your view" ([projections.md](projections.md#a-visitors-own-figures-in-the-planner)): the data it hands to `planInput` has the visitor's figures in it, and changing one marks an earlier plan as out of date.
+
 ## The problem
 
 The formulation is at the top of `transfer-solver.ts`. In short, maximise over the gameweeks: the XI's expected points, the captain's again, and a tenth of each outfield substitute's, with the second gameweek counting 0.85 and the third 0.8, minus 4 for each paid transfer. Every squad obeys FPL's rules (2-5-5-3, three a club, money carried over, free transfers rolling up to five).
@@ -30,7 +32,7 @@ Decisions worth knowing:
 
 - **The bench counts a tenth, the reserve goalkeeper nothing.** Measured on the tracked managers' squads over Gameweeks 5 to 16 of 2026/27 (331 squad-weeks), with the line-up the expected points would pick: automatic substitutions brought in 0.12 of what the three outfield substitutes were expected to score and 0.005 of the reserve goalkeeper's.
 - **Prices are list prices**, for buying and selling, as in the rest of the planner. FPL pays only half of a rise.
-- **Nobody FPL has flagged is bought.** He can be kept.
+- **Nobody FPL has flagged is bought**, unless the visitor has raised his figures in Your view. He can be kept.
 - **Nothing is saved for later.** Free transfers and money left at the end are worth nothing to the plan, so it spends a free transfer on any gain, however small. That is why rolling the transfer is always shown beside it.
 - **Transfers already made in the planner count as made.** The plan carries on from them.
 - **Chips.** A Triple Captain or Bench Boost set in the planner counts in the first gameweek. A Wildcard or Free Hit isn't planned for, and the panel says so.
