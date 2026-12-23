@@ -182,6 +182,8 @@ Whether the current gameweek's points are final, per day: `status: [{ date, even
 - `past`: per season: `season_name`, `total_points`, `rank`.
 - `chips`: chips played: `name`, `time`, `event`.
 
+Used by `npm run fetch:managers` (`getEntryHistory`) for the season table on `/creators/teams/`: `current` (`event`, `points`, `total_points`, `overall_rank`, `event_transfers`, `event_transfers_cost`, `points_on_bench`), `past` (`season_name`, `total_points`, `rank`) and `chips` (`name`, `event`). `points` is before the transfer cost; `total_points` is after.
+
 ### entry/{team_id}/event/{gw}/picks/
 
 - `active_chip`: `null` or the chip played.

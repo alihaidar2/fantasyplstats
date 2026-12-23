@@ -6,7 +6,7 @@
 import { signed, type PageCount, type PagePlayer } from "./creator-pages";
 import type { CreatorCallsFile } from "./creators/calls";
 import { MANAGERS } from "./creators/managers";
-import { saidAndDid, teamStats, type TransferCount } from "./creators/team-stats";
+import { RANK_TREND_WEEKS, saidAndDid, seasonStats, teamStats, type TransferCount } from "./creators/team-stats";
 import type { ManagerTeams } from "./creators/teams";
 import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
@@ -56,6 +56,28 @@ export interface SaidDidLine {
   captain: string | null;
 }
 
+export interface SeasonLine {
+  name: string;
+  url: string;
+  rank: string | null;
+  total: number;
+  /** Points a gameweek above the game's average: "+12.4". */
+  perWeek: string;
+  perWeekSign: -1 | 0 | 1;
+  /** "14 of 16": gameweeks above the average. */
+  weeksAbove: string;
+  /** "GW9, 104". */
+  best: string | null;
+  hits: number;
+  /** "TC3, WC6" (chip code and gameweek), or null. */
+  chips: string | null;
+  /** Places climbed over the last few gameweeks: "+42,000" or "−8,000"; null without both ranks. */
+  rankGain: string | null;
+  rankGainSign: -1 | 0 | 1;
+  /** "9 seasons, 3 top-10k, best 1,200", or null for a first season. */
+  record: string | null;
+}
+
 export interface TeamsPage {
   seasonLabel: string;
   gameweek: number;
@@ -74,12 +96,18 @@ export interface TeamsPage {
   movers: number;
   lines: ManagerLine[];
   saidDid: SaidDidLine[];
+  /** Each manager's season so far, best rank first; empty without their histories. */
+  season: SeasonLine[];
+  /** How many gameweeks the rank trend covers. */
+  trendWeeks: number;
   /** Every owned player as tuples, for the browser's "your squad" comparison. */
   ownership: EliteOwnership;
 }
 
 const POSITIONS: Record<number, string> = { 1: "GKP", 2: "DEF", 3: "MID", 4: "FWD" };
 const CHIPS: Record<string, string> = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
+/** Short codes for the season table, where a manager may have played four: "WC6" is a Wildcard in Gameweek 6. */
+const CHIP_CODES: Record<string, string> = { wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" };
 const RANK = new Intl.NumberFormat("en-GB");
 
 /** How many players the "backed" and "avoided" lists and the transfer lists hold. */
@@ -176,9 +204,41 @@ export function buildTeamsPage(
     ];
   });
 
+  const averages = new Map(
+    snapshot.bootstrap.events.filter((e) => e.finished && e.average_entry_score > 0).map((e) => [e.id, e.average_entry_score]),
+  );
+  const season = seasonStats(teams, averages).map((r): SeasonLine => {
+    const compared = [...averages.keys()].filter((gw) => gw <= r.played).length;
+    return {
+      name: names.get(r.id) ?? r.id,
+      url: `https://fantasy.premierleague.com/entry/${r.entryId}/history`,
+      rank: r.overallRank === null ? null : RANK.format(r.overallRank),
+      total: r.totalPoints,
+      perWeek: signed(r.aboveAveragePerWeek),
+      perWeekSign: Math.sign(Math.round(r.aboveAveragePerWeek * 10)) as -1 | 0 | 1,
+      weeksAbove: `${r.weeksAbove} of ${compared}`,
+      best: r.best ? `GW${r.best.gameweek}, ${r.best.points}` : null,
+      hits: r.hits,
+      chips: r.chips.length ? r.chips.map((c) => `${CHIP_CODES[c.name] ?? c.name}${c.gameweek}`).join(", ") : null,
+      rankGain: r.rankGain === null ? null : `${r.rankGain > 0 ? "+" : r.rankGain < 0 ? "−" : ""}${RANK.format(Math.abs(r.rankGain))}`,
+      rankGainSign: r.rankGain === null ? 0 : (Math.sign(r.rankGain) as -1 | 0 | 1),
+      record: r.past.seasons
+        ? [
+            `${r.past.seasons} ${r.past.seasons === 1 ? "season" : "seasons"}`,
+            `${r.past.top10k} top-10k`,
+            r.past.bestRank !== null ? `best ${RANK.format(r.past.bestRank)}` : null,
+          ]
+            .filter(Boolean)
+            .join(", ")
+        : null,
+    };
+  });
+
   return {
     seasonLabel: formatSeason(teams.season),
     gameweek: teams.gameweek,
+    season,
+    trendWeeks: RANK_TREND_WEEKS,
     updated: teams.generatedAt,
     managers: stats.managers,
     owned: everyone.filter((p) => p.count >= 2),
