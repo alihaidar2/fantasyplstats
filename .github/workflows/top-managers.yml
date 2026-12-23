@@ -1,0 +1,149 @@
+name: Top managers
+
+# Counts what FPL's top 1,000 managers and the "proven" ones (three or more
+# top-10k finishes in earlier seasons) own, captain, bench, buy and sell each
+# gameweek (npm run fetch:top-managers, docs/top-managers.md), for
+# /creators/teams/top-managers/. Only counts are kept: no names, team names or
+# entry ids.
+#
+# Where: top-managers/<season>/gw<NN>.json on the `data` branch, beside the
+# deadline archive. The next site build picks it up. Pushing there starts no
+# workflow, and master is never touched.
+#
+# When: every hour, one FPL request to see whether anything is due. Usually
+# nothing is. Once a gameweek has settled it notes who the top 1,000 are going
+# into the next one (20 requests), and 40 minutes or more after a deadline it
+# reads the teams (about 2,700 requests, at most 5 a second and 5 at once:
+# about 10 minutes), once. The proven list is found once a season (2,500
+# requests, one more time if its cache is lost).
+#
+# The groups' entry ids are working state: they stay in an Actions cache,
+# which every hourly run reads, so it doesn't expire. Losing it only means
+# finding the groups again.
+#
+# A failure is harmless: nothing is written, the site keeps showing the last
+# gameweek it has, and a later run tries again (six hours on, if the teams had
+# been read already). FPL keeps every gameweek's
+# teams, so a late capture has the same counts as a prompt one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sample:
+        description: Dry run - read only this many teams a group (25, say) and push nothing. Leave empty for a real run
+        type: string
+        default: ""
+      force:
+        description: Count the latest gameweek again even if it is kept already
+        type: boolean
+        default: false
+  # UTC, master only. Away from the other schedules.
+  schedule:
+    - cron: "27 * * * *"
+
+permissions:
+  contents: read
+
+# One at a time, so FPL is never asked twice over.
+concurrency:
+  group: top-managers
+  cancel-in-progress: false
+
+env:
+  DATA_BRANCH: data
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    name: Count the top managers' teams
+    timeout-minutes: 45
+    permissions:
+      # Push the data branch.
+      contents: write
+    env:
+      # Only master writes: a run from another branch is always a small dry run.
+      SAMPLE: ${{ inputs.sample || (github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && '25' || '') }}
+      FORCE: ${{ inputs.force == true }}
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v7
+
+      - name: 🟢 Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: 📦 Install dependencies
+        run: npm ci
+
+      - name: ♻️ Restore who is in the groups
+        uses: actions/cache/restore@v6
+        with:
+          path: .data/top-managers-members.json
+          key: top-managers-members-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: top-managers-members-
+
+      # What is kept already, so a gameweek is only counted once.
+      - name: 🗄️ Fetch the data branch
+        run: |
+          set -euo pipefail
+          git fetch -q --no-tags --depth=1 origin "+refs/heads/$DATA_BRANCH:refs/remotes/origin/$DATA_BRANCH"
+          git worktree add -q --detach "$RUNNER_TEMP/data" "origin/$DATA_BRANCH"
+
+      - name: 🧮 Count
+        id: count
+        run: |
+          set -euo pipefail
+          args=(--dir "$RUNNER_TEMP/data" --out "$RUNNER_TEMP/new")
+          if [ -n "$SAMPLE" ]; then args+=(--sample "$SAMPLE" --force); fi
+          if [ "$FORCE" = "true" ] && [ -z "$SAMPLE" ]; then args+=(--force); fi
+          npm run -s fetch:top-managers -- "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/top-managers.log"
+
+      # Even when the count failed: the lists were made before it began.
+      - name: 💾 Save who is in the groups
+        if: ${{ always() && env.SAMPLE == '' && (steps.count.outputs.members_changed == 'true' || steps.count.outcome == 'failure') && hashFiles('.data/top-managers-members.json') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .data/top-managers-members.json
+          key: top-managers-members-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # The count isn't repeated when a push is refused (the deadline archive
+      # writes to this branch too): the files are put on the new tip.
+      - name: 📤 Push to the data branch
+        if: ${{ steps.count.outputs.status == 'captured' && env.SAMPLE == '' }}
+        env:
+          GAMEWEEK: ${{ steps.count.outputs.gameweek }}
+        run: |
+          set -euo pipefail
+          data="$RUNNER_TEMP/data"
+          for attempt in 1 2 3 4 5; do
+            git fetch -q --no-tags --depth=1 origin "+refs/heads/$DATA_BRANCH:refs/remotes/origin/$DATA_BRANCH"
+            git -C "$data" reset -q --hard "origin/$DATA_BRANCH"
+            cp -R "$RUNNER_TEMP/new/." "$data/"
+            git -C "$data" add -A top-managers
+            if git -C "$data" diff --cached --quiet; then
+              echo "The data branch already has these counts."
+              exit 0
+            fi
+            git -C "$data" -c user.name="Ali Haidar" -c user.email="ahaidar97@outlook.com" \
+              commit -q -m "Gameweek $GAMEWEEK: top managers counted"
+            if git -C "$data" push -q origin "HEAD:refs/heads/$DATA_BRANCH"; then
+              echo "Pushed Gameweek $GAMEWEEK to $DATA_BRANCH ($(git -C "$data" rev-parse --short HEAD))."
+              exit 0
+            fi
+            echo "::warning::The push to $DATA_BRANCH was refused (attempt $attempt of 5)."
+            sleep $((attempt * 5))
+          done
+          echo "::error::Couldn't push the counts to the $DATA_BRANCH branch. If a ruleset protects it, let GitHub Actions push to it. Nothing else is affected; a run in about six hours tries again."
+          exit 1
+
+      - name: 📝 Write job summary
+        if: ${{ always() }}
+        run: |
+          {
+            if [ -n "$SAMPLE" ]; then echo "Dry run on $SAMPLE teams a group: nothing was pushed."; echo; fi
+            echo '```'
+            cat "$RUNNER_TEMP/top-managers.log" 2> /dev/null || echo "(no output: see the failed step's log)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

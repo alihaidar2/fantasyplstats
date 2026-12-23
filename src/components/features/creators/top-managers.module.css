@@ -1,0 +1,58 @@
+/* The Top managers page: only what creators.css and the shared classes don't have. */
+
+.group {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.group h3 {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.group h3 small {
+  margin-left: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--subtle);
+}
+.group + .group {
+  margin-top: 16px;
+}
+.rows {
+  margin-top: 8px;
+}
+
+.table td {
+  text-align: right;
+}
+.table tbody th {
+  padding-block: 10px;
+  border-top: 1px solid var(--row-line);
+  text-align: left;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.table tbody th small {
+  margin-left: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--subtle);
+}
+.table thead th[colspan] {
+  text-align: right;
+}
+.table a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* On a phone the player's club goes under the name, so the figures fit. */
+@media (width < 40rem) {
+  .table tbody th small {
+    display: block;
+    margin-left: 0;
+  }
+}

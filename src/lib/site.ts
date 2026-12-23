@@ -37,6 +37,7 @@ export const PATHS = {
   recaps: "/recap/",
   creators: "/creators/",
   creatorTeams: "/creators/teams/",
+  topManagers: "/creators/teams/top-managers/",
 } as const;
 
 /** The RSS feed (src/app/feed.xml): a file, not a page, so it isn't in PATHS. */

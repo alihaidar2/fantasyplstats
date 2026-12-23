@@ -177,13 +177,20 @@ function GameweekTable({ history }: Readonly<{ history: PlayerGameweek[] }>) {
  * All of the player page's per-gameweek charts. The history is passed to this
  * one client component so it is serialized into the page once. `owned` is the
  * share of the tracked managers and of all managers who own the player, when
- * the build has the managers' teams.
+ * the build has the managers' teams. `proven` is the larger, unnamed group of
+ * managers with several top-10k finishes (/creators/teams/top-managers/).
  */
 export default function PlayerCharts({
   packed,
   position,
   owned,
-}: Readonly<{ packed: PackedPlayerGameweek[]; position: number; owned?: [elite: number, managers: number, everyone: number] }>) {
+  proven,
+}: Readonly<{
+  packed: PackedPlayerGameweek[];
+  position: number;
+  owned?: [elite: number, managers: number, everyone: number];
+  proven?: readonly [teams: number, percent: number];
+}>) {
   const history = useMemo(() => unpackPlayerGameweeks(packed), [packed]);
   const [showTable, setShowTable] = useState(false);
   const positionClass = POS_CLASS[position];
@@ -236,6 +243,17 @@ export default function PlayerCharts({
                   </span>
                 </dd>
                 <dd>{`${formatNumber((owned[0] / owned[1]) * 100)}%`}</dd>
+                {proven && (
+                  <>
+                    <dt>{`${proven[0]} proven managers`}</dt>
+                    <dd>
+                      <span className="bar">
+                        <span style={{ width: `${proven[1]}%` }} />
+                      </span>
+                    </dd>
+                    <dd>{`${proven[1]}%`}</dd>
+                  </>
+                )}
                 <dt>All managers</dt>
                 <dd>
                   <span className="bar">

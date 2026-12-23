@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CountList } from "@/components/features/creators/creator-calls";
 import { Pitch, posClass, Sec, Tile } from "@/components/features/creators/creators-ui";
 import { ChipsPanel, JumpList, RankChartPanel, TrendsPanel } from "@/components/features/creators/elite-trends";
 import { GapList, ManagerCards, OwnershipShiftsPanel, OwnershipTable, SaidDidCards, SeasonTable } from "@/components/features/creators/elite-teams";
 import { CaptaincyPanel, SaidDidSeasonPanel } from "@/components/features/creators/elite-records";
 import SquadVsElite from "@/components/features/creators/squad-vs-elite";
-import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
+import { getCreatorCalls, getManagerTeams, getSnapshot, getTopManagersPage } from "@/lib/data";
 import { buildCaptaincyPage, buildSaidDidSeason } from "@/lib/elite-records";
 import { buildEliteTrends } from "@/lib/elite-trends";
 import { buildTeamsPage } from "@/lib/manager-pages";
 import { creatorTeamsMetadata } from "@/lib/metadata";
+import { PATHS } from "@/lib/site";
 import { Band } from "@/components/layout/band";
 
 const page = () => buildTeamsPage(getSnapshot(), getManagerTeams(), getCreatorCalls());
@@ -93,6 +95,11 @@ export default function EliteTeamsPage() {
           <a href="#your-squad" className="btn btn-brand">
             Compare my squad
           </a>
+          {getTopManagersPage() && (
+            <Link href={PATHS.topManagers} prefetch={false} className="btn">
+              The top 1,000 as a group
+            </Link>
+          )}
         </div>
         {captain && (
           <p className={`panel cr-call ${posClass(captain) ?? ""}`}>

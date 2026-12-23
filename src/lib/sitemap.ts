@@ -62,6 +62,8 @@ export function buildSitemap(
   managerIds: readonly string[] = [],
   /** The build time: no content file's date may be later. (They can be newer than the snapshot.) */
   now: Date = new Date(),
+  /** When the top managers' groups were last counted; null when that page has nothing to show. */
+  topManagersAt: string | null = null,
 ): MetadataRoute.Sitemap {
   const dates = sitemapDates(snapshot);
   const players = [...new Map(snapshot.bootstrap.elements.map((e) => [e.id, e])).values()].sort((a, b) => a.id - b.id);
@@ -123,6 +125,9 @@ export function buildSitemap(
             priority: 0.5,
           })),
         ]
+      : []),
+    ...(topManagersAt
+      ? [{ url: absoluteUrl(PATHS.topManagers), lastModified: fileDate(topManagersAt), changeFrequency: "daily" as const, priority: 0.7 }]
       : []),
     ...buildClubs(snapshot.bootstrap.teams).map((club) => ({
       url: absoluteUrl(club.path),

@@ -10,6 +10,9 @@ import type { CreatorCallsFile } from "@/lib/creators/calls";
 import type { ManagerTeams } from "@/lib/creators/teams";
 import { eliteStandings } from "@/lib/manager-pages";
 import { loadManagerTeams, managerTeamsFile } from "@/lib/manager-teams";
+import { buildTopManagersPage, loadTopManagersFiles, provenOwnership, type TopManagersPage } from "@/lib/top-managers";
+import type { TopManagersFile } from "@/lib/creators/top-managers";
+import { seasonOf } from "@/lib/recap/context";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
 
 let cached: Snapshot | undefined;
@@ -70,4 +73,26 @@ let cachedStandings: ReturnType<typeof eliteStandings> | undefined;
 export function getEliteStandings(): ReturnType<typeof eliteStandings> {
   if (cachedStandings === undefined) cachedStandings = eliteStandings(getSnapshot(), getManagerTeams());
   return cachedStandings;
+}
+
+let cachedTopManagers: TopManagersFile[] | undefined;
+let cachedTopManagersPage: TopManagersPage | null | undefined;
+let cachedProven: ReturnType<typeof provenOwnership> | undefined;
+
+/** The two newest gameweeks' counts of the top managers' groups, from the data branch's checkout; empty without one. */
+function getTopManagersFiles(): TopManagersFile[] {
+  cachedTopManagers ??= loadTopManagersFiles(undefined, seasonOf(getSnapshot()), { last: 2 });
+  return cachedTopManagers;
+}
+
+/** The Top managers page's data, worked out once per process; null until a gameweek has been counted. */
+export function getTopManagersPage(): TopManagersPage | null {
+  if (cachedTopManagersPage === undefined) cachedTopManagersPage = buildTopManagersPage(getSnapshot(), getTopManagersFiles());
+  return cachedTopManagersPage;
+}
+
+/** The share of the proven managers who own each player; null until a gameweek has been counted. */
+export function getProvenOwnership(): ReturnType<typeof provenOwnership> {
+  if (cachedProven === undefined) cachedProven = provenOwnership(getSnapshot(), getTopManagersFiles());
+  return cachedProven;
 }
