@@ -18,9 +18,20 @@ import {
 } from "@/components/features/players-hub/hub-ui";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import { getSnapshot } from "@/lib/data";
-import { currentGameweek, formatUpdatedAt } from "@/lib/fpl";
+import { currentGameweek, formatUpdatedAt, seasonOfEvents } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
-import { buildPriceChanges, PLAYERS_HUB_PATHS, SEASON_LIST_LENGTH, type PriceRow } from "@/lib/stats/players-hub";
+import { loadRecentPriceDays } from "@/lib/price-record-pages";
+import { projectionArchiveDir } from "@/lib/projection-pages";
+import {
+  buildPriceChanges,
+  buildPriceLog,
+  PLAYERS_HUB_PATHS,
+  PRICE_LOG_DAYS,
+  SEASON_LIST_LENGTH,
+  type PriceLogNight,
+  type PriceLogRow,
+  type PriceRow,
+} from "@/lib/stats/players-hub";
 
 const PATH = PLAYERS_HUB_PATHS.prices;
 
@@ -77,6 +88,32 @@ const SEASON: Column<PriceRow>[] = [
 ];
 const TRANSFERS: Column<PriceRow>[] = [player, team, price, changeEvent, owned, ...transfers, key(net)];
 
+const NIGHT: Column<PriceLogRow>[] = [
+  { header: "Player", cell: (p) => <PlayerCell player={p} /> },
+  { header: "Club", tone: "muted", bare: true, cell: (p) => <TeamName player={p} /> },
+  { header: "Was", title: "Price before the change", numeric: true, cell: (p) => formatPrice(p.from) },
+  { header: "Became", title: "Price after the change", numeric: true, cell: (p) => formatPrice(p.to) },
+  {
+    header: "Change",
+    numeric: true,
+    strong: true,
+    phone: "key",
+    cell: (p) => <Signed sign={signOf(p.change, 1)}>{formatPriceChange(p.change)}</Signed>,
+  },
+  { header: "Owned by", title: "Percentage of FPL managers who own the player now", numeric: true, phone: "hide", cell: (p) => formatOwnership(p.ownership) },
+];
+
+const nightFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+const formatNight = (date: string) => nightFormat.format(new Date(`${date}T00:00:00Z`));
+
+/** "Thursday 24 December", or the days it covers when some weren't recorded: "Thursday 10 to Friday 11 September". */
+function nightTitle({ firstDate, date }: PriceLogNight): string {
+  const last = formatNight(date);
+  if (firstDate === date) return last;
+  const first = formatNight(firstDate);
+  return `${firstDate.slice(0, 7) === date.slice(0, 7) ? first.slice(0, first.lastIndexOf(" ")) : first} to ${last}`;
+}
+
 function List({
   label,
   rows,
@@ -93,6 +130,8 @@ function List({
 export default function PricesPage() {
   const { bootstrap, generatedAt } = getSnapshot();
   const prices = buildPriceChanges(bootstrap);
+  // Empty until the daily price record has two days to compare: the section is then left out.
+  const nights = buildPriceLog(loadRecentPriceDays(projectionArchiveDir(), seasonOfEvents(bootstrap.events)), bootstrap);
   const gameweek = currentGameweek(bootstrap.events);
   const sinceShort = gameweek ? `Since GW${gameweek} deadline` : "Before the first deadline";
   const since = gameweek ? `since the Gameweek ${gameweek} deadline` : "before the first deadline";
@@ -141,6 +180,28 @@ export default function PricesPage() {
           </div>
         </div>
       </Section>
+
+      {nights.length > 0 && (
+        <Section
+          id="by-night"
+          title="Night by night"
+          description={`The changes of each night in the ${PRICE_LOG_DAYS} days to ${formatNight(nights[0].date)}, newest first. FPL doesn't keep the dates, so this site records every price each morning.`}
+        >
+          {/* Even columns, so the nights' tables line up under each other. */}
+          <div className="flex flex-col gap-5 lg:[&_table]:table-fixed">
+            {nights.map((night) => (
+              <div key={night.date} className="min-w-0">
+                <SubHeading>{nightTitle(night)}</SubHeading>
+                {night.rows.length ? (
+                  <HubTable label={`Price changes, ${nightTitle(night)}`} columns={NIGHT} rows={night.rows} />
+                ) : (
+                  <p className="text-[15px] text-subtle">No price changes.</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section
         id="season"

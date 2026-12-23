@@ -36,7 +36,7 @@ import {
   planRebuild,
   type AlertAction,
 } from "./freshness-alert";
-import { githubApi } from "./github-api";
+import { applyAlertAction, githubApi } from "./github-api";
 
 const TIMEOUT_MS = 15_000;
 const ATTEMPTS = 2;
@@ -138,21 +138,7 @@ async function applyAlert(result: FreshnessResult): Promise<AlertOutcome> {
   }
 
   const action = decideAlert(outcome, openIssue, runUrl, now);
-  switch (action.kind) {
-    case "none":
-      break;
-    case "open":
-      console.log(`Opened ${(await github.open(action.title, action.body)).html_url}`);
-      break;
-    case "update":
-      console.log(`Updated ${(await github.edit(action.issue, action.body)).html_url}`);
-      if (action.comment) await github.comment(action.issue, action.comment);
-      break;
-    case "close":
-      await github.comment(action.issue, action.body);
-      console.log(`Closed ${(await github.close(action.issue)).html_url}`);
-      break;
-  }
+  await applyAlertAction(github, action);
   return { action, rebuildNote };
 }
 

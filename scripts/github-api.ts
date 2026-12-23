@@ -1,10 +1,19 @@
-// A minimal GitHub REST client for the calls the freshness scripts need
-// (issues, and the deploy workflow's runs and dispatch). Uses GITHUB_API_URL
+// A minimal GitHub REST client for the calls the freshness and data-job
+// checks need (issues, open pull requests, and workflows' runs and dispatch). Uses GITHUB_API_URL
 // when Actions sets it.
 
-import type { IssueSummary } from "./freshness-alert";
+import type { AlertAction, IssueSummary } from "./freshness-alert";
 
 const TIMEOUT_MS = 15_000;
+
+export interface WorkflowRun {
+  /** "queued", "in_progress", "completed" ... */
+  status: string;
+  conclusion: string | null;
+  created_at: string;
+  updated_at: string;
+  html_url: string;
+}
 
 export function githubApi(repo: string, token: string) {
   const api = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, "");
@@ -53,7 +62,37 @@ export function githubApi(repo: string, token: string) {
       const times = workflow_runs.map((r) => Date.parse(r.created_at)).filter((t) => Number.isFinite(t));
       return times.length ? new Date(Math.max(...times)).toISOString() : null;
     },
+    /** A workflow's newest runs on a branch, newest first. */
+    async runs(workflowFile: string, branch: string): Promise<WorkflowRun[]> {
+      const { workflow_runs } = await call<{ workflow_runs: WorkflowRun[] }>(
+        "GET",
+        `/actions/workflows/${workflowFile}/runs?branch=${encodeURIComponent(branch)}&per_page=30`,
+      );
+      return workflow_runs;
+    },
+    /** ISO time a workflow was first seen on the default branch. */
+    workflowCreatedAt: async (workflowFile: string) =>
+      (await call<{ created_at: string }>("GET", `/actions/workflows/${workflowFile}`)).created_at,
     dispatch: (workflowFile: string, ref: string) =>
       call<void>("POST", `/actions/workflows/${workflowFile}/dispatches`, { ref }),
   };
+}
+
+/** Carries out what decideAlert decided, and says so in the log. */
+export async function applyAlertAction(github: ReturnType<typeof githubApi>, action: AlertAction): Promise<void> {
+  switch (action.kind) {
+    case "none":
+      break;
+    case "open":
+      console.log(`Opened ${(await github.open(action.title, action.body)).html_url}`);
+      break;
+    case "update":
+      console.log(`Updated ${(await github.edit(action.issue, action.body)).html_url}`);
+      if (action.comment) await github.comment(action.issue, action.comment);
+      break;
+    case "close":
+      await github.comment(action.issue, action.body);
+      console.log(`Closed ${(await github.close(action.issue)).html_url}`);
+      break;
+  }
 }

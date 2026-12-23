@@ -7,6 +7,7 @@ export * from "./snapshot-schema";
 export * from "./gameweek";
 export * from "./entry";
 export * from "./deadline-archive";
+export * from "./price-record";
 export * from "./client";
 export * from "./schedule";
 export * from "./snapshot";
