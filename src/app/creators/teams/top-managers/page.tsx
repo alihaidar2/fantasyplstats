@@ -105,7 +105,7 @@ export default function TopManagersPage() {
         <Sec
           id="ownership"
           title="Who they own"
-          note="Effective ownership is the share starting a player plus the share captaining him (a Triple Captain counts twice). Above 100% means that, on average, the group gets his points more than once, so not having him costs you ground when he scores."
+          note="Players at least 10% of either group, or of everyone, have. Effective ownership (Eff) is the share starting a player plus the share captaining him (a Triple Captain counts twice). Above 100% means that, on average, the group gets his points more than once, so not having him costs you ground when he scores."
         >
           <GroupTable rows={page.table} groups={groups} />
         </Sec>
@@ -126,8 +126,8 @@ export default function TopManagersPage() {
                   that is counted.
                 </li>
                 <li>
-                  <b>Who they buy says nothing extra.</b> Their five most-bought players did no better than the
-                  crowd&apos;s five.
+                  <b>Who they buy says nothing extra.</b> Their five most-bought players weren&apos;t shown
+                  to do better than the crowd&apos;s five.
                 </li>
                 <li>
                   <b>Forecasts didn&apos;t improve</b> when either was added to them.

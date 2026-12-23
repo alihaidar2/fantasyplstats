@@ -117,7 +117,7 @@ const CHIPS = [
 
 export const TOP_LIST_LENGTH = 6;
 /** The table lists players at least this share of a group, or of everyone, owns. */
-export const TABLE_MIN_OWNED = 5;
+export const TABLE_MIN_OWNED = 10;
 
 const share = (count: number, base: number) => (base > 0 ? (100 * count) / base : 0);
 

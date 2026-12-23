@@ -11,7 +11,7 @@ import css from "./top-managers.module.css";
 /** A share as text: "41%", and "under 1%" rather than a misleading 0. */
 export const percentText = (value: number) => (value > 0 && value < 1 ? "<1%" : `${Math.round(value)}%`);
 
-function ShareList({ id, title, rows, of, sign = 0, empty }: { id: string; title: string; rows: ShareRow[] | null; of: number; sign?: -1 | 0 | 1; empty: string }) {
+function ShareList({ id, title, rows, of, sign = 0, empty }: { id: string; title: string; rows: ShareRow[]; of: number; sign?: -1 | 0 | 1; empty: string }) {
   return (
     <section aria-labelledby={id} className="panel cr-card">
       <h4 id={id} className="kicker">
@@ -20,7 +20,7 @@ function ShareList({ id, title, rows, of, sign = 0, empty }: { id: string; title
         </span>
         {title}
       </h4>
-      {rows?.length ? (
+      {rows.length ? (
         <ul className={cn("cr-rows", css.rows)}>
           {rows.map((p) => (
             <li key={p.name + p.club} className={posClass(p)}>
@@ -39,7 +39,7 @@ function ShareList({ id, title, rows, of, sign = 0, empty }: { id: string; title
           ))}
         </ul>
       ) : (
-        <p className="cr-note mt-2">{rows ? empty : "Not counted for this gameweek. It is from the next one."}</p>
+        <p className="cr-note mt-2">{empty}</p>
       )}
     </section>
   );
@@ -54,9 +54,14 @@ export function GroupWeek({ group }: { group: GroupView }) {
       </h3>
       <div className="cr-three">
         <ShareList id={`${group.id}-captains`} title="Captains" rows={group.captains} of={group.teams} empty="No captains counted." />
-        <ShareList id={`${group.id}-bought`} title="Most bought" sign={1} rows={group.bought} of={group.movers} empty="Nobody made a transfer." />
-        <ShareList id={`${group.id}-sold`} title="Most sold" sign={-1} rows={group.sold} of={group.movers} empty="Nobody made a transfer." />
+        {group.bought && group.sold && (
+          <>
+            <ShareList id={`${group.id}-bought`} title="Most bought" sign={1} rows={group.bought} of={group.movers} empty="Nobody made a transfer." />
+            <ShareList id={`${group.id}-sold`} title="Most sold" sign={-1} rows={group.sold} of={group.movers} empty="Nobody made a transfer." />
+          </>
+        )}
       </div>
+      {!group.bought && <p className="cr-note">Their transfers weren&apos;t counted for this gameweek.</p>}
     </section>
   );
 }
@@ -103,7 +108,8 @@ export function GroupTable({ rows, groups }: { rows: TopTableRow[]; groups: Grou
                 Player
               </th>
               <th scope="col" rowSpan={2} className="num">
-                Everyone
+                <span className={css.long}>Everyone</span>
+                <span className={css.short}>All</span>
               </th>
               {groups.map((g) => (
                 <th key={g.id} scope="colgroup" colSpan={2}>
@@ -114,10 +120,10 @@ export function GroupTable({ rows, groups }: { rows: TopTableRow[]; groups: Grou
             <tr>
               {groups.flatMap((g) => [
                 <th key={`${g.id}-own`} scope="col" className="num">
-                  Owned
+                  Own<span className={css.long}>ed</span>
                 </th>,
                 <th key={`${g.id}-eo`} scope="col" className="num">
-                  Effective
+                  Eff<span className={css.long}>ective</span>
                 </th>,
               ])}
             </tr>

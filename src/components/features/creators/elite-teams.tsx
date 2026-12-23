@@ -48,7 +48,7 @@ export function GapList({ id, title, players, managers }: { id: string; title: s
           <p className="cr-key">
             <span>
               <i />
-              these {managers}, in the position&apos;s colour
+              these {managers.toLocaleString("en-GB")}, in the position&apos;s colour
             </span>
             <span>
               <i data-all="" />

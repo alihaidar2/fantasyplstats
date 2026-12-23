@@ -49,8 +49,25 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.short {
+  display: none;
+}
 /* On a phone the player's club goes under the name, so the figures fit. */
 @media (width < 40rem) {
+  .long {
+    display: none;
+  }
+  .short {
+    display: inline;
+  }
+  .table :is(th, td) {
+    padding-right: 9px;
+    font-size: 14px;
+  }
+  .table thead th,
+  .table tbody th {
+    white-space: normal;
+  }
   .table tbody th small {
     display: block;
     margin-left: 0;

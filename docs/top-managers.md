@@ -32,7 +32,7 @@ Limits: people who register in the first minute aren't typical even of good mana
 
 ## What is kept
 
-One file per gameweek on the `data` branch, `top-managers/<season>/gw<NN>.json`, beside the [deadline archive](deadline-archive.md). **Counts only: no names, team names or entry ids.** A file is about 3 KB for the proven group and 10 KB with both, 2 to 4 KB gzipped.
+One file per gameweek on the `data` branch, `top-managers/<season>/gw<NN>.json`, beside the [deadline archive](deadline-archive.md). **Counts only: no names, team names or entry ids.** A file is about 3 KB for the proven group and 6 to 7 KB with both, about 2 KB gzipped.
 
 | Field | Contents |
 | --- | --- |
@@ -74,7 +74,7 @@ Requests start at most 5 a second and at most 5 are open at once, so a count tak
 
 Any failure is harmless: the page keeps showing the last gameweek counted. A gameweek can be counted late, up to the next deadline.
 
-By hand: Actions → Top managers → Run workflow, from master. Put 25 in `sample` for a dry run of about 130 requests that pushes nothing. Locally:
+By hand: Actions → Top managers → Run workflow, from master. Put 25 in `sample` for a dry run of about 85 requests that pushes nothing. Locally:
 
 ```sh
 npm run fetch:top-managers -- --sample 25          # writes nothing

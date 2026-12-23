@@ -6,9 +6,9 @@ Tested on 23 December 2026, on Gameweeks 5 to 16 of 2026/27. The question: does 
 
 **Not shown. Transfer ideas and expected points should stay as they are.**
 
-- **Who they own leans the right way.** Between otherwise similar players, one owned by 10 percentage points more of them scored +0.13 points more in the next gameweek, +0.41 over three and +0.80 over five. The sign was the same in nearly every gameweek.
+- **Who they own leans the right way.** Between otherwise similar players, one owned by 10 percentage points more of them scored +0.13 points more in the next gameweek, +0.41 over three and +0.80 over five. It was positive in 9 of the 12 gameweeks at the shortest range, and in all of them at the other two.
 - **But it rests on a few players.** The same names are owned for months. Allowing for that, all three ranges include zero.
-- **What they buy added nothing**, and their five most-bought players did no better than the crowd's.
+- **What they buy added nothing**, and their five most-bought players weren't shown to do better than the crowd's.
 - **Forecasts didn't get better** with either one added.
 
 The rule set beforehand for "it predicts" was an interval clear of zero at two horizons or more **and** a better forecast. The first half is met for ownership, on gameweek intervals only. The second is not.
@@ -38,7 +38,7 @@ A formula fitted in each gameweek (position, price, ownership, the crowd's net t
 | **Net bought by the group** | −0.09 (−0.48 to 0.37) | −0.39 (−0.99 to 0.29) | −0.63 (−1.80 to 0.53) |
 | Same, players resampled (added after) | −0.09 (−0.54 to 0.46) | −0.39 (−1.85 to 0.80) | −0.63 (−2.93 to 1.66) |
 
-The second row matters. Resampling gameweeks asks "what if other gameweeks had been played?", but the group holds the same players throughout, and the 3 and 5 gameweek windows overlap, so a dozen gameweeks are far from a dozen separate tests. Resampling players asks "what if other players had been in the game?". Without the three most helpful players (Konsa, Calvert-Lewin and Tarkowski or Muharemović, depending on the horizon), the figures fall to about +0.06, +0.15 and +0.34.
+The second row matters. Resampling gameweeks asks "what if other gameweeks had been played?", but the group holds the same players throughout, and the 3 and 5 gameweek windows overlap, so a dozen gameweeks are far from a dozen separate tests. Resampling players asks "what if other players had been in the game?". Without the three most helpful players (Konsa, with two of Calvert-Lewin, Tarkowski and Muharemović depending on the horizon), the figures fall to about +0.06, +0.15 and +0.34.
 
 ## B. Do forecasts improve?
 
@@ -68,7 +68,7 @@ Points per player, five players a gameweek.
 | minus regular starters in the same position within £0.5m | +1.0 (0.0 to 2.1) | +3.9 (2.1 to 5.8) | +7.9 (4.1 to 11.6) |
 | The five owned furthest above the crowd, minus the same regulars | +0.9 (−0.2 to 2.3) | +4.2 (2.0 to 6.2) | +6.8 (5.2 to 8.3) |
 
-Their picks beat a random regular at the same price by a clear margin. So do the crowd's, which is why the comparison that counts is the one with the crowd.
+Their picks beat a random regular at the same price by a clear margin. So do the crowd's five at this deadline (+1.8, +4.7 and +6.6), which is why the comparison that counts is the one with the crowd.
 
 ## D. Are they good, even if we can't use it in time?
 
