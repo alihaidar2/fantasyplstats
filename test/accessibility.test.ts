@@ -54,6 +54,12 @@ const TEXT_PAIRS: [string, string][] = [
   ...["fg", "fg2", "subtle"].map((t): [string, string] => [t, "sunk"]),
   ["fg", "soft"],
   ...["d2", "d3", "d4", "gk", "def", "mid", "fwd"].map((c): [string, string] => [`${c}-fg`, `${c}-bg`]),
+  // The players table and hub: hovered rows, the pager and quiet buttons on the sunk fill,
+  // the "?" availability flag, the template pitch's name plates and the players pages' links row.
+  ...["fg", "fg2", "subtle", "brand", "danger"].map((t): [string, string] => [t, "sunk"]),
+  ["fg", "gk-tint"],
+  ["fg", "field"],
+  ["fg2", "track"],
 ];
 
 describe("colour contrast", () => {
