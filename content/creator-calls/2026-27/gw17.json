@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 17,
   "deadline": "2026-12-26T11:00:00.000Z",
-  "updatedAt": "2026-12-22T23:34:07.186Z",
+  "updatedAt": "2026-12-23T00:22:22.421Z",
   "model": "claude-sonnet-5-5",
   "calls": [
     {
@@ -40,27 +40,27 @@
       },
       "viceCaptain": null,
       "chip": "none",
-      "notes": "2 FTs, 3.3m ITB; likely uses both. Chelsea midfielder (Rogers over Palmer) plus Thiago or Joao Pedro. Leans Thiago. Could keep Jackson and make one move. Depends on Pedro minutes vs Villa and yellow-card risks. Captain still being thought over; Haaland likely.",
+      "notes": "2 free transfers, 3.3m bank. Leans Rogers (over Palmer) and Thiago (over Joao Pedro). Unsure he'll buy any: he could keep Jackson and swap Gibbs-White for a Chelsea midfielder, saving 2 frees for GW18. Haaland captain is a lean.",
       "evidence": [
         {
-          "at": "05:49",
-          "text": "gives wise maybe keeping that spot warm for a Chelsea midfielder, most likely."
+          "at": "09:17",
+          "text": "So I would say the Gibbs White possession and the Jackson possession are up for grabs."
         },
         {
-          "at": "12:32",
-          "text": "And then Jackson, I'm open to selling Jackson,"
+          "at": "12:34",
+          "text": "I'm open to selling Jackson"
         },
         {
-          "at": "37:25",
-          "text": "much more likely to go Rogers than than call Palmer this week"
+          "at": "37:53",
+          "text": "So I think I'm much more likely to go Rogers than than called Palmer this week"
         },
         {
-          "at": "26:04",
-          "text": "leaning towards TIAGO for minutes"
+          "at": "26:33",
+          "text": "So I'm definitely going towards Tiago for minutes."
         },
         {
-          "at": "40:23",
-          "text": "the boring one in the room here and stick with Harlan for Newcastle."
+          "at": "40:52",
+          "text": "boring, the boring one in the room here and stick with Harlan"
         }
       ]
     },
@@ -80,11 +80,15 @@
       },
       "viceCaptain": null,
       "chip": "none",
-      "notes": "Tom has 2 free transfers and £1.5m in the bank. He is weighing Jackson out for Igor Thiago or João Pedro but says he doesn't mind keeping Jackson, so no firm move. Haaland captaincy is a worry at Newcastle, and Thiago would make it a closer call. Bench: he may start Rodoni over Sabo­szlai. No chip mentioned.",
+      "notes": "Ideally rolls the transfer (2 FTs, 1.5m). Weighing Jackson out for Igor Thiago or Joao Pedro but unsure: Thiago has four yellows, Pedro means tripling up on Chelsea. Captain Haaland away at Newcastle. Considering starting Rodone over Chiboslai.",
       "evidence": [
         {
-          "at": "10:33",
-          "text": "I think I put it on Harlan because I don't like my other options at the moment."
+          "at": "20:05",
+          "text": "I think I'll put it on Harlan because I don't"
+        },
+        {
+          "at": "13:06",
+          "text": "Well, ideally, I'd want to roll."
         }
       ]
     },
@@ -96,12 +100,13 @@
         "url": "https://traffic.megaphone.fm/COMG1952737800.mp3",
         "published": "2026-12-22T17:00:00.000Z"
       },
-      "transfersOut": [],
-      "transfersIn": [
+      "transfersOut": [
         {
-          "id": 156,
-          "name": "Neto"
-        },
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
         {
           "id": 106,
           "name": "Thiago"
@@ -109,16 +114,16 @@
       ],
       "captain": null,
       "viceCaptain": null,
-      "chip": "none",
-      "notes": "Joe has five free transfers and says he'll make his moves \"tonight\" because of price changes. The transcript is unclear about who he sells and whether he brings in Pedro, Thiago or both. He says he owns a double Arsenal defence, Ezac and Chelsea players. He may also keep his powder dry on a midfielder and favours Dango Ouattara as a differential. No captain was stated for him.",
+      "chip": null,
+      "notes": "The transcript is garbled and the speakers are hard to tell apart. Joe seems set on swapping Jackson for Thiago (Brentford), after weighing Pedro, whom he's less keen on. He says he has five free transfers. The Jackson sale is inferred from context. No captain or chip is stated. Tom Freeman's own plans (Haaland captain, rolling the transfer) aren't Joe's.",
       "evidence": [
         {
-          "at": "03:12",
-          "text": "I've got personally five free transfers. I'm getting him in."
+          "at": "06:41",
+          "text": "But it's just because Jackson is going down in price."
         },
         {
-          "at": "14:56",
-          "text": "he's got at least if you get him in now he's"
+          "at": "14:53",
+          "text": "But whereas I look at Tiago, two promoted sides and Crystal Pass."
         }
       ]
     },
@@ -130,46 +135,16 @@
         "url": "https://traffic.megaphone.fm/COMG5821161487.mp3",
         "published": "2026-12-20T19:49:00.000Z"
       },
-      "transfersOut": [
-        {
-          "id": 368,
-          "name": "Szoboszlai"
-        },
-        {
-          "id": 504,
-          "name": "Vuskovic"
-        }
-      ],
-      "transfersIn": [
-        {
-          "id": 154,
-          "name": "Palmer"
-        },
-        {
-          "id": 4,
-          "name": "Gabriel"
-        }
-      ],
+      "transfersOut": [],
+      "transfersIn": [],
       "captain": null,
       "viceCaptain": null,
-      "chip": null,
-      "notes": "He has 1 free transfer and is torn between two mutually exclusive options: Szoboszlai to Palmer (double Chelsea attack) or Vuskovic to Gabriel (double Arsenal defence, keeping Szoboszlai). A third option he doesn't expect to make. He will confirm in the team selection video. Captain not stated.",
+      "chip": "none",
+      "notes": "One free transfer, 2.9m in the bank. Undecided between Szoboszlai to Palmer and Vuskovic to Diaby/Dicabrio (Arsenal defender; exact money). A third option (Rogers) is one he doesn't expect to take. He will confirm in the team selection video. No captain stated.",
       "evidence": [
         {
-          "at": "16:06",
-          "text": "Option 1 is the Vozlei to Palmer."
-        },
-        {
-          "at": "16:31",
-          "text": "Option 2 is Vuskovic de Gabriel."
-        },
-        {
-          "at": "16:06",
-          "text": "Option 1 is the Vozlei to Palmer."
-        },
-        {
-          "at": "16:31",
-          "text": "Option 2 is Vuskovic de Gabriel."
+          "at": "16:42",
+          "text": "In the team selection video I will confirm which one it will be it's really tight I need to think about it some more."
         }
       ]
     },
@@ -199,18 +174,14 @@
       },
       "viceCaptain": null,
       "chip": "none",
-      "notes": "Still undecided on 3 free transfers. Likeliest is Tavernier to Rogers. Alternatives: also sell Jackson (Tiago or Palmer/Barry), or a triple move that also sells Ødegaard. No Free Hit in GW17; more likely GW18 or 19.",
+      "notes": "3 FTs, 1.6m. Tavernier to Rogers is the likeliest move. He is also tempted by bigger moves: Tavernier and Jackson to Rogers and Tiago (unaffordable), Palmer and Barry, or a triple move that also sells Ødegaard. Unlikely to free hit in GW17; GW18 or 19 more likely.",
       "evidence": [
         {
-          "at": "18:44",
-          "text": "is to just do Tavenir to Rogers."
+          "at": "19:20",
+          "text": "Tavenir to Rogers does just make the most sense."
         },
         {
-          "at": "18:44",
-          "text": "is to just do Tavenir to Rogers."
-        },
-        {
-          "at": "13:23",
+          "at": "13:12",
           "text": "Harland will probably be my captain again because I just don't think there is a standout alternative."
         }
       ]
