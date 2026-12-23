@@ -49,6 +49,7 @@
   --grass-stripe: rgb(21 119 69 / 0.31);
   --brand: #0d6b3c;
   --on-brand: #ffffff;
+  --brand-edge: #084a29;
   --soft: #dff0e4;
   --gold: #8a5300;
   --danger: #b92c22;
@@ -101,6 +102,7 @@
   --grass-stripe: rgb(19 100 60 / 0.5);
   --brand: #6fdc9f;
   --on-brand: #0d1a13;
+  --brand-edge: #3fa36c;
   --soft: #21442f;
   --gold: #e9b23a;
   --danger: #ff9a90;
@@ -150,6 +152,7 @@
     --grass-stripe: rgb(19 100 60 / 0.5);
     --brand: #6fdc9f;
     --on-brand: #0d1a13;
+    --brand-edge: #3fa36c;
     --soft: #21442f;
     --gold: #e9b23a;
     --danger: #ff9a90;
