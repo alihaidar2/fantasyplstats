@@ -141,6 +141,20 @@ test("the theme changes and is kept after a reload", async ({ page }) => {
   await expect.poll(pageLightness).toBeGreaterThan(155);
 });
 
+test("the home page lists the highest expected points and links to how they have done", async ({ page }) => {
+  await page.goto(PATHS.home);
+  const card = page.getByRole("region", { name: "Highest expected points" });
+  await expect(card.getByRole("listitem")).toHaveCount(4);
+  await expect(card.getByRole("link", { name: "See the top 50" })).toHaveAttribute("href", PATHS.projections);
+});
+
+test("rival analysis shows a labelled example until a team is looked up", async ({ page }) => {
+  await page.goto(PATHS.rivals);
+  const example = page.getByRole("region", { name: "What you'll get" });
+  await expect(example).toContainText("Real players, but a made-up league");
+  await expect(example.getByRole("heading", { name: "They have, you don't" })).toBeVisible();
+});
+
 // ─── Players table ──────────────────────────────────────────────────────────
 
 test.describe("the players table", () => {
@@ -456,6 +470,10 @@ test("the comparison puts two players side by side", async ({ page }) => {
   // A header and a value for each of them in every row of figures.
   const price = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /price/i }) }).first();
   await expect(price.getByRole("cell")).toHaveCount(2);
+  // The site's estimates sit beside the season's figures, with the way to their record.
+  const expected = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /^Expected points\s*In Gameweek/ }) });
+  await expect(expected.getByRole("cell").first()).toContainText(two[0].xp!.toFixed(1));
+  await expect(page.getByRole("link", { name: "how these are made and how they have done" })).toHaveAttribute("href", PATHS.projections);
 });
 
 test("Elite teams compares the squad saved by the planner", async ({ page }) => {
