@@ -270,7 +270,6 @@ Deferred from step 6:
 - Club names in the fixture matrix and the players table (both client-side TanStack tables) don't link to the club pages yet.
 - Verify `event-status`'s `"r"` value ("points confirmed") once FPL sends one.
 - The gameweeks dashboard's chip columns only cover the wildcard, free hit, bench boost and triple captain; other chips in `chip_plays` aren't shown.
-- The tools' cached data request (`/tools/data.json`) ignores the data version, so a tab left open across a deploy can mix old and new data.
 - The CI fixture snapshot is internally inconsistent (GW3 is current, but GW4–6 fixtures are finished); re-record it from the GW1–10 recordings.
 - Azure's free plan caps all environments together at 500 MB, so keep at most 2 PR previews open late in the season.
 - If FPL adds bonus to the live totals before the fixture's `bonus` stat, provisional bonus could double-count. Guard it by also treating a match's bonus as added when any player's breakdown for it has a `bonus` line (`bonusAdded` only sees the fixture, so the live breakdown has to be passed to it and `matchBonus`, `pendingBonus` and the live page).
