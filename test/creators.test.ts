@@ -7,6 +7,7 @@ import {
   creatorCallsPath,
   decodeXmlText,
   directAudioUrl,
+  creatorById,
   matchTitle,
   mergeCall,
   parseFeed,
@@ -39,6 +40,16 @@ describe("matchTitle", () => {
     expect(matchTitle(creator, "My FPL Team for GW15", 15)).not.toBeNull();
     expect(matchTitle(creator, "GW15 TRANSFER PLANS", 1)).toBeNull();
     expect(matchTitle(creator, "My FPL Team for GW1!", 1)).not.toBeNull();
+  });
+
+  it("falls back to the FPL Wire's weekly pod for its three hosts, as provisional", () => {
+    const pod = "Gameweek 16 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27";
+    for (const id of ["pras", "lateriser", "zophar"]) {
+      expect(matchTitle(creatorById(id)!, pod, 16), id).toMatchObject({ kind: "provisional" });
+      expect(matchTitle(creatorById(id)!, pod, 1), id).toBeNull();
+    }
+    expect(matchTitle(creatorById("pras")!, "Pras' Gameweek 16 Team Selection |The FPL Wire", 16)).toMatchObject({ kind: "final" });
+    expect(matchTitle(creatorById("fpl-general")!, pod, 16)).toBeNull();
   });
 });
 

@@ -34,6 +34,13 @@ export interface CreatorFeed {
 export const FFS_FEED = "https://feeds.megaphone.fm/BLU3712102693";
 export const FPL_WIRE_FEED = "https://feeds.megaphone.fm/BLU9598812574";
 
+/**
+ * The FPL Wire's weekly pod, early in the week: all three hosts talk through
+ * their plans, so it stands in until (or when there is no) Team Selection
+ * episode of their own. Always provisional.
+ */
+const WIRE_POD: TitlePattern = { text: "Gameweek {gw} Pod", kind: "provisional" };
+
 export const CREATORS: readonly CreatorFeed[] = [
   {
     id: "fpl-general",
@@ -72,7 +79,7 @@ export const CREATORS: readonly CreatorFeed[] = [
     name: "Pras",
     spokenAs: ["Pras"],
     feedUrl: FPL_WIRE_FEED,
-    titlePatterns: [{ text: "Pras' Gameweek {gw} Team Selection", kind: "final" }],
+    titlePatterns: [{ text: "Pras' Gameweek {gw} Team Selection", kind: "final" }, WIRE_POD],
     fplEntryId: 3315,
   },
   {
@@ -80,7 +87,7 @@ export const CREATORS: readonly CreatorFeed[] = [
     name: "Lateriser",
     spokenAs: ["Lateriser", "Pranil"],
     feedUrl: FPL_WIRE_FEED,
-    titlePatterns: [{ text: "Lateriser's Gameweek {gw} Team Selection", kind: "final" }],
+    titlePatterns: [{ text: "Lateriser's Gameweek {gw} Team Selection", kind: "final" }, WIRE_POD],
   },
   {
     id: "zophar",
@@ -90,6 +97,7 @@ export const CREATORS: readonly CreatorFeed[] = [
     titlePatterns: [
       { text: "Zophar Gameweek {gw} Team Selection", kind: "final" },
       { text: "Zophar's Gameweek {gw} Team Selection", kind: "final" },
+      WIRE_POD,
     ],
     fplEntryId: 2177,
   },
