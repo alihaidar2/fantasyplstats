@@ -33,10 +33,12 @@
 
 .search {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .search label {
   display: flex;
+  grid-column: 1 / -1;
   height: 60px;
   align-items: center;
   gap: 12px;
@@ -139,6 +141,9 @@
 
 /* ─── The table ─── */
 
+.wrap {
+  --row: 44px;
+}
 .wrap table {
   width: 100%;
   table-layout: fixed;
@@ -246,6 +251,19 @@
 .wrap tbody td:nth-child(4) {
   font-size: 14px;
 }
+/* The club's code is a link as tall as its row. */
+.wrap td:nth-child(4) a {
+  display: block;
+  line-height: 44px;
+}
+.wrap td:nth-child(4) a:hover {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wrap td:nth-child(4) a:focus-visible {
+  outline-offset: -3px;
+}
 .wrap :global(.pos) {
   width: 42px;
   padding: 0;
@@ -335,6 +353,21 @@
   text-align: center !important;
 }
 
+/*
+ * A saved rows-per-page choice, before the page's script has drawn it (see
+ * PAGE_SIZE_SCRIPT): ten hides the rest of the static rows, and more keeps the
+ * room they will take, so the page doesn't jump while it loads.
+ */
+:global(html[data-rows="10"]) .wrap tbody tr:nth-child(n + 11) {
+  display: none;
+}
+:global(html[data-rows="50"]) .wrap {
+  min-height: calc(46px + 50 * var(--row));
+}
+:global(html[data-rows="100"]) .wrap {
+  min-height: calc(46px + 100 * var(--row));
+}
+
 /* ─── Under the table: rows per page and the pager ─── */
 
 .foot {
@@ -399,6 +432,9 @@
 
 .compact .wrap tbody :is(td, th) {
   height: 34px;
+}
+.compact .wrap td:nth-child(4) a {
+  line-height: 34px;
 }
 .compact .wrap :global(.pn) {
   height: 34px;
@@ -493,6 +529,7 @@
 
   /* The player plus three columns ("on"), the sorted one among them. No sideways scroll. */
   .wrap {
+    --row: 56px;
     overflow-x: visible;
   }
   .wrap table {
