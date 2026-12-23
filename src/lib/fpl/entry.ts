@@ -1,7 +1,8 @@
 // A manager's team for one gameweek: entry/{team_id}/event/{gw}/picks/ (see
 // docs/fpl-api.md). FPL answers 404 until the gameweek's deadline has passed.
-// The entry's own endpoint (entry/{team_id}/) has the manager's real name and
-// region; nothing here reads it.
+// The entry's own endpoint (entry/{team_id}/) and the league tables have
+// managers' real names: the schemas keep one only for the visitor's own team,
+// so the rival analysis can say whose team it found.
 
 import { z } from "zod";
 
@@ -51,6 +52,54 @@ export const entryHistorySchema = z.object({
   chips: z.array(z.object({ name: z.string(), event: z.number().int() })),
 });
 
+/** One of a manager's classic leagues, in entry/{team_id}/. */
+export const entryLeagueSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  /** "x" for a league someone created, "s" for FPL's own (Overall, a country, a club). */
+  league_type: z.string(),
+  /** Teams in the league. */
+  rank_count: z.number().int().nullish(),
+  /** The manager's place; null or 0 before the league has a table. */
+  entry_rank: z.number().int().nullable(),
+});
+
+/** A manager's team and leagues: entry/{team_id}/. Only what the site reads. */
+export const entrySchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  player_first_name: z.string(),
+  player_last_name: z.string(),
+  /** The newest gameweek the team has played in; null before its first. */
+  current_event: z.number().int().nullable(),
+  leagues: z.object({ classic: z.array(entryLeagueSchema) }),
+});
+
+/** Teams on a page of a classic league's table. */
+export const STANDINGS_PAGE_SIZE = 50;
+
+/** One page of a classic league's table: leagues-classic/{league_id}/standings/. Managers' real names are dropped. */
+export const leagueStandingsSchema = z.object({
+  league: z.object({ id: z.number().int().positive(), name: z.string(), league_type: z.string() }),
+  standings: z.object({
+    has_next: z.boolean(),
+    page: z.number().int(),
+    results: z.array(
+      z.object({
+        entry: z.number().int().positive(),
+        entry_name: z.string(),
+        /** Shared by teams level on points; rank_sort is each team's own place. */
+        rank: z.number().int(),
+        rank_sort: z.number().int(),
+        total: z.number().int(),
+      }),
+    ),
+  }),
+});
+
+export type Entry = z.infer<typeof entrySchema>;
+export type EntryLeague = z.infer<typeof entryLeagueSchema>;
+export type LeagueStandings = z.infer<typeof leagueStandingsSchema>;
 export type EntryHistory = z.infer<typeof entryHistorySchema>;
 export type EntryPick = z.infer<typeof entryPickSchema>;
 export type EntryPicks = z.infer<typeof entryPicksSchema>;

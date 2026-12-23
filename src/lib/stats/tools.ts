@@ -22,6 +22,7 @@ export const TOOLS_PATHS = {
   hub: PATHS.tools,
   planner: PATHS.planner,
   compare: PATHS.compare,
+  rivals: PATHS.rivals,
 } as const;
 
 /** Where the build writes the compact data file the tools fetch. */
