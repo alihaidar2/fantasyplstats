@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import type { EliteTemplate, ManagerLine, ManagerWeekLine, OwnedPlayer, SaidDidLine, SeasonLine, SquadPlayer, TemplatePlayer } from "@/lib/manager-pages";
+import type { EliteTemplate, ManagerLine, ManagerWeekLine, OwnedPlayer, OwnershipShift, OwnershipShifts, SaidDidLine, SeasonLine, SquadPlayer, TemplatePlayer } from "@/lib/manager-pages";
 import { Player, TD, TH } from "./creator-calls";
 
 const TONE = { [-1]: "text-danger", 0: "text-subtle", 1: "text-brand" } as const;
@@ -33,6 +33,70 @@ export function GapList({ id, title, note, players }: { id: string; title: strin
       ) : (
         <p className="mt-3 text-sm text-subtle">None this week.</p>
       )}
+    </section>
+  );
+}
+
+function ShiftList({ title, empty, players, of }: { title: string; empty: string; players: OwnershipShift[]; of: number }) {
+  return (
+    <div className="min-w-0 flex-[1_1_300px]">
+      <h3 className="text-[13px] font-medium">{title}</h3>
+      {players.length ? (
+        <ul className="mt-2 flex flex-col">
+          {players.map((p) => (
+            <li key={p.name + p.club} className="border-t border-row-line py-1.5 text-[13px]">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate">
+                  <Player player={p} /> <span className="font-mono text-[11px] text-subtle">{p.club}</span>
+                </span>
+                <span className="flex-none font-mono whitespace-nowrap tabular-nums">
+                  <span className="text-subtle">
+                    {p.before} of {of} <span aria-hidden="true">→</span>
+                    <span className="sr-only">to</span>
+                  </span>{" "}
+                  <span className={p.after > p.before ? "text-brand" : "text-danger"}>
+                    {p.after} of {of}
+                  </span>
+                </span>
+              </div>
+              {p.first && (
+                <p className="mt-0.5 text-xs text-subtle">
+                  First: {p.first.managers.map((m, i) => (
+                    <span key={m.path}>
+                      {i > 0 && ", "}
+                      <Link href={m.path} prefetch={false} className="text-fg2 hover:underline">
+                        {m.name}
+                      </Link>
+                    </span>
+                  ))}
+                  {p.first.more > 0 && ` and ${p.first.more} more`} (GW{p.first.gameweek})
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-subtle">{empty}</p>
+      )}
+    </div>
+  );
+}
+
+/** The players these managers have moved to and from over the last few gameweeks, and who moved first. */
+export function OwnershipShiftsPanel({ shifts }: { shifts: OwnershipShifts }) {
+  return (
+    <section aria-labelledby="shifts" className="panel p-4 md:p-5">
+      <h2 id="shifts" className="kicker">
+        Moving in and out · GW{shifts.from} to GW{shifts.to}
+      </h2>
+      <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">
+        How many of these managers own a player now against Gameweek {shifts.from}. &quot;First&quot; is who has held them
+        longest without selling. A Free Hit team is handed back after a week, so it counts as the squad they held before it.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-x-8 gap-y-4">
+        <ShiftList title="Moving in" empty="Nobody is on the way in." players={shifts.rising} of={shifts.managers} />
+        <ShiftList title="Moving out" empty="Nobody is on the way out." players={shifts.falling} of={shifts.managers} />
+      </div>
     </section>
   );
 }
