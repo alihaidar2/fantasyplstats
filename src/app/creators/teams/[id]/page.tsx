@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { JsonLd } from "@/components/common/json-ld";
 import { Player } from "@/components/features/creators/creator-calls";
 import { ManagerCaptaincyPanel, SaidDidHistoryPanel } from "@/components/features/creators/elite-records";
 import { SquadPitch, WeeksTable } from "@/components/features/creators/elite-teams";
@@ -9,7 +10,8 @@ import { buildManagerCaptaincy } from "@/lib/elite-records";
 import { chipsLeft } from "@/lib/elite-trends";
 import { buildManagerPage, MANAGER_PLACEHOLDER_ID, managerPageIds } from "@/lib/manager-pages";
 import { managerMetadata, managerNotFoundMetadata } from "@/lib/metadata";
-import { PATHS } from "@/lib/site";
+import { managerPath, PATHS } from "@/lib/site";
+import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 // Every manager's page is generated at build time; any other URL is a 404.
 export const dynamicParams = false;
@@ -48,6 +50,7 @@ export default async function ManagerPage({ params }: PageProps<"/creators/teams
 
   return (
     <div className="flex flex-col gap-3 md:gap-4">
+      <JsonLd data={breadcrumbJsonLd(["Elite teams", PATHS.creatorTeams], [page.name, managerPath(page.id)])} />
       <div>
         <p className="font-mono text-xs text-subtle">
           <Link href={PATHS.creatorTeams} className="text-brand hover:underline">

@@ -13,7 +13,7 @@
 //
 // It also removes the prefetch files (__next._tree.txt and the per-segment
 // __next.<segment>.txt) of the pages there are hundreds of: players, matches,
-// clubs and managers. The client router only asks for those ahead of a click,
+// clubs, managers and creators. The client router only asks for those ahead of a click,
 // for a <Link> that prefetches, and every link to these pages is either a plain
 // <a> or has prefetch={false}: a click then fetches index.txt, which stays.
 // test/prefetch-links.test.ts checks the source for that, and this script
@@ -39,6 +39,7 @@ export const NOT_PREFETCHED: { name: string; folder: RegExp }[] = [
   { name: "player", folder: /^players\/\d+$/ },
   { name: "match", folder: /^matches\/\d+$/ },
   { name: "club", folder: /^teams\/[^/]+$/ },
+  { name: "creator", folder: /^creators\/(?!teams$)[^/]+$/ },
   { name: "manager", folder: /^creators\/teams\/[^/]+$/ },
 ];
 
