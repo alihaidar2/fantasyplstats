@@ -408,7 +408,7 @@ export const sameFirstMove = (a: TransferPlan, b: TransferPlan): boolean => {
 /**
  * Finds the best plan and up to `alternatives` others that begin differently: first the best ones whose
  * first gameweek's transfers are none of those above them (among the players worth buying, and within
- * two points of the best plan), then, in the last place unless it has come up already, the best plan
+ * a point of the best plan), then, in the last place unless it has come up already, the best plan
  * that rolls the transfer, however far behind: "do nothing yet" is the choice every plan is weighed
  * against. Throws on an input `inputProblem` rejects.
  */
@@ -420,7 +420,8 @@ export function solvePlans(input: SolveInput, alternatives = MAX_ALTERNATIVE_PLA
 
   const find = (count: number, roll: boolean): TransferPlan[] => {
     const { problem, ids } = problemOf(input, roll);
-    return searchPlans(problem, count).map((plan) => planFrom(input, plan.squads.map((squad) => squad.map((k) => ids[k]))));
+    // Making no transfer is always possible. (Values here are in hundredths, less a little: see tieCost.)
+    return searchPlans(problem, count, 100 * stay.value - 0.01).map((plan) => planFrom(input, plan.squads.map((squad) => squad.map((k) => ids[k]))));
   };
   const rolls = (plan: TransferPlan) => plan.weeks[0].in.length === 0;
   // Without a transfer to make in the first gameweek, every plan rolls it.

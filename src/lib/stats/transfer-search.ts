@@ -74,9 +74,8 @@ const MOVES_DOUBT = 0.05;
 /** How far under the bound to look first, and how many times further each time that isn't enough. */
 const FIRST_REACH = 10;
 const WIDEN = 1.3;
-const EVERYTHING = 1e8;
-/** A plan further than this below the best isn't looked for: two points. */
-const FAR = 200;
+/** A plan further than this below the best isn't looked for: a point. */
+const FAR = 100;
 /** Slack for the arithmetic. */
 const SLACK = 1e-4;
 
@@ -521,7 +520,8 @@ function restOf(least: readonly Float64Array[], transferLoss: Float64Array, coun
 
 /**
  * Every way to fill one position in all the gameweeks with losses of at most `reach`, least loss first;
- * null if there are more than MAX_LINES. `rest` is what the others lose at least beside it. `firsts` numbers the first gameweek's players, for the whole search.
+ * null if there are more than MAX_LINES. `rest` is what the others lose at least beside it. `firsts`
+ * numbers the first gameweek's players, for the whole search.
  */
 function linesWithin(
   problem: SearchProblem,
@@ -530,17 +530,11 @@ function linesWithin(
   line: number,
   reach: number,
   rest: Float64Array,
-  { base: digit, most }: Counts,
+  { base: digit, most, size, codes, total }: Counts,
   firsts: Map<string, number>,
 ): Line[] | null {
   const { horizon, players, squad, perClub } = problem;
   const places = squad[line];
-  const members = players.flatMap((p, k) => {
-    if (p.line !== line) return [];
-    const options = ways[k].flatMap((way, i) => (priced.loss[k][i] <= reach ? [{ way, loss: priced.loss[k][i] }] : []));
-    return [{ k, options: options.sort((a, b) => a.loss - b.loss) }];
-  });
-
   // For each player and each count of places filled so far (one digit a gameweek), the least loss that
   // still fills every place: a start that can't finish within reach is never followed.
   const base = places + 1;
@@ -550,6 +544,16 @@ function linesWithin(
     for (let w = horizon - 1; w >= 0; w--) add = add * base + ((way >> w) & 1);
     return add;
   };
+  const members = players.flatMap((p, k) => {
+    if (p.line !== line) return [];
+    const options = ways[k].flatMap((way, i) => {
+      if (priced.loss[k][i] > reach) return [];
+      const buys = Array.from({ length: horizon }, (_, w) => (buysIn(p, way, w) ? 1 : 0));
+      return [{ way, loss: priced.loss[k][i], step: step(way), code: codeOf(buys, digit) }];
+    });
+    return [{ k, options: options.sort((a, b) => a.loss - b.loss) }];
+  });
+
   const fits = (state: number, way: number) => {
     for (let w = 0, rest = state; w < horizon; w++, rest = Math.floor(rest / base)) if ((way >> w) & 1 && rest % base >= places) return false;
     return true;
@@ -561,21 +565,25 @@ function linesWithin(
       let least = Infinity;
       for (const o of members[m].options) {
         if (o.loss >= least || !fits(state, o.way)) continue;
-        least = Math.min(least, o.loss + toFinish[m + 1][state + step(o.way)]);
+        least = Math.min(least, o.loss + toFinish[m + 1][state + o.step]);
       }
       toFinish[m][state] = least;
     }
+  }
+
+  // The least the others can lose beside this position once it has bought this many, and maybe more.
+  const restFrom = Float64Array.from(rest);
+  for (const code of [...codes].reverse()) {
+    if (total[code] === most) continue;
+    for (let unit = 1; unit < size; unit *= digit) restFrom[code] = Math.min(restFrom[code], restFrom[code + unit]);
   }
 
   const found: Line[] = [];
   let seen = 0;
   const full = () => found.length > MAX_LINES || seen > MAX_SEEN;
   const picks: number[] = [];
-  const made = new Array<number>(horizon).fill(0);
   const clubs = new Array<number>(horizon * 2).fill(0);
-  const finish = (loss: number) => {
-    seen++;
-    const code = codeOf(made, digit);
+  const finish = (loss: number, code: number) => {
     if (loss + rest[code] > reach) return;
     const cost = new Array<number>(horizon).fill(0);
     const value = new Array<number>(horizon * 6).fill(-Infinity);
@@ -601,10 +609,11 @@ function linesWithin(
     if (id === undefined) firsts.set(first, (id = firsts.size));
     found.push({ loss, picks: [...picks], code, cost, clubs: [...clubs], value, armband, first: id });
   };
-  const visit = (m: number, state: number, loss: number, bought: number) => {
-    if (full() || loss + toFinish[m][state] > reach) return;
+  const visit = (m: number, state: number, loss: number, code: number) => {
+    if (full() || loss + toFinish[m][state] + restFrom[code] > reach) return;
+    seen++;
     if (m === members.length) {
-      finish(loss);
+      finish(loss, code);
       return;
     }
     const { k, options } = members[m];
@@ -613,30 +622,25 @@ function linesWithin(
       if (loss + o.loss > reach) break;
       if (!fits(state, o.way)) continue;
       if (o.way === 0) {
-        visit(m + 1, state, loss + o.loss, bought);
+        visit(m + 1, state, loss + o.loss, code);
         continue;
       }
-      let buys = 0;
+      if (total[code] + total[o.code] > most) continue;
       let crowded = false;
       const slot = p.club < 10 ? 0 : 1;
       const one = 1 << (3 * (p.club % 10));
       for (let w = 0; w < horizon; w++) {
-        if (buysIn(p, o.way, w)) {
-          made[w]++;
-          buys++;
-        }
         if ((o.way >> w) & 1) {
           clubs[2 * w + slot] += one;
           if ((clubs[2 * w + slot] / one & 7) > perClub) crowded = true;
         }
       }
-      if (!crowded && bought + buys <= most) {
+      if (!crowded) {
         picks.push(k, o.way);
-        visit(m + 1, state + step(o.way), loss + o.loss, bought + buys);
+        visit(m + 1, state + o.step, loss + o.loss, code + o.code);
         picks.length -= 2;
       }
       for (let w = 0; w < horizon; w++) {
-        if (buysIn(p, o.way, w)) made[w]--;
         if ((o.way >> w) & 1) clubs[2 * w + slot] -= one;
       }
     }
@@ -654,9 +658,11 @@ interface Joined {
   lines: [Line, Line, Line, Line];
 }
 
-/** What a plan has to be worth to matter, given the plans in hand. */
-const floorOf = (best: readonly Joined[], count: number) =>
-  best.length === 0 ? -Infinity : Math.max(best[0].value - FAR, best.length === count ? best[count - 1].value : -Infinity);
+/** What a plan has to be worth to matter, given the plans in hand and one known to be possible (`sure`). */
+const floorOf = (best: readonly Joined[], count: number, sure: number) => {
+  const top = Math.max(sure, best.length > 0 ? best[0].value : -Infinity);
+  return count === 1 ? top : Math.max(top - FAR, best.length === count ? best[count - 1].value : -Infinity);
+};
 
 /** Lists apart by code, each least loss first. */
 function byCode<T extends { code: number; loss: number }>(list: readonly T[]): { code: number; loss: number; items: T[] }[] {
@@ -680,6 +686,7 @@ function join(
   reach: number,
   count: number,
   best: Joined[],
+  sure: number,
   counts: Counts,
 ): boolean {
   const { horizon, money, formations } = problem;
@@ -704,7 +711,7 @@ function join(
   ends.sort((a, b) => a.loss - b.loss);
 
   /** Losses beyond this can't make the list any more: it tightens as good plans are found. */
-  const roomLeft = () => Math.min(reach, bound - floorOf(best, count) + SLACK);
+  const roomLeft = () => Math.min(reach, bound - floorOf(best, count, sure) + SLACK);
   let room = roomLeft();
   let looks = 0;
   const clubs = new Int32Array(2 * horizon);
@@ -829,9 +836,10 @@ function split({ ways, transfers }: Part, held: Float64Array, moves: readonly nu
 
 /**
  * The `count` best plans whose squads in the first gameweek all differ, best first: proven. Fewer when
- * there are no more, or none within FAR of the best.
+ * there are no more, or none within FAR of the best. `sure` is the value of any plan that is possible
+ * (making no transfer is): nothing worth less is looked at.
  */
-export function searchPlans(whole: SearchProblem, count: number): FoundPlan[] {
+export function searchPlans(whole: SearchProblem, count: number, sure: number): FoundPlan[] {
   const { horizon, players } = whole;
   const best: Joined[] = [];
   const firsts = Array.from({ length: LINES }, () => new Map<string, number>());
@@ -843,13 +851,11 @@ export function searchPlans(whole: SearchProblem, count: number): FoundPlan[] {
     const counts = countsOf(part.transfers, horizon);
     const priced = judge(problem, ways, prices, counts);
     /** How far under this bound a plan can still matter: looking further can't change the answer. */
-    const enough = () => priced.bound - floorOf(best, count);
+    const enough = () => priced.bound - floorOf(best, count, sure);
     if (enough() < 0) return;
     // What each position is known to lose at least, by how many it buys when: nothing yet.
     let least = Array.from({ length: LINES }, () => new Float64Array(counts.size));
     for (let reach = first; ; reach *= WIDEN) {
-      // With no plan at all that near the bound, look at everything.
-      if (reach > 10_000) reach = EVERYTHING;
       const now = Math.min(reach, enough());
       const lists: Line[][] = [];
       const rest = restOf(least, priced.transferLoss, counts);
@@ -858,7 +864,7 @@ export function searchPlans(whole: SearchProblem, count: number): FoundPlan[] {
         if (!list) break;
         lists.push(list);
       }
-      if (lists.length < LINES || !join(problem, priced, lists, now + SLACK, count, best, counts)) {
+      if (lists.length < LINES || !join(problem, priced, lists, now + SLACK, count, best, sure, counts)) {
         // Too many. What can't be in a plan good enough is out for both halves.
         const most = enough() + SLACK;
         const halves = split(
@@ -867,10 +873,10 @@ export function searchPlans(whole: SearchProblem, count: number): FoundPlan[] {
           moves,
           horizon,
         );
-        if (halves) for (const half of halves) look(half, prices, Math.max(FIRST_REACH, reach / WIDEN));
+        if (halves) for (const half of halves) look(half, prices, Math.max(FIRST_REACH, reach / WIDEN ** 3));
         return;
       }
-      if (enough() <= now || now >= EVERYTHING) return;
+      if (enough() <= now) return;
       // A count of transfers a position's list hasn't got loses more than the list was asked for, less
       // what the others would have lost beside it.
       least = lists.map((list, line) => {
@@ -883,7 +889,7 @@ export function searchPlans(whole: SearchProblem, count: number): FoundPlan[] {
 
   const ways = players.map((p) => waysOf(p, horizon));
   if (ways.every((w) => w.length > 0) && whole.transfers.length > 0) look({ ways, transfers: whole.transfers }, null, FIRST_REACH);
-  return best.filter((plan) => plan.value >= floorOf(best, count)).map(({ value, lines }) => ({
+  return best.filter((plan) => plan.value >= floorOf(best, count, sure)).map(({ value, lines }) => ({
     value,
     squads: Array.from({ length: horizon }, (_, w) =>
       lines.flatMap(({ picks }) => picks.filter((_k, i) => i % 2 === 0 && (picks[i + 1] >> w) & 1)),

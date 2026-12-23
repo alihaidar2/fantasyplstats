@@ -117,7 +117,7 @@ export function fixtureRecord(fixtures: Fixtures): FixtureRecordTuple[] {
 
 /**
  * The model's published figures for the players the tools list, with the later gameweeks one by one for
- * the transfer solver (about 7 KB more, 3 KB gzipped). A player with nothing expected in any
+ * the transfer solver (about 6 KB more, 2 KB gzipped). A player with nothing expected in any
  * of the gameweeks is left out (he reads as 0), which keeps the file about 6 KB smaller.
  */
 export function toolsProjections(projections: Projections, ids: ReadonlySet<number>): ToolsProjectionsFile {
@@ -130,7 +130,7 @@ export function toolsProjections(projections: Projections, ids: ReadonlySet<numb
       .filter((p) => ids.has(p.id))
       .map((p) => ({ ...publish(p), later: p.gameweeks.slice(1).map((week) => round2(week.points)) }))
       .filter((p) => p.points > 0 || p.points3 > 0)
-      .map((p) => [p.id, p.startChance, p.points, p.points3, ...p.later]),
+      .map((p) => [p.id, p.startChance, p.points, p.points3, ...p.later] as ToolsProjectionsFile["players"][number]),
   };
 }
 
