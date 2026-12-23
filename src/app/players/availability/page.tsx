@@ -4,11 +4,10 @@ import {
   EmptyState,
   HubPage,
   HubTable,
-  MUTED,
+  JUMP,
   PlayerName,
   PositionBadge,
   Section,
-  STRONG,
   type Column,
   TeamName,
 } from "@/components/features/players-hub/hub-ui";
@@ -17,7 +16,6 @@ import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
 import { buildAvailability, PLAYERS_HUB_PATHS, type AvailabilityRow } from "@/lib/stats/players-hub";
-import { cn } from "@/lib/utils";
 
 const PATH = PLAYERS_HUB_PATHS.availability;
 
@@ -34,14 +32,14 @@ function chanceText(chance: number | null): string {
 
 const COLUMNS: Column<AvailabilityRow>[] = [
   { header: "Player", cell: (p) => <PlayerName player={p} showAvailability={false} /> },
-  { header: "Team", cell: (p) => <TeamName player={p} /> },
+  { header: "Team", className: "text-subtle", cell: (p) => <TeamName player={p} /> },
   { header: "Pos", title: "Position", cell: (p) => <PositionBadge player={p} /> },
-  { header: "Price", numeric: true, cell: (p) => <span className={STRONG}>{formatPrice(p.price)}</span> },
+  { header: "Price", numeric: true, cell: (p) => formatPrice(p.price) },
   {
     header: "Owned",
     title: "Percentage of FPL managers who own the player",
     numeric: true,
-    cell: (p) => <span className={cn("font-medium", STRONG)}>{formatOwnership(p.ownership)}</span>,
+    cell: (p) => formatOwnership(p.ownership),
   },
   {
     header: "Chance",
@@ -51,12 +49,13 @@ const COLUMNS: Column<AvailabilityRow>[] = [
   },
   {
     header: "News",
-    className: "min-w-64 max-w-md whitespace-normal",
+    className: "min-w-64 max-w-md whitespace-normal text-fg2",
     cell: (p) => p.news || "—",
   },
   {
     header: "Added",
     title: "When FPL last updated the news (UK time)",
+    className: "text-subtle",
     cell: (p) =>
       p.newsAdded ? <time dateTime={p.newsAdded}>{formatNewsDate(p.newsAdded)}</time> : "—",
   },
@@ -94,15 +93,12 @@ export default function AvailabilityPage() {
       ) : (
         <>
           <nav aria-label="Statuses">
-            <p className={cn("text-sm", MUTED)}>
-              {formatNumber(total)} flagged players:{" "}
-              {groups.map((g, i) => (
-                <span key={g.status}>
-                  {i > 0 && " · "}
-                  <a href={`#${g.status}`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-300">
-                    {g.label} ({g.players.length})
-                  </a>
-                </span>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-subtle">
+              {formatNumber(total)} flagged players:
+              {groups.map((g) => (
+                <a key={g.status} href={`#${g.status}`} className={JUMP}>
+                  {g.label} ({g.players.length})
+                </a>
               ))}
             </p>
           </nav>

@@ -6,12 +6,11 @@ import {
   signOf,
 } from "@/components/features/players/players-table-format";
 import {
-  EmptyState,
   HubPage,
   HubTable,
   PlayerName,
   Section,
-  STRONG,
+  SubHeading,
   type Column,
   TeamName,
 } from "@/components/features/players-hub/hub-ui";
@@ -20,7 +19,6 @@ import { getSnapshot } from "@/lib/data";
 import { currentGameweek, formatUpdatedAt } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
 import { buildPriceChanges, PLAYERS_HUB_PATHS, SEASON_LIST_LENGTH, type PriceRow } from "@/lib/stats/players-hub";
-import { cn } from "@/lib/utils";
 
 const PATH = PLAYERS_HUB_PATHS.prices;
 
@@ -31,23 +29,15 @@ export const metadata: Metadata = pageMetadata({
   path: PATH,
 });
 
-const SIGN_CLASS = {
-  positive: "text-green-600 dark:text-green-400",
-  negative: "text-red-600 dark:text-red-400",
-  zero: "",
-} as const;
+const SIGN_CLASS = { positive: "text-brand", negative: "text-danger", zero: "text-subtle" } as const;
 
 function Signed({ value, text }: Readonly<{ value: number; text: string }>) {
-  return <span className={cn("font-medium", SIGN_CLASS[signOf(value, 1)])}>{text}</span>;
+  return <span className={SIGN_CLASS[signOf(value, 1)]}>{text}</span>;
 }
 
 const player: Column<PriceRow> = { header: "Player", cell: (p) => <PlayerName player={p} /> };
-const team: Column<PriceRow> = { header: "Team", cell: (p) => <TeamName player={p} /> };
-const price: Column<PriceRow> = {
-  header: "Price",
-  numeric: true,
-  cell: (p) => <span className={STRONG}>{formatPrice(p.price)}</span>,
-};
+const team: Column<PriceRow> = { header: "Team", className: "text-subtle", cell: (p) => <TeamName player={p} /> };
+const price: Column<PriceRow> = { header: "Price", numeric: true, cell: (p) => formatPrice(p.price) };
 const changeEvent: Column<PriceRow> = {
   header: "Change",
   title: "Price change since the last deadline",
@@ -94,7 +84,11 @@ function List({
   columns,
   empty,
 }: Readonly<{ label: string; rows: PriceRow[]; columns: Column<PriceRow>[]; empty: string }>) {
-  return rows.length ? <HubTable label={label} columns={columns} rows={rows} /> : <EmptyState title={empty} />;
+  return rows.length ? (
+    <HubTable label={label} columns={columns} rows={rows} />
+  ) : (
+    <p className="text-sm text-subtle">{empty}</p>
+  );
 }
 
 export default function PricesPage() {
@@ -125,13 +119,13 @@ export default function PricesPage() {
         title="This gameweek"
         description={`Price changes ${since}, biggest first, with ties going to the more-owned player.`}
       >
-        <div className="flex flex-col gap-6">
-          <div>
-            <h3 className={cn("mb-2 font-semibold", STRONG)}>Risers ({prices.risers.length})</h3>
+        <div className="flex flex-col gap-5">
+          <div className="min-w-0">
+            <SubHeading>Risers ({prices.risers.length})</SubHeading>
             <List label="Price risers this gameweek" rows={prices.risers} columns={THIS_WEEK} empty={`No price rises ${since}.`} />
           </div>
-          <div>
-            <h3 className={cn("mb-2 font-semibold", STRONG)}>Fallers ({prices.fallers.length})</h3>
+          <div className="min-w-0">
+            <SubHeading>Fallers ({prices.fallers.length})</SubHeading>
             <List label="Price fallers this gameweek" rows={prices.fallers} columns={THIS_WEEK} empty={`No price falls ${since}.`} />
           </div>
         </div>
@@ -142,13 +136,13 @@ export default function PricesPage() {
         title="This season"
         description={`The ${SEASON_LIST_LENGTH} biggest rises and falls since the season's opening prices.`}
       >
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <div>
-            <h3 className={cn("mb-2 font-semibold", STRONG)}>Biggest risers</h3>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+          <div className="min-w-0">
+            <SubHeading>Biggest risers</SubHeading>
             <List label="Biggest price risers this season" rows={prices.seasonRisers} columns={SEASON} empty="No player has risen in price yet." />
           </div>
-          <div>
-            <h3 className={cn("mb-2 font-semibold", STRONG)}>Biggest fallers</h3>
+          <div className="min-w-0">
+            <SubHeading>Biggest fallers</SubHeading>
             <List label="Biggest price fallers this season" rows={prices.seasonFallers} columns={SEASON} empty="No player has fallen in price yet." />
           </div>
         </div>
@@ -159,13 +153,13 @@ export default function PricesPage() {
         title="Transfers this gameweek"
         description={`The players with the most net transfers in and out ${since}. Heavy transfer traffic is what moves prices, but FPL doesn't publish its thresholds.`}
       >
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <div>
-            <h3 className={cn("mb-2 font-semibold", STRONG)}>Most transferred in</h3>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+          <div className="min-w-0">
+            <SubHeading>Most transferred in</SubHeading>
             <List label="Most net transfers in this gameweek" rows={prices.mostIn} columns={TRANSFERS} empty={`No transfers ${since} yet.`} />
           </div>
-          <div>
-            <h3 className={cn("mb-2 font-semibold", STRONG)}>Most transferred out</h3>
+          <div className="min-w-0">
+            <SubHeading>Most transferred out</SubHeading>
             <List label="Most net transfers out this gameweek" rows={prices.mostOut} columns={TRANSFERS} empty={`No transfers ${since} yet.`} />
           </div>
         </div>

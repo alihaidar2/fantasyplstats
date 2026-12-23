@@ -1,20 +1,17 @@
 import Link from "next/link";
 import type * as React from "react";
 import { AvailabilityBadge } from "@/components/features/players/availability-badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getPositionColor } from "@/hooks/use-player-utils";
 import { PATHS, playerPath } from "@/lib/site";
 import { PLAYERS_HUB_PATHS, type HubPlayer } from "@/lib/stats/players-hub";
 import { cn } from "@/lib/utils";
-import { CARD_CLASS, LINK_CLASS } from "@/components/common/styles";
 
-// Server-rendered building blocks shared by the players hub pages. No hooks
-// or state, so none of this ships JavaScript beyond the table primitives.
+// Server-rendered building blocks shared by the players hub pages, in the
+// dashboard design (the tokens and shared classes in globals.css). No hooks or
+// state, so none of this ships JavaScript.
 
-export const STRONG = "text-gray-900 dark:text-white";
-export const MUTED = "text-gray-600 dark:text-gray-400";
-export const CARD = CARD_CLASS;
-export const LINK = LINK_CLASS;
+/** A link that jumps to a section further down the page. */
+export const JUMP = "chip chip-brand hover:underline";
 
 const HUB_LINKS = [
   { href: PATHS.players, label: "All players" },
@@ -52,7 +49,7 @@ export function HubNav({ current }: Readonly<{ current: string }>) {
   );
 }
 
-/** Page frame: hub links, the h1 and an intro. */
+/** Page frame: hub links, the h1 and an intro, then the page's panels. */
 export function HubPage({
   path,
   title,
@@ -60,38 +57,60 @@ export function HubPage({
   children,
 }: Readonly<{ path: string; title: string; intro: React.ReactNode; children: React.ReactNode }>) {
   return (
-    <div className="flex flex-col">
-      <HubNav current={path} />
-      <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{title}</h1>
-      <div className={cn("mt-2 max-w-prose space-y-2 text-sm sm:text-base", MUTED)}>{intro}</div>
-      <div className="mt-6 flex flex-col gap-8">{children}</div>
+    <div className="flex flex-col gap-3 md:gap-4">
+      <div>
+        <HubNav current={path} />
+        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">{title}</h1>
+        <div className="mt-1.5 max-w-prose space-y-1.5 text-sm leading-normal text-subtle">{intro}</div>
+      </div>
+      {children}
     </div>
   );
 }
 
 export function EmptyState({ title, children }: Readonly<{ title: string; children?: React.ReactNode }>) {
   return (
-    <div className={cn(CARD, "p-6 text-center")}>
-      <p className={cn("font-medium", STRONG)}>{title}</p>
-      {children && <div className={cn("mt-1 text-sm", MUTED)}>{children}</div>}
+    <div className="panel max-w-prose p-4 md:p-5">
+      <p className="text-[17px] leading-tight font-bold tracking-[-0.01em]">{title}</p>
+      {children && <div className="mt-1.5 text-sm leading-normal text-fg2">{children}</div>}
     </div>
   );
 }
 
+/** A panel with its heading as a kicker, an optional note beside it and a description under it. */
 export function Section({
   id,
   title,
+  note,
   description,
   children,
-}: Readonly<{ id: string; title: React.ReactNode; description?: React.ReactNode; children: React.ReactNode }>) {
+}: Readonly<{
+  id: string;
+  title: React.ReactNode;
+  note?: React.ReactNode;
+  description?: React.ReactNode;
+  children: React.ReactNode;
+}>) {
   return (
-    <section aria-labelledby={id} className="scroll-mt-4">
-      <h2 id={id} className={cn("text-lg font-bold tracking-wide", STRONG)}>
-        {title}
-      </h2>
-      {description && <p className={cn("mt-1 mb-3 max-w-prose text-sm", MUTED)}>{description}</p>}
-      <div className={description ? "" : "mt-3"}>{children}</div>
+    <section aria-labelledby={id} className="panel scroll-mt-4 p-4 md:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id={id} className="kicker">
+          {title}
+        </h2>
+        {note && <p className="font-mono text-xs text-subtle">{note}</p>}
+      </div>
+      {description && <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">{description}</p>}
+      <div className="mt-3">{children}</div>
     </section>
+  );
+}
+
+/** A heading inside a section, over one of its tables. */
+export function SubHeading({ id, children }: Readonly<{ id?: string; children: React.ReactNode }>) {
+  return (
+    <h3 id={id} className="mb-1.5 text-sm font-semibold">
+      {children}
+    </h3>
   );
 }
 
@@ -108,7 +127,7 @@ export function TeamName({ player }: Readonly<{ player: Pick<HubPlayer, "team" |
 
 export function PositionBadge({ player }: Readonly<{ player: Pick<HubPlayer, "position" | "positionId"> }>) {
   return (
-    <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-medium", getPositionColor(player.positionId))}>
+    <span className={cn("chip", getPositionColor(player.positionId))}>
       {player.position}
     </span>
   );
@@ -126,7 +145,7 @@ export function PlayerName({
         href={playerPath(player.id)}
         prefetch={false}
         title={player.fullName}
-        className={cn("truncate font-medium hover:underline", STRONG)}
+        className="truncate font-medium text-fg hover:underline"
       >
         {player.name}
       </Link>
@@ -147,8 +166,9 @@ export interface Column<T> {
 }
 
 /**
- * A plain, server-rendered table. On narrow screens it scrolls sideways inside
- * the Table container; the first column (the player) stays readable.
+ * A plain, server-rendered table in the shared `tbl` style. On narrow screens
+ * it scrolls sideways inside its panel; the first column (the player) stays
+ * readable.
  */
 export function HubTable<T extends { id: number }>({
   label,
@@ -156,17 +176,12 @@ export function HubTable<T extends { id: number }>({
   rows,
 }: Readonly<{ label: string; columns: Column<T>[]; rows: T[] }>) {
   return (
-    <div className={cn(CARD, "px-1 py-1")}>
-      {/* Colours are set once here and inherited, which keeps the page payload small. */}
-      <Table aria-label={label} className={cn("tabular-nums", MUTED)}>
-        <TableHeader>
-          <TableRow>
+    <div className="overflow-x-auto">
+      <table aria-label={label} className="tbl">
+        <thead>
+          <tr>
             {columns.map((c) => (
-              <TableHead
-                key={c.header}
-                scope="col"
-                className={cn("text-inherit", c.numeric ? "text-right" : "text-left")}
-              >
+              <th key={c.header} scope="col" className={c.numeric ? "num" : undefined}>
                 {c.title ? (
                   <abbr title={c.title} className="no-underline">
                     {c.header}
@@ -174,22 +189,22 @@ export function HubTable<T extends { id: number }>({
                 ) : (
                   c.header
                 )}
-              </TableHead>
+              </th>
             ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+          </tr>
+        </thead>
+        <tbody>
           {rows.map((row) => (
-            <TableRow key={row.id}>
+            <tr key={row.id}>
               {columns.map((c) => (
-                <TableCell key={c.header} className={cn(c.numeric && "text-right", c.className)}>
+                <td key={c.header} className={cn(c.numeric && "num", c.className) || undefined}>
                   {c.cell(row)}
-                </TableCell>
+                </td>
               ))}
-            </TableRow>
+            </tr>
           ))}
-        </TableBody>
-      </Table>
+        </tbody>
+      </table>
     </div>
   );
 }
