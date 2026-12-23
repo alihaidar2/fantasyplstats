@@ -242,6 +242,8 @@
 
   /* The player plus three figures ("on"), the sorted one among them. No sideways scroll. */
   .wrap {
+    /* The table grows 8 px into the card's padding each side, for the second line. */
+    margin: 0 -8px;
     overflow-x: visible;
   }
   .wrap table {
@@ -259,7 +261,7 @@
     width: auto;
   }
   .wrap thead th:global(.on) {
-    width: 54px;
+    width: 52px;
   }
   .wrap thead th {
     white-space: normal;
