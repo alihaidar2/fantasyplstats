@@ -27,7 +27,8 @@ function Captain({ captain }: { captain: ArchiveCaptain }) {
       )}
       <div className="min-w-0">
         <dt className="truncate text-[13px] text-subtle">
-          Captain <span className="font-[650] text-fg">{captain.player}</span>
+          <span className="sr-only">Captain </span>
+          <span className="font-[650] text-fg">{captain.player}</span> <span aria-hidden>(C)</span>
         </dt>
         <dd className={FIGURE}>
           {captain.points}{" "}

@@ -45,7 +45,7 @@
   max-width: 0;
 }
 .table :is(th, td) {
-  padding-right: 10px;
+  padding-right: 14px;
 }
 .table :is(th, td):last-child {
   padding-right: 0;

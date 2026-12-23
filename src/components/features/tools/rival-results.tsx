@@ -32,19 +32,22 @@ function Player({ id, data, children }: Readonly<{ id: number; data: ToolsData; 
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       {player ? <PlannerShirt team={player.team} position={player.position} tile="sm" /> : <span className="shirt-tile size-[34px] rounded-[11px]" />}
-      <span className="min-w-0 truncate">
+      {/* One line on wide screens; on a phone the club and "You" go under the name, so neither is cut off. */}
+      <span className="min-w-0 max-sm:flex max-sm:flex-col sm:truncate">
         {player ? (
-          <>
-            <Link href={playerPath(id)} prefetch={false} className="font-[650] underline-offset-[3px] hover:underline">
-              {player.name}
-            </Link>{" "}
-            <span className="text-sm text-subtle">{player.team}</span>
-          </>
+          <Link href={playerPath(id)} prefetch={false} className="truncate font-[650] underline-offset-[3px] hover:underline">
+            {player.name}
+          </Link>
         ) : (
           // Signed since the site was last built: no name and no page yet.
           <span className="text-fg2">Player {id}</span>
         )}
-        {children}
+        {(player || children) && (
+          <span className="text-sm text-subtle sm:ml-1.5">
+            {player?.team}
+            {children}
+          </span>
+        )}
       </span>
     </span>
   );
