@@ -77,17 +77,18 @@ export type ArchiveBootstrap = z.infer<typeof archiveBootstrapSchema>;
 
 // ─── Tables: rows of values, with the column names beside them ──────────────
 
-type Columns = Record<string, z.ZodType>;
-type Row<C extends Columns> = { [K in keyof C]: z.infer<C[K]> };
+export type Columns = Record<string, z.ZodType>;
+export type Row<C extends Columns> = { [K in keyof C]: z.infer<C[K]> };
 
-interface Table<C extends Columns> {
+export interface Table<C extends Columns> {
   fields: (keyof C & string)[];
   encode(rows: readonly Row<C>[]): unknown[][];
   /** Reads rows written with `fileFields`. A column the file lacks is null; one this code doesn't know is ignored. */
   decode(fileFields: readonly string[], rows: readonly (readonly unknown[])[], what: string): Row<C>[];
 }
 
-function table<C extends Columns>(columns: C): Table<C> {
+/** Also used by the daily price record (price-record.ts). */
+export function table<C extends Columns>(columns: C): Table<C> {
   const fields = Object.keys(columns) as (keyof C & string)[];
   const schema = z.object(columns);
   return {

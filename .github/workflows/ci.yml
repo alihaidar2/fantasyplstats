@@ -111,6 +111,7 @@ jobs:
           done
           if grep -qE '<loc>[^<]*/(matches|gameweeks)/[0-9]+/<|/players/[0-9]{1,3}/<' out/sitemap.xml; then echo "::error::The sitemap lists an old address"; exit 1; fi
           if grep -rqE 'href="/((matches|gameweeks)/[0-9]+|players/[0-9]{1,3})/' --include=index.html out/index.html out/teams out/gameweeks/2026-27 out/players/index.html; then echo "::error::A page links to an old address"; exit 1; fi
+          if grep -q 'id="by-night"' out/players/prices/index.html; then echo "::error::The Prices page lists nights with no price record"; exit 1; fi
           echo "Build output looks complete."
 
       # There are hundreds of player pages, so growth there is what fills the
@@ -191,11 +192,13 @@ jobs:
           grep -q 'The record so far' out/projections/index.html || { echo "::error::The Expected points page has no record summary"; exit 1; }
           if grep -q 'No gameweek has been graded yet' out/projections/index.html; then echo "::error::The Expected points page shows the empty record beside a graded one"; exit 1; fi
           grep -q 'href="/projections/"' out/index.html || { echo "::error::The menu doesn't link to the Expected points page"; exit 1; }
+          grep -q 'id="by-night"' out/players/prices/index.html || { echo "::error::The Prices page doesn't list the nights of the sample price record"; exit 1; }
+          grep -q 'Sunday 6 September' out/players/prices/index.html || { echo "::error::The Prices page lacks a night of the sample price record"; exit 1; }
           for source in model elite creators crowd; do
             grep -q "id=\"source-$source\"" out/players/opinions/index.html || { echo "::error::Second opinions has no $source source"; exit 1; }
           done
           if grep -q 'never shown on the site' out/players/opinions/index.html; then echo "::error::Second opinions shows transcript quotes"; exit 1; fi
-          grep -q 'href="/players/opinions/"' out/players/1/index.html || { echo "::error::Player 1's page doesn't link to Second opinions"; exit 1; }
+          grep -q 'href="/players/opinions/"' out/players/154561/index.html || { echo "::error::Player 1's page doesn't link to Second opinions"; exit 1; }
           echo "Recap and creator pages built."
 
       # The browser smoke tests (smoke/) open the fixtures build above. The
