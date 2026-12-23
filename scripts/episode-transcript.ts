@@ -12,7 +12,7 @@ import path from "node:path";
 import type { z } from "zod";
 import { speakersFileName, speakersSchema, transcriptFileName, transcriptSchema, transcriptText } from "../src/lib/creators";
 
-/** Finding the voices takes about 2 minutes for an hour of audio on 4 cores: past this, something is wrong. */
+/** Finding the voices should take a few minutes for an hour of audio: past this, something is wrong. */
 export const DIARIZE_TIMEOUT_MS = 15 * 60_000;
 
 export interface TranscriptSteps {

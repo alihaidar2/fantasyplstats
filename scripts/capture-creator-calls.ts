@@ -20,7 +20,7 @@
 //   --creator <ids>       only these creators (comma-separated ids from src/lib/creators/sources.ts)
 //   --model <id>          the reader (default claude-sonnet-5-5)
 //   --whisper-model <m>   faster-whisper model (default base.en)
-//   --work-dir <dir>      audio and transcripts cache (default .data/creators)
+//   --work-dir <dir>      audio and transcripts cache; read/ holds each transcript as the model saw it (default .data/creators)
 //   --content-dir <dir>   default content/creator-calls
 //   --dry-run             print the file and write nothing
 //   --force               re-read episodes already captured

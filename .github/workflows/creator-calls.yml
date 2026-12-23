@@ -19,11 +19,11 @@ name: Creator calls
 # Federation like recap.yml (see recap-eval.yml for the notes), and the
 # federation rule only trusts master.
 #
-# Needs ffmpeg and faster-whisper (scripts/transcribe.py), whose dependencies
-# are also all the speaker labels need (scripts/diarize.py). Both models (whisper
-# about 150 MB, speakers about 120 MB, neither needs a token) and pip's
-# downloads are cached between runs. If the speaker model fails, the run goes on
-# with transcripts that don't say who is speaking.
+# Needs ffmpeg, faster-whisper (scripts/transcribe.py) and, for the speaker
+# labels, sherpa-onnx and scipy (scripts/diarize.py). The models (whisper about
+# 150 MB, speakers about 150 MB, none needs a token) and pip's downloads are
+# cached between runs. If the speaker labels fail, the run goes on with
+# transcripts that don't say who is speaking.
 #
 # Transcripts are cached between runs too (an Actions cache, text only, no
 # audio), so a forced re-read or a retry after a failure doesn't download and
@@ -193,11 +193,16 @@ jobs:
           # Bump the version when scripts/diarize.py changes model: a cache is never updated.
           key: transcriber-${{ runner.os }}-${{ env.WHISPER_MODEL }}-v2
 
-      # numpy, onnxruntime and huggingface_hub come with faster-whisper today;
-      # named because scripts/diarize.py imports them itself.
-      - name: 📦 Install faster-whisper
+      # Speaker labels are optional, so their packages failing to install
+      # doesn't stop the run. numpy, onnxruntime and huggingface_hub come with
+      # faster-whisper today; named because scripts/diarize.py imports them.
+      - name: 📦 Install the transcriber and the speaker labeller
         if: ${{ steps.tools.outcome == 'success' }}
-        run: pip install -q faster-whisper numpy onnxruntime huggingface_hub
+        run: |
+          set -euo pipefail
+          pip install -q faster-whisper
+          pip install -q sherpa-onnx scipy numpy onnxruntime huggingface_hub \
+            || echo "::warning::Could not install the speaker labeller: transcripts won't say who is speaking."
 
       # Transcripts from earlier runs (.data/creators/transcripts/<hash of the
       # episode's guid>.v2.json, and .speakers-v1.json for who speaks when): the
