@@ -25,7 +25,7 @@ describe("sitemap", () => {
     expect(players.length).toBeGreaterThan(loadBootstrap().elements.length);
 
     expect(urls.slice(0, 4)).toEqual([`${SITE}/`, `${SITE}/fixtures/`, `${SITE}/players/`, `${SITE}/teams/`]);
-    for (const path of Object.values(PATHS).filter((p) => p !== PATHS.recaps && p !== PATHS.creators && p !== PATHS.creatorTeams)) {
+    for (const path of Object.values(PATHS).filter((p) => p !== PATHS.recaps && p !== PATHS.creators && p !== PATHS.creatorTeams && p !== PATHS.topManagers)) {
       expect(urls, path).toContain(`${SITE}${path}`);
     }
     expect(urls).toContain(`${SITE}/fixtures/swings/`);
@@ -41,7 +41,7 @@ describe("sitemap", () => {
     for (const id of matches) expect(urls).toContain(`${SITE}/matches/${id}/`);
     expect(urls).not.toContain(`${SITE}/tools/data.json`);
 
-    const fixed = Object.keys(PATHS).length - 3; // the recap archive, Creator calls and Elite teams are listed only once they have content
+    const fixed = Object.keys(PATHS).length - 4; // the recap archive, Creator calls, Elite teams and Top managers are listed only once they have content
     expect(urls).toHaveLength(fixed + clubs.length + gameweeks.length + matches.length + players.length);
     for (const p of players) {
       expect(urls.filter((u) => u === `${SITE}/players/${p.id}/`), `player ${p.id}`).toHaveLength(1);
@@ -76,7 +76,7 @@ describe("sitemap", () => {
     const before = buildSitemap({ ...snapshot, generatedAt: "2027-02-01T12:00:00.000Z" });
     const after = buildSitemap({ ...snapshot, generatedAt: "2027-02-01T18:00:00.000Z" });
     const moved = after.filter((e, i) => e.lastModified !== before[i].lastModified).map((e) => new URL(e.url).pathname);
-    const dated: string[] = [PATHS.teams, PATHS.gameweeks, PATHS.points, PATHS.recaps, PATHS.creators, PATHS.creatorTeams];
+    const dated: string[] = [PATHS.teams, PATHS.gameweeks, PATHS.points, PATHS.recaps, PATHS.creators, PATHS.creatorTeams, PATHS.topManagers];
     const everyBuild = Object.values<string>(PATHS).filter((p) => !dated.includes(p) && !(p in EVERGREEN_PAGE_DATES));
     expect(moved.sort()).toEqual(everyBuild.sort());
   });

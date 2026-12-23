@@ -40,7 +40,7 @@ export const NOT_PREFETCHED: { name: string; folder: RegExp }[] = [
   { name: "match", folder: /^matches\/\d+$/ },
   { name: "club", folder: /^teams\/[^/]+$/ },
   { name: "creator", folder: /^creators\/(?!teams$)[^/]+$/ },
-  { name: "manager", folder: /^creators\/teams\/[^/]+$/ },
+  { name: "manager", folder: /^creators\/teams\/(?!top-managers$)[^/]+$/ },
 ];
 
 const kindOf = (folder: string) => NOT_PREFETCHED.find((k) => k.folder.test(folder))?.name ?? null;

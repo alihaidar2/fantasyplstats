@@ -36,6 +36,8 @@
     "recap:publish": "tsx scripts/publish-recap.ts",
     "creators:capture": "tsx scripts/capture-creator-calls.ts",
     "archive:deadline": "tsx scripts/archive-deadline.ts",
+    "fetch:top-managers": "tsx scripts/fetch-top-managers.ts",
+    "top-managers:eval": "tsx scripts/eval-top-managers.ts",
     "record:prices": "tsx scripts/record-prices.ts",
     "check:data-jobs": "tsx scripts/check-data-jobs.ts",
     "projections:eval": "tsx scripts/eval-projections.ts",

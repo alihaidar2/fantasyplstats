@@ -225,6 +225,17 @@ export function creatorTeamsMetadata(hasTeams: boolean): Metadata {
   return hasTeams ? metadata : { ...metadata, robots: { index: false } };
 }
 
+/** The Top managers page. Until a gameweek has been counted it is a short explanation, so keep it out of search results. */
+export function topManagersMetadata(hasCounts: boolean): Metadata {
+  const metadata = pageMetadata({
+    title: "What the top 1,000 FPL managers own, captain and buy",
+    description:
+      "Ownership, effective ownership, captains, transfers and chips of the top 1,000 Fantasy Premier League managers and of managers with several top-10k finishes, counted as groups each gameweek, beside everyone else.",
+    path: PATHS.topManagers,
+  });
+  return hasCounts ? metadata : { ...metadata, robots: { index: false } };
+}
+
 /** The Second opinions page. With fewer than two sources it is a short explanation, so keep it out of search results. */
 export function opinionsMetadata(gameweek: number | null): Metadata {
   const metadata = pageMetadata({

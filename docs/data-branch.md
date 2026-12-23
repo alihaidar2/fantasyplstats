@@ -6,6 +6,7 @@ What the site keeps because FPL doesn't. The `data` branch shares no history wit
 | --- | --- | --- | --- |
 | `deadlines/<season>/gw<NN>.json` and `gw<NN>-tools.json` | Deadline archive ([deadline-archive.md](deadline-archive.md)) | 72, 24 and 6 hours before each deadline, then every 20 minutes for the last 3 hours | about 105 KB gzipped a gameweek |
 | `prices/<season>/<YYYY-MM>.json` | Price record (below) | once a day, after 03:00 UK | about 1.2 MB a month as written, 380 KB gzipped |
+| `top-managers/<season>/gw<NN>.json` | Top managers ([top-managers.md](top-managers.md)) | once after each deadline | about 2 KB gzipped a gameweek |
 
 ```mermaid
 flowchart LR
