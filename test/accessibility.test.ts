@@ -93,6 +93,14 @@ describe("colour contrast", () => {
       expect(ratio(mark, "panel"), `${mark} on panel`).toBeGreaterThanOrEqual(UI);
     }
     expect(ratio("brand", "bg"), "focus ring on the page").toBeGreaterThanOrEqual(UI);
+    // A form field's edge (.field) is what shows where it is (WCAG 1.4.11): against its own fill and wherever it sits.
+    for (const surface of ["field", "panel", "bg", "sunk"]) {
+      expect(ratio("field-line", surface), `field-line on ${surface}`).toBeGreaterThanOrEqual(UI);
+    }
+  });
+
+  it("draws form fields with that edge, not the hairline", () => {
+    expect(/\.field \{\s*@apply ([^;]*);/.exec(css)?.[1]).toContain("border-field-line");
   });
 
   it("has the same dark colours for the toggle and the system setting", () => {
