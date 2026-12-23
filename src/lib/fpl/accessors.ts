@@ -7,7 +7,7 @@
 import type { DreamTeam, LiveExplain, SnapshotLive, SnapshotLiveStats } from "./gameweek";
 import type { FixtureStatValue, Fixture, FplEvent, MatchStatIdentifier } from "./schemas";
 import type { Snapshot } from "./snapshot-schema";
-import { isSettled } from "./snapshot";
+import { isSettled } from "./transforms";
 
 // ─── Match stats ────────────────────────────────────────────────────────────
 
@@ -32,7 +32,7 @@ export function findFixture(snapshot: Pick<Snapshot, "fixtures">, fixtureId: num
 }
 
 /** A gameweek's fixtures in kickoff order (then by id). Postponed fixtures (no gameweek) are never included. */
-export function fixturesInGameweek(snapshot: Pick<Snapshot, "fixtures">, gameweek: number): Fixture[] {
+export function fixturesInGameweek<F extends Pick<Fixture, "id" | "event" | "kickoff_time">>(snapshot: { fixtures: readonly F[] }, gameweek: number): F[] {
   return snapshot.fixtures
     .filter((f) => f.event === gameweek)
     .sort((a, b) => (a.kickoff_time ?? "9999").localeCompare(b.kickoff_time ?? "9999") || a.id - b.id);

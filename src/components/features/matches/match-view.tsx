@@ -65,13 +65,16 @@ export function ScoreTitle({ match }: Readonly<{ match: MatchPageData }>) {
   );
 }
 
-/** Under the title: who scored for each side, then the match's state and kick-off time. */
-export function ScoreDetails({ match }: Readonly<{ match: MatchPageData }>) {
+/**
+ * Under the title: who scored for each side, then the match's state and
+ * kick-off time. `hold` keeps room for the first scorer on a page that updates.
+ */
+export function ScoreDetails({ match, hold }: Readonly<{ match: MatchPageData; hold?: boolean }>) {
   const { home, away } = match;
   return (
     <>
-      {home.goals.length + away.goals.length > 0 && (
-        <div className={`${md.board} ${md.scorers}`}>
+      {(hold || home.goals.length + away.goals.length > 0) && (
+        <div className={`${md.board} ${md.scorers} ${hold ? "min-h-[33px]" : ""}`}>
           <Scorers goals={home.goals} />
           <span />
           <Scorers goals={away.goals} />
@@ -101,7 +104,7 @@ export function ProvisionalNote({ match, updated }: Readonly<{ match: MatchPageD
             ? `Full time, but FPL hasn't confirmed the result yet (data from ${updated}). Stats can still be corrected.`
             : match.state === "postponed"
               ? `This match was postponed (data from ${updated}). Its stats appear here once it is played.`
-              : `This match hadn't kicked off when the data was last updated (${updated}). Its stats appear here once it starts.`}
+              : `This match hadn't kicked off when the data was last updated (${updated}). Its score and stats appear here once it starts.`}
         {match.bonusSource === "provisional"
           ? " Bonus points are worked out from the current BPS, the way FPL awards them, and may change."
           : match.bonusSource === "fpl"

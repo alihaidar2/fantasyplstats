@@ -91,6 +91,7 @@ const toTeam = (row: Pick<StandingsRow, "entry" | "entry_name" | "rank" | "total
   rank: row.rank,
   total: row.total,
   chip: picks.active_chip,
+  cost: picks.entry_history.event_transfers_cost,
   picks: picks.picks.map((p) => [p.element, p.multiplier]),
 });
 

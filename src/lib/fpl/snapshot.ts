@@ -22,7 +22,7 @@ import {
   type FplEvent,
 } from "./schemas";
 import { SNAPSHOT_VERSION, snapshotSchema, type Snapshot } from "./snapshot-schema";
-import { currentGameweek } from "./transforms";
+import { currentGameweek, isSettled } from "./transforms";
 
 /** What buildSnapshot needs from the FPL client. */
 export type SnapshotClient = FplClient &
@@ -44,11 +44,6 @@ export class SnapshotConsistencyError extends Error {
 export interface GameweekData {
   dreamTeams?: Snapshot["dreamTeams"];
   live?: Snapshot["live"];
-}
-
-/** A gameweek is settled, and its points final, once it is `finished` and `data_checked`. */
-export function isSettled(event: Pick<FplEvent, "finished" | "data_checked">): boolean {
-  return event.finished && event.data_checked;
 }
 
 const listIds = (ids: Iterable<number>, max = 5) => {
