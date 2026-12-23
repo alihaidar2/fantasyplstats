@@ -65,7 +65,8 @@ function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
                 )}
               >
                 <b className="font-[650]">{f.opponent}</b>{" "}
-                <span className={cn("text-xs", week.length === 1 && "sm:block")}>{f.home ? "home" : "away"}</span>
+                {/* Two matches share the cell in a double gameweek: H or A, since "home" wouldn't fit (the button's name says it in full). */}
+                <span className={cn("text-xs", week.length === 1 && "sm:block")}>{week.length > 1 ? (f.home ? "H" : "A") : f.home ? "home" : "away"}</span>
               </span>
             ))
           )}

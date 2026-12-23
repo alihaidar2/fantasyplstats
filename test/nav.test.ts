@@ -18,7 +18,7 @@ describe("main navigation", () => {
   const nav = buildNav({ latest: 11, teamOfTheWeek: 10, recaps: true, creators: false, teams: false });
 
   it("has six sections, with every link pointing at a page that exists", () => {
-    expect(nav.map((s) => s.label)).toEqual(["Fixtures", "Players", "Teams", "Gameweeks", "Tools", "Recaps"]);
+    expect(nav.map((s) => s.label)).toEqual(["Fixtures", "Players", "Clubs", "Gameweeks", "Tools", "Recaps"]);
     for (const link of nav.flatMap((s) => s.links)) {
       const path = link.href.split("#")[0];
       if (path.startsWith("/gameweeks/1")) {

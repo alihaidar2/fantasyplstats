@@ -405,7 +405,7 @@
     .fixtures .fx,
     .fixtures .fx-double {
       width: min(100%, 120px);
-      margin-inline: auto;
+      margin-left: auto;
     }
     .fixtures .fx {
       height: 44px;

@@ -116,7 +116,7 @@ export function PlannerGrid({ planner }: Readonly<{ planner: SchedulePlanner }>)
         </>
       }
     >
-      <div className={md.scroll} role="group" tabIndex={0} aria-label="Matches per club and gameweek">
+      <div className="scroll-x" role="group" tabIndex={0} aria-label="Matches per club and gameweek">
         <table className={`${md.grid} ${md.count}`} style={{ "--weeks": planner.gameweeks.length + 1 } as CSSProperties}>
           <caption className="sr-only">Number of matches each club plays in each gameweek still to come</caption>
           <thead>

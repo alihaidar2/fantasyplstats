@@ -10,8 +10,7 @@
  * who never touched the toggle gets their system's theme with no flash and
  * no JavaScript.
  *
- * `dark:` utilities follow the same rule, so the older pages' dark: classes
- * keep working.
+ * `dark:` utilities follow the same rule.
  */
 @custom-variant dark {
   &:where(.dark, .dark *) {
@@ -287,44 +286,6 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-}
-
-/*
- * Tailwind's gray and emerald scales, moved onto Matchday's green-tinted
- * neutrals and its greens. Pages not yet redesigned use gray-* and emerald-*
- * classes; with these they pick up the palette without a rewrite. Each step
- * keeps roughly Tailwind's lightness, so text contrast is unchanged or better
- * (gray-500 on white 5.1:1, white on emerald-600 5.4:1). gray-900 is the dark
- * card and gray-950 the dark page, as the older pages use them.
- */
-@theme {
-  --color-gray-50: #f2f6f3;
-  --color-gray-100: #e6ece8;
-  --color-gray-200: #d9e4dc;
-  --color-gray-300: #cbd9cf;
-  --color-gray-400: #a5bbae;
-  --color-gray-500: #617368;
-  --color-gray-600: #56685e;
-  --color-gray-700: #3a4f44;
-  --color-gray-800: #21392d;
-  --color-gray-900: #193026;
-  --color-gray-950: #0f2018;
-
-  --color-emerald-50: #e9f5ed;
-  --color-emerald-100: #dff0e4;
-  --color-emerald-200: #b9dcc4;
-  --color-emerald-300: #8fe0b3;
-  --color-emerald-400: #6fdc9f;
-  --color-emerald-500: #2fa866;
-  --color-emerald-600: #0f7a45;
-  --color-emerald-700: #0d6b3c;
-  --color-emerald-800: #084a29;
-  --color-emerald-900: #0d4a2c;
-  --color-emerald-950: #0c3220;
-
-  /* A shade darker than Tailwind's, so white text on them (and they on white) is 4.5:1. */
-  --color-green-600: #008834;
-  --color-orange-600: #d13e00;
 }
 
 /* Room for the phone's sticky top bar and floating tab bar, so neither covers a linked heading or the focused control. */
@@ -726,25 +687,14 @@
     color: var(--d4-fg);
   }
   /*
-   * Anything wider than its card scrolls inside its own region, never the
-   * page. Positioned, so visually hidden text inside is clipped with it
-   * instead of widening the page.
+   * Anything wider than its card (a long table) scrolls inside its own
+   * labelled region, never the page: <div class="scroll-x" role="group"
+   * tabindex="0" aria-label="...">. Positioned, so visually hidden text inside
+   * is clipped with it instead of widening the page; the 8 px each side keep
+   * a focus ring at the edge from being cut off.
    */
   .scroll-x {
-    @apply relative overflow-x-auto;
-  }
-  /*
-   * A row that swipes sideways on phones (cards, chips, tabs): it runs to the
-   * edges of the screen, so the item cut off at the edge shows there is more.
-   */
-  @media (width < 48rem) {
-    .swipe {
-      @apply relative -mx-4 flex flex-nowrap overflow-x-auto px-4 [scrollbar-width:none];
-      scroll-padding-inline: 1rem;
-    }
-    .swipe > * {
-      @apply shrink-0;
-    }
+    @apply relative -mx-2 overflow-x-auto px-2;
   }
 }
 
@@ -1000,8 +950,9 @@
       padding-bottom: calc(2.5rem + var(--band-lift));
     }
   }
+  /* A word too long for its column (a very long surname) breaks rather than running under the right-hand slot or off the screen. */
   .band h1 {
-    @apply text-[42px] leading-none font-[850] tracking-[-0.045em] text-balance md:text-[64px];
+    @apply text-[42px] leading-none font-[850] tracking-[-0.045em] text-balance wrap-anywhere md:text-[64px];
   }
   /* A long title (a match, a long name) steps down so it doesn't fill the screen. */
   .band h1.long {

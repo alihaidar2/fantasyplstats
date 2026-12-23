@@ -36,7 +36,7 @@ const COLUMNS: Column<AvailabilityRow>[] = [
   { header: "Pos", title: "Position", bare: true, cell: (p) => <span className="pos">{p.position}</span> },
   { header: "Price", numeric: true, cell: (p) => formatPrice(p.price) },
   {
-    header: "Owned",
+    header: "Owned by",
     title: "Percentage of FPL managers who own the player",
     numeric: true,
     cell: (p) => formatOwnership(p.ownership),

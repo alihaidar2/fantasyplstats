@@ -207,7 +207,7 @@ export default function GameweeksPage() {
               ))}
             </ul>
 
-            <div className={`${md.scroll} ${md.wide}`} role="group" tabIndex={0} aria-label="Gameweek by gameweek">
+            <div className={`scroll-x ${md.wide}`} role="group" tabIndex={0} aria-label="Gameweek by gameweek">
               <table className={`${md.table} ${md.gwt}`}>
                 <caption className="sr-only">FPL stats for every gameweek that has started</caption>
                 <thead>

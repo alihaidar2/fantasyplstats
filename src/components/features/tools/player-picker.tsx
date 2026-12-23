@@ -24,10 +24,10 @@ import { FixtureRun } from "./fixture-run";
 const PAGE = 25;
 
 const SORTS: { id: PlayerSort; label: string }[] = [
-  { id: "points", label: "Total points" },
+  { id: "points", label: "Points" },
   { id: "form", label: "Form" },
   { id: "xgi", label: "xGI" },
-  { id: "selected", label: "Ownership" },
+  { id: "selected", label: "Owned by" },
   { id: "price", label: "Price" },
 ];
 
@@ -126,11 +126,11 @@ export function PlayerPicker({
             value={filter.teamId === null ? "all" : String(filter.teamId)}
             onValueChange={(v) => update({ teamId: v === "all" ? null : Number(v) })}
           >
-            <SelectTrigger className={trigger} aria-label="Filter by team">
+            <SelectTrigger className={trigger} aria-label="Filter by club">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All teams</SelectItem>
+              <SelectItem value="all">All clubs</SelectItem>
               {teams.map((t) => (
                 <SelectItem key={t.id} value={String(t.id)}>
                   {t.name}
@@ -171,7 +171,7 @@ export function PlayerPicker({
         <p className="text-sm text-subtle" aria-live="polite" data-focus-fallback>
           {results.length === 0
             ? "No players match these filters."
-            : `${results.length} player${results.length === 1 ? "" : "s"}, highest ${SORTS.find((s) => s.id === filter.sort)?.label.toLowerCase()} first`}
+            : `${results.length} player${results.length === 1 ? "" : "s"}, ${filter.sort === "selected" ? "most owned" : `highest ${SORTS.find((s) => s.id === filter.sort)?.label.toLowerCase()}`} first`}
         </p>
       </div>
 

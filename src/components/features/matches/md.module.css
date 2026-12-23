@@ -141,6 +141,8 @@
 .club {
   --shirt: 26px;
   display: inline-flex;
+  /* A long name is cut short in its cell rather than running over the next one. */
+  max-width: 100%;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -171,13 +173,6 @@ a.club:hover,
 }
 /* ─── The fixture matrix and the other grids of cells ─── */
 
-/* Positioned, so the visually hidden text inside a wide table is clipped with it. */
-.scroll {
-  position: relative;
-  overflow-x: auto;
-  margin: 0 -8px;
-  padding: 0 8px;
-}
 .grid {
   width: 100%;
   border-collapse: separate;
@@ -194,6 +189,12 @@ a.club:hover,
 .grid td {
   padding: 0;
   vertical-align: middle;
+}
+/* With only a gameweek or two left, a cell doesn't stretch across the card. */
+.grid td > :global(.fx),
+.grid td > :global(.fx-double) {
+  max-width: 10rem;
+  margin-inline: auto;
 }
 /* The first column: the club, pinned when the grid scrolls sideways. */
 .grid tr > :first-child {

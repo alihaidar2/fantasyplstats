@@ -134,7 +134,7 @@ export function RunsPanel({ runs, horizon, minRun }: Readonly<{ runs: ClubRun[];
       note={`Each club's easiest stretch of at least ${minRun} gameweeks in ${span(horizon)}, by when it starts. The run is in colour, with its average difficulty at the end.`}
       className="max-md:px-2.5!"
     >
-      <div className={md.scroll} role="group" tabIndex={0} aria-label="Best runs by club and gameweek">
+      <div className="scroll-x" role="group" tabIndex={0} aria-label="Best runs by club and gameweek">
         <table className={`${md.grid} ${md.matrix} fx-tight`} style={{ "--weeks": gameweeks.length } as CSSProperties}>
           <caption className="sr-only">Each club&apos;s easiest run of fixtures by average FPL difficulty (lower is easier)</caption>
           <thead>

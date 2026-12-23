@@ -47,7 +47,7 @@ const changeStart: Column<PriceRow> = {
   cell: (p) => <Signed sign={signOf(p.changeStart, 1)}>{formatPriceChange(p.changeStart)}</Signed>,
 };
 const owned: Column<PriceRow> = {
-  header: "Owned",
+  header: "Owned by",
   title: "Percentage of FPL managers who own the player",
   numeric: true,
   cell: (p) => formatOwnership(p.ownership),

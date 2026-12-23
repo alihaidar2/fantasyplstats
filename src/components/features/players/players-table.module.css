@@ -183,11 +183,11 @@
   font-weight: 750;
 }
 .wrap th[aria-sort="descending"] button::before {
-  font-size: 10px;
+  font-size: 12px;
   content: "▼";
 }
 .wrap th[aria-sort="ascending"] button::before {
-  font-size: 10px;
+  font-size: 12px;
   content: "▲";
 }
 .wrap tbody :is(td, th) {

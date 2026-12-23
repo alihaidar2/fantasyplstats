@@ -26,8 +26,16 @@ export function GameweekStrip({ summary }: Readonly<{ summary: GameweekSummary }
       "—"
     );
   const figures: Figure[] = [
-    { label: "Average", value: summary.averageScore === null ? "—" : formatNumber(summary.averageScore), note: "points" },
-    { label: "Highest", value: summary.highestScore === null ? "—" : formatNumber(summary.highestScore), note: "points" },
+    {
+      label: "Average",
+      value: summary.averageScore === null ? "—" : formatNumber(summary.averageScore),
+      note: summary.averageScore === null ? undefined : "points",
+    },
+    {
+      label: "Highest",
+      value: summary.highestScore === null ? "—" : formatNumber(summary.highestScore),
+      note: summary.highestScore === null ? "not known yet" : "points",
+    },
     {
       label: "Top scorer",
       value: name(summary.topScorer),

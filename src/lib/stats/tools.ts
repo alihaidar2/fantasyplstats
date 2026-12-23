@@ -1426,8 +1426,8 @@ export interface CompareMetric {
 
 export const COMPARE_METRICS: readonly CompareMetric[] = [
   { id: "price", label: "Price", group: "Overview", better: "lower", format: "price", value: (p) => p.price },
-  { id: "selected", label: "Ownership", group: "Overview", better: null, format: "pct", value: (p) => p.selected },
-  { id: "points", label: "Total points", group: "Overview", better: "higher", format: "int", value: (p) => p.points },
+  { id: "selected", label: "Owned by", group: "Overview", better: null, format: "pct", value: (p) => p.selected },
+  { id: "points", label: "Points", group: "Overview", better: "higher", format: "int", value: (p) => p.points },
   {
     id: "form",
     label: "Form",

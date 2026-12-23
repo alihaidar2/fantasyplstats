@@ -148,7 +148,7 @@
   font-weight: 850;
   letter-spacing: -0.045em;
 }
-/* A white card on the grass: a shirt, a line about it and a share bar. */
+/* A card on the grass (a `panel`, so it follows the theme): a shirt, a line about it and a share bar. */
 .cr-call {
   display: flex;
   align-items: center;
@@ -156,9 +156,6 @@
   margin-top: 20px;
   padding: 14px 16px;
   border-radius: 20px;
-  background: #fff;
-  color: #12261b;
-  box-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
 }
 .cr-call > span:last-child {
   flex: 1;
@@ -173,25 +170,10 @@
 .cr-call small {
   display: block;
   font-size: 14px;
-  color: #3a4f44;
+  color: var(--fg2);
 }
 .cr-call .bar {
   margin-top: 6px;
-  background: #e2eae4;
-}
-/* The tile keeps its light tint in both themes: the card under it is always white. */
-.cr-call .shirt-tile,
-.cr-picks .shirt-tile {
-  color-scheme: light;
-  background: #f2f6f3;
-}
-.cr-call .shirt,
-.cr-picks .shirt {
-  color: rgb(11 31 21 / 0.32);
-}
-.cr-call .pos-gk > .bar > span,
-.cr-call.pos-gk .bar > span {
-  background: #d99a00;
 }
 /* Up to three shirt cards side by side (the creators' consensus). */
 .cr-picks {
@@ -205,9 +187,6 @@
   min-width: 0;
   padding: 14px 16px;
   border-radius: 20px;
-  background: #fff;
-  color: #12261b;
-  box-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
 }
 .cr-picks > li > span:last-child {
   flex: 1;
@@ -217,7 +196,7 @@
   display: block;
   font-size: 14px;
   font-weight: 650;
-  color: #3a4f44;
+  color: var(--fg2);
 }
 .cr-picks b {
   display: block;
@@ -232,9 +211,6 @@
 .cr-picks a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.cr-picks :focus-visible {
-  outline-color: #12261b;
 }
 @media (width >= 48rem) {
   .cr-facts {
@@ -773,10 +749,7 @@
 
 /* ─── Tables ─── */
 
-/* A wide table scrolls inside its own labelled region, never the page. */
-.cr-scroll {
-  overflow-x: auto;
-}
+/* A wide table scrolls inside its own labelled region, never the page (`scroll-x` in globals.css). */
 .cr-tblx {
   width: 100%;
   border-collapse: collapse;

@@ -14,7 +14,7 @@ The browser is Playwright's own (`npx playwright install --only-shell chromium`)
 
 - `pages.spec.ts`: every page in `PATHS` and one of each repeated kind, on a phone screen. A new page in `PATHS` is covered by itself.
 - `interactions.spec.ts`: the menu, theme, players table, squad planner, comparison, charts and 404 page.
-- `test.ts`: the server, and the checks every test gets: a console error, a page error, a failed request to the site or any request to another host (except club badges, which get a placeholder) fails the test.
+- `test.ts`: the server, and the checks every test gets: a console error, a page error, a failed request to the site or any request to another host fails the test.
 
 Find things by role, label and text, never by class name, and don't compare screenshots: the tests should survive a redesign. Take names and ids from the sample data (`site.ts`).
 

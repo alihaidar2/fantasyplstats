@@ -117,7 +117,7 @@ export default function FixtureMatrix({ matrix, clubs }: Readonly<{ matrix: Fixt
           </h2>
           <p>Select a heading to sort by it: the club, its average difficulty or one gameweek.</p>
         </header>
-        <div className={md.scroll} role="region" aria-label="Fixture difficulty by club and gameweek">
+        <div className="scroll-x" role="region" aria-label="Fixture difficulty by club and gameweek">
           <table
             aria-label="Fixtures by gameweek for every club, with their average difficulty: 1 is easiest, 5 hardest"
             className={`${md.grid} ${md.matrix} fx-dense`}

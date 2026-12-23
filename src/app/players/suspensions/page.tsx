@@ -42,7 +42,7 @@ const identity = (showAvailability: boolean): Column<HubPlayer>[] => [
 ];
 
 const owned: Column<HubPlayer> = {
-  header: "Owned",
+  header: "Owned by",
   title: "Percentage of FPL managers who own the player",
   numeric: true,
   cell: (p) => formatOwnership(p.ownership),

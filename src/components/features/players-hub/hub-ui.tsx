@@ -5,7 +5,6 @@ import { Shirt } from "@/components/common/shirt";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { playerPath } from "@/lib/site";
 import type { HubPlayer } from "@/lib/stats/players-hub";
-import { cn } from "@/lib/utils";
 import { Band } from "@/components/layout/band";
 import { HubNav } from "./hub-nav";
 import css from "./hub.module.css";
@@ -147,27 +146,6 @@ export function SubHeading({ id, children }: Readonly<{ id?: string; children: R
 /** The club's short name linking to its page. */
 export function TeamName({ player }: Readonly<{ player: Pick<HubPlayer, "team" | "teamPath"> }>) {
   return player.teamPath ? <a href={player.teamPath}>{player.team}</a> : player.team;
-}
-
-/** The player's name linking to their page, with an availability badge when they're flagged. */
-export function PlayerName({
-  player,
-  showAvailability = true,
-  className,
-}: Readonly<{ player: HubPlayer; showAvailability?: boolean; className?: string }>) {
-  return (
-    <span className={cn("inline-flex min-w-0 items-center gap-1.5", className)}>
-      <Link
-        href={playerPath(player.id)}
-        prefetch={false}
-        title={player.fullName}
-        className="truncate font-medium text-fg hover:underline"
-      >
-        {player.name}
-      </Link>
-      {showAvailability && <AvailabilityFlag availability={player.availability} />}
-    </span>
-  );
 }
 
 /**

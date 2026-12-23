@@ -161,7 +161,7 @@ function TopPlayers({ page }: Readonly<{ page: ClubPage }>) {
             <th scope="col"><abbr title="Total points">Pts</abbr></th>
             <th scope="col">Form</th>
             <th scope="col">Price</th>
-            <th scope="col"><abbr title="Selected by (share of FPL managers)">Owned</abbr></th>
+            <th scope="col"><abbr title="Share of FPL managers who own the player">Owned by</abbr></th>
           </tr>
         </thead>
         <tbody>
@@ -281,7 +281,7 @@ export default async function ClubPageView({ params }: PageProps<"/teams/[slug]"
 
   return (
     <div className={md.stack}>
-      <JsonLd data={breadcrumbJsonLd(["Teams", TEAMS_PATH], [club.fullName, club.path])} />
+      <JsonLd data={breadcrumbJsonLd(["Clubs", TEAMS_PATH], [club.fullName, club.path])} />
       <Band
         overlap={played}
         title={

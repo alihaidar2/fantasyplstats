@@ -108,7 +108,7 @@ export function LivePlayersTable({
           ". The figures are gameweek totals: players marked ×2 played twice this gameweek, so theirs include both matches, not just this one."}
       </p>
 
-      <div className={md.scroll} role="region" aria-label="Players this gameweek">
+      <div className="scroll-x" role="region" aria-label="Players this gameweek">
         <table aria-label="Players this gameweek" className={`${md.table} ${md.live}`}>
           <thead>
             <tr>
@@ -130,7 +130,7 @@ export function LivePlayersTable({
             {shown.length === 0 ? (
               <tr>
                 <td colSpan={columns.length + 1} className="left text-subtle">
-                  No players match.
+                  No players match these filters.
                 </td>
               </tr>
             ) : (
@@ -178,7 +178,7 @@ export function LivePlayersTable({
 
       {rows.length > PAGE && (
         <button type="button" className="btn self-center" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? `Show the top ${PAGE}` : `Show all ${rows.length} players`}
+          {showAll ? "Show fewer" : `Show all ${rows.length} players`}
         </button>
       )}
     </div>

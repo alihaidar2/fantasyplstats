@@ -12,7 +12,7 @@ const SECTIONS = [
   [PATHS.fixtures, "Fixtures"],
   [PATHS.players, "Players"],
   [PATHS.gameweeks, "Gameweeks"],
-  [PATHS.teams, "Teams"],
+  [PATHS.teams, "Clubs"],
   [PATHS.recaps, "Recaps"],
   [PATHS.tools, "Tools"],
 ] as const;

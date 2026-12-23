@@ -102,7 +102,7 @@ export function PlayerLink({ player, className }: { player: { name: string; path
 }
 
 /** A rise or a fall: an arrow and a colour, never the colour alone. */
-export function Trend({ up, children, className }: { up: boolean; children: React.ReactNode; className?: string }) {
+function Trend({ up, children, className }: { up: boolean; children: React.ReactNode; className?: string }) {
   return (
     <span className={cn("whitespace-nowrap", up ? "text-brand" : "text-danger", className)}>
       <span aria-hidden>{up ? "▲" : "▼"} </span>
@@ -557,7 +557,7 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
       </CardHead>
       {data.easiestFixtures.length && range ? (
         <>
-          <table className="fx-fit w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-[5px] md:border-spacing-y-1.5">
+          <table className="fx-fit w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-[5px] md:border-spacing-y-1.5 [&_td>.fx]:mx-auto [&_td>.fx]:max-w-40">
             <caption className="sr-only">
               The easiest runs of fixtures, {rangeLabel}, by average FPL difficulty (lower is easier)
             </caption>

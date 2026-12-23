@@ -86,7 +86,7 @@ export function ConsensusPicks({ gameweek }: { gameweek: PageGameweek }) {
       </h2>
       <ul className="cr-picks">
         {picks.map(([label, player, of]) => (
-          <li key={label}>
+          <li key={label} className="panel">
             <Tile player={player} size={34} />
             <span>
               <small>{label}</small>
