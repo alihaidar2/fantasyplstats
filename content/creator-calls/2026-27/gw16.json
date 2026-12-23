@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 16,
   "deadline": "2026-12-19T11:00:00.000Z",
-  "updatedAt": "2026-12-22T23:46:32.967Z",
+  "updatedAt": "2026-12-23T00:33:33.530Z",
   "model": "claude-sonnet-5-5",
   "calls": [
     {
@@ -32,19 +32,47 @@
       },
       "viceCaptain": null,
       "chip": "none",
-      "notes": "Has 2 FTs, £4m ITB. Likely one move: Bournemouth defender (leans Silva over Hill) for Konsa, rolling the other FT. Tempted by Evanilson but would cause a bench headache. Keeping Jackson and Raya for now. No chip mentioned.",
+      "notes": "Has 2 free transfers but says one (a Bournemouth defender) is most likely; he'd roll the other. Leans to the cheaper Silva over Hill. Konsa as the player sold is inferred from the host's remark. Tempted by Evanilson but would face a bench headache. Keeping Jackson and Raya for now.",
       "evidence": [
         {
-          "at": "14:44",
-          "text": "Konsie's in the 11 just now, because he's going to become a"
+          "at": "27:28",
+          "text": "You have a ready-made place with cons of that."
         },
         {
           "at": "37:08",
-          "text": "So I think I'm going to side towards Silver,"
+          "text": "So I think I'm going to side towards Silver, despite the yellows."
         },
         {
-          "at": "15:00",
-          "text": "Holland has the armband, a home to Hull City."
+          "at": "14:57",
+          "text": "and then Holland has the armband, a home to Hull City."
+        }
+      ]
+    },
+    {
+      "creatorId": "tom-freeman",
+      "status": "provisional",
+      "episode": {
+        "title": "GW16: FPL Expert Team Reveal | Best Differentials 🔥",
+        "url": "https://traffic.megaphone.fm/COMG9958328328.mp3",
+        "published": "2026-12-15T17:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": null,
+      "notes": "Two free transfers; waiting on Van Dijk fitness news. Leans to one defender move only, or may roll. If Van Dijk is out he likely goes; otherwise Van Hecke or Kinsky. Targets: Silver (four yellows risk), Hill, Ajer, a Brentford defender, Mendy/Thomas.",
+      "evidence": [
+        {
+          "at": "12:06",
+          "text": "Harland at home against Hull as my captain"
+        },
+        {
+          "at": "26:41",
+          "text": "So yes, maybe if Virgil is past fit for the weekend then Joe, maybe I do roll to three."
         }
       ]
     },
@@ -82,6 +110,96 @@
       ]
     },
     {
+      "creatorId": "pras",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 16 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG5735553242.mp3",
+        "published": "2026-12-16T01:30:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Speaker identified as Pras by team read-out (a guess). Jackson to Thiago, waiting on price changes and injury news; a very positive Joao Pedro update might make him wait. No captain named. Likely Tavenier to Rogers next week. Base case free hit GW18, so no chip now.",
+      "evidence": [
+        {
+          "at": "77:24",
+          "text": "I'll be doing jackson to tiago"
+        }
+      ]
+    },
+    {
+      "creatorId": "lateriser",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 16 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG5735553242.mp3",
+        "published": "2026-12-16T01:30:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Lateriser (LR) is away in Goa and doesn't join the pod. His plan is relayed by the hosts. He has 2 free transfers and 3.8m. Options: Mbeumo/Manzambi to Palmer, Gibbs-White, saving the transfer, or Jackson to Thiago (maybe waiting to see if Thiago gets a yellow). No firm favourite. Already did Bruno to Wirtz last week. Haaland is captain in the team as read out. Free Hit still available.",
+      "evidence": [
+        {
+          "at": "79:32",
+          "text": "gross rogers jackson calvitluen and harland captain"
+        },
+        {
+          "at": "81:21",
+          "text": "white or save or do jackson to tiago maybe not tiago as let him play nukassal and see if he gets"
+        }
+      ]
+    },
+    {
+      "creatorId": "zophar",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 16 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG5735553242.mp3",
+        "published": "2026-12-16T01:30:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Zophar will do Jackson to Thiago, timing around price changes (when Thiago rises) or at the Friday/Saturday deadline. He'd wait if there's a very positive update on Joao Pedro. No captain was named for his own team. He plans to free hit in GW17 or GW18 (leaning 18), not this week. He plans Tavenier to Rogers next week.",
+      "evidence": [
+        {
+          "at": "77:24",
+          "text": "I'll be doing jackson to tiago"
+        }
+      ]
+    },
+    {
       "creatorId": "ltfpl-andy",
       "status": "provisional",
       "episode": {
@@ -97,11 +215,15 @@
       },
       "viceCaptain": null,
       "chip": "none",
-      "notes": "Andy has 3 free transfers and is \"pretty confident I'm going to roll\" (aiming for 4 FTs in GW17). He considered Van Hecke to Senesi/Silver plus Jackson to Barry (two transfers to bench Jake), but doesn't like it. Might still change before the deadline (e.g. selling Van Hecke as he drops in price). Bench: Kinsky, Jackson, Van Hecke, Konsa. Bench boost already used.",
+      "notes": "Has 3 free transfers; pretty confident he'll roll. Weighed Van Hecke to Silver, or Jackson to Barry plus Konsa to Silver, but dislikes two transfers to bench Jake. Might sell Van Hecke tonight for price drop. Bench boost already used.",
       "evidence": [
         {
-          "at": "43:00",
-          "text": "Then Harlan captain against Hollatt home"
+          "at": "44:29",
+          "text": "Then Harlan Captain against Holla at home."
+        },
+        {
+          "at": "52:03",
+          "text": "Pretty confident I'm going to roll."
         }
       ]
     },
@@ -133,30 +255,30 @@
         "id": 115,
         "name": "De Cuyper"
       },
-      "chip": "none",
-      "notes": "Made one early transfer: Jackson to Calvert-Lewin (transcript says \"Cavallouin\"). Considering Vuskovic to Gabriel in GW17, and possibly Mendy to Van Dijk or Pedro Porro/Jacques; these are for later. Vice-captain is De Cuyper (Brighton). He says Haaland is the best triple captain chip option for this week, but he doesn't say he's using a chip himself.",
+      "chip": null,
+      "notes": "Transfer already made early (Jackson to Calvert-Lewin) to keep a GW17 path alive. Captain Haaland. Triple captain is called the best chance remaining (\"I'd be using it if I've still got it\"), but he doesn't clearly say he is using it, so chip is left unset. Vice captain is De Cuyper (transcript garbled). GW17 option, not for this week: Vuskovic to Gabriel.",
       "evidence": [
         {
-          "at": "10:08",
-          "text": "I've solved Jackson for Cavallouin."
+          "at": "09:55",
+          "text": "I've solved Jackson and Cavallouin"
         },
         {
-          "at": "10:08",
-          "text": "I've solved Jackson for Cavallouin."
+          "at": "09:48",
+          "text": "up front is where I've made an early transfer it's Harlan and Cavallouin"
         },
         {
-          "at": "11:41",
-          "text": "Just quickly, Harlan captain this week."
+          "at": "11:28",
+          "text": "Harlan captain this week I know how I've been great I think he's the best choice this week"
         },
         {
-          "at": "06:35",
-          "text": "I've given him the vice caps and C."
+          "at": "06:18",
+          "text": "I've given him the vice caps and see"
         }
       ]
     },
     {
       "creatorId": "fpl-raptor",
-      "status": "final",
+      "status": "provisional",
       "episode": {
         "title": "DE CUYPER CAPTAIN? 🚀 | FPL GW16 FINAL DECISIONS 🚨 | Fantasy Premier League Tips 2026/27",
         "url": "https://traffic.megaphone.fm/COMG1158991439.mp3",
@@ -170,11 +292,11 @@
       },
       "viceCaptain": null,
       "chip": "none",
-      "notes": "Raptor names no transfers for his own team; he points to a separate team selection video. His captain quote is cut off in the transcript but he says he'll most probably captain Haaland, and he finds De Cuyper tempting. He still has the free hit and says most people should save their chips. He says he's benching Muric/Mujremovic-type picks (Mukiele-style \"Muhrumovic\") and Jackson.",
+      "notes": "Raptor names no transfers for GW16 and defers to his separate team selection video. He says he'd love to captain De Cuyper but lacks the nerve at 62k rank, so Haaland is \"most probably\". He still has the free hit and says he would use it in 17-19, not 16. He is benching Mukiele and Jackson, and says he is not selling Jackson yet.",
       "evidence": [
         {
-          "at": "25:22",
-          "text": "Captain Harlan most probably, but hopefully I can live vicariously through some of you that want"
+          "at": "26:33",
+          "text": "So, I will captain Harlan most probably"
         }
       ]
     }
