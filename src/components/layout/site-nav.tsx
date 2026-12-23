@@ -1,13 +1,13 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { clsx } from "clsx";
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { Menu, X } from "lucide-react";
+import { IntentLink } from "@/components/common/intent-link";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { activeTab, buildNav, currentTopLink, navState, normalisePath, TAB_BAR, TOP_LINKS, type NavGameweeks, type NavSection } from "@/lib/nav";
 import { PATHS, SITE_NAME } from "@/lib/site";
-import { cn } from "@/lib/utils";
 
 // The site's navigation, on every page.
 //
@@ -24,7 +24,10 @@ import { cn } from "@/lib/utils";
 //
 // The current page's link gets aria-current="page". A page with no link of
 // its own (a player, a match) highlights its section's main link instead.
-// Styles are the nav-* and tab classes in globals.css.
+// The links fetch their page on intent, not on sight (intent-link.tsx).
+// Styles are the nav-* and tab classes in globals.css, joined with clsx rather
+// than cn: nothing here overrides a class, and cn would put tailwind-merge
+// (about 8 KB gzipped) on every page.
 
 export interface NavDeadline {
   gameweek: number;
@@ -46,10 +49,10 @@ function useNav(gameweeks: NavGameweeks) {
 
 function Logo({ small = false }: { small?: boolean }) {
   return (
-    <Link href={PATHS.home} className={cn("flex items-center gap-2.5 font-bold text-fg", small ? "text-base" : "px-2 text-[17px]")}>
+    <IntentLink href={PATHS.home} className={clsx("flex items-center gap-2.5 font-bold text-fg", small ? "text-base" : "px-2 text-[17px]")}>
       <span
         aria-hidden
-        className={cn(
+        className={clsx(
           "inline-flex items-center justify-center rounded-md border-[1.5px] border-brand font-mono text-brand",
           small ? "size-6 text-[10px]" : "size-[26px] text-[11px]",
         )}
@@ -57,7 +60,7 @@ function Logo({ small = false }: { small?: boolean }) {
         fs
       </span>
       {SITE_NAME}
-    </Link>
+    </IntentLink>
   );
 }
 
@@ -84,9 +87,9 @@ function Groups({
       <ul className="nav-list">
         {TOP_LINKS.map((link) => (
           <li key={link.href}>
-            <Link href={link.href} aria-current={link.href === top ? "page" : undefined} onClick={onNavigate}>
+            <IntentLink href={link.href} aria-current={link.href === top ? "page" : undefined} onClick={onNavigate}>
               {link.label}
-            </Link>
+            </IntentLink>
           </li>
         ))}
       </ul>
@@ -101,14 +104,14 @@ function Groups({
             <ul aria-labelledby={`${idPrefix}-${section.id}`} className="nav-list">
               {section.links.map((link) => (
                 <li key={link.href}>
-                  <Link
+                  <IntentLink
                     href={link.href}
                     aria-current={link.href === current ? "page" : undefined}
                     data-active={(isActive && current === null && link.href === section.href) || undefined}
                     onClick={onNavigate}
                   >
                     {link.label}
-                  </Link>
+                  </IntentLink>
                 </li>
               ))}
             </ul>
@@ -184,12 +187,12 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
         <div className="flex items-center gap-2.5 px-4 py-2.5">
           <Logo small />
           {deadline && (
-            <Link href={PATHS.briefing} onClick={close} className="ml-auto py-2.5 font-mono text-[11px] font-bold text-gold hover:underline">
+            <IntentLink href={PATHS.briefing} onClick={close} className="ml-auto py-2.5 font-mono text-[11px] font-bold text-gold hover:underline">
               <span className="sr-only">Deadline briefing, next deadline: </span>
               <time dateTime={deadline.time} title={`Gameweek ${deadline.gameweek} deadline: ${deadline.label}`}>
                 GW{deadline.gameweek} · {deadline.short}
               </time>
-            </Link>
+            </IntentLink>
           )}
           <button
             ref={menuButton}
@@ -198,7 +201,7 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
             aria-expanded={open}
             aria-controls={`${id}-menu`}
             onClick={() => toggle(menuButton.current)}
-            className={cn("icon-btn", !deadline && "ml-auto")}
+            className={clsx("icon-btn", !deadline && "ml-auto")}
           >
             {open ? <X className="size-[18px]" aria-hidden /> : <Menu className="size-[18px]" aria-hidden />}
           </button>
@@ -229,7 +232,7 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-panel px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden"
       >
         {TAB_BAR.map((t) => (
-          <Link
+          <IntentLink
             key={t.id}
             href={t.href}
             className="tab"
@@ -238,7 +241,7 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
             onClick={close}
           >
             {t.label}
-          </Link>
+          </IntentLink>
         ))}
         <button
           ref={moreButton}

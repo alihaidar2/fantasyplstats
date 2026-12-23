@@ -235,6 +235,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
             <PositionBadge position={p.position} />
             <Link
               href={playerPath(p.id)}
+              prefetch={false}
               className="truncate text-sm font-medium text-fg hover:underline"
               title={p.fullName}
             >

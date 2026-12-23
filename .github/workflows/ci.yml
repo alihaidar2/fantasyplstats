@@ -82,6 +82,11 @@ jobs:
           if grep -q 'Latest recap' out/index.html; then echo "::error::The no-recap build shows a recap"; exit 1; fi
           echo "Build output looks complete."
 
+      # There are hundreds of player pages, so growth there is what fills the
+      # host's 250 MB. The budget is a quarter over their average (32 KB) when it was set.
+      - name: 📏 Check page sizes
+        run: npm run size:report -- --max-player-html 40
+
       # Again with the hand-written GW4 sample recap from test/fixtures/recaps/
       # and the sample creator calls from test/fixtures/creator-calls/, so every
       # PR also builds the recap pages, the home page's recap block and the
