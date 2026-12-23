@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { CallCards, ConsensusPanels, GradedPanel, RecordsPanel } from "@/components/features/creators/creator-calls";
 import { buildCreatorsPage } from "@/lib/creator-pages";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
@@ -76,7 +77,7 @@ export default function CreatorsPage() {
         <p className="max-w-prose text-[13px] text-subtle">
           Did they do what they said? {saidDid.total.asSaid} {saidDid.total.compared === 1 ? "call" : "calls"} matched the
           team fielded exactly, over {saidDid.gameweeks} {saidDid.gameweeks === 1 ? "gameweek" : "gameweeks"} so far.{" "}
-          <Link href={`${PATHS.creatorTeams}#said-did-season`} prefetch={false} className="text-brand hover:underline">
+          <Link href={`${PATHS.creatorTeams}#said-did-season`} prefetch={false} className={PROSE_LINK_CLASS}>
             Each creator&apos;s record
           </Link>
         </p>
@@ -87,15 +88,15 @@ export default function CreatorsPage() {
           <h2 id="earlier" className="kicker">
             Earlier gameweeks
           </h2>
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-3 overflow-x-auto" tabIndex={0} role="group" aria-labelledby="earlier">
             <table className="w-full text-left text-[13px]">
               <thead className="font-mono text-[11px] text-subtle uppercase">
                 <tr>
-                  <th className="py-1.5 pr-4 font-normal">Gameweek</th>
-                  <th className="py-1.5 pr-4 font-normal">Creators</th>
-                  <th className="py-1.5 pr-4 font-normal">Top captain</th>
-                  <th className="py-1.5 pr-4 font-normal">Most bought</th>
-                  <th className="py-1.5 font-normal">Most sold</th>
+                  <th scope="col" className="py-1.5 pr-4 font-normal">Gameweek</th>
+                  <th scope="col" className="py-1.5 pr-4 font-normal">Creators</th>
+                  <th scope="col" className="py-1.5 pr-4 font-normal">Top captain</th>
+                  <th scope="col" className="py-1.5 pr-4 font-normal">Most bought</th>
+                  <th scope="col" className="py-1.5 font-normal">Most sold</th>
                 </tr>
               </thead>
               <tbody>

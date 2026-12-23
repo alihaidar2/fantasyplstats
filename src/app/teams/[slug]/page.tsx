@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Info } from "lucide-react";
+import { JsonLd } from "@/components/common/json-ld";
 import { AvailabilityBadge } from "@/components/features/players/availability-badge";
 import { formatNumber, formatPrice, formatSigned } from "@/components/features/players/player-format";
 import {
@@ -33,6 +34,7 @@ import {
   type ClubPage,
   type ClubRecord,
 } from "@/lib/stats/teams";
+import { breadcrumbJsonLd } from "@/lib/structured-data";
 import { cn, getDifficultyColor } from "@/lib/utils";
 
 // Every club page is generated at build time; any other slug is a 404.
@@ -167,7 +169,7 @@ function Results({ page }: { page: ClubPage }) {
                     <span className="sr-only"> (match stats)</span>
                   </a>
                   {r.provisional && (
-                    <span title="Full time; FPL hasn't confirmed the result yet" className="text-gray-400">
+                    <span title="Full time; FPL hasn't confirmed the result yet" className="text-subtle">
                       *
                     </span>
                   )}
@@ -284,6 +286,7 @@ export default async function ClubPageView({ params }: PageProps<"/teams/[slug]"
 
   return (
     <div className="flex flex-col">
+      <JsonLd data={breadcrumbJsonLd(["Teams", TEAMS_PATH], [club.fullName, club.path])} />
       <Link
         href={TEAMS_PATH}
         className="mb-4 inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300"

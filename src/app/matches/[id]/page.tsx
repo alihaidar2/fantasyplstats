@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { JsonLd } from "@/components/common/json-ld";
 import { linkClass } from "@/components/features/matches/bits";
 import { MatchStats, PlayerTable, Scoreboard } from "@/components/features/matches/match-view";
 import { getSnapshot } from "@/lib/data";
@@ -12,10 +13,12 @@ import {
   matchesNotFoundMetadata,
   MATCHES_PATHS,
   matchMetadata,
+  matchPath,
   matchPageIds,
   matchTitle,
   seasonLabel,
 } from "@/lib/stats/matches";
+import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 // One page per fixture that has kicked off; any other URL is a 404.
 export const dynamicParams = false;
@@ -45,6 +48,12 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
 
   return (
     <div className="flex flex-col gap-6">
+      <JsonLd
+        data={breadcrumbJsonLd(
+          match.gameweek ? [`Gameweek ${match.gameweek}`, gameweekPath(match.gameweek)] : ["Gameweeks", MATCHES_PATHS.gameweeks],
+          [matchTitle(match), matchPath(match.id)],
+        )}
+      />
       <Link
         href={match.gameweek ? gameweekPath(match.gameweek) : MATCHES_PATHS.gameweeks}
         className={`inline-flex w-fit items-center gap-1 text-sm ${linkClass}`}

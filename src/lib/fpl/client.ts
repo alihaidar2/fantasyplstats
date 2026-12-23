@@ -88,6 +88,8 @@ export class FplRequestError extends Error {
     readonly status?: number,
     readonly retryable = false,
     readonly retryAfterMs?: number,
+    /** FPL said the game is being updated (or served a page instead of JSON), rather than failing. */
+    readonly updating = false,
   ) {
     super(message);
     this.name = "FplRequestError";
@@ -103,6 +105,9 @@ export class FplValidationError extends Error {
     this.name = "FplValidationError";
   }
 }
+
+/** FPL's notice while it updates the game: "The game is being updated." */
+const UPDATING_NOTICE = /\b(being updated|is updating)\b/i;
 
 /** Runs at most `limit` tasks at once. */
 export function createLimiter(limit: number) {
@@ -185,24 +190,32 @@ export function createFplClient(options: FplClientOptions = {}): FplClient & Fpl
     }
 
     if (!response.ok) {
-      // Drain the body so the connection can be reused.
-      await response.text().catch(() => "");
+      // Reading the body also lets the connection be reused.
+      const text = await response.text().catch(() => "");
       const retryable = response.status === 429 || response.status >= 500;
+      const updating = retryable && UPDATING_NOTICE.test(text);
       throw new FplRequestError(
-        `Request to ${url} returned HTTP ${response.status}`,
+        `Request to ${url} returned HTTP ${response.status}${updating ? " (the game is being updated)" : ""}`,
         url,
         response.status,
         retryable,
         parseRetryAfter(response.headers.get("retry-after")),
+        updating,
       );
     }
 
+    let body: unknown;
     try {
-      return await response.json();
+      body = await response.json();
     } catch {
       // FPL serves an HTML or plain-text page while the game is updating.
-      throw new FplRequestError(`Response from ${url} is not JSON`, url, response.status, true);
+      throw new FplRequestError(`Response from ${url} is not JSON`, url, response.status, true, undefined, true);
     }
+    // The same notice, sent as a JSON string.
+    if (typeof body === "string" && UPDATING_NOTICE.test(body)) {
+      throw new FplRequestError(`FPL says the game is being updated (${url})`, url, response.status, true, undefined, true);
+    }
+    return body;
   }
 
   async function getJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {

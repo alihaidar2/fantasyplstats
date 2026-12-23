@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import SquadPlanner from "@/components/features/tools/squad-planner";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
@@ -26,7 +27,7 @@ export default function PlannerPage() {
           the fixtures ahead. It checks the rules, adds up the money and points hits, and suggests transfers by clear
           rules such as injuries, fixtures and form; it doesn&apos;t predict points.
           Your squad is saved in this browser and in the page link, so you can share it.{" "}
-          <Link href={TOOLS_PATHS.compare} className="text-brand hover:underline">
+          <Link href={TOOLS_PATHS.compare} className={PROSE_LINK_CLASS}>
             Compare players
           </Link>{" "}
           before you decide.

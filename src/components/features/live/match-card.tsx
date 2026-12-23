@@ -77,7 +77,7 @@ function BonusList({ match }: { match: LiveMatch }) {
                   className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
                     provisional
                       ? "border border-dashed border-amber-500 text-amber-800 dark:text-amber-200"
-                      : "bg-emerald-600 text-white dark:bg-emerald-500"
+                      : "bg-emerald-600 text-white"
                   }`}
                 >
                   {b.value}
@@ -136,7 +136,7 @@ export function MatchCard({ match }: { match: LiveMatch }) {
           {match.home.score !== null && match.away.score !== null ? (
             <>
               {match.home.score}
-              <span className="mx-1 text-gray-400" aria-hidden>
+              <span className="mx-1 text-subtle" aria-hidden>
                 –
               </span>
               <span className="sr-only"> to </span>

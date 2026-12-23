@@ -86,7 +86,7 @@ const cellClass = (count: number) =>
     ? "bg-gray-300 text-gray-700 dark:bg-gray-700 dark:text-gray-200"
     : count > 1
       ? "bg-emerald-600 font-bold text-white dark:bg-emerald-600"
-      : "text-gray-400 dark:text-gray-500";
+      : "text-subtle";
 
 export function PlannerGrid({ planner }: { planner: SchedulePlanner }) {
   return (

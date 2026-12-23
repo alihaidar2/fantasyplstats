@@ -104,6 +104,16 @@ jobs:
         if: steps.plan.outputs.run == 'true'
         run: npm run fetch -- ${{ inputs.full && '--full' || '' }}
 
+      # Why the fetch failed (FPL updating, down, or bad data), so the freshness
+      # check can tell FPL's off-season from a real outage. The file only exists
+      # when this run's fetch failed.
+      - name: 💾 Save why the fetch failed
+        if: failure() && hashFiles('.data/fetch-failure.json') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: .data/fetch-failure.json
+          key: fpl-fetch-failure-${{ github.run_id }}-${{ github.run_attempt }}
+
       # The tracked managers' real teams for /creators/teams/. Optional: the
       # site builds without the file, so a failure here never stops a deploy
       # (the script removes a file it can't read, and the previous one is

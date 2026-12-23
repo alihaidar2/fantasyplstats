@@ -14,7 +14,7 @@ export type StatRow = [label: string, home: StatPlayer[], away: StatPlayer[]];
 
 /** "Saka, Havertz (2)": a count only when it's more than one. */
 function Players({ players, empty = "—" }: Readonly<{ players: StatPlayer[]; empty?: string }>) {
-  if (players.length === 0) return <span className="text-gray-400">{empty}</span>;
+  if (players.length === 0) return <span className="text-subtle">{empty}</span>;
   return (
     <ul>
       {players.map(([id, name, count]) => (
@@ -35,7 +35,7 @@ export default function MatchStatsTable({
 }: Readonly<{ rows: StatRow[]; clubs: [string, string]; bonusRow: number; bonusSource: string }>) {
   return (
     <table
-      className={`w-full table-fixed text-sm text-gray-900 dark:text-white [&_td]:py-2 [&_td]:align-top [&_td:first-child]:pr-2 [&_td:first-child]:text-right [&_td:last-child]:pl-2 ${INNER_LINKS_CLASS}`}
+      className={`w-full table-fixed text-sm text-gray-900 dark:text-white [&_td]:py-2 [&_td]:align-top [&_li>a]:inline-block [&_li>a]:py-0.5 [&_td:first-child]:pr-2 [&_td:first-child]:text-right [&_td:last-child]:pl-2 ${INNER_LINKS_CLASS}`}
     >
       <caption className="sr-only">Players with each stat, by side. A number in brackets is a count above one.</caption>
       <colgroup>

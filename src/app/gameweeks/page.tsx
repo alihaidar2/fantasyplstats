@@ -32,7 +32,7 @@ function chipColumns(summaries: GameweekSummary[]): string[] {
 }
 
 function Name({ player, points }: { player: PlayerRef | null; points?: number }) {
-  if (!player) return <span className="text-gray-400 dark:text-gray-500">—</span>;
+  if (!player) return <span className="text-subtle">—</span>;
   return (
     <Link href={player.path} prefetch={false} className="text-gray-900 hover:underline dark:text-white">
       {player.name}

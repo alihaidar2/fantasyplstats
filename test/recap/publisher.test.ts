@@ -254,18 +254,20 @@ describe("publishRecap", () => {
   });
 
   it("picks the latest settled gameweek by default, and does nothing once it is published", async () => {
-    const source = recordedSource(loadRecording());
+    const recording = loadRecording();
+    const latest = Math.max(...recording.gameweeks);
+    const source = recordedSource(recording);
     expect(await publishRecap({ source, model: null, contentDir: dir, selectOnly: true })).toEqual({
       status: "selected",
       season: "2026-27",
-      gameweek: 10,
-      file: path.join(dir, "2026-27", "gw10.json"),
+      gameweek: latest,
+      file: path.join(dir, "2026-27", `gw${latest}.json`),
     });
     await publishRecap({ source, model: fakeWriterModel(), contentDir: dir });
     expect(await publishRecap({ source, model: null, contentDir: dir })).toEqual({
       status: "nothing-to-do",
       season: "2026-27",
-      reason: "gameweek 10 already has a recap",
+      reason: `gameweek ${latest} already has a recap`,
     });
   });
 });

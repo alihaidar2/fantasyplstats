@@ -28,7 +28,7 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", ".data/**", "api/dist/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", "out/**", "build/**", ".data/**", "api/dist/**", "test-results/**", "playwright-report/**", "next-env.d.ts"]),
 ]);
 
 export default eslintConfig;

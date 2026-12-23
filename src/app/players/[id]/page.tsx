@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { IntentLink } from "@/components/common/intent-link";
+import { JsonLd } from "@/components/common/json-ld";
 import { AvailabilityBadge } from "@/components/features/players/availability-badge";
 import PlayerCharts from "@/components/features/players/player-charts";
 import { PlayerKpis, PlayerStatGroups } from "@/components/features/players/player-figures";
@@ -17,9 +18,10 @@ import { getFormColor, getPositionColor } from "@/hooks/use-player-utils";
 import { getEliteStandings, getSnapshot } from "@/lib/data";
 import { buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
 import { seasonOf } from "@/lib/recap/context";
-import { PATHS } from "@/lib/site";
+import { PATHS, playerPath } from "@/lib/site";
 import { encodeAddLink, encodeCompareIds } from "@/lib/stats/tools";
 import { buildClubs } from "@/lib/stats/teams";
+import { breadcrumbJsonLd } from "@/lib/structured-data";
 import { playerMetadata, playerNotFoundMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/utils";
 
@@ -99,6 +101,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
 
   return (
     <div className="flex flex-col gap-3 md:gap-4">
+      <JsonLd data={breadcrumbJsonLd(["Players", PATHS.players], [player.name, playerPath(player.id)])} />
       <nav aria-label="Breadcrumb" className="flex items-center gap-2.5 font-mono text-xs text-subtle lowercase">
         <IntentLink href={PATHS.players} aria-label="Back to all players" className="icon-btn md:hidden">
           <ArrowLeft className="size-[18px]" aria-hidden />

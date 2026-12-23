@@ -47,6 +47,7 @@ import {
 } from "@/lib/stats/tools";
 import { cn } from "@/lib/utils";
 import { FixtureRun, FixtureRunHeader } from "./fixture-run";
+import { keepFocus, scrollBehavior } from "./keep-focus";
 import { PlayerPicker, PositionBadge } from "./player-picker";
 import { TransferIdeas } from "./transfer-ideas";
 import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, type SavedPlan } from "./planner-storage";
@@ -123,7 +124,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
 
   const focusPicker = (position: PositionId | null) => {
     setFilter((f) => ({ ...f, position, query: "" }));
-    pickerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    pickerRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     searchRef.current?.focus({ preventScroll: true });
   };
 
@@ -384,7 +385,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
   const fullSquad = check.squad.length === SQUAD_SIZE && openTransfers.length === 0;
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
+    <div className="flex flex-col gap-3 md:gap-4" onClick={keepFocus}>
       {initial.otherSeason && (
         <p
           role="status"
@@ -532,7 +533,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section aria-labelledby="squad-heading" className="panel flex min-w-0 scroll-mt-4 flex-col">
           <div className="flex flex-wrap items-end justify-between gap-2 px-3.5 pt-3.5 pb-3 md:px-4 md:pt-4">
-            <h2 id="squad-heading" className="kicker">
+            <h2 id="squad-heading" tabIndex={-1} className="kicker">
               {transfers ? "Your squad after transfers" : "Your squad"}
             </h2>
             <FixtureRunHeader gameweeks={data.gameweeks} className="hidden sm:flex" />
@@ -642,18 +643,22 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                 <button
                   type="button"
                   className="self-start text-xs font-medium text-brand hover:underline lg:hidden"
-                  onClick={() => document.getElementById("squad-heading")?.scrollIntoView({ behavior: "smooth" })}
+                  onClick={() => {
+                    const heading = document.getElementById("squad-heading");
+                    heading?.scrollIntoView({ behavior: scrollBehavior() });
+                    heading?.focus({ preventScroll: true });
+                  }}
                 >
                   ↑ Back to your squad
                 </button>
                 {transfers ? (
-                  <p className="text-xs text-subtle">
+                  <p className="text-xs text-subtle" aria-live="polite">
                     {openTransfers.length > 0
                       ? `Picking a replacement for ${openTransfers.map((t) => data.byId.get(t.out)?.name).join(", ")}. You have ${formatTenths(summary.bankAfter + openTransfers.reduce((n, t) => n + (data.byId.get(t.out)?.price ?? 0), 0))} to spend.`
                       : "Sell a player from your squad first, then pick his replacement here."}
                   </p>
                 ) : (
-                  <p className="text-xs text-subtle">
+                  <p className="text-xs text-subtle" aria-live="polite">
                     {fullSquad
                       ? "Your squad is full: remove a player to make room."
                       : `${formatTenths(check.remaining)} left to spend.`}
