@@ -2,18 +2,16 @@
 
 Raw FPL responses for settled gameweeks of the 2026/27 season, for the recap eval harness and recap tests (PLAN.md step 5b). Nothing here calls FPL. `evals/references/2026-27/` holds the reference stories drafted from this data.
 
-**Recorded:** 23 November 2026, 02:28 UTC (`manifest.json` has the exact time). This covers GW1–10.
-
-GW11 and GW12 are missing because they hadn't settled yet: GW11 was still in progress, with provisional points and no bonus, and GW12 hadn't started. The script only records a gameweek once `finished` and `data_checked` are both true. Re-run it after GW12 settles (its deadline is 27 Nov 2026) to add them.
+**Recorded:** GW1–10 on 23 November 2026 and GW11–16 on 23 December 2026 (`manifest.json` has the time of the last run). The `gw01`–`gw10` folders are still the November files; `bootstrap-static.json` and `element-history.json` were written again in December for all 16 gameweeks. Every history row the November recording had for GW1–10 came back unchanged.
 
 ## Files
 
 | File | Contents |
 | --- | --- |
-| `manifest.json` | When and where it was recorded, the gameweeks recorded and skipped (with reasons), and counts |
+| `manifest.json` | When and where the last run recorded, every gameweek in the folder, the ones that run skipped (with reasons), and counts |
 | `bootstrap-static.json` | `events`: all 38 gameweeks exactly as FPL sent them (averages, highest score, `most_captained`, `most_transferred_in`, `top_element_info`, `chip_plays`, `transfers_made`, `ranked_count`, ...). `teams`, `element_types` and `elements` are trimmed to identity fields (players: `id`, `code`, `first_name`, `second_name`, `web_name`, `team`, `team_code`, `element_type`). |
 | `gwNN/fixtures.json` | `fixtures/?event=N` as sent, including the per-fixture `stats` (goals, assists, cards, saves, bonus, BPS, defensive contribution) |
-| `gwNN/live.json` | `event/N/live/`: each player's gameweek `stats` and the points breakdown in `explain`. Players with 0 minutes and 0 points are dropped (see Trimming). |
+| `gwNN/live.json` | `event/N/live/`: each player's gameweek `stats` and the points breakdown in `explain`. Players with 0 minutes and 0 points are dropped, and so are two `stats` fields (see Trimming). |
 | `gwNN/dream-team.json` | `dream-team/N/` as sent: the top XI and `top_player` |
 | `element-history.json` | `element-summary/{id}/` `history` rows for every player with minutes in a recorded gameweek, keyed by player id. Rows are trimmed to the fields Step 5a's `historyEntrySchema` keeps (including `round`, `fixture`, `opponent_team`, `value`, `selected` and `transfers_balance`) and limited to the recorded rounds. |
 
@@ -21,8 +19,9 @@ Each JSON file has one array item or object entry per line, so it can be grepped
 
 ## Trimming
 
-- **Total size:** about 3.9 MB for GW1–10, so roughly 4.7 MB with GW11–12.
+- **Total size:** about 6.2 MB for GW1–16. Each gameweek adds about 0.4 MB: 0.25 MB in its folder and 0.15 MB of history.
 - **`live.json`:** players with 0 minutes and 0 points are dropped. That's about half the players and half the file, and no information is lost: an absent player had 0 minutes and 0 points that gameweek.
+- **`live.json` fields:** FPL added `can_auto_sub_in` and `can_auto_sub_out` to `stats` after November. They are dropped so every gameweek has the same fields.
 - **`bootstrap-static`:** reduced to `events` plus identity fields. Prices, form, news and season totals change daily and would make the recording look inconsistent with the gameweeks it covers.
 - **`element-summary`:** only the trimmed `history` rows are kept. `fixtures` (upcoming games) and `history_past` are dropped.
 - **History coverage:** players who never played in a recorded gameweek have no history. Their ownership isn't recorded.
@@ -34,19 +33,25 @@ Each JSON file has one array item or object entry per line, so it can be grepped
 - **Most transferred in:** `events[].most_transferred_in` is ranked by transfers in. `transfers_balance` in history is net (in minus out), so the two can name different players.
 - **GW1:** `transfers_made` is 0, and every `transfers_balance` is 0.
 
-## Re-recording
+- **Fixture difficulty:** `team_h_difficulty` and `team_a_difficulty` are FPL's ratings on the day of recording, and FPL revises them. They are the only values in the GW1–10 folders that had changed by December.
+- **Red cards:** in GW16 both Brentford keepers have 4 goals conceded in a 1-4 defeat: the one sent off and his replacement. Adding up a club's keepers doesn't always give its goals conceded.
+- **No injury news:** the recording has none, so `scripts/recorded-gameweeks.ts` replays every gameweek, the latest included, as a past one.
+
+## Recording more gameweeks
 
 ```sh
-npx tsx scripts/record-gameweeks.ts            # GW1–12, settled gameweeks only
-npx tsx scripts/record-gameweeks.ts --to 10    # a narrower range
+npm run recap:record                                                # every settled gameweek not recorded yet
+npm run recap:record -- --from 10 --to 10 --out /tmp/gw10           # one gameweek, somewhere else, to compare
 ```
 
 Options:
 
-- `--from`, `--to`: the gameweek range (default 1–12).
+- `--from`, `--to`: the gameweek range (default: from the one after the last recorded to the latest settled one).
 - `--out <dir>`: the output folder (default this one).
 - `--allow-unsettled`: also record gameweeks whose points are still provisional. Don't commit those.
 
-The script makes about 30 + (players who played) requests, around 490 for GW1–10. They all go through one limiter, so at most 5 are in flight. Everything is validated before anything is written.
+A gameweek is recorded only once `finished` and `data_checked` are both true. Folders of gameweeks outside the range are left alone; `bootstrap-static.json`, `element-history.json` and `manifest.json` are written again for everything in the folder.
 
-Re-recording rewrites every file here. History rows for past rounds and settled gameweeks shouldn't change, but `events` (future gameweeks) and players' current clubs can. Check the diff, and re-check the reference stories if any recorded number moved.
+The script makes one request for `bootstrap-static`, three per gameweek and one per player who has played, around 490 in all. They all go through one limiter, so at most 5 are in flight. Everything is validated before anything is written.
+
+Check the diff before committing: rows for past rounds shouldn't change, but `events` (future gameweeks) and players' current clubs can. If a recorded number moved, re-check the reference stories. `evals/README.md` has the remaining steps for the eval.
