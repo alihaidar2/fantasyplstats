@@ -169,7 +169,7 @@ function Results({ page }: { page: ClubPage }) {
                     <span className="sr-only"> (match stats)</span>
                   </a>
                   {r.provisional && (
-                    <span title="Full time; FPL hasn't confirmed the result yet" className="text-gray-400">
+                    <span title="Full time; FPL hasn't confirmed the result yet" className="text-subtle">
                       *
                     </span>
                   )}

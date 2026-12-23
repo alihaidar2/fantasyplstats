@@ -16,7 +16,7 @@ const tableClass =
   // Phones skip W, D, L, GF and GA (columns 4–8) so points fit on screen; the club pages have them.
   "[&_tr>:nth-child(n+4):nth-child(-n+8)]:hidden sm:[&_tr>:nth-child(n+4):nth-child(-n+8)]:table-cell " +
   "[&_tr>:first-child]:left-0 [&_tr>:first-child]:w-12 [&_tr>:first-child]:min-w-12 [&_tr>:nth-child(2)]:left-12 [&_tr>:nth-child(2)]:text-left";
-const muted = "text-gray-400 dark:text-gray-500";
+const muted = "text-subtle";
 
 function Abbr({ title, children }: { title: string; children: React.ReactNode }) {
   return (

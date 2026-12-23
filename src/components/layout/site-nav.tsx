@@ -19,7 +19,7 @@ import { PATHS, SITE_NAME } from "@/lib/site";
 // panel with every section's links (the disclosure pattern: ordinary links,
 // with aria-expanded on the buttons). Escape closes it and puts focus back on
 // the button that opened it; clicking outside it, moving focus out of it or
-// following a link closes it too. It is only in the DOM while open, so it
+// following a link closes it too. Opening it from More moves focus into it. It is only in the DOM while open, so it
 // adds nothing to each page's HTML.
 //
 // The current page's link gets aria-current="page". A page with no link of
@@ -125,13 +125,13 @@ function Groups({
 function Sidebar({ gameweeks }: Readonly<{ gameweeks: NavGameweeks }>) {
   const { sections, active, current, top } = useNav(gameweeks);
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[220px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-line px-3.5 py-5 md:flex">
+    <header className="sticky top-0 hidden h-dvh w-[220px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-line px-3.5 py-5 md:flex">
       <Logo />
       <nav aria-label="Main">
         <Groups sections={sections} active={active} current={current} top={top} idPrefix="nav" className="flex flex-col gap-3" />
       </nav>
       <ThemeToggle className="mt-auto" />
-    </aside>
+    </header>
   );
 }
 
@@ -151,6 +151,9 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
 
   React.useEffect(() => {
     if (!open) return;
+    // The panel comes before the tab bar in the page, so from More the next Tab
+    // would leave it (and close it): start inside it instead.
+    if (opener.current === moreButton.current) panel.current?.focus();
     const inside = (target: EventTarget | null) =>
       target instanceof Node &&
       [panel.current, menuButton.current, moreButton.current].some((el) => el?.contains(target));
@@ -183,7 +186,7 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
 
   return (
     <>
-      <div className="sticky top-0 z-40 border-b border-line bg-canvas md:hidden">
+      <header className="sticky top-0 z-40 border-b border-line bg-canvas md:hidden">
         <div className="flex items-center gap-2.5 px-4 py-2.5">
           <Logo small />
           {deadline && (
@@ -211,6 +214,7 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
             ref={panel}
             id={`${id}-menu`}
             aria-label="Main"
+            tabIndex={-1}
             className="absolute inset-x-0 top-full h-[calc(100dvh-65px)] overflow-y-auto bg-canvas px-4 pt-3 pb-28"
           >
             <Groups
@@ -225,7 +229,7 @@ function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; d
             <ThemeToggle large className="mx-auto mt-6 max-w-2xl" />
           </nav>
         )}
-      </div>
+      </header>
 
       <nav
         aria-label="Shortcuts"

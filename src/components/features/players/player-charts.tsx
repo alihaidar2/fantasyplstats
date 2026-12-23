@@ -148,12 +148,12 @@ function GameweekTable({ history }: Readonly<{ history: PlayerGameweek[] }>) {
     { label: "Net transfers", value: (r) => formatSigned(r.transfersBalance) },
   ];
   return (
-    <div className="relative w-full overflow-x-auto">
+    <div className="relative w-full overflow-x-auto" tabIndex={0} role="group" aria-label="Every gameweek's figures">
       <table className={TABLE_CLASS}>
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.label}>{c.label}</th>
+              <th key={c.label} scope="col">{c.label}</th>
             ))}
           </tr>
         </thead>

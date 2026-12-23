@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/common/json-ld";
+import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { CreatorRecord, CreatorWeeks } from "@/components/features/creators/creator-calls";
 import { buildCreatorPage, CREATOR_PLACEHOLDER_ID, creatorPageIds } from "@/lib/creator-pages";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
@@ -44,7 +45,7 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[id]"
       <JsonLd data={breadcrumbJsonLd(["Creator calls", PATHS.creators], [name, creatorPath(page.id)])} />
       <div>
         <p className="font-mono text-xs text-subtle">
-          <Link href={PATHS.creators} className="text-brand hover:underline">
+          <Link href={PATHS.creators} className={PROSE_LINK_CLASS}>
             creator calls
           </Link>{" "}
           / {weeks.length} {weeks.length === 1 ? "gameweek" : "gameweeks"}
@@ -55,7 +56,7 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[id]"
           {show ? (
             <>
               , from {show.name ? `the ${show.name} podcast` : "their free podcast"} (
-              <a href={show.feedUrl} rel="noopener nofollow" className="text-brand hover:underline">
+              <a href={show.feedUrl} rel="noopener nofollow" className={PROSE_LINK_CLASS}>
                 RSS feed
               </a>
               ).
@@ -67,7 +68,7 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[id]"
         {team && (
           <p className="mt-1 max-w-prose text-sm leading-normal text-subtle">
             {saidDid && <>Calls that matched the team they fielded exactly: {saidDid.record.asSaid}.{" "}</>}
-            <Link href={team.path} prefetch={false} className="text-brand hover:underline">
+            <Link href={team.path} prefetch={false} className={PROSE_LINK_CLASS}>
               See their real team
             </Link>
           </p>

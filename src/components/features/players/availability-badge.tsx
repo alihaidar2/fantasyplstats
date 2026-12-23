@@ -36,6 +36,7 @@ export function AvailabilityBadge({
     <Badge
       className={cn("text-xs border-transparent", tone(availability), className)}
       title={description}
+      role="img"
       aria-label={description}
     >
       {availabilityText(availability)}

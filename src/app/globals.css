@@ -224,7 +224,7 @@
  * and teal. Pages not yet redesigned use gray-* and emerald-* classes; with
  * these they pick up the new palette without a rewrite. Each step keeps
  * roughly Tailwind's lightness, so text contrast is unchanged or better
- * (gray-500 on white 5.3:1, white on emerald-600 4.3:1, up from 3.8:1).
+ * (gray-500 on white 5.3:1, white on emerald-600 4.6:1, up from 3.8:1).
  */
 @theme {
   --color-gray-50: #f6f8fa;
@@ -245,11 +245,40 @@
   --color-emerald-300: #7ee6ce;
   --color-emerald-400: #3dd6b5;
   --color-emerald-500: #22b99a;
-  --color-emerald-600: #0e8a71;
+  --color-emerald-600: #0d856d;
   --color-emerald-700: #0b7a64;
   --color-emerald-800: #0a5c4c;
   --color-emerald-900: #0f3d33;
   --color-emerald-950: #0f2a25;
+
+  /* A shade darker than Tailwind's, so white text on them (and they on white) is 4.5:1. */
+  --color-green-600: #008834;
+  --color-orange-600: #d13e00;
+}
+
+/* Room for the phone's sticky top bar and bottom tab bar, so neither covers a linked heading or the focused control. */
+@media (width < 48rem) {
+  html {
+    scroll-padding: 4.5rem 0 calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Windows high contrast drops box shadows, which some controls draw their focus ring with. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid !important;
+  }
 }
 
 /* radix slider (the fixture matrix's gameweek range) */
@@ -287,6 +316,11 @@
   border: 2px solid var(--brand);
   border-radius: 9999px;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05);
+}
+
+.radix-slider-thumb:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 @layer base {

@@ -54,14 +54,10 @@ function Row({ match }: { match: MatchListItem }) {
     </>
   );
   if (!match.path) return <div className="row">{body}</div>;
-  const label =
-    match.homeScore !== null && match.awayScore !== null
-      ? `${match.home.name} ${match.homeScore}–${match.awayScore} ${match.away.name}`
-      : `${match.home.name} v ${match.away.name}`;
-  const status = match.state === "finished" ? "" : `, ${match.state}`;
   return (
-    <a href={match.path} aria-label={`${label}${status}: match stats`} className="row">
+    <a href={match.path} className="row">
       {body}
+      <span className="sr-only">match stats</span>
     </a>
   );
 }

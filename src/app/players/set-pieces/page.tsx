@@ -51,7 +51,7 @@ function ClubCard({ club }: Readonly<{ club: ClubSetPieces }>) {
               {d.takers.length === 0 ? (
                 <span className="text-subtle">Not listed</span>
               ) : (
-                <ol className="flex flex-wrap gap-x-3 gap-y-1">
+                <ol className="flex flex-wrap gap-x-3 gap-y-1.5">
                   {d.takers.map((t) => (
                     <li key={t.id} className="inline-flex items-center gap-1.5">
                       <span className={t.order === 1 ? FIRST : NEXT} title={`${ordinal(t.order)} choice`}>
