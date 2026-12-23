@@ -184,11 +184,11 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
           <table className="tbl [&_td+td]:font-mono [&_td+td]:tabular-nums">
             <thead>
               <tr>
-                <th>Manager</th>
-                <th>Now</th>
-                <th>Start</th>
-                <th>Best</th>
-                <th>Worst</th>
+                <th scope="col">Manager</th>
+                <th scope="col">Now</th>
+                <th scope="col">Start</th>
+                <th scope="col">Best</th>
+                <th scope="col">Worst</th>
               </tr>
             </thead>
             <tbody>
@@ -268,9 +268,9 @@ function ChipSet({ section }: { section: ChipSection }) {
         <table className={cn("tbl max-md:[&_td]:pr-2! max-md:[&_th]:pr-2!", css.cells)}>
           <thead>
             <tr>
-              <th>Manager</th>
+              <th scope="col">Manager</th>
               {section.panels.map((p) => (
-                <th key={p.name}>
+                <th key={p.name} scope="col">
                   <span className="max-md:hidden">{p.label}</span>
                   <abbr title={p.label} className="no-underline md:hidden">
                     {p.code}

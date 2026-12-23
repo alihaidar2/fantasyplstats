@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { RunsPanel, SwingPanel } from "@/components/features/fixtures/fixture-swings";
 import { DifficultyKey } from "@/components/features/home/home-dashboard";
 import { EmptyState } from "@/components/features/players-hub/hub-ui";
@@ -57,7 +58,7 @@ export default function FixtureSwingsPage() {
           {runs.length === 0 && (
             <>
               See the{" "}
-              <Link href={PATHS.fixtures} className="text-brand hover:underline">
+              <Link href={PATHS.fixtures} className={PROSE_LINK_CLASS}>
                 fixture matrix
               </Link>{" "}
               for each club&apos;s last matches.

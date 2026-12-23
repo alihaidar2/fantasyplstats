@@ -32,6 +32,7 @@ export const PATHS = {
   tools: "/tools/",
   planner: "/tools/planner/",
   compare: "/tools/compare/",
+  rivals: "/tools/rivals/",
   recaps: "/recap/",
   creators: "/creators/",
   creatorTeams: "/creators/teams/",
@@ -60,6 +61,9 @@ export const playerPath = (id: number | string) => `/players/${id}/`;
 
 /** A tracked manager's page: /creators/teams/fpl-harry/ (ids come from src/lib/creators/managers.ts). */
 export const managerPath = (id: string) => `${PATHS.creatorTeams}${id}/`;
+
+/** A creator's page: /creators/fpl-harry/ (ids come from src/lib/creators/sources.ts). */
+export const creatorPath = (id: string) => `${PATHS.creators}${id}/`;
 
 /** A club page: /teams/manchester-city/ (slugs come from src/lib/stats/teams.ts). */
 export const teamPath = (slug: string) => `${PATHS.teams}${slug}/`;

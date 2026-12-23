@@ -5,7 +5,7 @@
 // Pure; relative imports, not `@/`, so the Vitest tests can import it.
 
 import type { PagePlayer } from "./creator-pages";
-import { areaPath, linearScale, linePath, logScale, rankTicks, round1, spreadLabels, type Point } from "./creators/chart-geometry";
+import { areaPath, linearScale, linePath, logScale, rankTicks, round1, spreadLabels, type Point } from "./stats/chart-geometry";
 import { CHIP_NAMES, CHIP_SETS, chipTracker, openSet, type ChipName, type ChipState, type ChipTracker } from "./creators/chips";
 import { MANAGERS } from "./creators/managers";
 import { ownershipHistory, ownershipMovers, teamStats } from "./creators/team-stats";

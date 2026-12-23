@@ -64,7 +64,7 @@ function ShiftList({ title, empty, players, of }: { title: string; empty: string
                   First: {p.first.managers.map((m, i) => (
                     <span key={m.path}>
                       {i > 0 && ", "}
-                      <Link href={m.path} prefetch={false} className="text-fg2 hover:underline">
+                      <Link href={m.path} prefetch={false} className="text-fg2 underline underline-offset-2 hover:decoration-2">
                         {m.name}
                       </Link>
                     </span>
@@ -112,14 +112,14 @@ export function OwnershipTable({ players, managers }: { players: OwnedPlayer[]; 
         <table className="w-full text-left text-[13px]">
           <thead className="font-mono text-[11px] text-subtle uppercase">
             <tr>
-              <th className={TH}>Player</th>
-              <th className={TH}>Club</th>
-              <th className={TH}>Pos</th>
-              <th className={TH}>Here</th>
-              <th className={TH}>Overall</th>
-              <th className={TH}>Gap</th>
-              <th className={TH}>Started</th>
-              <th className={TH}>Captain</th>
+              <th scope="col" className={TH}>Player</th>
+              <th scope="col" className={TH}>Club</th>
+              <th scope="col" className={TH}>Pos</th>
+              <th scope="col" className={TH}>Here</th>
+              <th scope="col" className={TH}>Overall</th>
+              <th scope="col" className={TH}>Gap</th>
+              <th scope="col" className={TH}>Started</th>
+              <th scope="col" className={TH}>Captain</th>
             </tr>
           </thead>
           <tbody>
@@ -166,12 +166,12 @@ export function ManagersTable({ lines }: { lines: ManagerLine[] }) {
         <table className="w-full text-left text-[13px]">
           <thead className="font-mono text-[11px] text-subtle uppercase">
             <tr>
-              <th className={TH}>Manager</th>
-              <th className={TH}>Rank</th>
-              <th className={TH}>Points</th>
-              <th className={TH}>Captain</th>
-              <th className={TH}>Out</th>
-              <th className={TH}>In</th>
+              <th scope="col" className={TH}>Manager</th>
+              <th scope="col" className={TH}>Rank</th>
+              <th scope="col" className={TH}>Points</th>
+              <th scope="col" className={TH}>Captain</th>
+              <th scope="col" className={TH}>Out</th>
+              <th scope="col" className={TH}>In</th>
             </tr>
           </thead>
           <tbody>
@@ -265,16 +265,16 @@ export function SeasonTable({ lines, trendWeeks }: { lines: SeasonLine[]; trendW
         <table className="w-full text-left text-[13px]">
           <thead className="font-mono text-[11px] text-subtle uppercase">
             <tr>
-              <th className={TH}>Manager</th>
-              <th className={TH}>Rank</th>
-              <th className={TH}>Last {trendWeeks} GWs</th>
-              <th className={TH}>Points</th>
-              <th className={TH}>vs average / GW</th>
-              <th className={TH}>GWs above</th>
-              <th className={TH}>Best GW</th>
-              <th className={TH}>Hits</th>
-              <th className={TH}>Chips played</th>
-              <th className={TH}>Before this season</th>
+              <th scope="col" className={TH}>Manager</th>
+              <th scope="col" className={TH}>Rank</th>
+              <th scope="col" className={TH}>Last {trendWeeks} GWs</th>
+              <th scope="col" className={TH}>Points</th>
+              <th scope="col" className={TH}>vs average / GW</th>
+              <th scope="col" className={TH}>GWs above</th>
+              <th scope="col" className={TH}>Best GW</th>
+              <th scope="col" className={TH}>Hits</th>
+              <th scope="col" className={TH}>Chips played</th>
+              <th scope="col" className={TH}>Before this season</th>
             </tr>
           </thead>
           <tbody>
@@ -422,11 +422,11 @@ export function WeeksTable({ weeks }: { weeks: ManagerWeekLine[] }) {
         <table className="w-full text-left text-[13px]">
           <thead className="font-mono text-[11px] text-subtle uppercase">
             <tr>
-              <th className={TH}>GW</th>
-              <th className={TH}>Points</th>
-              <th className={TH}>vs average</th>
-              <th className={TH}>Overall rank</th>
-              <th className={TH}>Chip</th>
+              <th scope="col" className={TH}>GW</th>
+              <th scope="col" className={TH}>Points</th>
+              <th scope="col" className={TH}>vs average</th>
+              <th scope="col" className={TH}>Overall rank</th>
+              <th scope="col" className={TH}>Chip</th>
             </tr>
           </thead>
           <tbody>

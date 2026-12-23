@@ -1,0 +1,27 @@
+// The Static Web App's managed Azure Functions (Node.js, programming model
+// v4). `npm run build:api` bundles this into api/dist/, which the deploy
+// workflow uploads. Azure serves these under /api/.
+
+import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
+import type { Answer } from "./handlers";
+import { callerOf } from "./memory";
+import { createService } from "./service";
+
+const service = createService((message) => console.warn(message));
+
+const caller = (request: HttpRequest) => callerOf(request.headers.get("x-forwarded-for"));
+const respond = ({ status, headers, body }: Answer): HttpResponseInit => ({ status, headers, body: JSON.stringify(body) });
+
+app.http("entry", {
+  route: "entry/{id}",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  handler: async (request) => respond(await service.entry(caller(request), request.params.id)),
+});
+
+app.http("rivals", {
+  route: "rivals",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  handler: async (request) => respond(await service.rivals(caller(request), request.query.get("entry"), request.query.get("league"))),
+});

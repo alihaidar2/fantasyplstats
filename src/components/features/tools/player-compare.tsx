@@ -24,6 +24,7 @@ import {
 } from "@/lib/stats/tools";
 import { cn } from "@/lib/utils";
 import { FixtureRun } from "./fixture-run";
+import { keepFocus } from "./keep-focus";
 import { PlayerPicker } from "./player-picker";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
@@ -86,7 +87,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
   const remove = (id: number) => setIds((current) => current.filter((x) => x !== id));
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
+    <div className="flex flex-col gap-3 md:gap-4" onClick={keepFocus}>
       {otherSeason && (
         <p role="status" className="panel border-gold p-3 text-sm text-fg2">
           That link is from another season, so its players aren&apos;t loaded: player ids change every season.
@@ -242,7 +243,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
         headingId="compare-picker-heading"
         searchRef={searchRef}
         note={
-          <p className="text-xs text-subtle">
+          <p className="text-xs text-subtle" aria-live="polite">
             {players.length >= MAX_COMPARE
               ? `You're comparing ${MAX_COMPARE} players, the most at once: remove one to add another.`
               : `${players.length} of ${MAX_COMPARE} picked.`}

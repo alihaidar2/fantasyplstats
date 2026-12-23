@@ -20,4 +20,4 @@ Unknown fields are kept on purpose: the schemas must strip them. Tests build dou
 
 The recordings are from different days, so the snapshot isn't one real moment: GW4–6 already have results, and season totals run past GW3. It is consistent enough for every page to render real-looking data with no network.
 
-`gameweeks/` holds a separate, larger recording of whole gameweeks (2026/27 GW1–10) for the recap evals; see its README.
+`gameweeks/` holds a separate, larger recording of whole gameweeks (2026/27 GW1–16) for the recap evals; see its README.

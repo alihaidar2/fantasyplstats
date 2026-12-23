@@ -7,9 +7,9 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     // The FPL data layer, the recap tools, the page calculations and the creator calls are shared
-    // with build scripts, the recap workflow, the tests and a future Azure
-    // Function, so they must not depend on Next.js, React or the `@/` alias.
-    files: ["src/lib/fpl/**", "src/lib/recap/**", "src/lib/stats/**", "src/lib/creators/**"],
+    // with build scripts, the recap workflow, the tests and the Azure
+    // Functions in api/, so they must not depend on Next.js, React or the `@/` alias.
+    files: ["src/lib/fpl/**", "src/lib/recap/**", "src/lib/stats/**", "src/lib/creators/**", "api/**"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -28,7 +28,7 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", ".data/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", "out/**", "build/**", ".data/**", "api/dist/**", "test-results/**", "playwright-report/**", "next-env.d.ts"]),
 ]);
 
 export default eslintConfig;

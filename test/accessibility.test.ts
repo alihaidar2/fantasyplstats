@@ -1,0 +1,127 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// Guards for what an audit can lose without anyone noticing: the colours'
+// contrast (WCAG AA) and the shell's landmarks, skip link and focus.
+
+const SRC = join(__dirname, "..", "src");
+const read = (file: string) => readFileSync(join(SRC, file), "utf8");
+const css = read("app/globals.css");
+
+/** The --name: #hex pairs of the first rule that starts with `selector`. */
+function colours(selector: string): Record<string, string> {
+  const start = css.indexOf(`${selector} {`);
+  expect(start, selector).toBeGreaterThan(-1);
+  const rule = css.slice(start, css.indexOf("}", start));
+  return Object.fromEntries([...rule.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]));
+}
+
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+function luminance(rgb: number[]): number {
+  const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: number[], b: number[]): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** `top` at `alpha` over `under`, as bg-gold/10 paints. */
+const over = (top: string, under: string, alpha: number) =>
+  channels(top).map((v, i) => v * alpha + channels(under)[i] * (1 - alpha));
+
+const TEXT = 4.5;
+const UI = 3;
+
+/** [text, background] tokens that appear together. */
+const TEXT_PAIRS: [string, string][] = [
+  ...["fg", "fg2", "subtle", "nav-fg", "brand", "gold", "danger"].flatMap((t): [string, string][] => [
+    [t, "bg"],
+    [t, "panel"],
+  ]),
+  // The current menu link, plain chips and hovered rows.
+  ...["fg", "fg2", "subtle", "nav-fg"].map((t): [string, string] => [t, "nav-active"]),
+  // Brand chips, the settled pill and the best value in a comparison.
+  ["brand", "badge-bg"],
+  ["fg", "badge-bg"],
+  ["on-brand", "brand"],
+  // The planner's captain mark.
+  ["panel", "fg"],
+  ...["d2", "d3", "d4", "gk", "def", "mid", "fwd"].map((c): [string, string] => [`${c}-fg`, `${c}-bg`]),
+];
+
+describe("colour contrast", () => {
+  const light = colours(":root");
+  const dark = colours(".dark");
+
+  it.each([
+    ["light", light],
+    ["dark", dark],
+  ])("meets WCAG AA in the %s theme", (_name, t) => {
+    const ratio = (a: string, b: string) => {
+      expect(t[a], a).toBeDefined();
+      expect(t[b], b).toBeDefined();
+      return contrast(channels(t[a]), channels(t[b]));
+    };
+    for (const [fg, bg] of TEXT_PAIRS) expect(ratio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(TEXT);
+    // The planner's notices: text on bg-gold/10.
+    for (const text of ["fg", "subtle"]) {
+      expect(contrast(channels(t[text]), over(t.gold, t.panel, 0.1)), `${text} on gold/10`).toBeGreaterThanOrEqual(TEXT);
+    }
+    // Focus rings and chart series only need to be seen, not read.
+    for (const mark of ["brand", "viz-s1", "viz-s2", "viz-s3"]) {
+      expect(ratio(mark, "panel"), `${mark} on panel`).toBeGreaterThanOrEqual(UI);
+    }
+    expect(ratio("brand", "bg"), "focus ring on the page").toBeGreaterThanOrEqual(UI);
+  });
+
+  it("has the same dark colours for the toggle and the system setting", () => {
+    expect(colours(":root:not(.light)")).toEqual(dark);
+  });
+
+  it("keeps white readable on the scale colours used as fills", () => {
+    const scale = colours("@theme");
+    for (const name of ["emerald-600", "emerald-700", "green-600", "orange-600", "gray-500"]) {
+      expect(contrast(channels("#ffffff"), channels(scale[`color-${name}`])), name).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+});
+
+describe("the shell", () => {
+  const layout = read("app/layout.tsx");
+  const nav = read("components/layout/site-nav.tsx");
+
+  it("starts with a skip link to <main>, which can take focus", () => {
+    const body = layout.slice(layout.indexOf("<body"));
+    expect(body).toMatch(/^<body[^>]*>\s*<a\s+href="#main"/);
+    expect(body).toMatch(/<main id="main" tabIndex=\{-1\}/);
+    expect(layout).toMatch(/<html lang="en"/);
+  });
+
+  it("puts the sidebar and the phone's top bar in <header>, and names every <nav>", () => {
+    expect(nav.match(/<header\b/g)).toHaveLength(2);
+    const navs = [...nav.matchAll(/<nav\b([\s\S]*?)>\s*[<{]/g)];
+    expect(navs).toHaveLength(3);
+    for (const [, attributes] of navs) expect(attributes).toMatch(/aria-label="\w+"/);
+  });
+
+  it("keeps the focused control clear of the phone's fixed bars", () => {
+    expect(css).toMatch(/@media \(width < 48rem\) \{\s*html \{\s*scroll-padding:/);
+  });
+});
+
+describe("focus rings", () => {
+  // An element that takes focus from script only (a status line, <main>) may have none.
+  it("are never removed without a replacement", () => {
+    const files = (readdirSync(SRC, { recursive: true, encoding: "utf8" }) as string[]).filter((f) => f.endsWith(".tsx"));
+    const bare = files.flatMap((f) =>
+      [...read(f).matchAll(/"[^"\n]*\bfocus(?:-visible)?:outline-none[^"\n]*"/g)]
+        .filter(([classes]) => !/focus-visible:ring-(?:2|\[3px\])/.test(classes))
+        .map(([classes]) => `${relative(SRC, join(SRC, f))}: ${classes}`),
+    );
+    expect(bare).toEqual([]);
+  });
+});

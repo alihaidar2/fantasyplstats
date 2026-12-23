@@ -31,8 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { PlayerRow } from "@/lib/fpl/transforms";
 import { PLAYER_COLUMNS, PLAYER_COLUMN_IDS } from "./players-table-columns";
+import { unpackPlayers, type PackedPlayers } from "./players-table-data";
 import { PlayersTableTabs, tabIdFor } from "./players-table-tabs";
 import {
   DEFAULT_VIEW,
@@ -78,10 +78,12 @@ function useSelectedView(): [PlayersTableViewId, (view: PlayersTableViewId) => v
 }
 
 interface PlayersDataTableProps {
-  players: PlayerRow[];
+  /** Every player, packed by packPlayers. */
+  packed: PackedPlayers;
 }
 
-export function PlayersDataTable({ players }: PlayersDataTableProps) {
+export function PlayersDataTable({ packed }: PlayersDataTableProps) {
+  const players = React.useMemo(() => unpackPlayers(packed), [packed]);
   const [viewId, selectView] = useSelectedView();
   const view = getView(viewId);
 
@@ -186,7 +188,7 @@ export function PlayersDataTable({ players }: PlayersDataTableProps) {
             width. The table is never narrower than its columns, so on narrow
             screens it scrolls sideways inside the Table component's container.
           */}
-          <Table style={{ tableLayout: "fixed", minWidth: columnsWidth }}>
+          <Table aria-label="Players" style={{ tableLayout: "fixed", minWidth: columnsWidth }}>
             <colgroup>
               {visibleColumns.map((column) => (
                 <col key={column.id} style={{ width: column.getSize() }} />

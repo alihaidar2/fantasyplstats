@@ -13,7 +13,7 @@ function cellColor(cell: RuleCell): string {
     case "unseen":
     case "conflict":
     case "every-ambiguous":
-      return "text-gray-400 dark:text-gray-500";
+      return "text-subtle";
     case "none-yet":
       return "text-gray-500 dark:text-gray-400";
     case "per":
@@ -40,7 +40,12 @@ function seenText(cell: RuleCell): string | null {
 /** The rules table: one row per action, one column per position. */
 export function PointsTable({ rows }: { rows: RuleRow[] }) {
   return (
-    <div className="relative w-full overflow-x-auto rounded-md border border-gray-200 dark:border-gray-700">
+    <div
+      className="relative w-full overflow-x-auto rounded-md border border-gray-200 dark:border-gray-700"
+      tabIndex={0}
+      role="group"
+      aria-label="Points per action and position"
+    >
       <table className="w-full min-w-[36rem] text-sm">
         <caption className="sr-only">
           Points per action and position, worked out from the points FPL awarded. Each cell also says how many times

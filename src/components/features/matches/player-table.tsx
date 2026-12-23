@@ -14,8 +14,8 @@ import { playerPath } from "@/lib/site";
 export type PlayerTuple = [number, string, 0 | 1, number, number, number, number];
 
 const TABLE =
-  "w-full table-fixed text-sm tabular-nums [&_td]:truncate [&_td]:py-1.5 [&_td:first-child]:text-gray-500 [&_td:nth-child(n+3)]:text-right " +
-  "[&_a]:font-medium [&_a]:text-emerald-700 [&_a:hover]:underline dark:[&_a]:text-emerald-300 [&_small]:ml-1 [&_small]:text-xs [&_small]:text-gray-500";
+  "w-full table-fixed text-sm tabular-nums [&_td]:truncate [&_td]:py-1.5 [&_td:first-child]:text-subtle [&_td:nth-child(n+3)]:text-right " +
+  "[&_a]:font-medium [&_a]:text-emerald-700 [&_a:hover]:underline dark:[&_a]:text-emerald-300 [&_small]:ml-1 [&_small]:text-xs [&_small]:text-subtle";
 
 export default function PlayerTable({
   rows,
