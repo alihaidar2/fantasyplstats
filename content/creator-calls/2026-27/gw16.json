@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "season": "2026-27",
+  "gameweek": 16,
+  "deadline": "2026-12-19T11:00:00.000Z",
+  "updatedAt": "2026-12-23T01:12:11.288Z",
+  "model": "claude-sonnet-5-5",
+  "calls": [
+    {
+      "creatorId": "fpl-general",
+      "status": "provisional",
+      "episode": {
+        "title": "GW16: FPL General's Team Reveal | Transfer out Jackson? 🤔",
+        "url": "https://traffic.megaphone.fm/COMG9258961819.mp3",
+        "published": "2026-12-14T18:35:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 31,
+          "name": "Konsa"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 498,
+          "name": "Senesi"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Two free transfers, 4m in bank. Main move is one Bournemouth defender (Konsa out), likely rolling the second. \"Silver\" is probably Senesi (mis-transcribed). Keeping Jackson for now. Tempted by a one-week Evanilson but leaning to roll. No chip.",
+      "evidence": [
+        {
+          "at": "14:42",
+          "text": "Cons is in the 11 just now because he's going to become a Bournemouth defender."
+        },
+        {
+          "at": "37:05",
+          "text": "So I think I'm going to side towards Silver, despite the yellows."
+        },
+        {
+          "at": "14:56",
+          "text": "And then Holland has the armband, a home to Hull city."
+        }
+      ]
+    },
+    {
+      "creatorId": "tom-freeman",
+      "status": "provisional",
+      "episode": {
+        "title": "GW16: FPL Expert Team Reveal | Best Differentials 🔥",
+        "url": "https://traffic.megaphone.fm/COMG9958328328.mp3",
+        "published": "2026-12-15T17:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [
+        {
+          "id": 498,
+          "name": "Senesi"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Leaning towards one defender move, depending on Iraola's news on Van Dijk. Sell not settled: Van Dijk if doubtful, otherwise Van Hecke or Konsa. \"Silver\" is likely Senesi (a guess). Other options: Hill, Ajer, a Brentford defender, or rolling.",
+      "evidence": [
+        {
+          "at": "13:02",
+          "text": "I might be tempted to risk it with Silver."
+        },
+        {
+          "at": "12:02",
+          "text": "Harland at home against Hull is my captain"
+        }
+      ]
+    },
+    {
+      "creatorId": "joe-lepper",
+      "status": "provisional",
+      "episode": {
+        "title": "GW16: FPL Expert Team Reveal | Best Differentials 🔥",
+        "url": "https://traffic.megaphone.fm/COMG9958328328.mp3",
+        "published": "2026-12-15T17:00:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 112,
+          "name": "Van Hecke"
+        }
+      ],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": null,
+      "notes": "Joe plans one defender move (two free transfers, may roll). He leans towards a Bournemouth defender, \"Silver\" in the transcript, who has four yellow cards. I couldn't match that name to a player. Hill is too expensive, and Brentford's Ajer is the alternative. If Van Dijk is still doubtful after Iraola's presser, Joe might sell him instead. Konsa is the other sell candidate.",
+      "evidence": [
+        {
+          "at": "12:40",
+          "text": "If Virgil is OK, I'll probably still maybe look to take out Van Hek or Kansa."
+        },
+        {
+          "at": "12:03",
+          "text": "Harland at home against Hull is my captain"
+        }
+      ]
+    },
+    {
+      "creatorId": "pras",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 16 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG5735553242.mp3",
+        "published": "2026-12-16T01:30:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Pras plans Jackson to Thiago, timed around price changes or at the Friday/Saturday deadline. He'd wait if there's very positive Joao Pedro news, since Pedro could be next week's target. No captain named for his own team. He plans a free hit in GW17 or 18 and Tavernier to Rogers next week.",
+      "evidence": [
+        {
+          "at": "81:48",
+          "text": "I'll be doing Jackson to Tiago."
+        }
+      ]
+    },
+    {
+      "creatorId": "lateriser",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 16 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG5735553242.mp3",
+        "published": "2026-12-16T01:30:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 426,
+          "name": "B.Fernandes"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 366,
+          "name": "Wirtz"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "The hosts read out Lateriser's (L.R.'s) own path, since he's absent from the pod. He has already made Bruno to Wirtz, with 2 free transfers and £3.8m left. He is still weighing Manzambi to Palmer or Gibbs-White, Jackson to Thiago (he may wait to see if Thiago gets a yellow), or saving the transfer. These are undecided, so I haven't listed them. No chip is mentioned.",
+      "evidence": [
+        {
+          "at": "85:34",
+          "text": "I did Bruno two words last night."
+        },
+        {
+          "at": "83:49",
+          "text": "Jackson, Calvert-Luan and Harland Captain."
+        }
+      ]
+    },
+    {
+      "creatorId": "zophar",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 16 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG5735553242.mp3",
+        "published": "2026-12-16T01:30:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Zophar (the host) reads his own team at 84:37 with 4 free transfers and 2.5m in the bank, and plans no moves. Free hit is planned for GW17 or GW18, not this week. The Jackson-to-Tiago move is Pruss's.",
+      "evidence": [
+        {
+          "at": "84:40",
+          "text": "Calvert-Luan, Harland Captain,"
+        },
+        {
+          "at": "84:50",
+          "text": "Even if I get an injury or something weird happening midweek, I don't think I'll be using a transfer"
+        }
+      ]
+    },
+    {
+      "creatorId": "ltfpl-andy",
+      "status": "provisional",
+      "episode": {
+        "title": "🚨 Calvert-Lewin FLAGGED ⚠️ Will he start? 🤔 FPL GW16 Final Thoughts 🔥",
+        "url": "https://traffic.megaphone.fm/COMG3232441230.mp3",
+        "published": "2026-12-18T16:03:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Andy has 3 free transfers and is pretty confident he'll roll to 4. Alternatives he weighed: Jackson to Barry and Van Dijk/Konsa (Van Hecke) to Silva, but he dislikes spending two transfers to bench Jackson. He might still sell Van Hecke tonight for Silva if the price drops. He's already used his bench boost.",
+      "evidence": [
+        {
+          "at": "44:49",
+          "text": "Then Harlan Captain against Hollatt home."
+        },
+        {
+          "at": "52:23",
+          "text": "Pretty confident I'm going to roll."
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-focal",
+      "status": "final",
+      "episode": {
+        "title": "TRANSFER MADE! ✅ MY FPL GW16 TEAM SELECTION! 💥",
+        "url": "https://traffic.megaphone.fm/COMG2725141065.mp3",
+        "published": "2026-12-17T12:38:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 346,
+          "name": "Calvert-Lewin"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": {
+        "id": 115,
+        "name": "De Cuyper"
+      },
+      "chip": "3xc",
+      "notes": "Transfer already made early: Jackson to Calvert-Lewin (Leeds, penalties). Triple captain on Haaland is implied (\"If you've still got your triple captain... I'd be using it\"). For GW17 he's considering Vuskovic to Gabriel, not for this week.",
+      "evidence": [
+        {
+          "at": "10:02",
+          "text": "I've solved Jackson"
+        },
+        {
+          "at": "10:02",
+          "text": "It's Harlan and Cavalloom."
+        },
+        {
+          "at": "11:38",
+          "text": "Harlan captain this week and I know how I've been great."
+        },
+        {
+          "at": "06:29",
+          "text": "with De Kuiper capsensees. I've given him the vice capsensee."
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-raptor",
+      "status": "provisional",
+      "episode": {
+        "title": "DE CUYPER CAPTAIN? 🚀 | FPL GW16 FINAL DECISIONS 🚨 | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG1158991439.mp3",
+        "published": "2026-12-18T16:45:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": null,
+      "notes": "He would love to captain De Cuyper but says he lacks the bottle, so Haaland is \"most probably\". He names no transfers for himself here and points to a separate team selection video. He benches Mukiele-type picks Muhrumovic and Jackson. He still has the free hit and says he might use it in GW17-19. The wildcard and free hit squads are advice for others.",
+      "evidence": [
+        {
+          "at": "26:39",
+          "text": "So, I will captain Harlan most probably, but hopefully I can"
+        }
+      ]
+    }
+  ]
+}
