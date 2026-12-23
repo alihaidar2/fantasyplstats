@@ -1,0 +1,230 @@
+name: Deadline archive
+
+# Keeps what FPL shows before each deadline (npm run archive:deadline,
+# docs/deadline-archive.md): its own expected points, injury flags and news,
+# prices, ownership, the transfers made since the last deadline, set-piece
+# orders and fixture difficulty. FPL overwrites all of it as the season moves
+# on, so a forecast can only be graded later against a copy taken beforehand.
+# A deadline that passes without a capture is lost for good.
+#
+# Where: one file per gameweek, deadlines/<season>/gw<NN>.json (with the site's
+# own tools data from the same moment beside it, gw<NN>-tools.json), committed
+# straight to the `data` branch. That branch shares no history with master and
+# holds only data. Nothing runs when it is pushed to: the deploy workflow only
+# reacts to master, CI only to pull requests, and a push made with this job's
+# own GITHUB_TOKEN starts no workflow in any case. No secret is needed. The
+# first run creates the branch.
+#
+# When: every hour, one FPL request (bootstrap-static) to see how far the next
+# deadline is. It captures once at each mark (72, 24 and 6 hours before, see
+# CAPTURE_SLOTS in src/lib/fpl/deadline-archive.ts), which costs one more
+# request (fixtures). GitHub's schedule is often late and sometimes skips a
+# run, so a run that starts within 4 hours of the deadline doesn't end: it
+# waits, captures every 20 minutes through the last 3 hours, and takes its
+# last capture about 4 minutes before the deadline. Each capture replaces the
+# gameweek's file; the last one before the deadline is the record. After the
+# deadline the script writes nothing, whatever it is asked.
+#
+# While one run is waiting for a deadline, the hourly runs behind it queue and
+# replace each other, so a few show as cancelled in the Actions list. That is
+# expected.
+#
+# If the push is refused (a ruleset on the branch, or the token's permissions
+# were reduced), the run fails with the reason and nothing else is affected:
+# the site doesn't read this branch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Show what would be kept, write and push nothing
+        type: boolean
+        default: false
+      force:
+        description: Capture now even when no capture is due (never after the deadline)
+        type: boolean
+        default: false
+  # UTC, master only. A quiet minute, away from the other schedules.
+  schedule:
+    - cron: "44 * * * *"
+
+permissions:
+  contents: read
+
+# One at a time: two runs must never write the same file from different data.
+concurrency:
+  group: deadline-archive
+  cancel-in-progress: false
+
+env:
+  DATA_BRANCH: data
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    name: Archive the deadline
+    # A run can wait up to 4 hours for a deadline.
+    timeout-minutes: 300
+    permissions:
+      # Push the data branch.
+      contents: write
+    env:
+      # Only master writes. A run from another branch (to try a change) is
+      # always a dry run, so unreviewed code can't touch the records.
+      DRY_RUN: ${{ inputs.dry_run == true || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+      FORCE: ${{ inputs.force == true }}
+      ARCHIVE_DIR: ${{ runner.temp }}/deadline-archive
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v7
+
+      - name: 🟢 Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: 📦 Install dependencies
+        run: npm ci
+
+      # The tracked managers' teams, as the last deploy fetched them: their
+      # ownership goes in the record. No FPL requests here. Without a cached
+      # file the record simply has no managers.
+      - name: ♻️ Restore the tracked managers' teams
+        uses: actions/cache/restore@v6
+        with:
+          path: .data/managers.json
+          key: fpl-managers-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fpl-managers-
+
+      # The deploy's last snapshot. The site's tools data is built from it
+      # with the players and fixtures read fresh (scripts/deadline-archiver.ts),
+      # so anything the tools data takes from players' match histories is
+      # there too. Optional as well.
+      - name: ♻️ Restore the last snapshot
+        uses: actions/cache/restore@v6
+        with:
+          path: .data/snapshot.json
+          key: fpl-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fpl-snapshot-
+
+      # Each round: bring the data branch up to date in a separate folder, run
+      # the script, commit and push. A refused push (someone else pushed first)
+      # starts the round again from the new tip, so a capture is never built
+      # on a stale file. Never forced.
+      - name: 🗄️ Capture
+        id: capture
+        run: |
+          set -euo pipefail
+
+          sync() {
+            local rc=0
+            git ls-remote --exit-code --heads origin "$DATA_BRANCH" > /dev/null || rc=$?
+            if [ "$rc" -eq 0 ]; then
+              git fetch -q --no-tags --depth=1 origin "+refs/heads/$DATA_BRANCH:refs/remotes/origin/$DATA_BRANCH"
+              if [ -d "$ARCHIVE_DIR" ]; then
+                git -C "$ARCHIVE_DIR" reset -q --hard "origin/$DATA_BRANCH"
+                git -C "$ARCHIVE_DIR" clean -fdq
+              else
+                git worktree add -q --detach "$ARCHIVE_DIR" "origin/$DATA_BRANCH"
+              fi
+            elif [ "$rc" -eq 2 ]; then
+              # No data branch yet: start one with no history.
+              if [ ! -d "$ARCHIVE_DIR" ]; then
+                echo "The $DATA_BRANCH branch doesn't exist yet: the first capture creates it."
+                git worktree add -q --detach "$ARCHIVE_DIR"
+                git -C "$ARCHIVE_DIR" checkout -q --orphan "$DATA_BRANCH"
+                git -C "$ARCHIVE_DIR" rm -rfq .
+                {
+                  echo "# fantasyplstats data"
+                  echo
+                  echo "Data kept by workflows, not code. This branch shares no history with \`master\`, is never merged and is never deployed."
+                  echo
+                  echo "- \`deadlines/<season>/gw<NN>.json\`: what FPL showed before each gameweek's deadline, written by the Deadline archive workflow. See \`docs/deadline-archive.md\` on \`master\`."
+                  echo
+                  echo "Don't edit these files by hand or rewrite this branch's history: each commit is one capture."
+                } > "$ARCHIVE_DIR/README.md"
+              fi
+            else
+              echo "::error::Couldn't reach the repository to look for the $DATA_BRANCH branch (git ls-remote exit $rc)."
+              return 1
+            fi
+          }
+
+          output() { sed -n "s/^$1=//p" "$RUNNER_TEMP/archive-outputs" | tail -n 1; }
+
+          log="$RUNNER_TEMP/archive-log.txt"
+          : > "$log"
+          failures=0
+          force="$FORCE"
+          # 3 hours at 20 minutes is 10 rounds; the rest is headroom.
+          for round in $(seq 1 16); do
+            done_round=false
+            for attempt in 1 2 3; do
+              sync
+              : > "$RUNNER_TEMP/archive-outputs"
+              args=(--dir "$ARCHIVE_DIR")
+              [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+              [ "$force" = "true" ] && args+=(--force)
+              if ! GITHUB_OUTPUT="$RUNNER_TEMP/archive-outputs" npm run -s archive:deadline -- "${args[@]}" | tee "$log"; then
+                # FPL down or updating (the client has already retried). Near a
+                # deadline, try again rather than give the capture up.
+                failures=$((failures + 1))
+                if [ "$failures" -ge 4 ]; then
+                  echo "::error::The capture failed $failures times in a row. See the log above."
+                  exit 1
+                fi
+                echo "::warning::The capture failed (see above); trying again in 2 minutes."
+                sleep 120
+                continue
+              fi
+              failures=0
+              status="$(output status)"
+              if [ "$status" != "captured" ] || [ "$DRY_RUN" = "true" ]; then
+                done_round=true
+                break
+              fi
+              git -C "$ARCHIVE_DIR" add -A
+              if git -C "$ARCHIVE_DIR" diff --cached --quiet; then
+                done_round=true
+                break
+              fi
+              # Committed as the site's owner, like the recap, with no other attribution.
+              git -C "$ARCHIVE_DIR" -c user.name="Ali Haidar" -c user.email="ahaidar97@outlook.com" \
+                commit -q -m "Gameweek $(output gameweek): captured $(date -u +%Y-%m-%dT%H:%MZ)"
+              if git -C "$ARCHIVE_DIR" push -q origin "HEAD:refs/heads/$DATA_BRANCH"; then
+                echo "Pushed $(output file) to $DATA_BRANCH ($(git -C "$ARCHIVE_DIR" rev-parse --short HEAD))."
+                done_round=true
+                break
+              fi
+              echo "::warning::The push to $DATA_BRANCH was refused (attempt $attempt of 3). Fetching the branch and capturing again."
+              sleep $((attempt * 5))
+            done
+            if [ "$done_round" != "true" ]; then
+              echo "::error::Couldn't push the capture to the $DATA_BRANCH branch. If a ruleset protects it, let GitHub Actions push to it; also check Settings → Actions → General → Workflow permissions. Nothing else is affected, but this gameweek's record is not being kept."
+              exit 1
+            fi
+            # Only the first capture of a run is forced.
+            force=false
+            again="$(output again_in_seconds)"
+            if [ -z "$again" ] || [ "$DRY_RUN" = "true" ]; then
+              break
+            fi
+            echo "Waiting $((again / 60)) minutes for the next capture."
+            sleep "$again"
+          done
+
+      - name: 📝 Write job summary
+        if: ${{ always() }}
+        run: |
+          {
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "Dry run: nothing was written or pushed."
+              echo
+            fi
+            echo "The last round:"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/archive-log.txt" 2> /dev/null || echo "(no output: see the failed step's log)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

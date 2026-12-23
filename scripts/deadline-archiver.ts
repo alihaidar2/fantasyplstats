@@ -5,22 +5,30 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import { consensusOf, creatorCallsFileSchema, creatorCallsPath, managerTeamsSchema, ownershipHistory } from "../src/lib/creators";
+import { consensusOf, creatorCallsFileSchema, creatorCallsPath, managerTeamsSchema, ownershipHistory, teamStats } from "../src/lib/creators";
 import {
   buildDeadlineArchive,
+  SNAPSHOT_VERSION,
   deadlineArchivePath,
+  deadlineToolsPath,
   emptyPlayerColumns,
   justPassedDeadline,
   planDeadlineCapture,
   seasonOfEvents,
   secondsUntilNextCapture,
   serializeDeadlineArchive,
+  snapshotSchema,
+  type ArchiveBootstrap,
   type ArchivedCreators,
   type ArchivedManagers,
   type DeadlineArchive,
   type FplArchiveClient,
+  type Fixture,
   type FplClient,
+  type Snapshot,
 } from "../src/lib/fpl";
+import type { ToolsDataFile, ToolsEliteFile } from "../src/lib/stats/tools";
+import { buildToolsData } from "../src/lib/stats/tools-data";
 import { loadDeadlineArchive } from "./deadline-archive-store";
 
 export interface ArchiveRunArgs {
@@ -35,6 +43,8 @@ export interface ArchiveRunArgs {
   managersFile?: string;
   /** The published creator calls (content/creator-calls). */
   callsDir?: string;
+  /** The deploy's last snapshot (.data/snapshot.json), if the file is there: see toolsDataForArchive. */
+  snapshotFile?: string;
   log?: (line: string) => void;
   warn?: (line: string) => void;
 }
@@ -51,6 +61,11 @@ export interface ArchiveRunResult {
   text?: string;
   bytes?: number;
   gzipBytes?: number;
+  /** The site's tools data built from the same capture, and where it goes; null when it couldn't be built. */
+  tools?: ToolsDataFile | null;
+  toolsFile?: string;
+  toolsBytes?: number;
+  toolsGzipBytes?: number;
   /** Seconds to wait before running again in the same job; null to end. */
   againInSeconds: number | null;
 }
@@ -119,6 +134,51 @@ export function creatorsForArchive(callsDir: string | undefined, season: string,
 }
 
 /**
+ * The tracked managers' ownership as /tools/data.json carries it (the route in
+ * src/app/tools/data.json/route.ts: their teams as fielded in the last
+ * gameweek played). Null on the same conditions as managersForArchive.
+ */
+export function toolsEliteForArchive(file: string | undefined, season: string, gameweek: number): ToolsEliteFile | null {
+  if (!file || !existsSync(file)) return null;
+  const parsed = managerTeamsSchema.safeParse(readJson(file));
+  if (!parsed.success || parsed.data.season !== season || parsed.data.gameweek >= gameweek) return null;
+  const stats = teamStats(parsed.data);
+  if (stats.managers === 0) return null;
+  return { gameweek: stats.gameweek, managers: stats.managers, owned: stats.ownership.map((o) => [o.element, o.owned]) };
+}
+
+export interface ToolsDataArgs {
+  bootstrap: ArchiveBootstrap;
+  fixtures: readonly Fixture[];
+  now: Date;
+  snapshotFile?: string;
+  elite: ToolsEliteFile | null;
+}
+
+/**
+ * The site's /tools/data.json as a build at this moment would write it, made
+ * by the site's own buildToolsData so the copy follows whatever the tools
+ * data gains later. The players and fixtures are the ones just read from FPL.
+ * Anything else buildToolsData reads from a snapshot (per-match histories,
+ * say) comes from the deploy's last snapshot when that file is at hand and
+ * from this season; without it those parts are empty.
+ */
+export function toolsDataForArchive({ bootstrap, fixtures, now, snapshotFile, elite }: ToolsDataArgs): ToolsDataFile {
+  let base: Snapshot | null = null;
+  if (snapshotFile && existsSync(snapshotFile)) {
+    const parsed = snapshotSchema.safeParse(readJson(snapshotFile));
+    if (parsed.success && seasonOfEvents(parsed.data.bootstrap.events) === seasonOfEvents(bootstrap.events)) base = parsed.data;
+  }
+  const snapshot: Snapshot = {
+    ...(base ?? { version: SNAPSHOT_VERSION, mode: "full", summaries: {}, dreamTeams: {}, live: null }),
+    generatedAt: now.toISOString(),
+    bootstrap,
+    fixtures: [...fixtures],
+  };
+  return buildToolsData(snapshot, elite);
+}
+
+/**
  * One run: reads FPL, decides whether a capture is due and writes the next
  * gameweek's record. Safe to run any number of times. It only ever writes the
  * file of the gameweek FPL calls next, and only while that deadline is ahead.
@@ -177,13 +237,34 @@ export async function runDeadlineArchive(args: ArchiveRunArgs): Promise<ArchiveR
   const empty = emptyPlayerColumns(archive);
   if (empty.length) warn(`FPL sent nothing for: ${empty.join(", ")}. Those columns are null in this capture (docs/deadline-archive.md).`);
 
+  // The site's own tools data from the same capture. The record matters more: if this can't be built, it is still written.
+  let tools: ToolsDataFile | null = null;
+  try {
+    tools = toolsDataForArchive({
+      bootstrap,
+      fixtures,
+      now,
+      snapshotFile: args.snapshotFile,
+      elite: toolsEliteForArchive(args.managersFile, season, plan.gameweek),
+    });
+  } catch (error) {
+    warn(`The tools data couldn't be built (${error instanceof Error ? error.message : String(error)}): this capture has none.`);
+  }
+
   const text = serializeDeadlineArchive(archive);
   const file = deadlineArchivePath(dir, season, plan.gameweek);
+  const toolsFile = deadlineToolsPath(dir, season, plan.gameweek);
+  const toolsText = tools ? `${JSON.stringify(tools)}\n` : null;
+  const write = (target: string, content: string) => {
+    const temporary = `${target}.tmp`;
+    writeFileSync(temporary, content);
+    renameSync(temporary, target);
+  };
   if (!dryRun) {
     mkdirSync(path.dirname(file), { recursive: true });
-    const temporary = `${file}.tmp`;
-    writeFileSync(temporary, text);
-    renameSync(temporary, file);
+    // An older capture's tools data is left in place when this one has none: older is better than nothing.
+    if (toolsText) write(toolsFile, toolsText);
+    write(file, text);
   }
   return {
     status: "captured",
@@ -195,6 +276,9 @@ export async function runDeadlineArchive(args: ArchiveRunArgs): Promise<ArchiveR
     text,
     bytes: Buffer.byteLength(text),
     gzipBytes: gzipSync(text).length,
+    tools,
+    toolsFile,
+    ...(toolsText ? { toolsBytes: Buffer.byteLength(toolsText), toolsGzipBytes: gzipSync(toolsText).length } : {}),
     againInSeconds: secondsUntilNextCapture(plan.deadline, now),
   };
 }

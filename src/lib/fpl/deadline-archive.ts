@@ -356,6 +356,15 @@ export function deadlineArchivePath(dir: string, season: string, gameweek: numbe
 }
 
 /**
+ * `<dir>/deadlines/2026-27/gw17-tools.json`: the site's own /tools/data.json
+ * as it would have been built at the same moment (src/lib/stats/tools-data.ts),
+ * kept whole so the planner's sums can be run again on it.
+ */
+export function deadlineToolsPath(dir: string, season: string, gameweek: number): string {
+  return deadlineArchivePath(dir, season, gameweek).replace(/\.json$/, "-tools.json");
+}
+
+/**
  * The file's text: one row per line, so the file reads well, and one capture
  * differs from the next only in the lines that changed (which is what Git
  * stores).

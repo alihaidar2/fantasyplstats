@@ -12,9 +12,12 @@ import {
   DEADLINE_ARCHIVE_FOLDER,
   DeadlineArchiveError,
   deadlineArchivePath,
+  deadlineToolsPath,
   parseDeadlineArchive,
   type DeadlineArchive,
 } from "../src/lib/fpl/deadline-archive";
+
+import { decodeToolsData, type ToolsData } from "../src/lib/stats/tools";
 
 export const DEFAULT_DEADLINE_ARCHIVE_DIR = ".data/deadline-archive";
 
@@ -58,4 +61,20 @@ export function listDeadlineArchives(season: string, dir?: string): number[] {
     .filter((n): n is string => n !== undefined)
     .map(Number)
     .sort((a, b) => a - b);
+}
+
+/**
+ * The site's tools data (/tools/data.json) as it stood before `gameweek`'s
+ * deadline, decoded as the planner decodes it: pass it to `transferIdeas` to
+ * see what the planner would have suggested then. Null when none was kept.
+ * Throws when the file is from a tools data version this code can't read.
+ */
+export function loadDeadlineToolsData(season: string, gameweek: number, dir?: string): ToolsData | null {
+  const file = deadlineToolsPath(deadlineArchiveDir(dir), season, gameweek);
+  if (!existsSync(file)) return null;
+  try {
+    return decodeToolsData(JSON.parse(readFileSync(file, "utf8")));
+  } catch (error) {
+    throw new DeadlineArchiveError(`${file}: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }

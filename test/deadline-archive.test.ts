@@ -20,8 +20,13 @@ import {
   type ArchiveBootstrap,
   type DeadlineArchive,
 } from "../src/lib/fpl";
-import { listDeadlineArchives, loadDeadlineArchive } from "../scripts/deadline-archive-store";
-import { creatorsForArchive, managersForArchive, runDeadlineArchive } from "../scripts/deadline-archiver";
+import { listDeadlineArchives, loadDeadlineArchive, loadDeadlineToolsData } from "../scripts/deadline-archive-store";
+import { creatorsForArchive, managersForArchive, runDeadlineArchive, toolsDataForArchive, toolsEliteForArchive } from "../scripts/deadline-archiver";
+import { buildFixtureSnapshot } from "./fixture-client";
+import { deadlineToolsPath } from "../src/lib/fpl";
+import { decodeToolsData } from "../src/lib/stats/tools";
+import { buildToolsData } from "../src/lib/stats/tools-data";
+import { transferIdeas } from "../src/lib/stats/transfer-ideas";
 import { loadFixtures, loadRaw } from "./helpers";
 
 // The recorded bootstrap: gameweek 3 in play, gameweek 4 next, deadline 2026-09-12T12:30Z.
@@ -281,6 +286,54 @@ describe("the tracked managers and creators", () => {
   });
 });
 
+describe("the site's tools data", () => {
+  const managersFile = path.join(FIXTURES_DIR, "managers.json");
+
+  it("is what the site's own builder makes of the same players and fixtures", () => {
+    const now = before(5);
+    const elite = toolsEliteForArchive(managersFile, "2026-27", 4);
+    expect(elite).toMatchObject({ gameweek: 3 });
+    const tools = toolsDataForArchive({ bootstrap: bootstrap(), fixtures: upcomingFixtures(), now, elite });
+    const snapshot = {
+      version: 4 as const,
+      mode: "full" as const,
+      generatedAt: now.toISOString(),
+      bootstrap: bootstrap(),
+      fixtures: upcomingFixtures(),
+      summaries: {},
+      dreamTeams: {},
+      live: null,
+    };
+    expect(tools).toEqual(buildToolsData(snapshot, elite));
+    expect(tools.gameweeks[0]).toBe(4);
+    expect(tools.generatedAt).toBe(now.toISOString());
+    expect(tools.elite).toEqual(elite);
+    // Every club's fixtures carry FPL's difficulty as it stood.
+    expect(Object.values(tools.fixtures).flat(2).every(([, , difficulty]) => difficulty >= 1 && difficulty <= 5)).toBe(true);
+  });
+
+  it("takes the rest of a snapshot from the deploy's last one, with the fresh players and fixtures on top", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "deadline-snapshot-"));
+    const file = path.join(dir, "snapshot.json");
+    const { snapshot } = await buildFixtureSnapshot();
+    writeFileSync(file, JSON.stringify(snapshot));
+    const fresh = bootstrap();
+    fresh.elements[0].now_cost += 1;
+    const tools = toolsDataForArchive({ bootstrap: fresh, fixtures: upcomingFixtures(), now: before(5), snapshotFile: file, elite: null });
+    const price = tools.fields.indexOf("price");
+    expect(tools.players.find((p) => p[0] === fresh.elements[0].id)![price]).toBe(fresh.elements[0].now_cost);
+    expect(tools.players).toHaveLength(fresh.elements.length);
+    // A missing or unreadable snapshot changes nothing today: the tools data only reads players and fixtures.
+    expect(toolsDataForArchive({ bootstrap: fresh, fixtures: upcomingFixtures(), now: before(5), snapshotFile: path.join(dir, "nope.json"), elite: null })).toEqual(tools);
+  });
+
+  it("leaves the elite ownership out on the same conditions as the record's managers", () => {
+    expect(toolsEliteForArchive(undefined, "2026-27", 4)).toBeNull();
+    expect(toolsEliteForArchive(managersFile, "2026-27", 3)).toBeNull();
+    expect(toolsEliteForArchive(managersFile, "2025-26", 4)).toBeNull();
+  });
+});
+
 describe("a run", () => {
   const run = (dir: string, now: Date, extra: Partial<Parameters<typeof runDeadlineArchive>[0]> = {}) => {
     const warnings: string[] = [];
@@ -304,6 +357,17 @@ describe("a run", () => {
     expect(loadDeadlineArchive("2026-27", 4, dir)).toEqual(result.archive);
     expect(listDeadlineArchives("2026-27", dir)).toEqual([4]);
     expect(result.gzipBytes).toBeLessThan(result.bytes!);
+
+    // The tools data from the same capture is beside it, and the planner's rules run on it.
+    expect(result.toolsFile).toBe(deadlineToolsPath(dir, "2026-27", 4));
+    expect(result.toolsFile).toMatch(/gw04-tools\.json$/);
+    const tools = loadDeadlineToolsData("2026-27", 4, dir)!;
+    expect(tools.generatedAt).toBe(result.archive!.generatedAt);
+    expect(tools.gameweeks[0]).toBe(4);
+    expect(tools.players.length).toBe(result.archive!.players.length);
+    expect(decodeToolsData(JSON.parse(readFileSync(result.toolsFile!, "utf8"))).players).toEqual(tools.players);
+    expect(transferIdeas({ squad: tools.players.map((p) => p.id), bank: 0 }, tools)).toEqual({ ideas: [], stuck: [] });
+    expect(loadDeadlineToolsData("2026-27", 5, dir)).toBeNull();
   });
 
   it("asks FPL once and writes nothing when no capture is due", async () => {
@@ -337,6 +401,8 @@ describe("a run", () => {
     const dir = newDir();
     await run(dir, before(1));
     const file = deadlineArchivePath(dir, "2026-27", 4);
+    const toolsFile = deadlineToolsPath(dir, "2026-27", 4);
+    const keptTools = readFileSync(toolsFile, "utf8");
     const kept = readFileSync(file, "utf8");
     for (const now of [DEADLINE, new Date(DEADLINE.getTime() + 1000), new Date(DEADLINE.getTime() + 3 * 3_600_000)]) {
       const { result, calls, warnings } = await run(dir, now, { force: true });
@@ -346,6 +412,7 @@ describe("a run", () => {
       expect(warnings).toEqual([]);
     }
     expect(readFileSync(file, "utf8")).toBe(kept);
+    expect(readFileSync(toolsFile, "utf8")).toBe(keptTools);
   });
 
   it("refuses when the deadline passes while FPL is answering", async () => {
@@ -368,7 +435,9 @@ describe("a run", () => {
     const { result } = await run(dir, before(70), { dryRun: true });
     expect(result.status).toBe("captured");
     expect(result.text).toContain('"playerFields"');
+    expect(result.tools).not.toBeNull();
     expect(listDeadlineArchives("2026-27", dir)).toEqual([]);
+    expect(loadDeadlineToolsData("2026-27", 4, dir)).toBeNull();
   });
 
   it("replaces an unreadable record with a warning, and rejects one filed under the wrong gameweek", async () => {

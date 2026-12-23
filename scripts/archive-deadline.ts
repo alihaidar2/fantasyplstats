@@ -6,7 +6,8 @@
 //
 // Two FPL requests at most: bootstrap-static, and fixtures only when a capture
 // is due. The record goes to <dir>/deadlines/<season>/gw<NN>.json, where <dir>
-// is a checkout of the `data` branch. Run it as often as you like: before the
+// is a checkout of the `data` branch, with the site's own tools data from the
+// same capture beside it (gw<NN>-tools.json). Run it as often as you like: before the
 // deadline each capture replaces the gameweek's record and keeps its earlier
 // captures of the fast-moving figures; after the deadline it writes nothing.
 //
@@ -17,6 +18,7 @@
 //   --show <ids>           also print these players' rows (FPL ids, comma-separated)
 //   --managers-file <file> the tracked managers' teams (default .data/managers.json; skipped when missing)
 //   --calls-dir <dir>      the published creator calls (default content/creator-calls)
+//   --snapshot <file>      the deploy's last snapshot (default .data/snapshot.json; skipped when missing)
 //   --now <ISO time>       pretend it is this time (for testing the deadline guard)
 //
 // Exit codes: 0 when it captured or had nothing to do; 1 when something failed
@@ -29,7 +31,7 @@ import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_CREATOR_CALLS_DIR, DEFAULT_MANAGER_TEAMS_FILE } from "../src/lib/creators";
-import { ARCHIVE_PLAYER_FIELDS, DEFAULT_FPL_BASE_URL, createFplClient } from "../src/lib/fpl";
+import { ARCHIVE_PLAYER_FIELDS, DEFAULT_FPL_BASE_URL, DEFAULT_SNAPSHOT_FILE, createFplClient } from "../src/lib/fpl";
 import { deadlineArchiveDir } from "./deadline-archive-store";
 import { runDeadlineArchive } from "./deadline-archiver";
 
@@ -41,6 +43,7 @@ const { values } = parseArgs({
     show: { type: "string" },
     "managers-file": { type: "string", default: DEFAULT_MANAGER_TEAMS_FILE },
     "calls-dir": { type: "string", default: DEFAULT_CREATOR_CALLS_DIR },
+    snapshot: { type: "string", default: DEFAULT_SNAPSHOT_FILE },
     now: { type: "string" },
   },
 });
@@ -71,6 +74,7 @@ async function main(): Promise<void> {
     force: values.force,
     managersFile: path.resolve(values["managers-file"]!),
     callsDir: path.resolve(values["calls-dir"]!),
+    snapshotFile: path.resolve(values.snapshot!),
     log: (line) => console.log(line),
     warn: (line) => console.log(actions ? `::warning::${line}` : `Warning: ${line}`),
   });
@@ -96,6 +100,12 @@ async function main(): Promise<void> {
       `(${archive.fixtures.filter((f) => f.event === archive.gameweek).length} this gameweek); ` +
       `tracked managers: ${archive.managers ? `${archive.managers.managers} (gameweek ${archive.managers.gameweek} squads)` : "none"}; ` +
       `creator calls: ${archive.creators ? archive.creators.calls : "none"}.`,
+  );
+  console.log(
+    result.tools
+      ? `Tools data: ${path.relative(dir, result.toolsFile!)}, ${kb(result.toolsBytes!)} as written, ${kb(result.toolsGzipBytes!)} gzipped ` +
+          `(${result.tools.players.length} players, gameweeks ${result.tools.gameweeks.join(", ")}, elite ownership: ${result.tools.elite ? "yes" : "no"}).`
+      : "Tools data: none.",
   );
   console.log(`Earlier captures kept: ${archive.series.map((c) => `${c.slot}h (${c.at})`).join(", ") || "none"}.`);
   if (values.show) {
