@@ -6,6 +6,7 @@ export * from "./schemas";
 export * from "./snapshot-schema";
 export * from "./gameweek";
 export * from "./entry";
+export * from "./deadline-archive";
 export * from "./client";
 export * from "./schedule";
 export * from "./snapshot";
