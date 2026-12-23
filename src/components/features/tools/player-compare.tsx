@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { AvailabilityBadge } from "@/components/features/players/availability-badge";
+import { getPositionColor } from "@/hooks/use-player-utils";
 import { playerPath } from "@/lib/site";
 import {
   compareRows,
@@ -23,8 +24,12 @@ import {
 } from "@/lib/stats/tools";
 import { cn } from "@/lib/utils";
 import { FixtureRun } from "./fixture-run";
-import { PlayerPicker, PositionBadge } from "./player-picker";
+import { PlayerPicker } from "./player-picker";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
+
+// The stat column stays put while the players scroll sideways on a phone.
+const STAT = "sticky left-0 z-10 bg-panel py-2 pr-2 pl-4 text-left md:pl-5";
+const CELL = "px-3 py-2 last:pr-4 md:last:pr-5";
 
 function format(value: number | null, kind: MetricFormat): string {
   if (value === null) return "—";
@@ -81,34 +86,27 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
   const remove = (id: number) => setIds((current) => current.filter((x) => x !== id));
 
   return (
-    <div className="flex flex-col gap-8 text-gray-900 dark:text-gray-100">
+    <div className="flex flex-col gap-3 md:gap-4">
       {otherSeason && (
-        <p
-          role="status"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200"
-        >
+        <p role="status" className="panel border-gold p-3 text-sm text-fg2">
           That link is from another season, so its players aren&apos;t loaded: player ids change every season.
         </p>
       )}
-      <section aria-labelledby="comparison-heading" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="comparison-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
+      <section aria-labelledby="comparison-heading" className="panel min-w-0">
+        <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 px-4 py-2 md:px-5">
+          <h2 id="comparison-heading" className="kicker">
             Comparison
           </h2>
           {players.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setIds([])}
-              className="text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300"
-            >
+            <button type="button" onClick={() => setIds([])} className="btn min-h-8 px-2.5 text-[13px] md:min-h-8">
               Clear all
             </button>
           )}
         </div>
 
         {players.length < MIN_COMPARE ? (
-          <div className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-600 dark:border-gray-600 dark:text-gray-400">
-            <p className="font-medium text-gray-900 dark:text-white">
+          <div className="mx-4 mb-4 rounded-lg border border-dashed border-line p-6 text-center text-sm text-subtle md:mx-5 md:mb-5">
+            <p className="font-medium text-fg">
               {players.length === 0
                 ? "Pick players to compare."
                 : `${players[0].name} is picked: add at least one more.`}
@@ -118,42 +116,40 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
               share the comparison.
             </p>
             {players.length === 1 && (
-              <button
-                type="button"
-                onClick={() => remove(players[0].id)}
-                className="mt-3 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300"
-              >
+              <button type="button" onClick={() => remove(players[0].id)} className="btn mt-3">
                 Remove {players[0].name}
               </button>
             )}
           </div>
         ) : (
-          <div className="relative overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-            <table className="w-full border-collapse text-sm">
+          <div className="relative overflow-x-auto border-t border-line">
+            <table className="w-full border-collapse text-[13px]">
               <caption className="sr-only">
                 Season stats for {players.map((p) => p.name).join(", ")}. The best value in each row is highlighted.
               </caption>
               <thead>
-                <tr className="bg-gray-50 dark:bg-gray-800/60">
+                <tr>
                   <th
                     scope="col"
-                    className="sticky left-0 z-10 w-28 min-w-[7rem] bg-gray-50 p-2 sm:w-48 text-left align-bottom text-xs font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+                    className={cn(STAT, "w-[7.5rem] min-w-[7.5rem] align-bottom font-mono text-[11px] font-normal text-subtle uppercase sm:w-48")}
                   >
-                    <span className="sr-only">Stat</span>
+                    Stat
                   </th>
                   {players.map((p) => (
-                    <th key={p.id} scope="col" className="min-w-[7.5rem] p-2 text-left align-top font-normal">
+                    <th key={p.id} scope="col" className={cn(CELL, "min-w-[7rem] py-3 text-left align-top font-normal")}>
                       <div className="flex items-start justify-between gap-1">
-                        <div className="flex min-w-0 flex-col gap-0.5">
+                        <div className="flex min-w-0 flex-col items-start gap-1">
                           <Link
                             href={playerPath(p.id)}
-                            className="truncate font-semibold text-gray-900 hover:underline dark:text-white"
+                            className="max-w-full truncate text-sm font-semibold text-fg hover:underline"
                             title={p.fullName}
                           >
                             {p.name}
                           </Link>
-                          <span className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-                            <PositionBadge position={p.position} className="h-4 w-8" />
+                          <span className="flex items-center gap-1.5 font-mono text-[11px] text-subtle">
+                            <span className={cn("chip py-px text-[10px] md:text-[11px]", getPositionColor(p.position))}>
+                              {positionRule(p.position).short}
+                            </span>
                             {p.team}
                           </span>
                           <AvailabilityBadge availability={p.availability} />
@@ -162,7 +158,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                           type="button"
                           onClick={() => remove(p.id)}
                           aria-label={`Remove ${p.name} from the comparison`}
-                          className="shrink-0 rounded px-1.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                          className="-mt-1 -mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-subtle hover:bg-nav-active hover:text-fg"
                         >
                           ✕
                         </button>
@@ -172,30 +168,21 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                 </tr>
               </thead>
               {[...groups.entries()].map(([group, groupRows]) => (
-                <tbody key={group} className="border-t border-gray-200 dark:border-gray-700">
+                <tbody key={group} className="border-t border-line">
                   <tr>
-                    <th
-                      scope="colgroup"
-                      colSpan={players.length + 1}
-                      className="sticky left-0 bg-white px-2 pb-1 pt-3 text-left text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:bg-gray-900 dark:text-emerald-400"
-                    >
-                      {group}
+                    <th scope="colgroup" colSpan={players.length + 1} className="p-0 text-left font-normal">
+                      <span className="kicker sticky left-0 inline-block px-4 pt-3.5 pb-1.5 text-brand! md:px-5">{group}</span>
                     </th>
                   </tr>
                   {group === "Fixtures" && (
                     <tr>
-                      <th
-                        scope="row"
-                        className="sticky left-0 z-10 bg-white p-2 text-left align-top text-xs font-medium text-gray-600 dark:bg-gray-900 dark:text-gray-300"
-                      >
+                      <th scope="row" className={cn(STAT, "align-top font-normal text-nav-fg")}>
                         {data.gameweeks.length > 0 ? `Next ${data.gameweeks.length} gameweeks` : "Upcoming"}
                       </th>
                       {players.map((p) => (
-                        <td key={p.id} className="p-2 align-top">
+                        <td key={p.id} className={cn(CELL, "pb-4 align-top")}>
                           {data.gameweeks.length === 0 ? (
-                            <span className="text-xs text-gray-500 dark:text-gray-400">
-                              No more fixtures this season
-                            </span>
+                            <span className="text-xs text-subtle">No more fixtures this season</span>
                           ) : (
                             <FixtureRun
                               vertical
@@ -208,16 +195,11 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                     </tr>
                   )}
                   {groupRows.map(({ metric, values, best }) => (
-                    <tr key={metric.id} className="border-t border-gray-100 dark:border-gray-800">
-                      <th
-                        scope="row"
-                        className="sticky left-0 z-10 bg-white p-2 text-left text-xs font-medium text-gray-600 dark:bg-gray-900 dark:text-gray-300"
-                      >
+                    <tr key={metric.id} className="border-t border-row-line">
+                      <th scope="row" className={cn(STAT, "font-normal text-nav-fg")}>
                         {metric.label}
                         {metric.hint && (
-                          <span className="mt-0.5 block text-[10px] font-normal leading-tight text-gray-500 dark:text-gray-400">
-                            {metric.hint}
-                          </span>
+                          <span className="mt-0.5 block text-[11px] leading-tight text-subtle">{metric.hint}</span>
                         )}
                       </th>
                       {values.map((v, i) => {
@@ -225,11 +207,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                         return (
                           <td
                             key={players[i].id}
-                            className={cn(
-                              "p-2 tabular-nums text-gray-900 dark:text-gray-100",
-                              isBest &&
-                                "bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300",
-                            )}
+                            className={cn(CELL, "font-mono tabular-nums", isBest && "bg-badge-bg font-bold text-brand")}
                           >
                             {format(v, metric.format)}
                             {isBest && <span className="sr-only"> (best)</span>}
@@ -244,7 +222,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
           </div>
         )}
         {players.length >= MIN_COMPARE && (
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="max-w-prose border-t border-line px-4 py-3 text-xs leading-normal text-subtle md:px-5">
             Highlighted: the best value in each row (lowest for price and fixture difficulty; ownership isn&apos;t
             better or worse). Season totals; per-90 figures need at least {MIN_MINUTES_PER_90} minutes. Compare players
             in the same position for the fairest read
@@ -263,7 +241,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
         headingId="compare-picker-heading"
         searchRef={searchRef}
         note={
-          <p className="text-xs text-gray-600 dark:text-gray-400">
+          <p className="text-xs text-subtle">
             {players.length >= MAX_COMPARE
               ? `You're comparing ${MAX_COMPARE} players, the most at once: remove one to add another.`
               : `${players.length} of ${MAX_COMPARE} picked.`}
@@ -271,14 +249,14 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
         }
         action={(p) =>
           ids.includes(p.id) ? (
-            <span className="text-[11px] text-gray-500 dark:text-gray-400">Added</span>
+            <span className="font-mono text-[11px] text-subtle">Added</span>
           ) : (
             <button
               type="button"
               disabled={ids.length >= MAX_COMPARE}
               onClick={() => add(p)}
               aria-label={`Compare ${p.name}`}
-              className="inline-flex h-8 items-center rounded-md border border-emerald-600 bg-emerald-600 px-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="btn btn-brand min-h-8 px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 md:min-h-8 md:text-xs"
             >
               Compare
             </button>

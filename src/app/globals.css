@@ -363,6 +363,19 @@
   .stats dd {
     @apply text-right font-mono tabular-nums;
   }
+  /* A data table: mono uppercase header row, hairline rows; `num` marks a numeric column. */
+  .tbl {
+    @apply w-full text-left text-[13px];
+  }
+  .tbl th {
+    @apply py-1.5 pr-4 font-mono text-[11px] font-normal whitespace-nowrap text-subtle uppercase last:pr-0;
+  }
+  .tbl td {
+    @apply border-t border-row-line py-1.5 pr-4 whitespace-nowrap last:pr-0;
+  }
+  .tbl .num {
+    @apply text-right font-mono tabular-nums;
+  }
   /* A horizontal bar: <span class="bar"><span style="width: 40%"></span></span>. */
   .bar {
     @apply block h-1.5 rounded-full bg-line;
