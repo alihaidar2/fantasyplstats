@@ -70,19 +70,15 @@ export function ToolsDataStatus({ state }: Readonly<{ state: ToolsDataState & { 
   if (state.status === "ready") return null;
   if (state.status === "loading") {
     return (
-      <p role="status" className="py-12 text-center text-sm text-gray-600 dark:text-gray-400">
+      <p role="status" className="panel px-4 py-12 text-center text-sm text-subtle">
         Loading player data…
       </p>
     );
   }
   return (
-    <div role="alert" className="py-12 text-center text-sm text-gray-700 dark:text-gray-300">
+    <div role="alert" className="panel px-4 py-12 text-center text-sm text-fg2">
       <p>{state.message}</p>
-      <button
-        type="button"
-        onClick={state.retry}
-        className="mt-3 rounded-md border border-emerald-600 px-3 py-1.5 font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/30"
-      >
+      <button type="button" onClick={state.retry} className="btn mt-3">
         Try again
       </button>
     </div>

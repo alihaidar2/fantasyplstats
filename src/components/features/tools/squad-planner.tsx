@@ -60,9 +60,14 @@ function writeSaved(saved: SavedPlan) {
 }
 
 const smallButton =
-  "inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-40";
-const neutralButton = `${smallButton} border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800`;
-const primaryButton = `${smallButton} border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-600`;
+  "inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-40";
+const neutralButton = `${smallButton} border-line bg-panel text-fg hover:bg-nav-active`;
+const primaryButton = `${smallButton} border-brand bg-brand font-semibold text-on-brand hover:opacity-90`;
+/** A small mono figure line: price, points, form. */
+const figures = "font-mono text-[11px] tabular-nums text-subtle";
+const subHeading = "kicker border-t border-row-line px-3.5 pt-3 pb-2 md:px-4";
+const rowList = "divide-y divide-row-line border-t border-row-line";
+const emptyNote = "border-t border-row-line px-3.5 py-3 text-sm text-subtle md:px-4";
 
 export default function SquadPlanner({ version }: Readonly<{ version: string }>) {
   const state = useToolsData(version);
@@ -188,12 +193,12 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       return (
         <li
           key={`open-${p.id}`}
-          className="flex flex-wrap items-center gap-2 px-3 py-2 bg-amber-50/60 dark:bg-amber-900/10"
+          className="flex flex-wrap items-center gap-2 bg-gold/10 px-3.5 py-2.5 md:px-4"
         >
           <PositionBadge position={p.position} />
           <span className="min-w-0 flex-1 text-sm">
-            <span className="font-medium text-gray-500 line-through dark:text-gray-400">{p.name}</span>{" "}
-            <span className="text-xs text-gray-500 dark:text-gray-400">
+            <span className="font-medium text-subtle line-through">{p.name}</span>{" "}
+            <span className="text-xs text-subtle">
               out ({formatTenths(p.price)}): pick a {POSITION_RULES[p.position - 1].short} to bring in
             </span>
           </span>
@@ -219,9 +224,8 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       <li
         key={p.id}
         className={cn(
-          "flex flex-col gap-1.5 px-3 py-2",
-          !starter && "bg-gray-50/80 dark:bg-gray-800/30",
-          swapFrom === p.id && "ring-2 ring-inset ring-emerald-500",
+          "flex flex-col gap-1.5 px-3.5 py-2.5 md:px-4",
+          swapFrom === p.id && "ring-2 ring-brand ring-inset",
         )}
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -229,14 +233,14 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
             <PositionBadge position={p.position} />
             <Link
               href={playerPath(p.id)}
-              className="truncate font-medium text-gray-900 hover:underline dark:text-white"
+              className="truncate text-sm font-medium text-fg hover:underline"
               title={p.fullName}
             >
               {p.name}
             </Link>
             {captain && (
               <span
-                className="shrink-0 rounded-full bg-gray-900 px-1.5 text-[10px] font-bold text-white dark:bg-white dark:text-gray-900"
+                className="shrink-0 rounded-full bg-fg px-1.5 font-mono text-[10px] font-bold text-panel"
                 title="Captain"
               >
                 C
@@ -244,18 +248,18 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
             )}
             {vice && (
               <span
-                className="shrink-0 rounded-full border border-gray-500 px-1 text-[10px] font-bold text-gray-700 dark:text-gray-200"
+                className="shrink-0 rounded-full border border-subtle px-1 font-mono text-[10px] font-bold text-fg2"
                 title="Vice-captain"
               >
                 V
               </span>
             )}
             {incoming && (
-              <span className="shrink-0 rounded bg-emerald-100 px-1 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
+              <span className="shrink-0 rounded bg-badge-bg px-1 font-mono text-[10px] font-semibold text-brand">
                 IN
               </span>
             )}
-            <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">{p.team}</span>
+            <span className="shrink-0 font-mono text-[11px] text-subtle">{p.team}</span>
             <AvailabilityBadge availability={p.availability} className="shrink-0" />
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -278,8 +282,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                       type="button"
                       className={cn(
                         neutralButton,
-                        captain &&
-                          "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900",
+                        captain && "border-fg bg-fg font-bold text-panel hover:bg-fg",
                       )}
                       aria-pressed={captain}
                       aria-label={`Captain: ${p.name}`}
@@ -290,7 +293,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                     </button>
                     <button
                       type="button"
-                      className={cn(neutralButton, vice && "border-gray-500 bg-gray-200 dark:bg-gray-700")}
+                      className={cn(neutralButton, vice && "border-subtle bg-nav-active font-bold")}
                       aria-pressed={vice}
                       aria-label={`Vice-captain: ${p.name}`}
                       title="Vice-captain"
@@ -360,8 +363,8 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <div className="flex gap-3 text-xs text-gray-600 dark:text-gray-400">
-            <span className="font-semibold text-gray-900 dark:text-gray-100">{formatTenths(p.price)}</span>
+          <div className={cn("flex gap-3", figures)}>
+            <span className="font-semibold text-fg">{formatTenths(p.price)}</span>
             <span>{p.points} pts</span>
             <span>Form {p.form.toFixed(1)}</span>
           </div>
@@ -378,11 +381,11 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
   const fullSquad = check.squad.length === SQUAD_SIZE && openTransfers.length === 0;
 
   return (
-    <div className="flex flex-col gap-6 text-gray-900 dark:text-gray-100">
+    <div className="flex flex-col gap-3 md:gap-4">
       {initial.otherSeason && (
         <p
           role="status"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200"
+          className="panel border-gold/50 bg-gold/10 px-3.5 py-3 text-sm text-fg"
         >
           That link is from another season, so its players aren&apos;t loaded: player ids change every season.
         </p>
@@ -391,7 +394,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       {initial.add && (
         <p
           role="status"
-          className="rounded-lg border border-line bg-panel p-3 text-sm text-fg2"
+          className="panel px-3.5 py-3 text-sm text-fg2"
         >
           {initial.add.blocked === null
             ? `Added ${data.byId.get(initial.add.id!)?.name ?? "the player"} to your squad.`
@@ -402,7 +405,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       {initial.fromUrl && initial.saved !== "" && plan === initial.state && (
         <p
           role="status"
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-panel p-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300"
+          className="panel flex flex-wrap items-center gap-2 px-3.5 py-3 text-sm text-fg2"
         >
           This squad is from a link. Your own saved squad is untouched until you change this one.
           <button
@@ -421,7 +424,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       {initial.dropped > 0 && (
         <p
           role="status"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200"
+          className="panel border-gold/50 bg-gold/10 px-3.5 py-3 text-sm text-fg"
         >
           {initial.dropped} player{initial.dropped === 1 ? "" : "s"} from{" "}
           {initial.fromUrl ? "this link" : "your saved squad"} couldn&apos;t be used (no longer in FPL&apos;s data, or
@@ -430,7 +433,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       )}
 
       {data.gameweeks.length === 0 && (
-        <p className="rounded-lg border border-gray-200 bg-panel p-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-300">
+        <p className="panel px-3.5 py-3 text-sm text-fg2">
           The season is over, so there are no fixtures left to plan for. The planner still checks squads against
           FPL&apos;s rules at this season&apos;s final prices.
         </p>
@@ -440,7 +443,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
         <div
           role="group"
           aria-label="Planner mode"
-          className="inline-flex rounded-lg border border-gray-300 p-0.5 dark:border-gray-600"
+          className="inline-flex rounded-lg border border-line bg-panel p-0.5"
         >
           {(
             [
@@ -462,10 +465,8 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                   update(mode === "transfers" ? startTransfers(plan, data.byId) : startSquadMode(plan));
                 }}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                  active
-                    ? "bg-emerald-600 text-white"
-                    : "text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800",
+                  "min-h-9 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+                  active ? "bg-brand font-semibold text-on-brand" : "text-fg2 hover:bg-nav-active",
                 )}
               >
                 {label}
@@ -474,7 +475,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
           })}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span aria-live="polite" className="text-xs text-gray-600 dark:text-gray-400">
+          <span aria-live="polite" className="text-xs text-subtle">
             {copied === "copied" ? "Link copied" : copied === "failed" ? "Copy the address bar to share" : ""}
           </span>
           <button type="button" className={neutralButton} onClick={copyLink} disabled={plan.squad.length === 0}>
@@ -486,12 +487,12 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
         </div>
       </div>
       {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && (
-        <p className="-mt-3 text-xs text-gray-500 dark:text-gray-400">
+        <p className="-mt-1.5 text-xs text-subtle md:-mt-2">
           Pick all {SQUAD_SIZE} players to plan transfers.
         </p>
       )}
       {transfers && plan.transfers.length > 0 && (
-        <p className="-mt-3 text-xs text-gray-500 dark:text-gray-400">
+        <p className="-mt-1.5 text-xs text-subtle md:-mt-2">
           Keep or reset your transfers to go back to building.
         </p>
       )}
@@ -500,19 +501,19 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
 
       <Issues issues={check.issues} complete={check.complete} />
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section aria-labelledby="squad-heading" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 id="squad-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
+      <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section aria-labelledby="squad-heading" className="panel flex min-w-0 scroll-mt-4 flex-col">
+          <div className="flex flex-wrap items-end justify-between gap-2 px-3.5 pt-3.5 pb-3 md:px-4 md:pt-4">
+            <h2 id="squad-heading" className="kicker">
               {transfers ? "Your squad after transfers" : "Your squad"}
             </h2>
-            <FixtureRunHeader gameweeks={data.gameweeks} className="hidden pr-3 sm:flex" />
+            <FixtureRunHeader gameweeks={data.gameweeks} className="hidden sm:flex" />
           </div>
 
           {swapping && (
             <div
               role="status"
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-2 text-sm text-emerald-900 dark:border-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-100"
+              className="mx-3.5 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-badge-line bg-badge-bg p-2 pl-3 text-sm text-fg md:mx-4"
             >
               <span className="flex-1">Pick a starter to swap with {swapping.name}.</span>
               <button type="button" className={neutralButton} onClick={() => setSwapFrom(null)}>
@@ -522,8 +523,8 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
           )}
 
           {rows.length === 0 && missing.length === SQUAD_SIZE ? (
-            <div className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-600 dark:border-gray-600 dark:text-gray-400">
-              <p className="font-medium text-gray-900 dark:text-white">Your squad is empty.</p>
+            <div className="mx-3.5 mb-3.5 rounded-lg border border-dashed border-line p-6 text-center text-sm text-subtle md:mx-4 md:mb-4">
+              <p className="font-medium text-fg">Your squad is empty.</p>
               <p className="mt-1">
                 Add 2 goalkeepers, 5 defenders, 5 midfielders and 3 forwards from the player list, within £100.0m and
                 with no more than 3 from one club.
@@ -531,42 +532,42 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
             </div>
           ) : (
             <>
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+              <h3 className={subHeading}>
                 Starting XI{" "}
-                <span className="font-normal text-gray-500 dark:text-gray-400">
+                <span className="text-fg">
                   {check.starters.length === XI_SIZE
                     ? formationLabel(check.starterCounts)
                     : `${check.starters.length} of ${XI_SIZE}`}
                 </span>
               </h3>
               {startingRows.length > 0 ? (
-                <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
+                <ul className={rowList}>
                   {startingRows.map(renderRow)}
                 </ul>
               ) : (
-                <p className="text-sm text-gray-500 dark:text-gray-400">No starters yet.</p>
+                <p className={emptyNote}>No starters yet.</p>
               )}
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Bench</h3>
+              <h3 className={subHeading}>Bench</h3>
               {benchRows.length > 0 ? (
-                <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
+                <ul className={rowList}>
                   {benchRows.map(renderRow)}
                 </ul>
               ) : (
-                <p className="text-sm text-gray-500 dark:text-gray-400">No one on the bench.</p>
+                <p className={emptyNote}>No one on the bench.</p>
               )}
             </>
           )}
 
           {missing.length > 0 && missing.length < SQUAD_SIZE && (
             <>
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Still to pick</h3>
-              <ul className="flex flex-wrap gap-2">
+              <h3 className={subHeading}>Still to pick</h3>
+              <ul className="flex flex-wrap gap-2 px-3.5 pb-3.5 md:px-4 md:pb-4">
                 {missing.map((m) => (
                   <li key={m.key}>
                     <button
                       type="button"
                       onClick={() => focusPicker(m.position)}
-                      className="flex items-center gap-1.5 rounded-md border border-dashed border-gray-400 px-2 py-1 text-xs text-gray-700 hover:border-emerald-500 hover:bg-emerald-50 dark:border-gray-500 dark:text-gray-300 dark:hover:bg-emerald-900/20"
+                      className="flex min-h-8 items-center gap-1.5 rounded-md border border-dashed border-subtle px-2 py-1 text-xs text-fg2 hover:border-brand hover:bg-badge-bg focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
                     >
                       <PositionBadge position={m.position} />
                       Add
@@ -578,7 +579,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
           )}
 
           {transfers && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 border-t border-row-line px-3.5 py-3 md:px-4">
               <button
                 type="button"
                 className={primaryButton}
@@ -612,19 +613,19 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
               <>
                 <button
                   type="button"
-                  className="self-start text-xs font-medium text-emerald-700 hover:underline lg:hidden dark:text-emerald-300"
+                  className="self-start text-xs font-medium text-brand hover:underline lg:hidden"
                   onClick={() => document.getElementById("squad-heading")?.scrollIntoView({ behavior: "smooth" })}
                 >
                   ↑ Back to your squad
                 </button>
                 {transfers ? (
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                  <p className="text-xs text-subtle">
                     {openTransfers.length > 0
                       ? `Picking a replacement for ${openTransfers.map((t) => data.byId.get(t.out)?.name).join(", ")}. You have ${formatTenths(summary.bankAfter + openTransfers.reduce((n, t) => n + (data.byId.get(t.out)?.price ?? 0), 0))} to spend.`
                       : "Sell a player from your squad first, then pick his replacement here."}
                   </p>
                 ) : (
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                  <p className="text-xs text-subtle">
                     {fullSquad
                       ? "Your squad is full: remove a player to make room."
                       : `${formatTenths(check.remaining)} left to spend.`}
@@ -635,7 +636,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
             action={(p) => {
               const reason = addBlockReason(plan, p.id, data.byId);
               return reason ? (
-                <span className="block max-w-[7rem] text-right text-[11px] leading-tight text-gray-500 dark:text-gray-400">
+                <span className="block max-w-[7rem] text-right text-[11px] leading-tight text-subtle">
                   {reason}
                 </span>
               ) : (
@@ -663,15 +664,9 @@ function Stat({
   children,
 }: Readonly<{ label: string; value?: React.ReactNode; tone?: "bad" | "good"; children?: React.ReactNode }>) {
   return (
-    <div className="flex flex-col rounded-lg border border-line bg-panel px-3 py-2">
-      <dt className="text-xs text-gray-500 dark:text-gray-400">{label}</dt>
-      <dd
-        className={cn(
-          "text-lg font-bold tabular-nums text-gray-900 dark:text-white",
-          tone === "bad" && "text-red-600 dark:text-red-400",
-          tone === "good" && "text-emerald-700 dark:text-emerald-400",
-        )}
-      >
+    <div className="kpi">
+      <dt>{label}</dt>
+      <dd className={cn(tone === "bad" && "text-danger", tone === "good" && "text-brand")}>
         {value}
         {children}
       </dd>
@@ -701,7 +696,7 @@ function Summary({
 
   if (plan.mode === "squad") {
     return (
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 md:gap-4 sm:grid-cols-4">
         <Stat label="Squad cost" value={formatTenths(check.cost)} />
         <Stat
           label="Left to spend"
@@ -722,15 +717,15 @@ function Summary({
   }
 
   const fieldClass =
-    "mt-0.5 h-8 w-full rounded-md border border-gray-300 bg-white px-2 text-base font-bold text-gray-900 tabular-nums dark:border-gray-600 dark:bg-gray-900 dark:text-white";
+    "block h-9 w-full rounded-md border border-line bg-panel px-2 font-mono text-base font-bold text-fg tabular-nums focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none";
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 xl:grid-cols-6">
       <Stat label="In the bank now (£m)">
         <input
           inputMode="decimal"
           aria-label="Money in the bank now, in millions"
           aria-invalid={!bankValid}
-          className={cn(fieldClass, !bankValid && "border-red-500")}
+          className={cn(fieldClass, !bankValid && "border-danger")}
           value={bankText}
           onChange={(e) => {
             setBankText(e.target.value);
@@ -768,7 +763,9 @@ function Summary({
           <option value="freehit">Free Hit</option>
         </select>
       </Stat>
-      <Stat label="Transfers" value={`${summary.made}${summary.open ? ` (+${summary.open} open)` : ""}`} />
+      <Stat label="Transfers" value={summary.made}>
+        {summary.open > 0 && <span className="text-xs font-normal text-subtle"> (+{summary.open} open)</span>}
+      </Stat>
       <Stat
         label="Points cost"
         value={summary.hitCost > 0 ? `-${summary.hitCost} pts` : "0 pts"}
@@ -779,7 +776,7 @@ function Summary({
         value={formatTenths(summary.bankAfter)}
         tone={summary.bankAfter < 0 ? "bad" : undefined}
       />
-      <div className="col-span-full text-xs text-gray-500 dark:text-gray-400">
+      <div className="col-span-full max-w-prose text-xs leading-normal text-subtle">
         Sold {formatTenths(summary.sold)}, bought {formatTenths(summary.bought)}.{" "}
         {summary.extra > 0 &&
           `${summary.extra} transfer${summary.extra === 1 ? "" : "s"} over your free ones at -4 each. `}
@@ -793,28 +790,28 @@ function Summary({
 function Issues({ issues, complete }: Readonly<{ issues: SquadIssue[]; complete: boolean }>) {
   if (issues.length === 0 && !complete) return null;
   const tone: Record<SquadIssue["severity"], string> = {
-    error: "text-red-700 dark:text-red-300",
-    todo: "text-gray-700 dark:text-gray-300",
-    warning: "text-amber-800 dark:text-amber-300",
+    error: "text-danger",
+    todo: "text-subtle",
+    warning: "text-gold",
   };
   const icon: Record<SquadIssue["severity"], string> = { error: "✕", todo: "•", warning: "!" };
   const label: Record<SquadIssue["severity"], string> = { error: "Rule broken", todo: "To do", warning: "Check" };
   return (
     <section
       aria-labelledby="issues-heading"
-      className="rounded-lg border border-gray-200 bg-panel p-3 dark:border-gray-700 dark:bg-gray-800/60"
+      className="panel px-3.5 py-3 md:px-4 md:py-3.5"
     >
-      <h2 id="issues-heading" className="sr-only">
+      <h2 id="issues-heading" className="kicker mb-1.5">
         Squad rules
       </h2>
       {complete && (
-        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">✓ Your squad meets every FPL rule.</p>
+        <p className="text-sm font-medium text-brand">✓ Your squad meets every FPL rule.</p>
       )}
       {issues.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm" aria-live="polite">
           {issues.map((issue, i) => (
             <li key={`${issue.code}-${i}`} className={cn("flex gap-2", tone[issue.severity])}>
-              <span aria-hidden className="w-3 shrink-0 text-center font-bold">
+              <span aria-hidden className="w-3 shrink-0 text-center font-mono font-bold">
                 {icon[issue.severity]}
               </span>
               <span>

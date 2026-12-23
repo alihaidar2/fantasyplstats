@@ -1,4 +1,4 @@
-import { cn, getDifficultyColor } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { MatrixFixture } from "@/lib/fpl/transforms";
 
 /** "ARS (H)": the fixture matrix's label, shortened to fit a small chip. */
@@ -9,8 +9,12 @@ const describe = (gw: number, week: readonly MatrixFixture[]) =>
     ? `GW${gw}: no fixture`
     : `GW${gw}: ${week.map((f) => `${f.opponent} (${f.home ? "home" : "away"}), difficulty ${f.difficulty}`).join("; ")}`;
 
+/** The dashboard's three difficulty colours; the extremes (1 and 5) are also bold. */
+const difficultyClass = (d: number) =>
+  cn(d <= 2 ? "fdr-2" : d === 3 ? "fdr-3" : "fdr-4", (d <= 1 || d >= 5) && "font-bold");
+
 /**
- * A team's next fixtures as small chips in the fixture matrix's difficulty
+ * A team's next fixtures as small chips in the dashboard's difficulty
  * colours: a dash for a blank gameweek, two stacked chips for a double.
  */
 export function FixtureRun({
@@ -35,7 +39,7 @@ export function FixtureRun({
             {week.length === 0 ? (
               <span
                 aria-hidden
-                className={cn("flex h-6 items-center justify-center rounded text-[11px]", getDifficultyColor())}
+                className="flex h-6 items-center justify-center rounded bg-nav-active font-mono text-[11px] text-subtle"
               >
                 —
               </span>
@@ -45,9 +49,9 @@ export function FixtureRun({
                   key={j}
                   aria-hidden
                   className={cn(
-                    "flex items-center justify-center rounded font-medium leading-none",
-                    week.length > 1 ? "h-[11px] text-[9px]" : "h-6 text-[11px]",
-                    getDifficultyColor(f.difficulty),
+                    "flex items-center justify-center rounded font-mono leading-none font-medium",
+                    week.length > 1 ? "h-[11px] text-[9px]" : "h-6 text-[10px]",
+                    difficultyClass(f.difficulty),
                   )}
                 >
                   {label(f)}
@@ -60,7 +64,7 @@ export function FixtureRun({
           return (
             <li key={gw} className="flex items-center gap-1.5" title={describe(gw, week)}>
               <span className="sr-only">{describe(gw, week)}</span>
-              <span aria-hidden className="w-9 text-[10px] font-medium text-gray-500 dark:text-gray-400">
+              <span aria-hidden className="w-9 font-mono text-[10px] text-subtle">
                 GW{gw}
               </span>
               {chips}
@@ -84,7 +88,7 @@ export function FixtureRunHeader({
   className,
 }: Readonly<{ gameweeks: readonly number[]; className?: string }>) {
   return (
-    <div aria-hidden className={cn("flex gap-0.5 text-[10px] font-medium text-gray-500 dark:text-gray-400", className)}>
+    <div aria-hidden className={cn("flex gap-0.5 font-mono text-[10px] text-subtle", className)}>
       {gameweeks.map((gw) => (
         <span key={gw} className="w-11 shrink-0 text-center">
           GW{gw}
