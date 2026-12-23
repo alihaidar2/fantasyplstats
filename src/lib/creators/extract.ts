@@ -32,6 +32,14 @@ const submitSchema = z.object({
   viceCaptain: pickSchema.nullable(),
   chip: z.enum(CHIPS).nullable().describe("null when the episode doesn't say."),
   notes: z.string().max(400).describe("One or two plain sentences: alternatives weighed, conditions (\"if X is fit\")."),
+  planQuote: z
+    .object({
+      at: z.string().describe("Timestamp of the transcript line the quote is on, mm:ss."),
+      quote: z.string().min(1).describe("Words copied exactly from the transcript."),
+    })
+    .nullable()
+    .optional()
+    .describe("Required when there are no transfers and no captain (rolling, or undecided): where they talk about their own plans."),
 });
 export type SubmittedCalls = z.infer<typeof submitSchema>;
 
@@ -57,6 +65,8 @@ export function systemPrompt(creator: CreatorFeed, gameweek: number): string {
     "Each quote must be the words where they name that player or that move, not a nearby sentence.",
     "The transcript is machine-made and misspells names: write each player's correct name, and copy the quote exactly as it appears in the transcript.",
     "Each pick needs a quote and its mm:ss timestamp from the transcript line it's on.",
+    "When they name no transfers and no captain (they're rolling the transfer, or haven't decided), give planQuote: the words where they say so.",
+    "Give a club only when two players share the name, and take it from the transcript, not from memory: players move.",
     "Mark the call provisional when they're still deciding, or a move depends on news.",
     `If ${creator.name} doesn't share their own plans, submit with mentioned false and empty lists.`,
     `Reply only by calling ${SUBMIT_TOOL}.`,
@@ -102,33 +112,52 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
   // Timestamps left out, so a quote can run across two lines.
   const transcript = lines.map((l) => l.text).filter(Boolean).join(" ");
   const evidence: CreatorCall["evidence"] = [];
+  const shortNames = new Map([...ctx.teamsByShortName].map(([short, id]) => [id, short]));
 
-  const resolve = (pick: z.infer<typeof pickSchema>, role: string): PlayerRef | null => {
-    const quote = normaliseForQuote(pick.quote);
+  /** Checks a quote is in the transcript and keeps it, stamped with the line it starts on. */
+  const keepQuote = (quoted: string, what: string): void => {
+    const quote = normaliseForQuote(quoted);
     if (quote.split(" ").length < MIN_QUOTE_WORDS) {
       // A word or two is in any transcript: it proves nothing.
-      errors.push(`${role} ${pick.player}: the quote "${pick.quote}" is too short. Quote at least ${MIN_QUOTE_WORDS} words.`);
+      errors.push(`${what}: the quote "${quoted}" is too short. Quote at least ${MIN_QUOTE_WORDS} words.`);
     } else if (!transcript.includes(quote)) {
-      errors.push(`${role} ${pick.player}: the quote "${pick.quote}" is not in the transcript. Copy it exactly.`);
+      errors.push(`${what}: the quote "${quoted}" is not in the transcript. Copy it exactly.`);
     } else {
       // The timestamp comes from the transcript line the quote starts on, not from the model.
       const head = quote.split(" ").slice(0, 3).join(" ");
       const line = lines.find((l) => l.text.includes(quote)) ?? lines.find((l) => l.text && l.text.includes(head));
-      const entry = { at: line?.at ?? "0:00", text: pick.quote.slice(0, 400) };
+      const entry = { at: line?.at ?? "0:00", text: quoted.slice(0, 400) };
       // One quote often covers both sides of a move ("Jackson to Calvert-Lewin").
       if (!evidence.some((e) => e.at === entry.at && e.text === entry.text)) evidence.push(entry);
     }
-    let ids = index.lookupPlayer(pick.player);
+  };
+
+  const resolve = (pick: z.infer<typeof pickSchema>, role: string): PlayerRef | null => {
+    keepQuote(pick.quote, `${role} ${pick.player}`);
+    const named = index.lookupPlayer(pick.player);
+    let ids = named;
     if (pick.club) {
       const team = ctx.teamsByShortName.get(pick.club.trim().toUpperCase());
-      if (team !== undefined) ids = ids.filter((id) => ctx.players.get(id)?.team === team);
+      if (team !== undefined) ids = named.filter((id) => ctx.players.get(id)?.team === team);
+      // The club is only there to settle a shared name. When the name alone is
+      // one player, a wrong club (they moved in the summer) doesn't unsettle it.
+      if (ids.length === 0 && named.length === 1) ids = named;
     }
+    const candidates = () =>
+      named
+        .slice(0, 6)
+        .map((id) => `${ctx.players.get(id)?.webName ?? id} (${shortNames.get(ctx.players.get(id)?.team ?? -1) ?? "?"})`)
+        .join(", ");
     if (ids.length === 0) {
-      errors.push(`${role} "${pick.player}" is not an FPL player. Use the player's real name.`);
+      errors.push(
+        named.length
+          ? `${role} "${pick.player}" isn't at ${pick.club}. It could be: ${candidates()}. Give the right club.`
+          : `${role} "${pick.player}" is not an FPL player. Use the player's real name.`,
+      );
       return null;
     }
     if (ids.length > 1) {
-      errors.push(`${role} "${pick.player}" could be ${ids.length} players: add their club.`);
+      errors.push(`${role} "${pick.player}" could be ${ids.length} players: ${candidates()}. Add their club.`);
       return null;
     }
     const player = ctx.players.get(ids[0]);
@@ -152,6 +181,12 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
   if (captain && vice && captain.id === vice.id) errors.push("The captain and vice-captain are the same player.");
   if (submitted.transfersOut.length + submitted.transfersIn.length === 0 && !submitted.captain && submitted.chip === null) {
     errors.push("Nothing recorded: if they don't share their plans, submit with mentioned false.");
+  }
+
+  if (submitted.planQuote) keepQuote(submitted.planQuote.quote, "planQuote");
+  // A call with no picks (rolling the transfer, or still undecided) has no pick quotes: it needs this one.
+  if (!errors.length && evidence.length === 0) {
+    errors.push("No quote backs this call. Give planQuote: words copied from the transcript where they talk about their own plans.");
   }
 
   if (errors.length) return { errors, call: null };
