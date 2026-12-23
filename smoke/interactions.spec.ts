@@ -168,8 +168,8 @@ test.describe("the players table", () => {
   });
 
   test("filters by position", async ({ page }) => {
-    await page.getByRole("combobox", { name: "Filter by position" }).click();
-    await page.getByRole("option", { name: /^(GKP|Goalkeepers)$/ }).click();
+    // Filter chips: each is a button named by the position and how many players it has.
+    await page.getByRole("group", { name: "Filter by position" }).getByRole("button", { name: /^Goalkeepers/ }).click();
     await expect.poll(async () => [...new Set(await column(page, /^pos/i))]).toEqual(["GKP"]);
   });
 

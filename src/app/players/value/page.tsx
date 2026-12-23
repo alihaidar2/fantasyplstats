@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
+import { AvailabilityFlag } from "@/components/features/players/availability-flag";
 import { formatNumber, formatPrice } from "@/components/features/players/player-format";
 import {
+  BandFigures,
   EmptyState,
   HubPage,
-  JUMP,
-  PlayerName,
+  hubCss,
+  PlayerCell,
+  POSITION_CLASS,
   Section,
   SubHeading,
   TeamName,
@@ -42,28 +44,26 @@ const baseFormat: Record<ValueMetricId, (n: number) => string> = {
   form: (n) => formatNumber(n, 1),
 };
 
-/** The name's link takes in the cell's top padding and the club sits 4 px lower, so each is a 24 px touch target. */
-const TABLE = "tbl table-fixed [&_td>span:first-child>a]:-mt-1.5 [&_td>span:first-child>a]:pt-1.5 [&_td>span+span]:mt-1";
-
 function PositionList({
   metric,
   label,
+  positionId,
   players,
-}: Readonly<{ metric: ValueMetric; label: string; players: ValueRow[] }>) {
+}: Readonly<{ metric: ValueMetric; label: string; positionId: number; players: ValueRow[] }>) {
   const headingId = `${metric.id}-${label.toLowerCase()}`;
   return (
-    <section aria-labelledby={`${metric.id} ${headingId}`} className="min-w-0">
+    <section aria-labelledby={`${metric.id} ${headingId}`} className={`min-w-0 ${POSITION_CLASS[positionId]}`}>
       <SubHeading id={headingId}>{label}</SubHeading>
       {players.length === 0 ? (
-        <p className="text-sm text-subtle">No players qualify yet.</p>
+        <p className="text-[15px] text-subtle">No players qualify yet.</p>
       ) : (
-        <table className={TABLE} aria-labelledby={headingId}>
+        <table className={`tbl ${hubCss.value}`} aria-labelledby={headingId}>
           <colgroup>
             <col className="w-7" />
             <col />
-            <col className="w-14" />
-            <col className="w-14" />
-            <col className="w-14" />
+            <col className="w-[62px]" />
+            <col className="w-[58px]" />
+            <col className="w-[66px]" />
           </colgroup>
           <thead>
             <tr>
@@ -75,26 +75,25 @@ function PositionList({
               <th scope="col" className="num">Price</th>
               <th scope="col" className="num">{metric.baseLabel}</th>
               <th scope="col" className="num">
-                <abbr title={metric.label} className="no-underline">
-                  Per £m
-                </abbr>
+                <abbr title={metric.label}>Per £m</abbr>
               </th>
             </tr>
           </thead>
           <tbody>
             {players.map((p, i) => (
               <tr key={p.id}>
-                <td className="font-mono text-subtle">{i + 1}</td>
+                <td className="z">{i + 1}</td>
                 <td>
-                  <PlayerName player={p} showAvailability={false} className="flex" />
-                  <span className="flex items-center gap-1.5 font-mono text-[11px] text-subtle">
-                    <TeamName player={p} />
-                    <AvailabilityBadge availability={p.availability} className="px-1 py-0 text-[10px]" />
-                  </span>
+                  <PlayerCell player={p}>
+                    <small>
+                      <TeamName player={p} />
+                      <AvailabilityFlag availability={p.availability} />
+                    </small>
+                  </PlayerCell>
                 </td>
-                <td className="num text-fg2">{formatPrice(p.price)}</td>
-                <td className="num text-fg2">{baseFormat[metric.id](p.base)}</td>
-                <td className="num font-bold">{formatNumber(p.value, 2)}</td>
+                <td className="num">{formatPrice(p.price)}</td>
+                <td className="num">{baseFormat[metric.id](p.base)}</td>
+                <td className="num sorted">{formatNumber(p.value, 2)}</td>
               </tr>
             ))}
           </tbody>
@@ -102,6 +101,13 @@ function PositionList({
       )}
     </section>
   );
+}
+
+/** The best value by a measure across the positions, for the band. */
+function best(metric: ValueMetric): ValueRow | undefined {
+  return metric.positions
+    .flatMap((p) => p.players.slice(0, 1))
+    .sort((a, b) => b.value - a.value)[0];
 }
 
 export default function ValuePage() {
@@ -119,7 +125,10 @@ export default function ValuePage() {
             Who gives the most for their price, by position: season points, expected goal involvements (xGI) and
             form, each divided by the player&apos;s current price in £m.
           </p>
-          <p className="text-xs">
+        </>
+      }
+      note={
+        <>
             {rankings.finishedGameweeks > 0 ? (
               <>
                 To keep one-off cameos out, players need at least {formatNumber(rankings.minMinutes)} minutes this
@@ -130,9 +139,24 @@ export default function ValuePage() {
               <>Players need at least {formatNumber(rankings.minMinutes)} minutes this season to be ranked.</>
             )}{" "}
             Players who have left their club or gone on loan are left out; injured and doubtful players stay in,
-            marked with a badge.
-          </p>
+            marked with a flag.
         </>
+      }
+      aside={
+        ranked && (
+          <BandFigures
+            label="Rankings"
+            figures={rankings.metrics.map((m) => {
+              const top = best(m);
+              return {
+                label: m.label,
+                value: top ? formatNumber(top.value, 2) : "—",
+                note: top ? `${top.name}, ${top.team}` : undefined,
+                href: `#${m.id}`,
+              };
+            })}
+          />
+        )
       }
     >
       {!ranked ? (
@@ -141,28 +165,17 @@ export default function ValuePage() {
         </EmptyState>
       ) : (
         <>
-          <nav aria-label="Rankings">
-            <ul className="flex flex-wrap gap-2">
-              {rankings.metrics.map((m) => (
-                <li key={m.id}>
-                  <a href={`#${m.id}`} className={JUMP}>
-                    {m.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
           {rankings.metrics.map((m) => (
             <Section key={m.id} id={m.id} title={m.label} description={DESCRIPTIONS[m.id]}>
               <div
                 className={cn(
-                  "grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-2",
-                  // Four lists side by side need a wide screen: each has four columns of figures.
-                  m.positions.length === 4 ? "min-[106rem]:grid-cols-4" : "xl:grid-cols-3",
+                  "grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2",
+                  // Three lists fit side by side on a wide screen; four go two by two.
+                  m.positions.length === 3 && "xl:grid-cols-3",
                 )}
               >
                 {m.positions.map((pos) => (
-                  <PositionList key={pos.positionId} metric={m} label={pos.label} players={pos.players} />
+                  <PositionList key={pos.positionId} metric={m} label={pos.label} positionId={pos.positionId} players={pos.players} />
                 ))}
               </div>
             </Section>

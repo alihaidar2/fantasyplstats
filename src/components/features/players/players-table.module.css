@@ -1,0 +1,608 @@
+/*
+ * The players table (players-data-table.tsx) in the Matchday design: the
+ * search on the grass, position chips, and dense rows with a shirt. Rows and
+ * cells carry at most a short global class ("on", "z", "sorted"): everything
+ * else is styled from here, so the page's HTML stays small. Colours are the
+ * tokens in src/app/globals.css. Phones are under 48rem and show the player
+ * plus three columns; from there to 77.5rem the table scrolls sideways inside
+ * its own region; wider, every view fits.
+ */
+
+.root {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* A select with the design's chevron. */
+.root select {
+  appearance: none;
+  padding-right: 38px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--subtle) 50%), linear-gradient(-45deg, transparent 50%, var(--subtle) 50%);
+  background-position:
+    right 19px center,
+    right 13px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+
+/* ─── The band's search: a solid card on the grass, no border ─── */
+
+.search {
+  display: grid;
+  gap: 10px;
+}
+.search label {
+  display: flex;
+  height: 60px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 20px;
+  background: var(--panel);
+  padding: 0 20px;
+  color: var(--fg);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.3);
+}
+.search label::before {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  background: currentColor;
+  content: "";
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.8-3.8'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.search label:focus-within {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.search input {
+  height: 100%;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  font-weight: 600;
+  outline: 0;
+}
+.search input::placeholder {
+  color: var(--subtle);
+  font-weight: 400;
+  opacity: 1;
+}
+.search select {
+  border-color: transparent;
+  background-color: var(--panel);
+}
+
+/* ─── Position chips: the dot is the position's colour, the label says which ─── */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.chips button[class*="pos-"]::before {
+  width: 11px;
+  height: 11px;
+  margin-right: 8px;
+  border-radius: 4px;
+  background: var(--pos);
+  content: "";
+}
+
+/* ─── The card ─── */
+
+.card {
+  padding: 16px 16px 18px;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 0 4px 8px;
+}
+.head p {
+  margin-left: auto;
+  color: var(--subtle);
+  font-size: 14px;
+}
+.sort {
+  display: none;
+}
+/* The compact-rows switch: a small pill, in ink when on. */
+.compactButton {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  border-radius: 18px;
+  background: var(--sunk);
+  padding: 0 14px;
+  color: var(--fg2);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.compactButton:hover {
+  color: var(--fg);
+}
+.compactButton[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--panel);
+}
+
+/* ─── The table ─── */
+
+.wrap table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 46px;
+  background: var(--panel);
+  padding: 0;
+  box-shadow: 0 1px 0 var(--field-line);
+  font-weight: 600;
+  text-align: right;
+}
+.wrap thead button {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  border-radius: 10px;
+  padding: 0 8px;
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: right;
+}
+.wrap thead button:hover {
+  background: var(--sunk);
+  color: var(--fg);
+}
+.wrap thead button:focus-visible {
+  outline-offset: -3px;
+}
+.wrap th[aria-sort] button {
+  color: var(--fg);
+  font-weight: 750;
+}
+.wrap th[aria-sort="descending"] button::before {
+  font-size: 10px;
+  content: "▼";
+}
+.wrap th[aria-sort="ascending"] button::before {
+  font-size: 10px;
+  content: "▲";
+}
+.wrap tbody :is(td, th) {
+  height: 44px;
+  overflow: hidden;
+  border-top: 1px solid var(--row-line);
+  padding: 0 8px;
+  font-weight: 400;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wrap tbody tr:first-child > * {
+  border-top: 0;
+}
+.wrap tbody tr:hover > * {
+  background: var(--sunk);
+}
+.wrap tbody :global(.sorted),
+.wrap tbody tr:hover > :global(.sorted) {
+  background: var(--nav-active);
+  font-weight: 750;
+}
+.wrap :global(.z) {
+  color: var(--subtle);
+}
+.wrap :global(.up) {
+  color: var(--brand);
+}
+.wrap :global(.dn) {
+  color: var(--danger);
+}
+.wrap :global(.rk) {
+  width: 46px;
+  padding: 0;
+  color: var(--subtle);
+  font-size: 14px;
+  text-align: center;
+}
+/* The player, then the position chip and the club code in their own slots, so they line up down the page. */
+.wrap thead :global(.n1) button,
+.wrap thead th:is(:nth-child(3), :nth-child(4)) button {
+  justify-content: flex-start;
+  text-align: left;
+}
+.wrap tbody :global(.n1) {
+  padding: 0 0 0 4px;
+  text-align: left;
+}
+.wrap tbody td:is(:nth-child(3), :nth-child(4)) {
+  text-align: left;
+}
+.wrap tbody td:nth-child(4):not(:global(.sorted)) {
+  color: var(--subtle);
+}
+.wrap tbody td:nth-child(4) {
+  font-size: 14px;
+}
+.wrap :global(.pos) {
+  width: 42px;
+  padding: 0;
+  text-align: center;
+}
+.wrap :global(.pn) {
+  position: relative;
+  display: flex;
+  height: 44px;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding-right: 8px;
+}
+.wrap :global(.shirt-tile) {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+.wrap :global(.pn) a {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+/* The whole player cell is the link's target. */
+.wrap :global(.pn) a::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  content: "";
+}
+.wrap :global(.pn) a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wrap :global(.pn) a:focus-visible {
+  outline: 0;
+}
+.wrap :global(.pn) a:focus-visible::after {
+  outline: 3px solid var(--fg);
+  outline-offset: -3px;
+}
+/* The phone's second line: position, club and price. */
+.wrap :global(.s),
+.wrap :global(.sm) {
+  display: none;
+}
+.wrap :global(.flag-dot) {
+  margin-left: -3px;
+}
+/* Ownership: a small bar beside the figure. */
+.wrap :global(.ob) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.wrap :global(.ob .bar) {
+  width: 62px;
+  height: 8px;
+  flex: none;
+}
+.wrap :global(.ob) b {
+  min-width: 46px;
+  font-weight: inherit;
+}
+/* Set-piece duties: first choice in ink, the rest plain (green is kept for actions). */
+.wrap :global(.sp) {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: middle;
+}
+.wrap :global(.sp .chip) {
+  background: var(--nav-active);
+  padding: 0 6px;
+  color: var(--fg2);
+}
+.wrap :global(.sp .first) {
+  background: var(--fg);
+  color: var(--panel);
+}
+.empty {
+  height: 132px !important;
+  color: var(--subtle);
+  text-align: center !important;
+}
+
+/* ─── Under the table: rows per page and the pager ─── */
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 16px;
+  padding: 0 4px;
+}
+.foot label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--subtle);
+  font-size: 14px;
+}
+.foot select,
+.sort select {
+  width: auto;
+  height: 44px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pager button {
+  min-width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.pager button:hover:not(:disabled) {
+  background: var(--soft);
+}
+.pager button[aria-current] {
+  background: var(--fg);
+  color: var(--panel);
+}
+.pager .step {
+  background: var(--soft);
+  padding: 0 18px;
+}
+.pager :disabled {
+  background: var(--sunk);
+  color: var(--subtle);
+  cursor: default;
+}
+.pager span {
+  color: var(--subtle);
+}
+.pager p {
+  display: none;
+  font-size: 15px;
+}
+
+/* ─── Compact rows ─── */
+
+.compact .wrap tbody :is(td, th) {
+  height: 34px;
+}
+.compact .wrap :global(.pn) {
+  height: 34px;
+  gap: 8px;
+}
+.compact .wrap :global(.shirt-tile) {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+.compact .wrap :global(.shirt) {
+  width: 19px;
+  height: 18px;
+}
+.compact .wrap thead th,
+.compact .wrap thead button {
+  height: 40px;
+  min-height: 40px;
+}
+
+/* ─── Narrower screens ─── */
+
+@media (width < 77.5rem) {
+  .wrap {
+    overflow-x: auto;
+  }
+  .wrap :global(.ob .bar) {
+    display: none;
+  }
+}
+
+@media (width < 48rem) {
+  .search label {
+    height: 54px;
+    border-radius: 18px;
+    padding: 0 16px;
+  }
+  .search input {
+    font-size: 16px;
+  }
+  .chips {
+    flex-wrap: nowrap;
+    margin: 0 -16px 2px;
+    overflow-x: auto;
+    padding: 2px 16px 10px;
+    scrollbar-width: none;
+  }
+  .chips button {
+    flex: none;
+  }
+  /* The card grows 6 px into the page's margin. */
+  .card {
+    margin: 0 -6px;
+    padding: 12px 10px 14px;
+  }
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 0 2px 6px;
+  }
+  .head > [role="tablist"] {
+    display: flex;
+    grid-column: 1 / -1;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .head > [role="tablist"] > * {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 0 13px;
+  }
+  .head p {
+    margin: 0;
+  }
+  .sort {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 8px;
+    color: var(--subtle);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .sort select {
+    min-width: 0;
+    flex: 1;
+  }
+  .compactButton {
+    min-height: 44px;
+  }
+
+  /* The player plus three columns ("on"), the sorted one among them. No sideways scroll. */
+  .wrap {
+    overflow-x: visible;
+  }
+  .wrap table {
+    min-width: 0 !important;
+  }
+  .wrap :global(.rk),
+  .wrap tbody td:not(:global(.on)),
+  .wrap thead th:not(:global(.on), :global(.n1)) {
+    display: none;
+  }
+  /* Under the phone's sticky top bar. */
+  .wrap thead th {
+    top: 64px;
+    width: auto !important;
+  }
+  .wrap thead :global(.on) {
+    width: 60px !important;
+  }
+  .wrap thead :global(.on.wd) {
+    width: 74px !important;
+  }
+  .wrap thead :global(.on.xl) {
+    width: 146px !important;
+  }
+  .wrap thead button {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .wrap thead :global(.n1) button {
+    padding-left: 2px;
+  }
+  .wrap tbody :is(td, th) {
+    height: 56px;
+    padding: 0 6px;
+  }
+  .wrap tbody :global(.n1) {
+    padding: 0;
+  }
+  .wrap :global(.pn) {
+    display: grid;
+    height: 56px;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 0 9px;
+    padding-right: 2px;
+  }
+  .wrap :global(.shirt-tile),
+  .wrap :global(.flag-dot) {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+  .wrap :global(.pn) a {
+    grid-column: 2;
+    align-self: end;
+  }
+  .wrap :global(.flag-dot) {
+    grid-column: 3;
+    margin: 0;
+  }
+  .wrap :global(.s) {
+    display: block;
+    grid-column: 2;
+    overflow: hidden;
+    color: var(--subtle);
+    font-size: 13px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+  }
+  .wrap :global(.ex) {
+    display: none;
+  }
+  .wrap :global(.sm) {
+    display: inline;
+  }
+  .wrap :global(.ob) b {
+  min-width: 46px;
+  font-weight: inherit;
+}
+.wrap :global(.sp) {
+    gap: 2px;
+  }
+  .wrap :global(.sp .chip) {
+    padding: 0 4px;
+  }
+  .wrap tbody :global(.on):has(:global(.sp)) {
+    padding: 0 2px;
+  }
+
+  .foot {
+    justify-content: center;
+  }
+  .pager {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .pager button:not(.step),
+  .pager span {
+    display: none;
+  }
+  .pager p {
+    display: block;
+  }
+
+  .compact .wrap tbody :is(td, th),
+  .compact .wrap :global(.pn) {
+    height: 46px;
+  }
+  .compact .wrap :global(.pn) {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+  }
+  .compact .wrap :global(.pn) a {
+    line-height: 1.25;
+  }
+}

@@ -14,6 +14,7 @@ import {
   PLAYERS_TABLE_VIEWS,
   getView,
   hashForView,
+  phoneColumns,
   sortingForView,
   viewFromHash,
   visibilityForView,
@@ -50,6 +51,26 @@ describe("players table views", () => {
     expect(sortingForView([{ id: "goals", desc: true }], attack)).toEqual([{ id: "goals", desc: true }]);
     expect(sortingForView([{ id: "totalPoints", desc: true }], attack)).toEqual([attack.defaultSort]);
     expect(sortingForView([], attack)).toEqual([attack.defaultSort]);
+  });
+
+  it("shows a phone three of the view's columns, the sorted one among them", () => {
+    for (const view of PLAYERS_TABLE_VIEWS) {
+      expect(view.phone).toHaveLength(3);
+      for (const id of view.phone) expect(view.columns).toContain(id);
+      expect(view.phone).toContain(view.defaultSort.id);
+      for (const id of view.columns) {
+        const shown = phoneColumns(view, [{ id, desc: true }]);
+        expect(shown).toContain(id);
+        expect(new Set(shown).size).toBe(shown.length);
+        expect(shown.length).toBeLessThanOrEqual(3);
+      }
+    }
+    const attack = getView("attack");
+    // The player, position and club are not stat columns: the usual three stay.
+    expect(phoneColumns(attack, [{ id: "team", desc: false }])).toEqual(attack.phone);
+    expect(phoneColumns(attack, [{ id: "xg", desc: true }])).toEqual(["xg", "xgi", "goals"]);
+    // Set pieces need the room of two columns.
+    expect(phoneColumns(attack, [{ id: "setPieces", desc: true }])).toEqual(["setPieces", "xgi"]);
   });
 
   it("round-trips views through the URL hash", () => {
