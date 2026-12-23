@@ -14,6 +14,7 @@ interface SwaConfig {
   navigationFallback?: unknown;
   trailingSlash?: string;
   globalHeaders?: Record<string, string>;
+  mimeTypes?: Record<string, string>;
 }
 
 const config = JSON.parse(
@@ -69,6 +70,11 @@ describe("staticwebapp.config.json", () => {
   it("never lets the freshness monitor read a cached health.json", () => {
     expect(matchRoute("/health.json")?.route).toBe("/health.json");
     expect(cacheControl("/health.json")).toBe("no-cache");
+  });
+
+  it("serves the RSS feed as XML, which nosniff makes readers rely on", () => {
+    expect(config.mimeTypes?.[".xml"]).toBe("application/xml");
+    expect(matchRoute("/feed.xml")?.headers?.["Cache-Control"]).toMatch(/max-age=0/);
   });
 
   it("sends basic security headers", () => {

@@ -20,6 +20,7 @@ const FIXED_PAGES: readonly [path: string, priority: number, changeFrequency: Ch
   [PATHS.fixtures, 0.9, "daily"],
   [PATHS.players, 0.9, "daily"],
   [PATHS.teams, 0.9, "daily"],
+  [PATHS.briefing, 0.9, "daily"],
   [PATHS.live, 0.8, "hourly"],
   [PATHS.gameweeks, 0.8, "daily"],
   [PATHS.schedule, 0.8, "daily"],

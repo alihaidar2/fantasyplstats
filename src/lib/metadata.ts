@@ -12,7 +12,7 @@
 import type { Metadata } from "next";
 import type { PlayerDetail } from "./fpl";
 import { formatSeason, type PublishedRecap } from "./recaps";
-import { managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
+import { absoluteUrl, FEED_PATH, FEED_TITLE, managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
 
 type OpenGraph = NonNullable<Metadata["openGraph"]>;
 
@@ -30,6 +30,11 @@ export const BASE_TWITTER = {
   images: [SITE_OG_IMAGE],
 } as const satisfies NonNullable<Metadata["twitter"]>;
 
+/** The RSS feed link in every page's <head>. A page's `alternates` replaces the layout's, so each page repeats it. */
+const FEED_ALTERNATE = {
+  "application/rss+xml": [{ url: absoluteUrl(FEED_PATH), title: FEED_TITLE }],
+} satisfies NonNullable<Metadata["alternates"]>["types"];
+
 /** Root layout metadata: site-wide defaults, no canonical (so not-found pages get none). */
 export const rootMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -39,6 +44,7 @@ export const rootMetadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  alternates: { types: FEED_ALTERNATE },
   openGraph: {
     ...BASE_OPEN_GRAPH,
     title: SITE_NAME,
@@ -63,7 +69,7 @@ export function pageMetadata({ title, description, path, absoluteTitle, openGrap
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: path, types: FEED_ALTERNATE },
     openGraph: {
       ...BASE_OPEN_GRAPH,
       title,
@@ -82,6 +88,16 @@ export const homeMetadata: Metadata = pageMetadata({
   path: PATHS.home,
   absoluteTitle: true,
 });
+
+/** The Deadline briefing, named after the next gameweek (null once the season's last deadline has passed). */
+export function briefingMetadata(gameweek: number | null): Metadata {
+  return pageMetadata({
+    title: gameweek ? `FPL Gameweek ${gameweek} deadline briefing` : "FPL deadline briefing",
+    description:
+      "What to check before the next Fantasy Premier League deadline, on one page: what the experts and top managers are doing, fixtures, injuries, suspensions and price changes.",
+    path: PATHS.briefing,
+  });
+}
 
 export const fixturesMetadata: Metadata = pageMetadata({
   title: "FPL fixture difficulty matrix",
