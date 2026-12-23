@@ -57,6 +57,12 @@ MATCH_SECONDS = 0.5
 # On three-host pods anything from 0.45 to 0.55 separated the hosts; higher puts
 # similar voices together, which is the mistake that matters, lower only splits one.
 SAME_VOICE_DISTANCE = 0.5
+# A laugh or a clipped phrase can sound like nobody. A group with less speech than
+# STRAY_SECONDS joins a bigger one that Nemotron heard as the same voice, if it
+# sounds at least this much like it and clearly less like any other such group.
+STRAY_SECONDS = 20.0
+STRAY_LIKENESS = 0.25
+STRAY_MARGIN = 0.1
 
 SAMPLE_RATE = 16000
 HOP = 160
@@ -257,6 +263,23 @@ def regroup(turns: list[list[float]], seconds: float, fingerprint) -> list[list[
     groups = fcluster(linkage(prints, "average", metric="cosine"), SAME_VOICE_DISTANCE, "distance")
     speaker_of = dict(zip(clear, groups.tolist()))
     centres = {g: prints[groups == g].mean(axis=0) for g in set(speaker_of.values())}
+    centres = {g: centre / np.linalg.norm(centre) for g, centre in centres.items()}
+
+    spoken: dict[int, float] = {}
+    voices_in: dict[int, set[int]] = {}
+    for i, g in speaker_of.items():
+        spoken[g] = spoken.get(g, 0.0) + pieces[i][1] - pieces[i][0]
+        voices_in.setdefault(pieces[i][2], set()).add(g)
+    main = {g for g, time_spoken in spoken.items() if time_spoken >= STRAY_SECONDS}
+    joins = {}
+    for i, g in speaker_of.items():
+        if g in main:
+            continue
+        likeness = sorted(((float(centres[g] @ centres[m]), m) for m in main & voices_in[pieces[i][2]]), reverse=True)
+        runner_up = likeness[1][0] if len(likeness) > 1 else -1.0
+        if likeness and likeness[0][0] >= max(STRAY_LIKENESS, runner_up + STRAY_MARGIN):
+            joins[i] = likeness[0][1]
+    speaker_of |= joins
 
     # The rest are short or talked over: match each to the people that Nemotron
     # heard as the same voice, by sound, or by who of them spoke nearest in time.
