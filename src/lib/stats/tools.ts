@@ -104,6 +104,9 @@ export const PLAYER_FIELDS = [
   "status",
   "chance",
   "news",
+  "transfersIn",
+  "transfersOut",
+  "recentMinutes",
 ] as const;
 
 export type PlayerTuple = [
@@ -130,6 +133,10 @@ export type PlayerTuple = [
   status?: string,
   chance?: number | null,
   news?: string,
+  /** Transfers in and out since the last deadline, and minutes in the club's last matches (all missing in older files). */
+  transfersIn?: number,
+  transfersOut?: number,
+  recentMinutes?: number,
 ];
 
 /** [opponent team id, 1 at home or 0 away, difficulty]. */
@@ -150,6 +157,24 @@ export interface ToolsDataFile {
   players: PlayerTuple[];
   /** What the tracked managers own; left out when the build has no manager teams. */
   elite?: ToolsEliteFile;
+  /**
+   * How many of each club's latest finished matches the players' `recentMinutes` covers. Left out
+   * (and the figures with it) until every club has finished that many, and in older files.
+   */
+  recentMatches?: number;
+  /** What each fixture difficulty has meant this season; left out in older files. */
+  fixtureRecord?: FixtureRecordTuple[];
+}
+
+/** [difficulty, team-matches finished at that difficulty, goals the team scored, matches it conceded none]. */
+export type FixtureRecordTuple = [difficulty: number, matches: number, goalsFor: number, cleanSheets: number];
+
+/** What a fixture difficulty has meant so far this season, for the teams that had it. */
+export interface FixtureRecord {
+  difficulty: number;
+  matches: number;
+  goalsFor: number;
+  cleanSheets: number;
 }
 
 /** The tracked managers' ownership in the data file: [player id, managers who own him], owned players only. */
@@ -195,6 +220,11 @@ export interface ToolPlayer {
   cleanSheets: number;
   saves: number;
   availability: Availability | null;
+  /** Transfers in and out since the last deadline; undefined when the file doesn't say. */
+  transfersIn?: number;
+  transfersOut?: number;
+  /** Minutes in his club's last `ToolsData.recentMatches` finished matches; undefined when the file doesn't say. */
+  recentMinutes?: number;
 }
 
 export interface ToolsData {
@@ -206,6 +236,10 @@ export interface ToolsData {
   byId: ReadonlyMap<number, ToolPlayer>;
   /** The tracked managers' ownership by player id; null when the file has none. */
   elite: ToolsElite | null;
+  /** How many club matches `recentMinutes` covers; null when the file has no recent minutes. */
+  recentMatches: number | null;
+  /** What each fixture difficulty has meant this season, easiest first; empty when the file doesn't say. */
+  fixtureRecord: FixtureRecord[];
 }
 
 export interface ToolsElite {
@@ -220,6 +254,15 @@ const isNumber = (n: unknown): n is number => typeof n === "number" && Number.is
 function decodeElite(elite: ToolsEliteFile | undefined): ToolsElite | null {
   if (!elite || !isNumber(elite.managers) || elite.managers <= 0 || !Array.isArray(elite.owned)) return null;
   return { gameweek: elite.gameweek, managers: elite.managers, owned: new Map(elite.owned) };
+}
+
+/** The optional track record of the difficulty ratings. Anything unusable is left out. */
+function decodeFixtureRecord(record: FixtureRecordTuple[] | undefined): FixtureRecord[] {
+  if (!Array.isArray(record)) return [];
+  return record
+    .filter((r) => Array.isArray(r) && r.length >= 4 && r.every(isNumber) && r[1] > 0)
+    .map(([difficulty, matches, goalsFor, cleanSheets]) => ({ difficulty, matches, goalsFor, cleanSheets }))
+    .sort((a, b) => a.difficulty - b.difficulty);
 }
 
 /**
@@ -254,6 +297,10 @@ export function decodeToolsData(raw: unknown): ToolsData {
     });
   }
 
+  const recentMatches = isNumber(file.recentMatches) && file.recentMatches > 0 ? file.recentMatches : null;
+  const hasTransfers = Array.isArray(file.fields) && file.fields.includes("transfersIn");
+  const numberOr0 = (n: unknown) => (isNumber(n) ? n : 0);
+
   const players: ToolPlayer[] = [];
   for (const t of file.players) {
     const [id, name, fullName, teamId, position, price, points, form, selected, minutes, starts] = t;
@@ -286,6 +333,9 @@ export function decodeToolsData(raw: unknown): ToolsData {
         chance_of_playing_next_round: t[21] ?? null,
         news: t[22] ?? "",
       }),
+      // Trailing zeros are dropped from a row, so in a file that has the column a missing figure is 0.
+      ...(hasTransfers ? { transfersIn: numberOr0(t[23]), transfersOut: numberOr0(t[24]) } : {}),
+      ...(recentMatches !== null ? { recentMinutes: numberOr0(t[25]) } : {}),
     });
   }
 
@@ -297,6 +347,8 @@ export function decodeToolsData(raw: unknown): ToolsData {
     players,
     byId: new Map(players.map((p) => [p.id, p])),
     elite: decodeElite(file.elite),
+    recentMatches,
+    fixtureRecord: decodeFixtureRecord(file.fixtureRecord),
   };
 }
 

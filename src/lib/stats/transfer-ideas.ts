@@ -3,6 +3,13 @@
 // player is suggested out because of a problem the data already shows, and in
 // because of figures the data already holds. Runs in the browser; pure and
 // framework-free like the rest of src/lib/stats.
+//
+// The rules were checked against gameweeks 5 to 15 of 2026/27, and two of them
+// come from that check: elite ownership counts in the ranking, and a player with
+// nothing but a hard run against him comes after every other idea. The crowd's
+// buying and recent minutes are shown
+// as reasons but change nothing, because in the check they didn't reliably help.
+// docs/transfer-ideas-evidence.md has the numbers.
 
 import { AVAILABILITY_LABELS, weekSortValue } from "../fpl/transforms";
 import {
@@ -51,6 +58,8 @@ export const POOR_FORM_SHARE = 0.5;
 
 /** A player who started less than this share of the matches isn't playing regularly. */
 export const REGULAR_START_SHARE = 0.5;
+/** A full match, for turning recent minutes into a share. */
+export const MATCH_MINUTES = 90;
 /** Form and starts say little before a club has played this many matches, so neither is a problem until then. */
 export const MIN_MATCHES = 4;
 
@@ -75,7 +84,9 @@ export const BENCH_FACTOR = 0.5;
 
 /**
  * How a replacement is ranked: each part runs from 0 to 1 and is multiplied by
- * its weight. Most weight is on what is recent, least on the season's total.
+ * its weight. The first four put most weight on what is recent and least on
+ * the season's total; `elite` was added, with this weight, after the check in
+ * docs/transfer-ideas-evidence.md, which found no reason to change the others.
  */
 export const IN_WEIGHTS = {
   /** Form, as a share of the best form in his position. */
@@ -88,10 +99,17 @@ export const IN_WEIGHTS = {
   value: 1,
   /** Added for each double gameweek: small, since a double is already two fixtures to judge. */
   double: 0.5,
+  /** Share of the tracked elite managers who own him. Only when the data file has their teams. */
+  elite: 3,
 } as const;
 
-/** Elite ownership is given as a reason from this share of the tracked managers. It never changes the ranking. */
+/** Elite ownership is given as a reason from this share of the tracked managers. */
 export const ELITE_REASON_SHARE = 0.25;
+/**
+ * The crowd's buying is given as a reason when his transfers in minus out since the last deadline reach
+ * this share of the most for a regular in his position. It never changes the ranking.
+ */
+export const CROWD_REASON_SHARE = 0.25;
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -116,6 +134,12 @@ export interface TransferSuggestion {
 export interface TransferIdea extends TransferSuggestion {
   /** The next-best replacements for the same player going out. */
   alternatives: TransferSuggestion[];
+  /**
+   * True when a hard run is all that is wrong with the player going out. In the check that alone
+   * didn't pick out players who went on to do badly, so the idea rests on the replacement: it comes
+   * after the ideas with another problem, and the panel says so.
+   */
+  fixturesOnly: boolean;
 }
 
 export interface TransferIdeas {
@@ -135,7 +159,8 @@ export interface TransferIdeasInput {
   excluded?: readonly number[];
 }
 
-type IdeasData = Pick<ToolsData, "gameweeks" | "teams" | "players" | "byId" | "elite">;
+type IdeasData = Pick<ToolsData, "gameweeks" | "teams" | "players" | "byId" | "elite"> &
+  Partial<Pick<ToolsData, "recentMatches">>;
 
 // ─── Reading the data ───────────────────────────────────────────────────────
 
@@ -177,10 +202,33 @@ function startsOf(p: ToolPlayer, team: ToolTeam | undefined): { starts: number; 
   return played > 0 ? { starts: Math.min(p.starts, played), played } : null;
 }
 
+/** Minutes out of those in the club's latest matches; null when the file doesn't have them. */
+function recentOf(p: ToolPlayer, recentMatches: number | null | undefined): { minutes: number; of: number } | null {
+  if (!recentMatches || p.recentMinutes === undefined) return null;
+  const of = recentMatches * MATCH_MINUTES;
+  return { minutes: Math.min(Math.max(p.recentMinutes, 0), of), of };
+}
+
 /** Whether he starts regularly. Without the clubs' matches, any start is the best evidence there is. */
 function isRegular(p: ToolPlayer, team: ToolTeam | undefined): boolean {
   const s = startsOf(p, team);
   return s ? s.starts / s.played >= REGULAR_START_SHARE : p.starts > 0;
+}
+
+/** Transfers in minus out since the last deadline; null when the file doesn't say. */
+const netTransfers = (p: ToolPlayer): number | null =>
+  p.transfersIn === undefined || p.transfersOut === undefined ? null : p.transfersIn - p.transfersOut;
+
+/**
+ * His starts this season, with his minutes in the club's latest matches where the file has them. The
+ * recent minutes are information only: using them in the rules didn't improve the ideas in the check.
+ */
+function startsReason(p: ToolPlayer, team: ToolTeam | undefined, recentMatches: number | null | undefined): string | null {
+  const s = startsOf(p, team);
+  if (!s) return null;
+  const recent = recentOf(p, recentMatches);
+  const text = `Started ${s.starts} of ${s.played} matches`;
+  return recent ? `${text} (${recent.minutes} of the last ${recent.of} minutes)` : text;
 }
 
 // ─── Sentences ──────────────────────────────────────────────────────────────
@@ -194,6 +242,9 @@ const POSITION_NAMES: Record<PositionId, string> = {
 
 const listWeeks = (gws: readonly number[]) =>
   gws.map((gw) => `GW${gw}`).join(", ").replace(/, ([^,]*)$/, " and $1");
+
+/** 39960 -> "39,960". */
+const wholeNumber = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 /** 3.25 -> "3.25", 3 -> "3". */
 const plainNumber = (n: number) => String(Math.round(n * 100) / 100);
@@ -221,7 +272,14 @@ function hardRunReason(run: Run): string {
   return parts.join("; ");
 }
 
-function incomingReasons(p: ToolPlayer, team: ToolTeam | undefined, run: Run, elite: IdeasData["elite"]): string[] {
+function incomingReasons(
+  p: ToolPlayer,
+  team: ToolTeam | undefined,
+  run: Run,
+  data: IdeasData,
+  topCrowd: number,
+): string[] {
+  const { elite } = data;
   const reasons = [`Form ${p.form.toFixed(1)} over 30 days`];
   if (run.matchAverage !== null) {
     const average = plainNumber(run.matchAverage);
@@ -235,15 +293,41 @@ function incomingReasons(p: ToolPlayer, team: ToolTeam | undefined, run: Run, el
   }
   if (run.doubles.length > 0) reasons.push(`Two matches in ${listWeeks(run.doubles)}`);
   if (run.blanks.length > 0) reasons.push(`But no match in ${listWeeks(run.blanks)}`);
-  const starts = startsOf(p, team);
-  if (starts) reasons.push(`Started ${starts.starts} of ${starts.played} matches`);
+  const starts = startsReason(p, team, data.recentMatches);
+  if (starts) reasons.push(starts);
   const value = pointsPerMillion(p.points, p.price);
   if (value !== null) reasons.push(`${value.toFixed(1)} points per £1m this season`);
   const owned = elite?.owned.get(p.id) ?? 0;
   if (elite && owned > 0 && owned / elite.managers >= ELITE_REASON_SHARE) {
     reasons.push(`${owned} of ${elite.managers} elite teams own him`);
   }
+  const net = netTransfers(p);
+  if (net !== null && net > 0 && net >= topCrowd * CROWD_REASON_SHARE) {
+    reasons.push(
+      `Bought by ${wholeNumber(p.transfersIn!)} managers since the last deadline, sold by ${wholeNumber(p.transfersOut!)}`,
+    );
+  }
   return reasons;
+}
+
+/** A difficulty rating's track record is only given once this many team-matches had it. */
+export const MIN_RECORD_MATCHES = 30;
+
+/**
+ * What the difficulty ratings have meant this season, as one sentence: goals scored a match and how
+ * often a clean sheet, for each rating with enough matches. Null until two ratings have enough.
+ */
+export function fixtureRecordLine(record: ToolsData["fixtureRecord"] | undefined): string | null {
+  const rows = (record ?? []).filter((r) => r.matches >= MIN_RECORD_MATCHES);
+  if (rows.length < 2) return null;
+  const parts = rows.map((r, i) => {
+    const goals = (r.goalsFor / r.matches).toFixed(1);
+    const clean = `${Math.round((100 * r.cleanSheets) / r.matches)}%`;
+    return i === 0
+      ? `teams with a fixture rated ${r.difficulty} have scored ${goals} goals a match and kept a clean sheet in ${clean}`
+      : `rated ${r.difficulty}, ${goals} and ${clean}`;
+  });
+  return `This season, ${parts.join("; ")}. These are today's ratings, which FPL revises.`;
 }
 
 // ─── The rules ──────────────────────────────────────────────────────────────
@@ -271,14 +355,16 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
   // The players form is judged against, by position.
   const regulars = new Map<PositionId, ToolPlayer[]>();
   // The best figures by position, which scale the replacements' scores.
-  const best = new Map<PositionId, { form: number; value: number }>();
+  const NO_BEST = { form: 0, value: 0, crowd: 0 };
+  const best = new Map<PositionId, typeof NO_BEST>();
   for (const p of data.players) {
     if (p.availability !== null || !isRegular(p, teamOf(p))) continue;
     regulars.set(p.position, [...(regulars.get(p.position) ?? []), p]);
-    const b = best.get(p.position) ?? { form: 0, value: 0 };
+    const b = best.get(p.position) ?? NO_BEST;
     best.set(p.position, {
       form: Math.max(b.form, p.form),
       value: Math.max(b.value, pointsPerMillion(p.points, p.price) ?? 0),
+      crowd: Math.max(b.crowd, netTransfers(p) ?? 0),
     });
   }
 
@@ -307,13 +393,13 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
       if (form) problems.push({ kind: "form", text: form });
     }
     if (starts && starts.played >= MIN_MATCHES && !isRegular(p, teamOf(p))) {
-      problems.push({ kind: "minutes", text: `Started ${starts.starts} of ${starts.played} matches` });
+      problems.push({ kind: "minutes", text: startsReason(p, teamOf(p), data.recentMatches)! });
     }
     return problems;
   };
 
   const inScore = (p: ToolPlayer): number => {
-    const top = best.get(p.position) ?? { form: 0, value: 0 };
+    const top = best.get(p.position) ?? NO_BEST;
     const run = runOf(p);
     const starts = startsOf(p, teamOf(p));
     const share = (n: number, of: number) => (of > 0 ? Math.min(1, Math.max(0, n / of)) : 0);
@@ -322,12 +408,14 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
       IN_WEIGHTS.fixtures * share(5 - run.average, 4) +
       IN_WEIGHTS.minutes * (starts ? starts.starts / starts.played : 0) +
       IN_WEIGHTS.value * share(pointsPerMillion(p.points, p.price) ?? 0, top.value) +
-      IN_WEIGHTS.double * run.doubles.length
+      IN_WEIGHTS.double * run.doubles.length +
+      // Without the managers' teams in the file, this adds nothing for anyone.
+      IN_WEIGHTS.elite * (data.elite ? share(data.elite.owned.get(p.id) ?? 0, data.elite.managers) : 0)
     );
   };
 
   const starters = input.starters && new Set(input.starters);
-  const outgoing = squad
+  const flaggedPlayers = squad
     .map((player) => {
       const benched = starters !== undefined && !starters.has(player.id);
       // Only one goalkeeper plays, so the one on the bench is usually a cheap
@@ -347,6 +435,14 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
         a.player.form - b.player.form ||
         a.player.id - b.player.id,
     );
+  // A hard run on its own isn't a reason to sell: in the check, players flagged only for their fixtures
+  // went on to score as much as others at their price, though their suggested replacements did well.
+  // So those ideas come after every idea with another problem, whatever the weights say.
+  const onlyFixtures = (problems: Problem[]) => problems.every((x) => x.kind === "fixtures");
+  const outgoing = [
+    ...flaggedPlayers.filter((o) => !onlyFixtures(o.problems)),
+    ...flaggedPlayers.filter((o) => onlyFixtures(o.problems)),
+  ];
 
   // Replacements have none of the problems themselves, so a swap can't trade one for another.
   const barred = new Set([...squad.map((p) => p.id), ...(input.excluded ?? [])]);
@@ -384,7 +480,8 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
         (!has("fixtures") || runOf(out).average - runOf(p).average >= MIN_FIXTURE_GAIN),
     );
     if (candidates.length === 0) {
-      stuck.push(out);
+      // A hard run alone isn't a problem to be stuck with.
+      if (!onlyFixtures(problems)) stuck.push(out);
       continue;
     }
     const suggestion = (p: ToolPlayer): TransferSuggestion => ({
@@ -392,7 +489,9 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
       in: p,
       reasons: [
         ...problems.map((x): IdeaReason => ({ about: "out", text: x.text })),
-        ...incomingReasons(p, teamOf(p), runOf(p), data.elite).map((text): IdeaReason => ({ about: "in", text })),
+        ...incomingReasons(p, teamOf(p), runOf(p), data, best.get(p.position)?.crowd ?? 0).map(
+          (text): IdeaReason => ({ about: "in", text }),
+        ),
       ],
       costChange: p.price - out.price,
       bankAfter: input.bank + out.price - p.price,
@@ -406,6 +505,7 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
         .filter((c) => c.player.id !== pick.id)
         .slice(0, MAX_ALTERNATIVES)
         .map((c) => suggestion(c.player)),
+      fixturesOnly: onlyFixtures(problems),
     });
   }
   return { ideas, stuck };
