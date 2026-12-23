@@ -434,13 +434,6 @@
   }
 }
 
-@layer components {
-  /* Chart text (axis ticks and labels) in the mono face. */
-  .viz text {
-    font-family: var(--font-mono);
-  }
-}
-
 /* The page's side padding: 16 px on phones, 24 px from md, 32 px from 2xl. */
 @utility gutter {
   @apply px-4 md:px-6 2xl:px-8;
