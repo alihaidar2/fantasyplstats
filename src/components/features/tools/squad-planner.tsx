@@ -4,23 +4,28 @@ import * as React from "react";
 import Link from "next/link";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { Band } from "@/components/layout/band";
-import { playerPath } from "@/lib/site";
+import { IntentLink } from "@/components/common/intent-link";
+import { PROSE_LINK_CLASS } from "@/components/common/styles";
+import { PATHS, playerPath } from "@/lib/site";
 import {
   addBlockReason,
   addPlayer,
   benchPlayer,
   cancelTransfer,
   checkSquad,
+  chipFreesTransfers,
   clearReplacement,
   DEFAULT_FILTER,
   applyAddLink,
   decodePlannerState,
   EMPTY_STATE,
   encodePlannerState,
+  expectedTotal,
   formatTenths,
   formationLabel,
   isOtherSeason,
   keepTransfers,
+  LOW_START_CHANCE,
   MAX_FREE_TRANSFERS,
   parseBank,
   pitchLayout,
@@ -41,6 +46,7 @@ import {
   transferSummary,
   XI_SIZE,
   type Chip,
+  type ExpectedTotal,
   type PitchSlot,
   type PlannerState,
   type PlayerFilter,
@@ -52,7 +58,7 @@ import {
 import { cn } from "@/lib/utils";
 import { keepFocus, scrollBehavior } from "./keep-focus";
 import { PickerSheet, useNarrowScreen } from "./picker-sheet";
-import { PlannerPitch, slotKey, type PitchHandle, type SlotMark } from "./planner-pitch";
+import { PlannerPitch, slotKey, type PitchHandle, type ShirtsShow, type SlotMark } from "./planner-pitch";
 import { PlannerShirt } from "./planner-shirt";
 import { PlayerPicker } from "./player-picker";
 import { SquadFixtures } from "./squad-fixtures";
@@ -127,6 +133,8 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
   const [copied, setCopied] = React.useState<"idle" | "copied" | "failed">("idle");
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [fitOnly, setFitOnly] = React.useState(true);
+  /** What the shirts on the pitch show under the name. */
+  const [shirts, setShirts] = React.useState<ShirtsShow>("fixtures");
   const narrow = useNarrowScreen();
   const searchRef = React.useRef<HTMLInputElement>(null);
   const pickerRef = React.useRef<HTMLDivElement>(null);
@@ -138,6 +146,8 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
   const summary = React.useMemo(() => transferSummary(plan, data.byId), [plan, data.byId]);
   const layout = React.useMemo(() => pitchLayout(plan, data.byId), [plan, data.byId]);
   const transfers = plan.mode === "transfers";
+  // The lineup's expected points (docs/projections.md); null when the data has none.
+  const expected = React.useMemo(() => (data.projections ? expectedTotal(plan, data.byId) : null), [plan, data]);
 
   // Keep the URL (a shareable link) in step with the plan, and storage too
   // once the plan is the visitor's own: a plan loaded from a link is only
@@ -356,6 +366,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       heading={pickerHeading}
       headingId="picker-heading"
       headless={narrow}
+      expected
       searchRef={searchRef}
       note={
         <>
@@ -438,8 +449,39 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
         selected={selectedSlot ? selected : null}
         marks={marks}
         swapWith={selectedPlayer?.name}
+        show={data.projections ? shirts : "fixtures"}
         onPress={onPress}
       />
+      {data.projections && slots.some((slot) => slot.kind === "player") && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-sm max-sm:px-3.5">
+          <div role="group" aria-label="Shirts show" className="inline-grid grid-cols-2 gap-1 rounded-full bg-[#000]/20 p-1">
+            {(
+              [
+                ["fixtures", "Fixtures"],
+                ["expected", "Expected points"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={shirts === value}
+                onClick={() => setShirts(value)}
+                className={cn(
+                  "btn h-9! min-h-0! px-3.5! text-sm!",
+                  shirts === value ? "btn-brand shadow-none! active:translate-y-0!" : "bg-transparent!",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {expected && expected.doubts.length > 0 && (
+            <p className="opacity-85">
+              A percentage beside a starter is a start chance under {Math.round(LOW_START_CHANCE * 100)}%.
+            </p>
+          )}
+        </div>
+      )}
 
       <div
         role="group"
@@ -465,7 +507,15 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
                 <p className="truncate text-sm text-subtle">
                   {selectedSlot.kind === "open"
                     ? `Sold for ${formatTenths(selectedPlayer.price)}: pick a ${one(selectedPlayer.position)} to replace him`
-                    : `${selectedPlayer.team}, ${formatTenths(selectedPlayer.price)}, form ${selectedPlayer.form.toFixed(1)}`}
+                    : `${selectedPlayer.team}, ${formatTenths(selectedPlayer.price)}, form ${selectedPlayer.form.toFixed(1)}${
+                        data.projections && selectedPlayer.xp !== undefined
+                          ? `, expected points ${selectedPlayer.xp.toFixed(1)}${
+                              selectedPlayer.startChance === null || selectedPlayer.startChance === undefined
+                                ? ""
+                                : `, start chance ${Math.round(selectedPlayer.startChance * 100)}%`
+                            }`
+                          : ""
+                      }`}
                 </p>
               </div>
             </div>
@@ -780,7 +830,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
 
       </Band>
 
-      <Summary plan={plan} check={check} summary={summary} onChange={change} />
+      <Summary plan={plan} check={check} summary={summary} expected={expected} gameweek={data.projections?.gameweek} onChange={change} />
 
       <div className="mt-10 flex flex-col gap-10 md:mt-[52px] md:gap-[52px]">
         {fullSquad && data.gameweeks.length > 0 && (
@@ -858,10 +908,12 @@ function Stat({
   label,
   value,
   tone,
+  wide = false,
   children,
-}: Readonly<{ label: string; value?: React.ReactNode; tone?: "bad"; children?: React.ReactNode }>) {
+}: Readonly<{ label: string; value?: React.ReactNode; tone?: "bad"; wide?: boolean; children?: React.ReactNode }>) {
   return (
-    <div>
+    // `wide`: the odd figure out takes the whole row until the strip is one line.
+    <div className={wide ? "max-lg:col-span-full" : undefined}>
       <dt>{label}</dt>
       <dd className={cn("flex h-12 items-center gap-1.5 overflow-visible", tone === "bad" && "text-danger")}>
         {value}
@@ -876,11 +928,16 @@ function Summary({
   plan,
   check,
   summary,
+  expected,
+  gameweek,
   onChange,
 }: Readonly<{
   plan: PlannerState;
   check: ReturnType<typeof checkSquad>;
   summary: ReturnType<typeof transferSummary>;
+  /** The lineup's expected points and the gameweek they are for; none when the data has no projections. */
+  expected: ExpectedTotal | null;
+  gameweek: number | undefined;
   onChange: (next: PlannerState) => void;
 }>) {
   const [bankText, setBankText] = React.useState((plan.bank / 10).toFixed(1));
@@ -891,9 +948,34 @@ function Summary({
     setBankText((plan.bank / 10).toFixed(1));
   }
   const bankValid = parseBank(bankText) !== null;
+  const small = "text-[15px] font-medium tracking-normal text-subtle";
+  // The lineup's expected points: the one figure here that is an estimate, so its label and the note under the strip say so.
+  const expectedStat = expected && gameweek !== undefined && (
+    <Stat label="Expected points" value={expected.points.toFixed(1)} wide={plan.mode === "transfers"}>
+      <span className={small}>GW{gameweek}</span>
+    </Stat>
+  );
+  const expectedNote = expectedStat && (
+    <p className="mx-2 mt-3.5 max-w-[100ch] text-sm leading-normal text-subtle">
+      Expected points are this site&apos;s estimates for Gameweek {gameweek}, added up for{" "}
+      {plan.chip === "bench"
+        ? `all ${expected.players} players`
+        : expected.players === XI_SIZE
+          ? "your XI"
+          : `the ${expected.players} starting`}{" "}
+      as picked
+      {expected.captain !== null && `, the captain's counted ${expected.captainTimes === 3 ? "three times" : "twice"}`}, with
+      no substitutions.{" "}
+      <IntentLink href={PATHS.projections} className={PROSE_LINK_CLASS}>
+        How these are made and how they have done
+      </IntentLink>
+      .
+    </p>
+  );
 
   if (plan.mode === "squad") {
     return (
+      <>
       <dl className="strip">
         <Stat label="Squad cost" value={formatTenths(check.cost)} />
         <Stat
@@ -910,11 +992,13 @@ function Summary({
               : `${check.starters.length} of ${XI_SIZE}`
           }
         />
+        {expectedStat}
       </dl>
+      {expectedNote}
+      </>
     );
   }
 
-  const small = "text-[15px] font-medium tracking-normal text-subtle";
   return (
     <>
       <dl className="strip strip-2 sm:max-lg:grid-cols-3">
@@ -965,11 +1049,13 @@ function Summary({
             <option value="none">None</option>
             <option value="wildcard">Wildcard</option>
             <option value="freehit">Free Hit</option>
+            <option value="triple">Triple Captain</option>
+            <option value="bench">Bench Boost</option>
           </select>
         </Stat>
         <Stat label="Transfers made" value={summary.made}>
           <span className={small}>
-            {plan.chip === "none" ? `of ${plan.freeTransfers} free` : "all free"}
+            {chipFreesTransfers(plan.chip) ? "all free" : `of ${plan.freeTransfers} free`}
             {summary.open > 0 && `, ${summary.open} open`}
           </span>
         </Stat>
@@ -981,7 +1067,9 @@ function Summary({
           value={formatTenths(summary.bankAfter)}
           tone={summary.bankAfter < 0 ? "bad" : undefined}
         />
+        {expectedStat}
       </dl>
+      {expectedNote}
       <p className="mx-2 mt-3.5 max-w-[100ch] text-sm leading-normal text-subtle">
         Sold {formatTenths(summary.sold)}, bought {formatTenths(summary.bought)}.{" "}
         {summary.extra > 0 &&

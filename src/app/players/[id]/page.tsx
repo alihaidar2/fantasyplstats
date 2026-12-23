@@ -22,6 +22,7 @@ import { encodeAddLink, encodeCompareIds } from "@/lib/stats/tools";
 import { buildClubs } from "@/lib/stats/teams";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 import { playerMetadata, playerNotFoundMetadata } from "@/lib/metadata";
+import { playerExpected } from "@/lib/projection-pages";
 import { Band } from "@/components/layout/band";
 
 // Every player page is generated at build time; unknown ids are a 404.
@@ -135,6 +136,8 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
   ];
   const fixtures = club ? nextFixtures(snapshot, club.id) : [];
   const availability = player.availability;
+  // The model's figures for the next gameweek (docs/projections.md), from the run the build already makes; absent for a player it didn't project.
+  const xp = playerExpected(snapshot).get(player.id);
 
   return (
     <div className="pp">
@@ -171,7 +174,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
             </Link>
           </>
         }
-        aside={fixtures.length > 0 && <PlayerFixtures fixtures={fixtures} />}
+        aside={(fixtures.length > 0 || xp) && <PlayerFixtures fixtures={fixtures} xp={xp} />}
       >
         {/* The shirt is decoration: the club is named in the breadcrumb and the chips. */}
         <span className={`tile ${POS_CLASS[player.positionId] ?? ""}`}>

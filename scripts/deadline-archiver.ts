@@ -29,7 +29,7 @@ import {
   type FplClient,
   type Snapshot,
 } from "../src/lib/fpl";
-import { PROJECTION_MODEL, projectSnapshot, publish } from "../src/lib/stats/projections";
+import { PROJECTION_MODEL, projectSnapshot, publish, type Projections } from "../src/lib/stats/projections";
 import type { ToolsDataFile, ToolsEliteFile } from "../src/lib/stats/tools";
 import { buildToolsData } from "../src/lib/stats/tools-data";
 import { loadDeadlineArchive } from "./deadline-archive-store";
@@ -156,6 +156,8 @@ export interface ToolsDataArgs {
   now: Date;
   snapshotFile?: string;
   elite: ToolsEliteFile | null;
+  /** The model's run made for this capture (projectionsForArchive), so the copy carries the planner's expected points too; none when it couldn't be made. */
+  projections?: Projections | null;
 }
 
 /**
@@ -166,7 +168,7 @@ export interface ToolsDataArgs {
  * say) comes from the deploy's last snapshot when that file is at hand and
  * from this season; without it those parts are empty.
  */
-export function toolsDataForArchive({ bootstrap, fixtures, now, snapshotFile, elite }: ToolsDataArgs): ToolsDataFile {
+export function toolsDataForArchive({ bootstrap, fixtures, now, snapshotFile, elite, projections = null }: ToolsDataArgs): ToolsDataFile {
   let base: Snapshot | null = null;
   if (snapshotFile && existsSync(snapshotFile)) {
     const parsed = snapshotSchema.safeParse(readJson(snapshotFile));
@@ -178,12 +180,14 @@ export function toolsDataForArchive({ bootstrap, fixtures, now, snapshotFile, el
     bootstrap,
     fixtures: [...fixtures],
   };
-  return buildToolsData(snapshot, elite);
+  return buildToolsData(snapshot, elite, projections);
 }
 
 export interface ProjectionsForArchive {
   info: ArchivedProjectionInfo;
   players: Map<number, ArchivedProjection>;
+  /** The model's run itself, for the tools data kept beside the record. */
+  run: Projections;
 }
 
 /**
@@ -215,6 +219,7 @@ export function projectionsForArchive(
   const projections = projectSnapshot({ bootstrap, fixtures: [...fixtures], summaries: base.summaries });
   if (!projections || projections.gameweek !== next.id) return { reason: "the model had nothing to project" };
   return {
+    run: projections,
     info: { model: PROJECTION_MODEL, historyAt: base.generatedAt },
     players: new Map(
       projections.players.map((p) => {
@@ -303,6 +308,7 @@ export async function runDeadlineArchive(args: ArchiveRunArgs): Promise<ArchiveR
       now,
       snapshotFile: args.snapshotFile,
       elite: toolsEliteForArchive(args.managersFile, season, plan.gameweek),
+      projections: projections?.run ?? null,
     });
   } catch (error) {
     warn(`The tools data couldn't be built (${error instanceof Error ? error.message : String(error)}): this capture has none.`);

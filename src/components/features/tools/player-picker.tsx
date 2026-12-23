@@ -11,6 +11,7 @@ import { playerPath } from "@/lib/site";
 import {
   filterPlayers,
   formatTenths,
+  horizonLabel,
   POSITION_RULES,
   positionRule,
   type PlayerFilter,
@@ -29,6 +30,12 @@ const SORTS: { id: PlayerSort; label: string }[] = [
   { id: "xgi", label: "xGI" },
   { id: "selected", label: "Owned by" },
   { id: "price", label: "Price" },
+];
+
+/** Offered only when the data has the site's expected points and the page asks for them. */
+const EXPECTED_SORTS: { id: PlayerSort; label: string }[] = [
+  { id: "xp", label: "Expected points" },
+  { id: "xp3", label: "Expected, next 3" },
 ];
 
 /** The filter selects, as Matchday form fields: 48 px, the field's border and colours in both themes. */
@@ -54,7 +61,10 @@ export function PlayerPicker({
   searchRef,
   pool,
   headless = false,
+  expected = false,
 }: Readonly<{
+  /** Show each player's expected points and offer them as a sort (when the data has them). The page must link to the Expected points page. */
+  expected?: boolean;
   data: ToolsData;
   filter: PlayerFilter;
   onFilterChange: (filter: PlayerFilter) => void;
@@ -69,9 +79,24 @@ export function PlayerPicker({
   headless?: boolean;
 }>) {
   const [shown, setShown] = React.useState(PAGE);
+  const withExpected = expected && !!data.projections;
+  // The weighted figure is only a second sort when it covers more than the next gameweek.
+  const expectedSorts = (data.projections?.gameweeks.length ?? 0) > 1 ? EXPECTED_SORTS : EXPECTED_SORTS.slice(0, 1);
+  const sorts = withExpected ? [...SORTS.slice(0, 1), ...expectedSorts, ...SORTS.slice(1)] : SORTS;
+  // A sort the data can't serve (expected points in a file without them) falls back to points.
+  const sort = sorts.some((s) => s.id === filter.sort) ? filter.sort : "points";
+  const three = sort === "xp3";
+  const sortedBy =
+    sort === "selected"
+      ? "most owned"
+      : sort === "xp"
+        ? `highest expected points in Gameweek ${data.projections?.gameweek}`
+        : three
+          ? `highest expected points over ${horizonLabel(data.projections?.gameweeks ?? [])}`
+          : `highest ${SORTS.find((s) => s.id === sort)?.label.toLowerCase()}`;
   const results = React.useMemo(
-    () => filterPlayers(pool ?? data.players, filter, matchesPlayerSearch),
-    [pool, data.players, filter],
+    () => filterPlayers(pool ?? data.players, { ...filter, sort }, matchesPlayerSearch),
+    [pool, data.players, filter, sort],
   );
   const teams = React.useMemo(
     () => [...data.teams.values()].sort((a, b) => a.name.localeCompare(b.name)),
@@ -154,12 +179,12 @@ export function PlayerPicker({
               ))}
             </SelectContent>
           </Select>
-          <Select value={filter.sort} onValueChange={(v) => update({ sort: v as PlayerSort })}>
+          <Select value={sort} onValueChange={(v) => update({ sort: v as PlayerSort })}>
             <SelectTrigger className={trigger} aria-label="Sort players by">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {SORTS.map((s) => (
+              {sorts.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
                   Sort: {s.label}
                 </SelectItem>
@@ -171,7 +196,7 @@ export function PlayerPicker({
         <p className="text-sm text-subtle" aria-live="polite" data-focus-fallback>
           {results.length === 0
             ? "No players match these filters."
-            : `${results.length} player${results.length === 1 ? "" : "s"}, ${filter.sort === "selected" ? "most owned" : `highest ${SORTS.find((s) => s.id === filter.sort)?.label.toLowerCase()}`} first`}
+            : `${results.length} player${results.length === 1 ? "" : "s"}, ${sortedBy} first`}
         </p>
       </div>
 
@@ -195,6 +220,11 @@ export function PlayerPicker({
                 </div>
                 <div className="flex flex-wrap gap-x-3 text-[13px] text-subtle tabular-nums">
                   <span className="font-semibold text-fg">{formatTenths(p.price)}</span>
+                  {withExpected && p.xp !== undefined && (
+                    <span className={cn((sort === "xp" || three) && "font-semibold text-fg")}>
+                      {three ? `${(p.xp3 ?? 0).toFixed(1)} expected over ${data.projections!.gameweeks.length} gameweeks` : `${p.xp.toFixed(1)} expected`}
+                    </span>
+                  )}
                   <span>{p.points} pts</span>
                   <span>Form {p.form.toFixed(1)}</span>
                   <span>xGI {p.xgi.toFixed(2)}</span>

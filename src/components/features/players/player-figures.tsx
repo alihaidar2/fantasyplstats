@@ -8,7 +8,9 @@
 // styles are on the containers (the shared .strip, and .nx and .sg in src/app/player-page.css).
 
 import { Fx, FxKey } from "@/components/common/fx";
-import { STAT_GROUPS, type PlayerFixture, type PlayerKpi, type StatRow, type StatValue } from "./player-stat-groups";
+import { IntentLink } from "@/components/common/intent-link";
+import { PATHS } from "@/lib/site";
+import { STAT_GROUPS, type PlayerFixture, type PlayerKpi, type PlayerXp, type StatRow, type StatValue } from "./player-stat-groups";
 
 /** The six key figures: the figure strip, which overlaps the band (`<Band overlap>`). */
 export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
@@ -28,25 +30,59 @@ export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
   );
 }
 
-/** The band's "one main thing": the club's next fixtures in the difficulty colours, each saying home or away. */
-export function PlayerFixtures({ fixtures }: Readonly<{ fixtures: PlayerFixture[] }>) {
+/**
+ * The band's "one main thing": the club's next fixtures in the difficulty colours, each saying home or
+ * away, and under them the model's estimate for the next gameweek (styles: .xp in player-page.css).
+ * Either can be missing: the card is drawn when there is one of them.
+ */
+export function PlayerFixtures({ fixtures, xp }: Readonly<{ fixtures: PlayerFixture[]; xp?: PlayerXp }>) {
+  const listed = fixtures.length > 0;
+  const Title = listed ? "h3" : "h2";
   return (
     <section aria-labelledby="next-fixtures" className="nx panel">
-      <h2 id="next-fixtures" className="kicker">
-        {fixtures.length === 6 ? "Next six fixtures" : "Next fixtures"}
-      </h2>
-      <ol className="fx-weeks">
-        {fixtures.map(([gameweek, opponent, home, difficulty, date], i) => (
-          <li key={i}>
-            <small>
-              <b>GW{gameweek}</b>
-              {date}
-            </small>
-            <Fx week={[{ opponent, home: home === 1, difficulty }]} />
-          </li>
-        ))}
-      </ol>
-      <FxKey />
+      {listed && (
+        <>
+          <h2 id="next-fixtures" className="kicker">
+            {fixtures.length === 6 ? "Next six fixtures" : "Next fixtures"}
+          </h2>
+          <ol className="fx-weeks">
+            {fixtures.map(([gameweek, opponent, home, difficulty, date], i) => (
+              <li key={i}>
+                <small>
+                  <b>GW{gameweek}</b>
+                  {date}
+                </small>
+                <Fx week={[{ opponent, home: home === 1, difficulty }]} />
+              </li>
+            ))}
+          </ol>
+          <FxKey />
+        </>
+      )}
+      {xp && (
+        <div className={listed ? "xp" : "xp only"}>
+          <Title id={listed ? undefined : "next-fixtures"} className={listed ? undefined : "kicker"}>
+            Expected points
+          </Title>
+          <dl>
+            <div>
+              <dt>GW{xp[0]}</dt>
+              <dd>{xp[1].toFixed(1)}</dd>
+            </div>
+            <div>
+              <dt>Next 3</dt>
+              <dd>{xp[2].toFixed(1)}</dd>
+            </div>
+            <div>
+              <dt>Start chance</dt>
+              <dd>{xp[3] === null ? "No match" : `${xp[3]}%`}</dd>
+            </div>
+          </dl>
+          <p>
+            Estimates, later gameweeks counting less. <IntentLink href={PATHS.projections}>How these are made and how they have done</IntentLink>
+          </p>
+        </div>
+      )}
     </section>
   );
 }

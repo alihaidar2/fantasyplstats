@@ -5,6 +5,9 @@
 import type { Snapshot } from "../fpl/snapshot-schema";
 import { buildFixtureMatrix, foldForSearch } from "../fpl/transforms";
 import { seasonOf } from "../recap/context";
+import { PROJECTION_MODEL } from "./projections/constants";
+import type { Projections } from "./projections/engine";
+import { publish } from "./projections/file";
 import {
   PLAYER_FIELDS,
   TOOLS_DATA_VERSION,
@@ -13,6 +16,7 @@ import {
   type PlayerTuple,
   type ToolsDataFile,
   type ToolsEliteFile,
+  type ToolsProjectionsFile,
 } from "./tools";
 
 /** How many gameweeks of fixtures the tools show. */
@@ -111,8 +115,32 @@ export function fixtureRecord(fixtures: Fixtures): FixtureRecordTuple[] {
   return [...byDifficulty.values()].sort((a, b) => a[0] - b[0]);
 }
 
-/** `elite` is the tracked managers' ownership, when the build has their teams. */
-export function buildToolsData(snapshot: Snapshot, elite: ToolsEliteFile | null = null): ToolsDataFile {
+/**
+ * The model's published figures for the players the tools list. A player with nothing expected in any
+ * of the gameweeks is left out (he reads as 0), which keeps the file about 6 KB smaller.
+ */
+export function toolsProjections(projections: Projections, ids: ReadonlySet<number>): ToolsProjectionsFile {
+  return {
+    model: PROJECTION_MODEL,
+    gameweek: projections.gameweek,
+    gameweeks: projections.gameweeks,
+    players: projections.players
+      .filter((p) => ids.has(p.id))
+      .map(publish)
+      .filter((p) => p.points > 0 || p.points3 > 0)
+      .map((p) => [p.id, p.startChance, p.points, p.points3]),
+  };
+}
+
+/**
+ * `elite` is the tracked managers' ownership, when the build has their teams; `projections` the
+ * expected-points model's run on the same snapshot (docs/projections.md), when a gameweek is next.
+ */
+export function buildToolsData(
+  snapshot: Snapshot,
+  elite: ToolsEliteFile | null = null,
+  projections: Projections | null = null,
+): ToolsDataFile {
   const { bootstrap, fixtures } = snapshot;
   const gameweeks = upcomingGameweeks(bootstrap.events);
 
@@ -193,5 +221,9 @@ export function buildToolsData(snapshot: Snapshot, elite: ToolsEliteFile | null 
     ...(elite ? { elite } : {}),
     ...(recent ? { recentMatches: RECENT_MATCHES } : {}),
     ...(record.length > 0 ? { fixtureRecord: record } : {}),
+    // Only for the gameweek the fixtures start at: a run for another gameweek would be read against the wrong fixtures.
+    ...(projections && projections.gameweek === gameweeks[0]
+      ? { projections: toolsProjections(projections, new Set(players.map((t) => t[0]))) }
+      : {}),
   };
 }

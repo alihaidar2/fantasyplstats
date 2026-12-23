@@ -169,6 +169,35 @@ export interface ProjectionsPage {
   record: GradedRecord;
 }
 
+const runs = new WeakMap<object, Projections | null>();
+
+/** The model's run for the next gameweek, made once per snapshot: the Expected points page, /projections.json, the tools data and the player pages all read this one. */
+export function nextProjections(snapshot: Snapshot): Projections | null {
+  if (!runs.has(snapshot)) runs.set(snapshot, projectSnapshot(snapshot));
+  return runs.get(snapshot) ?? null;
+}
+
+/** What a player page shows of a projection (player-figures.tsx): the gameweek, its expected points, the three-gameweek figure, and the start chance as a whole percent (null in a blank). */
+export type PlayerExpected = [gameweek: number, points: number, points3: number, start: number | null];
+
+const expected = new WeakMap<object, Map<number, PlayerExpected>>();
+
+/** Every player's published figures for his own page, by id; empty when no gameweek is next. A player the model didn't project is absent. */
+export function playerExpected(snapshot: Snapshot): ReadonlyMap<number, PlayerExpected> {
+  let map = expected.get(snapshot);
+  if (!map) {
+    const projections = nextProjections(snapshot);
+    map = new Map(
+      (projections?.players ?? []).map((p) => {
+        const out = publish(p);
+        return [p.id, [projections!.gameweek, out.points, out.points3, out.startChance === null ? null : Math.round(out.startChance * 100)]];
+      }),
+    );
+    expected.set(snapshot, map);
+  }
+  return map;
+}
+
 const pages = new WeakMap<object, ProjectionsPage>();
 
 /** Everything the page shows, worked out once per snapshot. */
@@ -176,7 +205,7 @@ export function buildProjectionsPage(snapshot: Snapshot, archiveDir: string = pr
   const cached = pages.get(snapshot);
   if (cached) return cached;
   const season = seasonOfEvents(snapshot.bootstrap.events);
-  const projections = projectSnapshot(snapshot);
+  const projections = nextProjections(snapshot);
   const tested = testedGameweeks(snapshot);
   const test = tested.length ? walkForward(snapshot, tested) : null;
   const page: ProjectionsPage = {
