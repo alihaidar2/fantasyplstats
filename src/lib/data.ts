@@ -9,6 +9,7 @@ import { creatorCallsContentDir, loadCreatorCalls } from "@/lib/creator-calls";
 import type { CreatorCallsFile } from "@/lib/creators/calls";
 import type { ManagerTeams } from "@/lib/creators/teams";
 import { eliteStandings } from "@/lib/manager-pages";
+import { buildOpinionsPage, type OpinionsPage } from "@/lib/opinion-pages";
 import { loadManagerTeams, managerTeamsFile } from "@/lib/manager-teams";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
 
@@ -70,4 +71,14 @@ let cachedStandings: ReturnType<typeof eliteStandings> | undefined;
 export function getEliteStandings(): ReturnType<typeof eliteStandings> {
   if (cachedStandings === undefined) cachedStandings = eliteStandings(getSnapshot(), getManagerTeams());
   return cachedStandings;
+}
+
+let cachedOpinions: OpinionsPage | null | undefined;
+
+/** The Second opinions page's data, worked out once per process; null with fewer than two sources for the next gameweek. */
+export function getOpinions(): OpinionsPage | null {
+  if (cachedOpinions === undefined) {
+    cachedOpinions = buildOpinionsPage(getSnapshot(), { managerTeams: getManagerTeams(), creatorCalls: getCreatorCalls() });
+  }
+  return cachedOpinions;
 }

@@ -1,0 +1,359 @@
+/*
+ * The Second opinions page: the reading chip, the table, and the cards of
+ * disagreements. A reading is ink on neutral, never green or red: high is
+ * filled, middle a quiet fill, low an outline. None of them is a verdict.
+ * Rows and cells carry at most a short global class ("n1", "tx", "sorted").
+ * Phones are under 48rem.
+ */
+
+/* ─── A reading: "h" high, "m" middle, "l" low; none has no box ─── */
+
+.root :global(.vw) {
+  display: inline-flex;
+  min-width: 64px;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.root :global(.vw.h) {
+  background: var(--fg);
+  color: var(--panel);
+}
+.root :global(.vw.m) {
+  background: var(--nav-active);
+  color: var(--fg2);
+}
+.root :global(.vw.l) {
+  border: 1.5px dashed var(--field-line);
+  color: var(--subtle);
+}
+.root :global(.vw.n) {
+  color: var(--subtle);
+  font-weight: 400;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  color: var(--subtle);
+  font-size: 14px;
+}
+
+/* ─── The table ─── */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 12px;
+}
+.filters :global(.fchip) {
+  gap: 8px;
+}
+.sort {
+  display: none;
+}
+
+.wrap {
+  overflow-x: auto;
+}
+.wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.wrap thead th {
+  height: 46px;
+  padding: 0;
+  box-shadow: inset 0 -1px 0 var(--field-line);
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.wrap thead th:nth-child(n + 4) {
+  width: 132px;
+}
+.wrap thead button {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 10px;
+  padding: 0 6px;
+  font-weight: 600;
+}
+.wrap thead button:hover {
+  background: var(--sunk);
+  color: var(--fg);
+}
+.wrap thead button:focus-visible {
+  outline-offset: -3px;
+}
+.wrap th[aria-sort] button {
+  color: var(--fg);
+  font-weight: 750;
+}
+.wrap th[aria-sort="descending"] button::before {
+  font-size: 12px;
+  content: "▼";
+}
+.wrap th[aria-sort="ascending"] button::before {
+  font-size: 12px;
+  content: "▲";
+}
+.wrap tbody :is(td, th) {
+  height: 60px;
+  border-top: 1px solid var(--row-line);
+  padding: 5px 6px;
+  font-weight: 400;
+  text-align: center;
+  white-space: nowrap;
+}
+.wrap tbody tr:first-child > * {
+  border-top: 0;
+}
+.wrap tbody tr:hover > * {
+  background: var(--sunk);
+}
+.wrap tbody :global(.sorted),
+.wrap tbody tr:hover > :global(.sorted) {
+  background: var(--nav-active);
+}
+.wrap tbody :global(.sorted .vw.m) {
+  background: var(--panel);
+}
+.wrap td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--subtle);
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+.wrap :is(thead, tbody) :global(.n1),
+.wrap :is(thead, tbody) :global(.tx) {
+  text-align: left;
+}
+.wrap :global(.pos) {
+  width: 42px;
+  padding: 0;
+  text-align: center;
+}
+
+/* A player: the shirt on the position's tint, the name, FPL's flag. The cards and the band use it too. */
+.root :global(.pn) {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.root :global(.pn .shirt-tile) {
+  --shirt: 24px;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 11px;
+}
+.root :global(.pn) a {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 24px;
+  align-items: center;
+  font-weight: 650;
+}
+.root :global(.pn) a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.root :global(.pn) small {
+  display: block;
+  color: var(--subtle);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.wrap :global(.pn) small {
+  display: none;
+}
+
+/* ─── The band's card: who they agree on, and the biggest disagreements ─── */
+
+.main {
+  display: grid;
+  gap: 18px 24px;
+  padding: 18px 20px 20px;
+}
+.main ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 10px;
+}
+.main .wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ─── Cards of disagreements ─── */
+
+.cards {
+  display: grid;
+  gap: 14px;
+}
+.card {
+  border: 1px solid var(--row-line);
+  border-radius: 18px;
+  padding: 14px 16px 16px;
+}
+.card h3 {
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.card dl {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.card dl > div {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 0 12px;
+}
+.card dt {
+  font-size: 14px;
+  font-weight: 650;
+}
+.card dt :global(.vw) {
+  min-width: 62px;
+  min-height: 22px;
+  margin-top: 2px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+.card dd {
+  color: var(--fg2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* ─── What each source is ─── */
+
+.about {
+  display: grid;
+  gap: 20px 36px;
+}
+.about h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+.about p {
+  margin-top: 5px;
+  color: var(--fg2);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.about b {
+  color: var(--fg);
+  font-weight: 650;
+}
+
+@media (width >= 48rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .about {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width < 48rem) {
+  .sort {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    color: var(--subtle);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .sort select {
+    min-width: 0;
+    flex: 1;
+  }
+
+  /*
+   * The player and every source's level with its short figure: up to five
+   * sources fit a phone; with more the table scrolls inside its card.
+   */
+  .wrap {
+    margin: 0 -10px;
+  }
+  .wrap table {
+    min-width: calc(112px + var(--n) * 48px);
+    table-layout: fixed;
+  }
+  .wrap :global(.tx),
+  .wrap td small,
+  .wrap :global(.shirt-tile) {
+    display: none;
+  }
+  .wrap thead th:nth-child(n + 4) {
+    width: 52px;
+  }
+  .wrap thead th:global(.n1) {
+    padding-left: 4px;
+  }
+  .wrap thead button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .wrap tbody :is(td, th) {
+    height: 52px;
+    padding: 4px 2px;
+  }
+  .wrap tbody :global(.n1) {
+    padding-left: 4px;
+  }
+  .wrap :global(.pn) {
+    gap: 5px;
+  }
+  .wrap :global(.pn) > span:first-of-type {
+    min-width: 0;
+  }
+  .wrap :global(.pn) a {
+    display: block;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 24px;
+    text-overflow: ellipsis;
+  }
+  .wrap :global(.pn) small {
+    display: block;
+    font-size: 12px;
+  }
+  .wrap :global(.vw) {
+    width: 100%;
+    min-width: 0;
+    border-radius: 10px;
+    padding: 0;
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+}

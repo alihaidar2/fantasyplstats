@@ -80,6 +80,8 @@ export const elementSchema = z.object({
   total_points: z.number().int(),
   points_per_game: decimalString,
   form: decimalString,
+  /** FPL's own expected points for the next gameweek. Optional: older snapshots and test recordings lack it, and an odd value is dropped rather than stopping the build. */
+  ep_next: decimalString.nullable().optional().catch(null),
   selected_by_percent: decimalString,
   minutes: z.number().int(),
   starts: z.number().int(),
