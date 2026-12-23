@@ -17,10 +17,25 @@ import { seasonOf } from "./recap/context";
 import { formatSeason } from "./recaps";
 import { creatorPath, managerPath, playerPath } from "./site";
 
+/** A position as the shared `pos-*` classes name it. */
+export type PagePosition = "gk" | "def" | "mid" | "fwd";
+
 export interface PagePlayer {
   name: string;
   /** The player's page, or null when the snapshot no longer has them (they left the league). */
   path: string | null;
+  /** The club's short name ("ARS") and the position, for the shirt beside the name; absent when the snapshot no longer has them. */
+  club?: string;
+  pos?: PagePosition;
+}
+
+const POSITION_KEYS: Record<number, PagePosition> = { 1: "gk", 2: "def", 3: "mid", 4: "fwd" };
+
+/** Each player's club code and position by id; nothing for a player the snapshot doesn't have. */
+export function playerKits(snapshot: Pick<Snapshot, "bootstrap">): (id: number) => Pick<PagePlayer, "club" | "pos"> {
+  const clubs = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
+  const kits = new Map(snapshot.bootstrap.elements.map((e) => [e.id, { club: clubs.get(e.team) ?? "", pos: POSITION_KEYS[e.element_type] }]));
+  return (id) => kits.get(id) ?? {};
 }
 
 export interface PageCount extends PagePlayer {
@@ -230,7 +245,8 @@ type Linker = (p: { id: number; name: string }) => PagePlayer;
 
 function playerLinker(snapshot: Pick<Snapshot, "bootstrap">): Linker {
   const known = new Set(snapshot.bootstrap.elements.map((e) => e.id));
-  return (p) => ({ name: p.name, path: known.has(p.id) ? playerPath(p.id) : null });
+  const kit = playerKits(snapshot);
+  return (p) => ({ name: p.name, path: known.has(p.id) ? playerPath(p.id) : null, ...kit(p.id) });
 }
 
 /** A call as a card shows it. Never its transcript quotes. */

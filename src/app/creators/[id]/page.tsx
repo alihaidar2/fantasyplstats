@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/common/json-ld";
 import { CreatorRecord, CreatorWeeks } from "@/components/features/creators/creator-calls";
+import { Player, Sec, Tile } from "@/components/features/creators/creators-ui";
 import { buildCreatorPage, CREATOR_PLACEHOLDER_ID, creatorPageIds } from "@/lib/creator-pages";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
 import { buildSaidDidHistory } from "@/lib/elite-records";
@@ -39,9 +40,16 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[id]"
   if (!page) notFound();
   const { name, show, team, weeks } = page;
   const saidDid = team && buildSaidDidHistory(getSnapshot(), getManagerTeams(), getCreatorCalls(), team.id);
+  // The band's main thing: their newest call, as shirt cards.
+  const newest = weeks[0];
+  const picks = [
+    ["Captain", newest.call.captain],
+    ["Bought", newest.call.in[0]],
+    ["Sold", newest.call.out[0]],
+  ] as const;
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
+    <>
       <JsonLd data={breadcrumbJsonLd(["Creator calls", PATHS.creators], [name, creatorPath(page.id)])} />
       <Band
         title={name}
@@ -69,32 +77,57 @@ export default async function CreatorPage({ params }: PageProps<"/creators/[id]"
                 ", from their free podcast."
               )}
             </p>
-            {team && saidDid && <p className="text-base">Calls that matched the team they fielded exactly: {saidDid.record.asSaid}.</p>}
+            {team && saidDid && <p>Calls that matched the team they fielded exactly: {saidDid.record.asSaid}.</p>}
           </>
         }
         actions={
           team && (
-            <Link href={team.path} prefetch={false} className="btn">
+            <Link href={team.path} prefetch={false} className="btn btn-brand">
               See their real team
             </Link>
           )
         }
+        aside={
+          picks.some(([, player]) => player) && (
+            <section aria-labelledby="newest">
+              <h2 id="newest" className="mb-3 text-[19px] font-[750] tracking-[-0.02em]">
+                Gameweek {newest.gameweek}: {newest.call.status === "final" ? "their final team" : "early thoughts"}
+              </h2>
+              <ul className="cr-picks">
+                {picks.map(
+                  ([label, player]) =>
+                    player && (
+                      <li key={label}>
+                        <Tile player={player} size={34} />
+                        <span>
+                          <small>{label}</small>
+                          <b>
+                            <Player player={player} />
+                          </b>
+                          {player.club && <small>{player.club}</small>}
+                        </span>
+                      </li>
+                    ),
+                )}
+              </ul>
+            </section>
+          )
+        }
       />
 
-      <CreatorRecord record={page.record} />
+      <div className="cr">
+        <CreatorRecord record={page.record} />
 
-      <section aria-labelledby="calls" className="flex flex-col gap-2 md:gap-2.5">
-        <h2 id="calls" className="kicker">
-          Calls by gameweek
-        </h2>
-        <CreatorWeeks weeks={weeks} />
-      </section>
+        <Sec id="calls" title="Calls by gameweek">
+          <CreatorWeeks weeks={weeks} />
+        </Sec>
 
-      <p className="max-w-prose text-xs leading-normal text-subtle">
-        Calls are read from the podcast by an AI model and checked against the episode before they&apos;re published;
-        follow the Listen link to hear it in their own words. Early thoughts can change before the deadline. FPL Stats
-        isn&apos;t affiliated with {name}.
-      </p>
-    </div>
+        <p className="cr-note">
+          Calls are read from the podcast by an AI model and checked against the episode before they&apos;re published;
+          follow the Listen link to hear it in their own words. Early thoughts can change before the deadline. FPL Stats
+          isn&apos;t affiliated with {name}.
+        </p>
+      </div>
+    </>
   );
 }
