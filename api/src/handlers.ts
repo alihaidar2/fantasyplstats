@@ -8,6 +8,7 @@
 import { FplRequestError, type FplEntryClient, type FplLeagueClient } from "../../src/lib/fpl/client";
 import { STANDINGS_PAGE_SIZE, type EntryLeague, type EntryPicks, type LeagueStandings } from "../../src/lib/fpl/entry";
 import { MAX_TEAMS, parseId, type ApiErrorCode, type EntryAnswer, type RivalsAnswer, type RivalTeam } from "../../src/lib/stats/rivals";
+import { isFreeHit, teamAnswer, type TeamAnswer } from "../../src/lib/stats/team-import";
 import { createCache, createRateLimiter, type Cache, type RateLimiter } from "./memory";
 
 export interface Answer {
@@ -172,6 +173,31 @@ export function createHandlers(options: HandlerOptions) {
     };
   }
 
+  /**
+   * A team for the squad planner. Two FPL requests (the team, then its newest
+   * gameweek's picks), sharing rival analysis's cache; a third only when that
+   * gameweek was a Free Hit, whose squad FPL has since undone.
+   */
+  async function team(idText: string | null | undefined): Promise<TeamAnswer> {
+    const id = parseId(idText);
+    if (id === null) throw new ApiError("bad_request");
+    const found = await getEntry(id);
+    const gameweek = found.current_event;
+    if (gameweek === null) throw new ApiError("no_team_yet");
+    const getPicks = async (gw: number) => {
+      try {
+        return await cache.get(cacheKeys.picks(id, gw), CACHE_TTL_MS, () => client.getEntryPicks(id, gw));
+      } catch (error) {
+        throw isNotFound(error) ? new ApiError("no_team_yet") : error;
+      }
+    };
+    const latest = await getPicks(gameweek);
+    if (!isFreeHit(latest)) return teamAnswer(found, gameweek, latest);
+    // A Free Hit in the team's first gameweek has no squad before it to go back to.
+    if (gameweek <= 1) throw new ApiError("no_team_yet");
+    return teamAnswer(found, gameweek, latest, await getPicks(gameweek - 1));
+  }
+
   /** Runs one endpoint behind the rate limit and the time limit, and turns a failure into an answer. */
   async function answer(caller: string, run: () => Promise<unknown>): Promise<Answer> {
     const headers = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
@@ -200,6 +226,7 @@ export function createHandlers(options: HandlerOptions) {
 
   return {
     entry: (caller: string, id: string | null | undefined) => answer(caller, () => entry(id)),
+    team: (caller: string, id: string | null | undefined) => answer(caller, () => team(id)),
     rivals: (caller: string, entryId: string | null | undefined, league: string | null | undefined) =>
       answer(caller, () => rivals(entryId, league)),
   };
