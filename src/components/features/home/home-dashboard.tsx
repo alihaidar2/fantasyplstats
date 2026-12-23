@@ -28,7 +28,8 @@ import type {
   TransferTarget,
 } from "@/lib/home";
 import type { EliteMoves } from "@/lib/manager-pages";
-import { PATHS } from "@/lib/site";
+import type { ProjectionRow } from "@/lib/projection-pages";
+import { PATHS, playerPath } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Countdown } from "./countdown";
 import styles from "./matchday.module.css";
@@ -686,6 +687,100 @@ export function PricesPanel({ data }: { data: Pick<ThisWeek, "sinceGameweek" | "
         </div>
       )}
     </section>
+  );
+}
+
+/** The biggest price moves in one card, up beside down: the home page's short version of PricesPanel. */
+function PriceMovesCard({ data }: { data: Pick<ThisWeek, "sinceGameweek" | "risers" | "fallers"> }) {
+  const side = (title: string, moves: PriceMove[], up: boolean) => (
+    <div className="min-w-0">
+      <h4 className="text-[15px] font-[650] text-subtle">{title}</h4>
+      {moves.length ? (
+        <ul>
+          {moves.map((m) => (
+            <li key={m.id} className={cn(ROW, "max-sm:gap-2")}>
+              <Tile club={m.team} position={m.position} className="max-sm:hidden" />
+              <span className="min-w-0 flex-1">
+                <PlayerLink player={m} className={NAME} />
+                <span className={cn(SUB, "max-sm:text-[13px]")}>{m.clubName}</span>
+              </span>
+              <span className="text-right text-base leading-tight font-[750] tracking-[-0.02em] whitespace-nowrap">
+                {formatPrice(m.price)}
+                <Trend up={up} className="block text-sm font-[650] tracking-normal">
+                  <span className="sr-only">{up ? "up " : "down "}</span>
+                  {changeSize(m.change)}
+                </Trend>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-subtle">Nobody.</p>
+      )}
+    </div>
+  );
+  return (
+    <section aria-labelledby="price-moves" className={CARD}>
+      <CardHead id="price-moves" title="Price changes">
+        <IntentLink href={PATHS.prices} className={MORE}>
+          All changes
+        </IntentLink>
+      </CardHead>
+      <p className="text-sm text-subtle">The most-owned players whose price moved {since(data)}.</p>
+      {data.risers.length || data.fallers.length ? (
+        <div className="mt-3 grid grid-cols-2 gap-4 md:gap-[26px]">
+          {side("Up", data.risers.slice(0, HOME_LIST), true)}
+          {side("Down", data.fallers.slice(0, HOME_LIST), false)}
+        </div>
+      ) : (
+        <p className="mt-2 text-subtle">No price changes yet.</p>
+      )}
+    </section>
+  );
+}
+
+/** How many players the expected-points card lists, and the price card lists each way. */
+export const HOME_LIST = 4;
+
+/**
+ * The highest expected points for the next gameweek beside the price moves.
+ * The estimates are the site's own, and the card says so and links to their
+ * record. Without them (no gameweek is next) the two price cards stay.
+ */
+export function ExpectedAndPrices({ rows, gameweek, data }: { rows: ProjectionRow[]; gameweek: number | null; data: ThisWeek }) {
+  if (gameweek === null || rows.length === 0) return <PricesPanel data={data} />;
+  return (
+    <div className="grid gap-3 md:gap-[18px] lg:grid-cols-2">
+      <section aria-labelledby="expected" className={CARD}>
+        <CardHead id="expected" title="Highest expected points">
+          <IntentLink href={PATHS.projections} className={MORE}>
+            See the top 50
+          </IntentLink>
+        </CardHead>
+        <p className="text-sm text-subtle">This site&apos;s estimates for Gameweek {gameweek}, and how likely each player is to start.</p>
+        <ol className="mt-1.5">
+          {rows.map((p) => (
+            <li key={p.id} className={ROW}>
+              <Tile club={p.team} position={p.position} />
+              <span className="min-w-0 flex-1">
+                <PlayerLink player={{ name: p.name, path: playerPath(p.id) }} className={NAME} />
+                <span className={SUB}>
+                  {p.team} · {p.fixtures}
+                </span>
+              </span>
+              <span className="text-right whitespace-nowrap">
+                <span className="block text-[17px] leading-tight font-[750] tracking-[-0.02em]">
+                  {formatNumber(p.points, 1)}
+                  <span className="sr-only"> expected points</span>
+                </span>
+                {p.startChance !== null && <span className="block text-sm text-subtle">{Math.round(p.startChance * 100)}% start</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <PriceMovesCard data={data} />
+    </div>
   );
 }
 

@@ -8,7 +8,8 @@ import { Shirt } from "@/components/common/shirt";
 import { Fx } from "@/components/common/fx";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { Band } from "@/components/layout/band";
-import { playerPath } from "@/lib/site";
+import { PATHS, playerPath } from "@/lib/site";
+import { expectedRows } from "@/lib/stats/compare-expected";
 import {
   compareRows,
   decodeCompareIds,
@@ -101,6 +102,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
     [ids, data.byId],
   );
   const rows = React.useMemo(() => compareRows(players, data.teams), [players, data.teams]);
+  const expected = React.useMemo(() => expectedRows(players, data.projections), [players, data.projections]);
   const groups = rows.reduce<Map<string, CompareRow[]>>((map, row) => {
     map.set(row.metric.group, [...(map.get(row.metric.group) ?? []), row]);
     return map;
@@ -208,7 +210,8 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
               </tr>
             </thead>
             {[...groups.entries()].map(([group, groupRows]) => (
-              <tbody key={group} role="rowgroup">
+              <React.Fragment key={group}>
+              <tbody role="rowgroup">
                 <tr role="row" className="group">
                   <th role="columnheader" scope="colgroup" colSpan={players.length + 1}>
                     {group === "Fixtures" && data.gameweeks.length > 0
@@ -259,6 +262,31 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                   </tr>
                 ))}
               </tbody>
+              {/* The site's estimates for the gameweeks ahead, after what the season says so far. */}
+              {group === "Overview" && expected.length > 0 && (
+                <tbody role="rowgroup">
+                  <tr role="row" className="group">
+                    <th role="columnheader" scope="colgroup" colSpan={players.length + 1}>
+                      Expected
+                    </th>
+                  </tr>
+                  {expected.map((row) => (
+                    <tr key={row.id} role="row">
+                      <th role="rowheader" scope="row">
+                        {row.label}
+                        <small>{row.hint}</small>
+                      </th>
+                      {row.text.map((text, i) => (
+                        <td key={players[i].id} role="cell" className={row.best.includes(i) ? "best" : undefined}>
+                          <span>{text}</span>
+                          {row.best.includes(i) && <span className="sr-only"> (best)</span>}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              )}
+              </React.Fragment>
             ))}
           </table>
         )}
@@ -268,6 +296,16 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
             worse). Season totals; per-90 figures need at least {MIN_MINUTES_PER_90} minutes. Compare players in the
             same position for the fairest read
             {positions.length > 1 && `: these are ${positions.join(" and ")}`}.
+            {expected.length > 0 && (
+              <>
+                {" "}
+                Expected points and start chances are this site&apos;s estimates:{" "}
+                <Link href={PATHS.projections} prefetch={false}>
+                  how these are made and how they have done
+                </Link>
+                .
+              </>
+            )}
           </p>
         )}
       </section>

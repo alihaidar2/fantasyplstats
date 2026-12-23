@@ -7,7 +7,8 @@
 import * as React from "react";
 import { Band } from "@/components/layout/band";
 import { API_ERRORS, parseTeamInput, type ApiErrorCode, type EntryAnswer, type RivalsAnswer } from "@/lib/stats/rivals";
-import { RivalResults } from "./rival-results";
+import type { RivalExample } from "@/lib/rival-example";
+import { RivalExamplePanel, RivalResults } from "./rival-results";
 import { fetchEntry, fetchRivals, type Result } from "./rivals-api";
 import { readTeamId, saveTeamId } from "./rivals-storage";
 
@@ -45,7 +46,7 @@ const Loading = ({ children }: Readonly<{ children: React.ReactNode }>) => (
   </p>
 );
 
-export default function RivalAnalysis({ version }: Readonly<{ version: string }>) {
+export default function RivalAnalysis({ version, example }: Readonly<{ version: string; example: RivalExample | null }>) {
   const input = React.useRef<HTMLInputElement>(null);
   // Counts requests, so an answer that arrives after a newer question is dropped.
   const latest = React.useRef(0);
@@ -129,6 +130,7 @@ export default function RivalAnalysis({ version }: Readonly<{ version: string }>
         }
       />
       <div className="flex flex-col gap-3 md:gap-[18px]">
+      {entry.status === "idle" && example && <RivalExamplePanel example={example} />}
       {entry.status === "loading" && <Loading>Looking up the team…</Loading>}
       {entry.status === "error" && <ErrorPanel error={entry.error} onRetry={() => void findTeam()} />}
       {entry.status === "ready" && (

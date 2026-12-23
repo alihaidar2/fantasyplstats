@@ -993,6 +993,56 @@ a.club:hover,
   color: var(--subtle);
   font-size: 13px;
 }
+/* The live table's menus, with the design's chevron. */
+.livemenus select {
+  appearance: none;
+  padding-right: 38px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--subtle) 50%), linear-gradient(-45deg, transparent 50%, var(--subtle) 50%);
+  background-position:
+    right 19px center,
+    right 13px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+/* The phone's "Sort by" menu. */
+.livesort {
+  display: none;
+}
+/* Phones: the player plus three figures ("on"), the sorted one among them. No sideways scroll. */
+@media (width < 48rem) {
+  .livesort {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--subtle);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .livesort select {
+    min-width: 0;
+    flex: 1;
+  }
+  .live {
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .live tr > :not(:first-child, :global(.on)) {
+    display: none;
+  }
+  .live tr > :first-child {
+    position: static;
+    width: auto;
+    max-width: none;
+  }
+  .live thead :global(.on) {
+    width: 58px;
+  }
+  .live td {
+    height: 56px;
+  }
+}
 .bonus td {
   height: 38px;
   font-size: 15px;

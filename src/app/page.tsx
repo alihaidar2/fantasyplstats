@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import {
   ChipsPanel,
   EliteMovesPanel,
+  ExpectedAndPrices,
   FixturesPanel,
+  HOME_LIST,
   HomeHeader,
   KpiTiles,
-  PricesPanel,
   RecapPanel,
   SECTION,
   SectionHead,
@@ -18,6 +19,7 @@ import { getCreatorCalls, getManagerTeams, getRecaps, getSnapshot } from "@/lib/
 import { buildHomePage, playerKits } from "@/lib/home";
 import { buildTeamsPage, eliteMoves } from "@/lib/manager-pages";
 import { homeMetadata } from "@/lib/metadata";
+import { nextProjections, projectionRows } from "@/lib/projection-pages";
 import { websiteJsonLd } from "@/lib/structured-data";
 import { openKickoffs } from "@/lib/stats/live-feed";
 import { builtMatchIds } from "@/lib/stats/matches";
@@ -30,7 +32,8 @@ export const metadata: Metadata = homeMetadata;
 // scorers and the countdown to the next deadline; the figure strip overlaps
 // it. While a gameweek is on (or close), its scores follow, live during the
 // matches. Then the latest AI recap as "The story of the week", the most
-// transferred-in players, the easiest fixtures and price moves, the chips
+// transferred-in players, the easiest fixtures, the highest expected points
+// beside the price moves, the chips
 // played beside the elite managers' moves, and the tools. With no recap
 // published yet the story is left out and the rest stays; the elite moves
 // need the tracked managers' teams; before the season starts the page opens
@@ -43,6 +46,8 @@ export default function Home() {
   const { bootstrap, fixtures, generatedAt } = snapshot;
   const scores = scoresGameweek(bootstrap.events, fixtures, Date.parse(generatedAt));
   const clubs = Object.fromEntries(bootstrap.teams.map((t) => [t.id, t.short_name]));
+  const projections = nextProjections(snapshot);
+  const expected = projections ? projectionRows(snapshot, projections, HOME_LIST) : [];
 
   return (
     <>
@@ -67,11 +72,11 @@ export default function Home() {
         <SectionHead
           id="plan"
           title={deadline ? `Plan for Gameweek ${deadline.gameweek}` : "Fixtures and prices"}
-          note="Who has a kind run, and whose price just moved"
+          note={expected.length > 0 ? "Kind runs, expected points and price moves" : "Who has a kind run, and whose price just moved"}
         />
         <div className="grid gap-3 md:gap-[18px]">
           <FixturesPanel data={thisWeek} />
-          <PricesPanel data={thisWeek} />
+          <ExpectedAndPrices rows={expected} gameweek={projections?.gameweek ?? null} data={thisWeek} />
         </div>
       </section>
       {(gameweek || elite) && (
