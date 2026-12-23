@@ -52,18 +52,21 @@ export function loadDeadlineRecords(dir: string, season: string, warn: (line: st
     .filter((n): n is string => n !== undefined)
     .map(Number)
     .sort((a, b) => a - b);
-  const records: DeadlineArchive[] = [];
-  for (const gameweek of gameweeks) {
-    const file = deadlineArchivePath(dir, season, gameweek);
-    try {
-      const record = parseDeadlineArchive(JSON.parse(readFileSync(file, "utf8")));
-      if (record.season !== season || record.gameweek !== gameweek) throw new Error(`it holds ${record.season} gameweek ${record.gameweek}`);
-      records.push(record);
-    } catch (error) {
-      warn(`Skipping the deadline record ${file}: ${error instanceof Error ? error.message : String(error)}`);
-    }
+  return gameweeks.flatMap((gameweek) => loadDeadlineRecord(dir, season, gameweek, warn) ?? []);
+}
+
+/** One gameweek's deadline record, or null when it isn't there or can't be read (with a warning, as above). */
+export function loadDeadlineRecord(dir: string, season: string, gameweek: number, warn: (line: string) => void = console.warn): DeadlineArchive | null {
+  const file = deadlineArchivePath(dir, season, gameweek);
+  if (!existsSync(file)) return null;
+  try {
+    const record = parseDeadlineArchive(JSON.parse(readFileSync(file, "utf8")));
+    if (record.season !== season || record.gameweek !== gameweek) throw new Error(`it holds ${record.season} gameweek ${record.gameweek}`);
+    return record;
+  } catch (error) {
+    warn(`Skipping the deadline record ${file}: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
   }
-  return records;
 }
 
 export interface GradedRecord {
