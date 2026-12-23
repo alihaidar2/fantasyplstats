@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PlayersDataTable } from "@/components/features/players/players-data-table";
 import { packPlayers } from "@/components/features/players/players-table-data";
-import { getSnapshot } from "@/lib/data";
+import { getOpinions, getSnapshot } from "@/lib/data";
 import { buildPlayerRows } from "@/lib/fpl";
 import { playersMetadata } from "@/lib/metadata";
 
@@ -13,5 +13,5 @@ export default function PlayersPage() {
   // Full club names for the club filter; the rows carry only the short ones.
   const clubs = Object.fromEntries(bootstrap.teams.map((t) => [t.short_name, t.name]));
 
-  return <PlayersDataTable packed={packed} clubs={clubs} />;
+  return <PlayersDataTable packed={packed} clubs={clubs} opinions={getOpinions() !== null} />;
 }
