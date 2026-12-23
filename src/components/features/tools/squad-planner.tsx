@@ -157,7 +157,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
     const { pathname, hash } = window.location;
     window.history.replaceState(window.history.state, "", `${pathname}${search ? `?${search}` : ""}${hash}`);
     // Nor must opening the page wipe a squad saved last season, until there is a new one.
-    if ((!initial.fromUrl && initial.savedSeason === null) || plan !== initial.state) writeSaved({ season: data.season, search });
+    if ((!initial.fromUrl && (initial.savedSeason === null || initial.add?.blocked === null)) || plan !== initial.state) writeSaved({ season: data.season, search });
   }, [plan, data.season, initial]);
 
   // A player who changes line is a new button, so the keyboard is put back on

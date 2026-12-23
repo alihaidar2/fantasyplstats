@@ -267,6 +267,8 @@ Always as "expected points" and "start chance", with a link to `/projections/` o
 
 ## Fitting the minutes model again
 
+In a new season the site shows no expected points until this is done and `PROJECTIONS_SEASON` (`constants.ts`) names the season, and none before gameweek 4 (`FIRST_PROJECTED_GAMEWEEK`), when no club has a rating yet. The other summer jobs are in [new-season.md](new-season.md).
+
 Do this each summer once the season's data is complete, or if the published record's start-chance Brier score drifts well above 0.09.
 
 1. Build the table: one row per player per club match, for as many seasons as you have (the backtest used a public archive of FPL's per-gameweek data for past seasons, and the snapshot for the current one), with minutes, whether he started, and at each deadline his price, ownership count and net transfers.

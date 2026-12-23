@@ -68,13 +68,13 @@ jobs:
           MANAGER_TEAMS_FILE: test/fixtures/no-managers.json
           DEADLINE_ARCHIVE_DIR: test/fixtures/no-deadline-archive
 
-      # Player 1 (Raya) is in test/fixtures/bootstrap-static.json.
+      # Player 1 (Raya, code 154561) is in test/fixtures/bootstrap-static.json.
       - name: ✅ Check build output
         run: |
-          for file in out/index.html out/health.json out/shirts.svg out/players/1/index.html out/recap/index.html out/creators/index.html; do
+          for file in out/index.html out/health.json out/shirts.svg out/players/154561/index.html out/recap/index.html out/creators/index.html; do
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
-          grep -q 'aria-label="Points, GW1 to GW' out/players/1/index.html || { echo "::error::Player 1's charts aren't in the HTML"; exit 1; }
+          grep -q 'aria-label="Points, GW1 to GW' out/players/154561/index.html || { echo "::error::Player 1's charts aren't in the HTML"; exit 1; }
           test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
           test -s out/fixtures/swings/index.html || { echo "::error::Missing or empty out/fixtures/swings/index.html"; exit 1; }
           grep -q 'Best runs coming up' out/fixtures/swings/index.html || { echo "::error::The Fixture swings page lists no runs"; exit 1; }
@@ -86,7 +86,7 @@ jobs:
           grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
           grep -q '/tools/rivals/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rival analysis page"; exit 1; }
           if [ -e out/creators/teams/fpl-harry/index.html ]; then echo "::error::A manager page was built with no manager teams"; exit 1; fi
-          if grep -q 'elite teams' out/players/1/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi
+          if grep -q 'elite teams' out/players/154561/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi
           if grep -q '"elite":' out/tools/data.json; then echo "::error::The tools data has elite ownership with no manager teams"; exit 1; fi
           if grep -q 'href="/creators/teams/"' out/index.html; then echo "::error::The build with no manager teams links to them"; exit 1; fi
           if ls out/creators | grep -qvE '^(index\.|teams$|none$|__next)'; then echo "::error::A creator page was built with no creator calls"; exit 1; fi
@@ -99,8 +99,15 @@ jobs:
           grep -q 'Gameweek <!-- -->4<!-- -->: the\|Gameweek 4: the' out/projections/index.html || { echo "::error::The Expected points page has no table for the next gameweek"; exit 1; }
           python3 -c 'import json, sys; f = json.load(open("out/projections.json")); sys.exit(not (f["v"] == 1 and f["gameweek"] == 4 and len(f["players"]) > 400 and len(f["players"][0]) == len(f["fields"])))' || { echo "::error::out/projections.json isn't the projections for gameweek 4"; exit 1; }
           grep -q '/projections/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Expected points page"; exit 1; }
-          grep -q 'How these are made and how they have done' out/players/1/index.html || { echo "::error::Player 1's page has no expected points"; exit 1; }
+          grep -q 'How these are made and how they have done' out/players/154561/index.html || { echo "::error::Player 1's page has no expected points"; exit 1; }
           python3 -c 'import json, sys; p = json.load(open("out/tools/data.json")).get("projections") or {}; sys.exit(not (p.get("gameweek") == 4 and len(p.get("players", [])) > 300 and all(len(r) == 4 for r in p["players"])))' || { echo "::error::out/tools/data.json doesn't carry the expected points for gameweek 4"; exit 1; }
+          # Addresses from before players were named by code and matches by season lead to the new ones (src/lib/old-addresses.ts).
+          for pair in players/1:players/154561 matches/1:matches/2026-27/1 gameweeks/2:gameweeks/2026-27/2; do
+            test -s "out/${pair#*:}/index.html" || { echo "::error::Missing out/${pair#*:}/index.html"; exit 1; }
+            grep -q "url=/${pair#*:}/\"" "out/${pair%%:*}/index.html" || { echo "::error::/${pair%%:*}/ doesn't lead to /${pair#*:}/"; exit 1; }
+          done
+          if grep -qE '<loc>[^<]*/(matches|gameweeks)/[0-9]+/<|/players/[0-9]{1,3}/<' out/sitemap.xml; then echo "::error::The sitemap lists an old address"; exit 1; fi
+          if grep -rqE 'href="/((matches|gameweeks)/[0-9]+|players/[0-9]{1,3})/' --include=index.html out/index.html out/teams out/gameweeks/2026-27 out/players/index.html; then echo "::error::A page links to an old address"; exit 1; fi
           echo "Build output looks complete."
 
       # There are hundreds of player pages, so growth there is what fills the
@@ -149,7 +156,7 @@ jobs:
           grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
           grep -q '"elite":' out/tools/data.json || { echo "::error::The tools data has no elite ownership"; exit 1; }
           grep -q 'Elite moves' out/index.html || { echo "::error::The home page has no elite moves panel"; exit 1; }
-          grep -q 'of <!-- -->3<!-- --> elite teams\|of 3 elite teams' out/players/1/index.html || { echo "::error::Player 1's page doesn't show elite ownership"; exit 1; }
+          grep -q 'of <!-- -->3<!-- --> elite teams\|of 3 elite teams' out/players/154561/index.html || { echo "::error::Player 1's page doesn't show elite ownership"; exit 1; }
           grep -q '/creators/teams/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Elite teams page"; exit 1; }
           grep -q '/creators/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the creators page"; exit 1; }
           for text in 'What the experts say' 'What the elite did' 'Who might not play' 'Read the recap'; do
@@ -169,7 +176,7 @@ jobs:
           # The structured data for search engines (src/lib/structured-data.ts) must parse, with these types.
           python3 - <<'PY' || { echo "::error::A page's structured data is missing or isn't what it should be"; exit 1; }
           import json, re
-          for page, want in {"": ["WebSite", "Organization"], "recap/2026-27/gw4/": ["Article", "BreadcrumbList"], "players/1/": ["BreadcrumbList"], "creators/fpl-harry/": ["BreadcrumbList"]}.items():
+          for page, want in {"": ["WebSite", "Organization"], "recap/2026-27/gw4/": ["Article", "BreadcrumbList"], "players/154561/": ["BreadcrumbList"], "creators/fpl-harry/": ["BreadcrumbList"]}.items():
               html = open(f"out/{page}index.html", encoding="utf-8").read()
               blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
               assert len(blocks) == 1, f"{page}: {len(blocks)} JSON-LD blocks"

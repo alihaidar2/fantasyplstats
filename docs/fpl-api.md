@@ -31,8 +31,10 @@ Anything marked *unverified* comes from client libraries or older guides and has
 - **Nullable**: `chance_of_playing_*` is `null` when there's no injury news; fixture scores are `null` before kickoff; `event` on a fixture is `null` while it's unscheduled (postponed).
 - **Ids**:
   - `element` / `id` (player): unique within a season only.
-  - `code` (player): stable across seasons; `history_past` is keyed by `element_code`.
+  - `code` (player): stable across seasons; `history_past` is keyed by `element_code`. The player pages are named by it. `photo` is the same number (`154561.jpg`). A new signing can have a temporary one for a while (`has_temporary_code`).
   - `team` (1–20): per season, alphabetical by club. `team_code` is stable across seasons.
+  - Fixture `id` (1–380): per season. A fixture also has a `code`, which the site doesn't use.
+  - Manager entry ids: a new one every season, so last season's number is someone else's team.
   - `event` (1–38): the gameweek. FPL calls gameweeks "events" everywhere.
   - `element_type` (position): 1 GK, 2 DEF, 3 MID, 4 FWD.
 - **Player status**: `a` available, `d` doubtful, `i` injured, `s` suspended, `u` unavailable (left the club or loan), `n` not eligible (*unverified*).

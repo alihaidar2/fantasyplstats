@@ -448,7 +448,7 @@ export function RecapPanel({ latest }: { latest: HomeRecap }) {
   const text = captain?.text ?? (recap.body.kind === "paragraphs" ? lines[0]?.text : recap.summary);
   return (
     <section aria-labelledby="latest-recap" className={SECTION}>
-      <SectionHead id="latest-recap" title={latest.lastSeason ? "Last season’s final word" : "The story of the week"} note={`The AI recap of Gameweek ${recap.gameweek}, ${latest.seasonLabel}`} />
+      <SectionHead id="latest-recap" title={latest.lastSeason ? "From last season" : "The story of the week"} note={`The AI recap of Gameweek ${recap.gameweek}, ${latest.seasonLabel}`} />
       <div className={cn("grid gap-3 md:gap-[18px]", stories.length > 0 && "lg:grid-cols-[1.12fr_1fr]")}>
         <article className="panel flex min-w-0 flex-col px-4 py-[18px] md:p-7">
           <div className={cn("grid flex-1 items-center gap-4 md:gap-7", captain?.kit && "md:grid-cols-[1fr_216px]")}>
