@@ -406,11 +406,11 @@ export const sameFirstMove = (a: TransferPlan, b: TransferPlan): boolean => {
 };
 
 /**
- * Finds the best plan and up to `alternatives` others, each the best one whose first gameweek's
- * transfers are none of those above it, among the players worth buying. Rolling the transfer (none in
- * the first gameweek) is always one of them: if it isn't among the best, it takes the last place,
- * because "do nothing yet" is the choice every plan is weighed against. Throws on an input
- * `inputProblem` rejects.
+ * Finds the best plan and up to `alternatives` others that begin differently: first the best ones whose
+ * first gameweek's transfers are none of those above them (among the players worth buying, and within
+ * two points of the best plan), then, in the last place unless it has come up already, the best plan
+ * that rolls the transfer, however far behind: "do nothing yet" is the choice every plan is weighed
+ * against. Throws on an input `inputProblem` rejects.
  */
 export function solvePlans(input: SolveInput, alternatives = MAX_ALTERNATIVE_PLANS): SolvedPlans {
   const problem = inputProblem(input);
@@ -422,8 +422,10 @@ export function solvePlans(input: SolveInput, alternatives = MAX_ALTERNATIVE_PLA
     const { problem, ids } = problemOf(input, roll);
     return searchPlans(problem, count).map((plan) => planFrom(input, plan.squads.map((squad) => squad.map((k) => ids[k]))));
   };
-  const found = find(1 + alternatives, false);
   const rolls = (plan: TransferPlan) => plan.weeks[0].in.length === 0;
-  if (alternatives > 0 && !found.some(rolls)) found.splice(alternatives, 1, ...find(1, true));
+  // Without a transfer to make in the first gameweek, every plan rolls it.
+  const canMove = transferCounts(input).some((t) => t.made[0] > 0);
+  const found = find(canMove ? Math.max(1, alternatives) : 1, false);
+  if (alternatives > 0 && !found.some(rolls)) found.push(...find(1, true));
   return { best: found[0], stay, alternatives: found.slice(1), roll: found.find(rolls) ?? null };
 }

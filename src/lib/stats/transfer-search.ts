@@ -75,6 +75,8 @@ const MOVES_DOUBT = 0.05;
 const FIRST_REACH = 10;
 const WIDEN = 1.3;
 const EVERYTHING = 1e8;
+/** A plan further than this below the best isn't looked for: two points. */
+const FAR = 200;
 /** Slack for the arithmetic. */
 const SLACK = 1e-4;
 
@@ -408,7 +410,8 @@ interface Priced {
 
 /**
  * How many players are bought in each gameweek, written as one number: a digit a gameweek, in a base
- * that holds the most transfers of a plan. So codes add up as the counts do.
+ * that holds the most transfers of a plan. Codes add up as the counts do, as long as the counts come to
+ * no more than that most in all: `sumOf` checks it, because beyond it a digit would carry over.
  */
 interface Counts {
   base: number;
@@ -416,6 +419,8 @@ interface Counts {
   size: number;
   /** Every code with at most `most` transfers in all. */
   codes: number[];
+  /** Transfers in all, by code. */
+  total: Uint8Array;
 }
 
 function countsOf(transfers: SearchProblem["transfers"], horizon: number): Counts {
@@ -423,13 +428,18 @@ function countsOf(transfers: SearchProblem["transfers"], horizon: number): Count
   const base = most + 1;
   const size = base ** horizon;
   const codes: number[] = [];
+  const total = new Uint8Array(size);
   for (let code = 0; code < size; code++) {
     let sum = 0;
     for (let rest = code; rest > 0; rest = Math.floor(rest / base)) sum += rest % base;
+    total[code] = sum;
     if (sum <= most) codes.push(code);
   }
-  return { base, most, size, codes };
+  return { base, most, size, codes, total };
 }
+
+/** The code of two sets of transfers together; −1 when that is more than any plan makes. */
+const sumOf = (a: number, b: number, { total, most }: Counts) => (total[a] + total[b] > most ? -1 : a + b);
 
 const codeOf = (made: readonly number[], base: number) => made.reduceRight((code, n) => code * base + n, 0);
 
@@ -477,16 +487,27 @@ function judge(problem: SearchProblem, ways: readonly number[][], found: Float64
  * positions have to agree before they are put together: one that uses two transfers leaves the others
  * what is left, and that has a price.
  */
-function restOf(least: readonly Float64Array[], transferLoss: Float64Array, { size, codes }: Counts): Float64Array[] {
+function restOf(least: readonly Float64Array[], transferLoss: Float64Array, counts: Counts): Float64Array[] {
+  const { size, codes } = counts;
   // The least of a pair for each code they add up to.
   const pair = (a: Float64Array, b: Float64Array) => {
     const sum = new Float64Array(size).fill(Infinity);
-    for (const x of codes) for (const y of codes) if (x + y < size && a[x] + b[y] < sum[x + y]) sum[x + y] = a[x] + b[y];
+    for (const x of codes) {
+      for (const y of codes) {
+        const both = sumOf(x, y, counts);
+        if (both >= 0 && a[x] + b[y] < sum[both]) sum[both] = a[x] + b[y];
+      }
+    }
     return sum;
   };
   const beside = (others: Float64Array) => {
     const rest = new Float64Array(size).fill(Infinity);
-    for (const x of codes) for (const y of codes) if (x + y < size) rest[x] = Math.min(rest[x], others[y] + transferLoss[x + y]);
+    for (const x of codes) {
+      for (const y of codes) {
+        const both = sumOf(x, y, counts);
+        if (both >= 0) rest[x] = Math.min(rest[x], others[y] + transferLoss[both]);
+      }
+    }
     return rest;
   };
   const [front, back] = [pair(least[0], least[1]), pair(least[2], least[3])];
@@ -633,6 +654,10 @@ interface Joined {
   lines: [Line, Line, Line, Line];
 }
 
+/** What a plan has to be worth to matter, given the plans in hand. */
+const floorOf = (best: readonly Joined[], count: number) =>
+  best.length === 0 ? -Infinity : Math.max(best[0].value - FAR, best.length === count ? best[count - 1].value : -Infinity);
+
 /** Lists apart by code, each least loss first. */
 function byCode<T extends { code: number; loss: number }>(list: readonly T[]): { code: number; loss: number; items: T[] }[] {
   const groups = new Map<number, T[]>();
@@ -655,14 +680,14 @@ function join(
   reach: number,
   count: number,
   best: Joined[],
-  { base, size }: Counts,
+  counts: Counts,
 ): boolean {
   const { horizon, money, formations } = problem;
   const { prices, rows, bound, transferLoss } = priced;
   const [keepers, defenders, midfielders, forwards] = lists;
   const moneyPrice = Array.from({ length: horizon }, (_, w) => prices[rows.money(w)]);
-  const transferCost = new Float64Array(size);
-  for (const t of problem.transfers) transferCost[codeOf(t.made, base)] = t.cost;
+  const transferCost = new Float64Array(counts.size);
+  for (const t of problem.transfers) transferCost[codeOf(t.made, counts.base)] = t.cost;
 
   // The two short lists first, as one.
   const ends: { loss: number; k: Line; f: Line; code: number; cost: number[]; clubs: number[] }[] = [];
@@ -670,15 +695,16 @@ function join(
     for (const f of forwards) {
       if (k.loss + f.loss > reach) break;
       const clubs = k.clubs.map((c, i) => c + f.clubs[i]);
-      if (k.code + f.code >= size || clubs.some((c) => c & OVER)) continue;
-      ends.push({ loss: k.loss + f.loss, k, f, code: k.code + f.code, cost: k.cost.map((c, w) => c + f.cost[w]), clubs });
+      const code = sumOf(k.code, f.code, counts);
+      if (code < 0 || clubs.some((c) => c & OVER)) continue;
+      ends.push({ loss: k.loss + f.loss, k, f, code, cost: k.cost.map((c, w) => c + f.cost[w]), clubs });
       if (ends.length > 4 * MAX_LINES) return false;
     }
   }
   ends.sort((a, b) => a.loss - b.loss);
 
   /** Losses beyond this can't make the list any more: it tightens as good plans are found. */
-  const roomLeft = () => (best.length === count ? Math.min(reach, bound - best[count - 1].value + SLACK) : reach);
+  const roomLeft = () => Math.min(reach, bound - floorOf(best, count) + SLACK);
   let room = roomLeft();
   let looks = 0;
   const clubs = new Int32Array(2 * horizon);
@@ -711,10 +737,12 @@ function join(
   for (const ms of byCode(midfielders)) {
     for (const ds of defenderGroups) {
       if (ms.loss + ds.loss > room) break;
+      const middle = sumOf(ms.code, ds.code, counts);
+      if (middle < 0) continue;
       // The ends whose transfers go with these two's.
       const fitting = endGroups.flatMap((g) => {
-        const code = ms.code + ds.code + g.code;
-        const least = code < size ? transferLoss[code] + g.loss : Infinity;
+        const code = sumOf(middle, g.code, counts);
+        const least = code < 0 ? Infinity : transferLoss[code] + g.loss;
         return ms.loss + ds.loss + least <= room ? [{ items: g.items, apart: transferLoss[code], least, cost: transferCost[code] }] : [];
       });
       if (fitting.length === 0) continue;
@@ -800,8 +828,8 @@ function split({ ways, transfers }: Part, held: Float64Array, moves: readonly nu
 }
 
 /**
- * The `count` best plans whose squads in the first gameweek all differ, best first: proven, and fewer
- * only when there are no more.
+ * The `count` best plans whose squads in the first gameweek all differ, best first: proven. Fewer when
+ * there are no more, or none within FAR of the best.
  */
 export function searchPlans(whole: SearchProblem, count: number): FoundPlan[] {
   const { horizon, players } = whole;
@@ -814,14 +842,14 @@ export function searchPlans(whole: SearchProblem, count: number): FoundPlan[] {
     const { prices, held, moves } = lowestBound(problem, ways, from);
     const counts = countsOf(part.transfers, horizon);
     const priced = judge(problem, ways, prices, counts);
-    /** How far under this bound the last plan in hand is: looking further can't change the answer. */
-    const enough = () => (best.length === count ? priced.bound - best[count - 1].value : Infinity);
+    /** How far under this bound a plan can still matter: looking further can't change the answer. */
+    const enough = () => priced.bound - floorOf(best, count);
     if (enough() < 0) return;
     // What each position is known to lose at least, by how many it buys when: nothing yet.
     let least = Array.from({ length: LINES }, () => new Float64Array(counts.size));
     for (let reach = first; ; reach *= WIDEN) {
-      // When there are fewer plans than were asked for, in the end at everything.
-      if (reach > 4000) reach = EVERYTHING;
+      // With no plan at all that near the bound, look at everything.
+      if (reach > 10_000) reach = EVERYTHING;
       const now = Math.min(reach, enough());
       const lists: Line[][] = [];
       const rest = restOf(least, priced.transferLoss, counts);
@@ -855,7 +883,7 @@ export function searchPlans(whole: SearchProblem, count: number): FoundPlan[] {
 
   const ways = players.map((p) => waysOf(p, horizon));
   if (ways.every((w) => w.length > 0) && whole.transfers.length > 0) look({ ways, transfers: whole.transfers }, null, FIRST_REACH);
-  return best.map(({ value, lines }) => ({
+  return best.filter((plan) => plan.value >= floorOf(best, count)).map(({ value, lines }) => ({
     value,
     squads: Array.from({ length: horizon }, (_, w) =>
       lines.flatMap(({ picks }) => picks.filter((_k, i) => i % 2 === 0 && (picks[i + 1] >> w) & 1)),

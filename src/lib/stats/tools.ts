@@ -171,7 +171,9 @@ export interface ToolsDataFile {
 /**
  * The expected-points model's published figures in the data file, the same as /projections.json:
  * `[player id, start chance 0 to 1 (null in a blank), expected points next gameweek, the three
- * gameweeks' weighted expected points]`. Players the model gives 0 for all three gameweeks are left out.
+ * gameweeks' weighted expected points, then the unweighted expected points of the second and the third
+ * gameweek]`. Players the model gives 0 for all three gameweeks are left out. The last two figures and
+ * `weights` are missing in older files; a gameweek the season doesn't have is left out of the row.
  */
 export interface ToolsProjectionsFile {
   /** The model's version (PROJECTION_MODEL). */
@@ -179,7 +181,9 @@ export interface ToolsProjectionsFile {
   /** The gameweek projected, and the gameweeks the weighted figure covers (it first). */
   gameweek: number;
   gameweeks: number[];
-  players: [id: number, start: number | null, points: number, points3: number][];
+  /** How much each of them counts in the weighted figure. */
+  weights?: number[];
+  players: [id: number, start: number | null, points: number, points3: number, second?: number, third?: number][];
 }
 
 /** [difficulty, team-matches finished at that difficulty, goals the team scored, matches it conceded none]. */
@@ -249,6 +253,8 @@ export interface ToolPlayer {
   xp?: number;
   xp3?: number;
   startChance?: number | null;
+  /** His expected points in each of `ToolsProjections.gameweeks`, unweighted; undefined when the file doesn't have them by gameweek. */
+  xpWeeks?: readonly number[];
 }
 
 /** What the data file's expected points are for. */
@@ -258,6 +264,8 @@ export interface ToolsProjections {
   gameweek: number;
   /** The gameweeks `xp3` covers: up to three, fewer at the end of the season. */
   gameweeks: number[];
+  /** How much each gameweek counts in `xp3`; undefined in a file without the figures by gameweek (`xpWeeks`). */
+  weights?: readonly number[];
 }
 
 export interface ToolsData {
@@ -300,19 +308,28 @@ function decodeFixtureRecord(record: FixtureRecordTuple[] | undefined): FixtureR
     .sort((a, b) => a.difficulty - b.difficulty);
 }
 
+type ProjectedFigures = Pick<ToolPlayer, "xp" | "xp3" | "startChance" | "xpWeeks">;
+
 /** The optional expected points. Anything unusable reads as absent: the tools work without them. */
 function decodeProjections(
   file: ToolsProjectionsFile | undefined,
-): { info: ToolsProjections; byId: Map<number, Pick<ToolPlayer, "xp" | "xp3" | "startChance">> } | null {
+): { info: ToolsProjections; byId: Map<number, ProjectedFigures> } | null {
   if (!file || !isNumber(file.gameweek) || !Array.isArray(file.players) || !Array.isArray(file.gameweeks)) return null;
-  const byId = new Map<number, Pick<ToolPlayer, "xp" | "xp3" | "startChance">>();
+  const byId = new Map<number, ProjectedFigures>();
+  const gameweeks = file.gameweeks.filter(isNumber);
+  // By gameweek only when every row can be read that way: older files have just the weighted figure.
+  const weights =
+    Array.isArray(file.weights) && gameweeks.length > 0 && file.weights.length === gameweeks.length && file.weights.every(isNumber)
+      ? file.weights
+      : null;
+  const weeksOf = (row: ToolsProjectionsFile["players"][number]) => [row[2], row[4], row[5]].slice(0, gameweeks.length);
+  const byWeek = weights !== null && file.players.every((row) => Array.isArray(row) && weeksOf(row).every(isNumber));
   for (const row of file.players) {
     if (!Array.isArray(row) || !isNumber(row[0]) || !isNumber(row[2])) return null;
-    byId.set(row[0], { startChance: isNumber(row[1]) ? row[1] : null, xp: row[2], xp3: isNumber(row[3]) ? row[3] : row[2] });
+    byId.set(row[0], { startChance: isNumber(row[1]) ? row[1] : null, xp: row[2], xp3: isNumber(row[3]) ? row[3] : row[2], ...(byWeek ? { xpWeeks: weeksOf(row) as number[] } : {}) });
   }
-  const gameweeks = file.gameweeks.filter(isNumber);
   return {
-    info: { model: typeof file.model === "string" ? file.model : "", gameweek: file.gameweek, gameweeks: gameweeks.length ? gameweeks : [file.gameweek] },
+    info: { model: typeof file.model === "string" ? file.model : "", gameweek: file.gameweek, gameweeks: gameweeks.length ? gameweeks : [file.gameweek], ...(byWeek && weights ? { weights } : {}) },
     byId,
   };
 }
@@ -356,6 +373,7 @@ export function decodeToolsData(raw: unknown): ToolsData {
   const hasTransfers = Array.isArray(file.fields) && file.fields.includes("transfersIn");
   const numberOr0 = (n: unknown) => (isNumber(n) ? n : 0);
   const projections = decodeProjections(file.projections);
+  const noProjection = projections?.info.weights ? { ...NO_PROJECTION, xpWeeks: projections.info.gameweeks.map(() => 0) } : NO_PROJECTION;
 
   const players: ToolPlayer[] = [];
   for (const t of file.players) {
@@ -392,7 +410,7 @@ export function decodeToolsData(raw: unknown): ToolsData {
       // Trailing zeros are dropped from a row, so in a file that has the column a missing figure is 0.
       ...(hasTransfers ? { transfersIn: numberOr0(t[23]), transfersOut: numberOr0(t[24]) } : {}),
       ...(recentMatches !== null ? { recentMinutes: numberOr0(t[25]) } : {}),
-      ...(projections ? (projections.byId.get(id) ?? NO_PROJECTION) : {}),
+      ...(projections ? (projections.byId.get(id) ?? noProjection) : {}),
     });
   }
 
