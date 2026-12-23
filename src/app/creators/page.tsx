@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CallCards, ConsensusPanels } from "@/components/features/creators/creator-calls";
+import { CallCards, ConsensusPanels, GradedPanel, RecordsPanel } from "@/components/features/creators/creator-calls";
 import { buildCreatorsPage } from "@/lib/creator-pages";
 import { getCreatorCalls, getSnapshot } from "@/lib/data";
 import { creatorsMetadata } from "@/lib/metadata";
@@ -10,9 +10,10 @@ export function generateMetadata(): Metadata {
 
 // What well-known FPL creators say they're doing before the deadline, taken
 // from their free podcasts: the consensus, then one card each. With nothing
-// captured yet it is a short explanation (and noindex).
+// captured yet it is a short explanation (and noindex). Once a gameweek with
+// calls settles, how those calls did and each creator's record follow.
 export default function CreatorsPage() {
-  const { latest, earlier } = buildCreatorsPage(getSnapshot(), getCreatorCalls());
+  const { latest, earlier, graded, records } = buildCreatorsPage(getSnapshot(), getCreatorCalls());
 
   return (
     <div className="flex flex-col gap-3 md:gap-4">
@@ -58,6 +59,13 @@ export default function CreatorsPage() {
             <p className="text-[13px] text-subtle">No team episode yet from {latest.missing.join(", ")}.</p>
           )}
         </>
+      )}
+
+      {(graded || records.length > 0) && (
+        <div className="flex flex-wrap gap-3 md:gap-4">
+          {graded && <GradedPanel graded={graded} />}
+          {records.length > 0 && <RecordsPanel records={records} />}
+        </div>
       )}
 
       {earlier.length > 0 && (

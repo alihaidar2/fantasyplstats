@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { creatorCallsContentDir, CreatorCallsContentError, loadCreatorCalls } from "../src/lib/creator-calls";
-import { buildCreatorsPage } from "../src/lib/creator-pages";
+import { buildCreatorsPage, signed } from "../src/lib/creator-pages";
 import { creatorsMetadata } from "../src/lib/metadata";
 import { buildNav, sectionOf } from "../src/lib/nav";
 import { buildSitemap } from "../src/lib/sitemap";
@@ -15,7 +15,7 @@ const NOW = new Date("2026-09-05T12:00:00Z");
 describe("loading creator calls", () => {
   it("reads the sample files newest first", () => {
     const files = loadCreatorCalls(FIXTURES);
-    expect(files.map((f) => f.gameweek)).toEqual([4, 3]);
+    expect(files.map((f) => f.gameweek)).toEqual([4, 3, 2]);
   });
 
   it("has none when the folder is missing, and reads the published folder", () => {
@@ -82,7 +82,8 @@ describe("the Creator calls page", () => {
     expect(latest!.missing).not.toContain("Pras");
     expect(JSON.stringify(latest)).not.toContain("never shown on the site");
 
-    expect(earlier).toEqual([
+    expect(earlier.map((e) => e.gameweek)).toEqual([3, 2]);
+    expect(earlier.slice(0, 1)).toEqual([
       {
         season: "2026-27",
         seasonLabel: "2026/27",
@@ -106,7 +107,43 @@ describe("the Creator calls page", () => {
 
   it("is empty with no files", async () => {
     const { snapshot } = await buildFixtureSnapshot(NOW);
-    expect(buildCreatorsPage(snapshot, [])).toEqual({ latest: null, earlier: [] });
+    expect(buildCreatorsPage(snapshot, [])).toEqual({ latest: null, earlier: [], graded: null, records: [] });
+  });
+
+  it("grades the newest settled gameweek and keeps each creator's record", async () => {
+    // GW1 and GW2 are settled in the fixture snapshot. GW2 points: Raya 6, Gabriel 8, Saka 11, Lewis-Skelly 3, J.Timber 0, Mount 0.
+    const { snapshot } = await buildFixtureSnapshot(NOW);
+    const { graded, records } = buildCreatorsPage(snapshot, loadCreatorCalls(FIXTURES));
+
+    expect(graded).toMatchObject({ gameweek: 2, consensusCaptain: { name: "Gabriel", points: 8 } });
+    const row = (creator: string) => graded!.calls.find((c) => c.creator === creator)!;
+    expect(row("FPL General")).toMatchObject({ captainDelta: { text: "0", sign: 0 }, transferGain: { text: "+8" } });
+    expect(row("FPL Harry")).toMatchObject({ captain: { name: "Saka", points: 11 }, captainDelta: { text: "+3", sign: 1 } });
+    expect(row("Pras")).toMatchObject({ transferGain: null, transferNote: "no transfers" });
+    expect(row("Zophar")).toMatchObject({ captainDelta: { text: "−2", sign: -1 }, transferNote: "chip week" });
+    expect(row("FPL Focal")).toMatchObject({ status: "provisional", captain: null, captainDelta: null });
+
+    // Final teams only: FPL Focal's early thoughts aren't in the records.
+    expect(records.map((r) => r.creator)).toEqual(["FPL General", "FPL Harry", "Pras", "Zophar"]);
+    expect(records[1]).toMatchObject({
+      gameweeks: 1,
+      captainAverage: { text: "11", n: 1 },
+      captainDelta: { text: "+3", split: "1–0–0" },
+      transfers: { 1: { text: "+11", n: 1 }, 3: null, 6: null },
+    });
+    expect(records[3].transfers[1]).toBeNull();
+  });
+
+  it("grades nothing from another season's calls", async () => {
+    const { snapshot } = await buildFixtureSnapshot(NOW);
+    const files = loadCreatorCalls(FIXTURES).map((f) => ({ ...f, season: "2025-26" }));
+    expect(buildCreatorsPage(snapshot, files)).toMatchObject({ graded: null, records: [] });
+  });
+});
+
+describe("signed numbers", () => {
+  it("uses a real minus sign and at most one decimal", () => {
+    expect([4, -2.54, 0, 0.04, -0.04, 1.25].map(signed)).toEqual(["+4", "−2.5", "0", "0", "0", "+1.3"]);
   });
 });
 

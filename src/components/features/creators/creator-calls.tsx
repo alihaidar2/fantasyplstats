@@ -3,7 +3,7 @@
 // hooks: they ship no client JavaScript.
 
 import Link from "next/link";
-import type { PageCall, PageCount, PageGameweek, PagePlayer } from "@/lib/creator-pages";
+import type { GradedGameweek, PageCall, PageCount, PageGameweek, PagePlayer, PageRecord, PageStat } from "@/lib/creator-pages";
 import { cn } from "@/lib/utils";
 
 function Player({ player, className }: { player: PagePlayer; className?: string }) {
@@ -127,5 +127,128 @@ export function CallCards({ calls }: { calls: PageCall[] }) {
         <CallCard key={call.creatorId} call={call} />
       ))}
     </ul>
+  );
+}
+
+const TONE = { [-1]: "text-danger", 0: "text-subtle", 1: "text-brand" } as const;
+
+/** A signed number, green above zero and red below; "—" when there is none. With `count`, its sample size beside it. */
+function Stat({ stat, count }: { stat: PageStat | null; count?: boolean }) {
+  if (!stat) return <span className="text-subtle">—</span>;
+  return (
+    <>
+      <span className={TONE[stat.sign]}>{stat.text}</span>
+      {count && <span className="text-subtle"> ({stat.n})</span>}
+    </>
+  );
+}
+
+const TH = "py-1.5 pr-4 font-normal last:pr-0";
+const TD = "py-1.5 pr-4 font-mono whitespace-nowrap tabular-nums last:pr-0";
+
+/** How the newest settled gameweek's calls did: each captain against the consensus captain, and the transfers' points that week. */
+export function GradedPanel({ graded }: { graded: GradedGameweek }) {
+  return (
+    <section aria-labelledby="graded" className="panel min-w-0 flex-[1_1_420px] p-4 md:p-5">
+      <h2 id="graded" className="kicker">
+        How GW{graded.gameweek} went
+      </h2>
+      {graded.consensusCaptain && (
+        <p className="mt-2 text-[13px] text-subtle">
+          Consensus captain: <Player player={graded.consensusCaptain} className="text-fg2" /> ({graded.consensusCaptain.points} pts).
+        </p>
+      )}
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="font-mono text-[11px] text-subtle uppercase">
+            <tr>
+              <th className={TH}>Creator</th>
+              <th className={TH}>Captain</th>
+              <th className={TH}>vs consensus</th>
+              <th className={TH}>Transfers</th>
+            </tr>
+          </thead>
+          <tbody>
+            {graded.calls.map((call) => (
+              <tr key={call.creator} className="border-t border-row-line">
+                <td className="py-1.5 pr-4 whitespace-nowrap">
+                  {call.creator}
+                  {call.status === "provisional" && <span className="text-subtle"> (early)</span>}
+                </td>
+                <td className="py-1.5 pr-4 whitespace-nowrap">
+                  {call.captain ? (
+                    <>
+                      <Player player={call.captain} /> <span className="font-mono text-subtle">{call.captain.points}</span>
+                    </>
+                  ) : (
+                    <span className="text-subtle">—</span>
+                  )}
+                </td>
+                <td className={TD}>
+                  <Stat stat={call.captainDelta} />
+                </td>
+                <td className={TD}>
+                  {call.transferNote ? <span className="font-sans text-subtle">{call.transferNote}</span> : <Stat stat={call.transferGain} />}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** Each creator's running record from their final teams, with the number of calls behind every figure. */
+export function RecordsPanel({ records }: { records: PageRecord[] }) {
+  return (
+    <section aria-labelledby="records" className="panel min-w-0 flex-[1_1_520px] p-4 md:p-5">
+      <h2 id="records" className="kicker">
+        Records this season
+      </h2>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="font-mono text-[11px] text-subtle uppercase">
+            <tr>
+              <th className={TH}>Creator</th>
+              <th className={TH}>GWs</th>
+              <th className={TH}>Captain avg</th>
+              <th className={TH}>vs consensus</th>
+              <th className={TH}>Transfers 1 GW</th>
+              <th className={TH}>3 GWs</th>
+              <th className={TH}>6 GWs</th>
+            </tr>
+          </thead>
+          <tbody>
+            {records.map((r) => (
+              <tr key={r.creator} className="border-t border-row-line">
+                <td className="py-1.5 pr-4 whitespace-nowrap">{r.creator}</td>
+                <td className={TD}>{r.gameweeks}</td>
+                <td className={TD}>{r.captainAverage ? r.captainAverage.text : <span className="text-subtle">—</span>}</td>
+                <td className={TD}>
+                  <Stat stat={r.captainDelta} />
+                  {r.captainDelta && <span className="text-subtle"> ({r.captainDelta.split})</span>}
+                </td>
+                <td className={TD}>
+                  <Stat stat={r.transfers[1]} count />
+                </td>
+                <td className={TD}>
+                  <Stat stat={r.transfers[3]} count />
+                </td>
+                <td className={TD}>
+                  <Stat stat={r.transfers[6]} count />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 max-w-prose text-xs leading-normal text-subtle">
+        Final teams only. Captain points aren&apos;t doubled; &quot;vs consensus&quot; is the total against the most-named
+        captain each week, with weeks they beat, matched and lost to it. Transfers are the average points bought minus
+        sold per call, with the number of calls in brackets. Wildcard and Free Hit weeks and hits aren&apos;t counted.
+        These are small samples: a few gameweeks say little about skill.
+      </p>
+    </section>
   );
 }

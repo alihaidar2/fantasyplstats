@@ -8,3 +8,4 @@ export * from "./sources";
 export * from "./window";
 export * from "./text";
 export * from "./consensus";
+export * from "./score";

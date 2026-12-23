@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "season": "2026-27",
+  "gameweek": 2,
+  "deadline": "2026-08-28T17:30:00Z",
+  "updatedAt": "2026-08-28T12:00:00Z",
+  "model": "hand-written",
+  "calls": [
+    {
+      "creatorId": "fpl-general",
+      "status": "final",
+      "episode": {
+        "title": "GW2 Team Selection (sample)",
+        "url": "https://example.com/fpl-general-2.mp3",
+        "published": "2026-08-27T08:00:00Z"
+      },
+      "transfersOut": [
+        {
+          "id": 430,
+          "name": "Mount"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 4,
+          "name": "Gabriel"
+        }
+      ],
+      "captain": {
+        "id": 4,
+        "name": "Gabriel"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Sample call.",
+      "evidence": [
+        {
+          "at": "01:00",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-harry",
+      "status": "final",
+      "episode": {
+        "title": "GW2: The FPL Watchlist (sample)",
+        "url": "https://example.com/fpl-harry-2.mp3",
+        "published": "2026-08-27T08:00:00Z"
+      },
+      "transfersOut": [
+        {
+          "id": 5,
+          "name": "J.Timber"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 12,
+          "name": "Saka"
+        }
+      ],
+      "captain": {
+        "id": 12,
+        "name": "Saka"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Sample call.",
+      "evidence": [
+        {
+          "at": "01:00",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    },
+    {
+      "creatorId": "pras",
+      "status": "final",
+      "episode": {
+        "title": "GW2 Final Teams (sample)",
+        "url": "https://example.com/pras-2.mp3",
+        "published": "2026-08-27T08:00:00Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 4,
+        "name": "Gabriel"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Sample call.",
+      "evidence": [
+        {
+          "at": "01:00",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    },
+    {
+      "creatorId": "zophar",
+      "status": "final",
+      "episode": {
+        "title": "Zophar Gameweek 2 Team Selection (sample)",
+        "url": "https://example.com/zophar-2.mp3",
+        "published": "2026-08-27T08:00:00Z"
+      },
+      "transfersOut": [
+        {
+          "id": 430,
+          "name": "Mount"
+        },
+        {
+          "id": 5,
+          "name": "J.Timber"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 12,
+          "name": "Saka"
+        }
+      ],
+      "captain": {
+        "id": 1,
+        "name": "Raya"
+      },
+      "viceCaptain": null,
+      "chip": "wildcard",
+      "notes": "Sample call.",
+      "evidence": [
+        {
+          "at": "01:00",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-focal",
+      "status": "provisional",
+      "episode": {
+        "title": "GW2 Early Thoughts (sample)",
+        "url": "https://example.com/fpl-focal-2.mp3",
+        "published": "2026-08-27T08:00:00Z"
+      },
+      "transfersOut": [
+        {
+          "id": 7,
+          "name": "Lewis-Skelly"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 1,
+          "name": "Raya"
+        }
+      ],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": null,
+      "notes": "Sample call.",
+      "evidence": [
+        {
+          "at": "01:00",
+          "text": "this sample quote is never shown on the site"
+        }
+      ]
+    }
+  ]
+}
