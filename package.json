@@ -30,6 +30,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "recap:eval": "tsx scripts/eval-recaps.ts",
+    "recap:record": "tsx scripts/record-gameweeks.ts",
     "recap:publish": "tsx scripts/publish-recap.ts",
     "creators:capture": "tsx scripts/capture-creator-calls.ts"
   },
