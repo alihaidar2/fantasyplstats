@@ -284,6 +284,7 @@ describe("live data next August", () => {
 
   it("goes with this season's players and addresses, and is no use to a page from last season", async () => {
     const { snapshot: playing, match, scorer } = kickedOff(august.snapshot);
+    expect(() => parseSnapshot(JSON.parse(JSON.stringify(playing)))).not.toThrow();
     const feed = (await apiFor(() => playing, () => Date.parse(playing.generatedAt))()).body as LiveFeed;
     expect(feed).toMatchObject({ season: "2027-28", gameweek: 1 });
 

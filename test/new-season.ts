@@ -199,12 +199,22 @@ export function kickedOff(next: Snapshot): { snapshot: Snapshot; match: number; 
   });
   const nothing = {
     clean_sheets: 0, goals_conceded: 0, own_goals: 0, penalties_saved: 0, penalties_missed: 0, yellow_cards: 0,
-    red_cards: 0, saves: 0, bonus: 0, assists: 0, defensive_contribution: 0,
+    red_cards: 0, saves: 0, bonus: 0, assists: 0, defensive_contribution: 0, starts: 1, in_dreamteam: false,
+    clearances_blocks_interceptions: 0, recoveries: 0, tackles: 0, influence: "0.0", creativity: "0.0", threat: "0.0", ict_index: "0.0",
+    expected_goals: "0.00", expected_assists: "0.00", expected_goal_involvements: "0.00", expected_goals_conceded: "0.00",
   };
   const elements = [...home, ...away].map((e) => ({
     id: e.id,
     stats: { ...nothing, minutes: 60, total_points: e.id === scorer ? 6 : 2, goals_scored: Number(e.id === scorer), bps: e.id === scorer ? 40 : 10 },
-    explain: [{ fixture: match.id, stats: [{ identifier: "minutes", points: 2, value: 60 }] }],
+    explain: [
+      {
+        fixture: match.id,
+        stats: [
+          { identifier: "minutes", points: 2, value: 60 },
+          ...(e.id === scorer ? [{ identifier: "goals_scored", points: 4, value: 1 }] : []),
+        ],
+      },
+    ],
   }));
   return {
     match: match.id,
@@ -212,7 +222,7 @@ export function kickedOff(next: Snapshot): { snapshot: Snapshot; match: number; 
     snapshot: {
       ...copy,
       generatedAt: new Date(Date.parse(match.kickoff_time!) + 75 * 60_000).toISOString(),
-      live: { gameweek: 1, elements, status: { status: [{ event: 1, date: match.kickoff_time!.slice(0, 10), points: "p", bonus_added: false }], leagues: "" } } as Snapshot["live"],
+      live: { gameweek: 1, elements, status: { status: [{ event: 1, date: match.kickoff_time!.slice(0, 10), points: "p", bonus_added: false }], leagues: "" } },
     },
   };
 }
