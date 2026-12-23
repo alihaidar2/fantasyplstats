@@ -191,9 +191,9 @@ Used by `npm run fetch:managers` (`getEntryHistory`) for the season table on `/c
 - `entry_history`: that gameweek's summary (the same fields as a `history/` `current` row).
 - `picks`: 15 rows of `{ element, position (1–15; 12–15 is the bench), multiplier (0 bench, 1 playing, 2 captain, 3 triple captain), is_captain, is_vice_captain }`.
 
-Picks for a gameweek aren't public until its deadline has passed.
+Picks for a gameweek aren't public until its deadline has passed, and a gameweek before the manager joined is a 404. Past gameweeks stay available all season. Once a gameweek has settled (`finished` and `data_checked`) its picks no longer change; until then automatic subs can still change the multipliers.
 
-Used by `npm run fetch:managers` (`src/lib/fpl/entry.ts`, `getEntryPicks`) for the tracked managers on `/creators/teams/`. Extra fields seen in December 2026 and dropped: `element_type` on each pick, and `rank`, `rank_sort`, `percentile_rank`, `overall_rank_percentage` and `points_on_bench` in `entry_history`.
+Used by `npm run fetch:managers` (`src/lib/fpl/entry.ts`, `getEntryPicks`) for the tracked managers on `/creators/teams/`. It keeps every gameweek of the season in `.data/managers.json`: the first run costs about one request per manager per gameweek, plus one each for `history/`; later runs reuse the settled gameweeks and fetch only the newest one and `history/`. Extra fields seen in December 2026 and dropped: `element_type` on each pick, and `rank`, `rank_sort`, `percentile_rank`, `overall_rank_percentage` and `points_on_bench` in `entry_history`.
 
 ### leagues-classic/{league_id}/standings/
 

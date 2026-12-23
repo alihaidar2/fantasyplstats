@@ -6,7 +6,7 @@
 import { signed, type PageCount, type PagePlayer } from "./creator-pages";
 import type { CreatorCallsFile } from "./creators/calls";
 import { MANAGERS } from "./creators/managers";
-import { RANK_TREND_WEEKS, saidAndDid, seasonStats, teamStats, type TransferCount } from "./creators/team-stats";
+import { firstMovers, ownershipHistory, ownershipMovers, RANK_TREND_WEEKS, saidAndDid, seasonStats, teamStats, type OwnershipMover, type TransferCount } from "./creators/team-stats";
 import type { ManagerTeams } from "./creators/teams";
 import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
@@ -104,6 +104,38 @@ export interface EliteTemplate {
   cost: string;
 }
 
+/** A player more or fewer of the managers own than a few gameweeks ago. */
+export interface OwnershipShift extends PagePlayer {
+  club: string;
+  /** Managers with the player then and now. */
+  before: number;
+  after: number;
+  /** For a riser: the managers who have held them longest, and since when. Null for a faller. */
+  first: { gameweek: number; managers: { name: string; path: string }[]; /** How many more moved that same gameweek. */ more: number } | null;
+}
+
+export interface OwnershipShifts {
+  /** The gameweeks compared, and the managers counted at both ends. */
+  from: number;
+  to: number;
+  managers: number;
+  rising: OwnershipShift[];
+  falling: OwnershipShift[];
+}
+
+/**
+ * Ownership by gameweek, compact enough to ship to a chart. A Free Hit counts
+ * as the squad it is handed back for, as in the shifts.
+ */
+export interface OwnershipTrend {
+  /** Oldest first; one that nobody has a team for is left out. */
+  gameweeks: number[];
+  /** Managers counted in each of those gameweeks. */
+  managers: number[];
+  /** [element, managers with the player in each gameweek], for players at least two of them held at once; most owned now first. */
+  players: (readonly [element: number, counts: number[]])[];
+}
+
 export interface TeamsPage {
   seasonLabel: string;
   gameweek: number;
@@ -115,6 +147,9 @@ export interface TeamsPage {
   /** Owned far more by these managers than overall, and far less (widely owned players few of them have). */
   backed: OwnedPlayer[];
   avoided: OwnedPlayer[];
+  /** Who they've moved to and from over the last few gameweeks; null when nothing changed or there is nothing to compare. */
+  shifts: OwnershipShifts | null;
+  ownershipTrend: OwnershipTrend;
   captains: PageCount[];
   bought: PageCount[];
   sold: PageCount[];
@@ -140,6 +175,8 @@ const RANK = new Intl.NumberFormat("en-GB");
 
 /** How many players the "backed" and "avoided" lists and the transfer lists hold. */
 export const TEAMS_LIST_LENGTH = 6;
+/** How many first movers are named for a riser. */
+export const FIRST_MOVERS_NAMED = 3;
 /** A widely owned player counts as avoided only above this overall ownership. */
 export const AVOIDED_MIN_OVERALL = 15;
 
@@ -198,6 +235,48 @@ export function buildTeamsPage(
 
   const counts = (rows: readonly TransferCount[], base: number): PageCount[] =>
     rows.slice(0, TEAMS_LIST_LENGTH).map((r) => ({ ...player(r.element), count: r.count, percent: share(r.count, base) }));
+
+  const movers = ownershipMovers(teams);
+  const shift = (m: OwnershipMover, rising: boolean): OwnershipShift => {
+    const e = elements.get(m.element);
+    const owners = rising ? firstMovers(teams, m.element).flatMap(({ id, since }) => (since === null ? [] : [{ id, since }])) : [];
+    // Since they last brought them in: someone who had them in August and only bought them back now didn't move first.
+    const gameweek = Math.min(...owners.map((o) => o.since));
+    const first = owners.filter((o) => o.since === gameweek);
+    return {
+      ...player(m.element),
+      club: e ? (clubs.get(e.team) ?? "") : "",
+      before: m.before,
+      after: m.after,
+      first: first.length
+        ? {
+            gameweek,
+            managers: first.slice(0, FIRST_MOVERS_NAMED).map((o) => ({ name: names.get(o.id) ?? o.id, path: managerPath(o.id) })),
+            more: Math.max(0, first.length - FIRST_MOVERS_NAMED),
+          }
+        : null,
+    };
+  };
+  const shifts: OwnershipShifts | null =
+    movers && movers.rising.length + movers.falling.length > 0
+      ? {
+          from: movers.from,
+          to: movers.to,
+          managers: movers.managers,
+          rising: movers.rising.slice(0, TEAMS_LIST_LENGTH).map((m) => shift(m, true)),
+          falling: movers.falling.slice(0, TEAMS_LIST_LENGTH).map((m) => shift(m, false)),
+        }
+      : null;
+
+  const history = ownershipHistory(teams);
+  const everHeld = [...new Set(history.flatMap((w) => [...w.held].filter(([, count]) => count >= 2).map(([element]) => element)))];
+  const ownershipTrend: OwnershipTrend = {
+    gameweeks: history.map((w) => w.gameweek),
+    managers: history.map((w) => w.holders),
+    players: everHeld
+      .map((element) => [element, history.map((w) => w.held.get(element) ?? 0)] as const)
+      .sort(([a, x], [b, y]) => y[y.length - 1] - x[x.length - 1] || a - b),
+  };
 
   const order = new Map(MANAGERS.map((m, i) => [m.id, i]));
   const rows = [...stats.rows].sort((a, b) => (a.overallRank ?? Infinity) - (b.overallRank ?? Infinity) || (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
@@ -311,6 +390,8 @@ export function buildTeamsPage(
     owned: everyone.filter((p) => p.count >= 2),
     backed: backed.slice(0, TEAMS_LIST_LENGTH),
     avoided: avoided.slice(0, TEAMS_LIST_LENGTH),
+    shifts,
+    ownershipTrend,
     captains: stats.ownership
       .filter((o) => o.captained > 0)
       .sort((a, b) => b.captained - a.captained || a.element - b.element)

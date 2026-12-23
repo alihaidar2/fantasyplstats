@@ -6,8 +6,8 @@ import { loadCreatorCalls } from "../src/lib/creator-calls";
 import type { CreatorCall } from "../src/lib/creators/calls";
 import { MANAGERS, type TrackedManager } from "../src/lib/creators/managers";
 import { CREATORS } from "../src/lib/creators/sources";
-import { comparisonGameweek, movesOf, saidAndDid, seasonStats, teamStats } from "../src/lib/creators/team-stats";
-import { buildManagerTeams, isFresh, latestStartedGameweek, managerTeamsSchema, type ManagerTeams } from "../src/lib/creators/teams";
+import { comparisonGameweek, firstMovers, movesOf, ownershipHistory, ownershipMovers, saidAndDid, seasonStats, standingGameweek, teamStats } from "../src/lib/creators/team-stats";
+import { buildManagerTeams, isFresh, latestStartedGameweek, managerTeamsSchema, serializeManagerTeams, type ManagerGameweek, type ManagerTeams } from "../src/lib/creators/teams";
 import type { EntryHistory, EntryPicks, FplEntryClient } from "../src/lib/fpl";
 import { buildManagerPage, buildTeamsPage, eliteMoves, eliteStandings, managerPageIds } from "../src/lib/manager-pages";
 import { loadManagerTeams, managerTeamsFile } from "../src/lib/manager-teams";
@@ -102,32 +102,80 @@ describe("which gameweek to fetch", () => {
 });
 
 describe("fetching the teams", () => {
-  it("fetches this gameweek and the one before, and skips a manager who fails", async () => {
-    const client = fakeClient({ "11/3": entryPicks([1, 2]), "11/2": entryPicks([1, 3]), "22/3": new Error("HTTP 500") });
-    const { teams, requests, failed } = await buildManagerTeams({ client, events: EVENTS, season: "2026-27", now: NOW, managers: TWO });
+  const one = TWO.slice(0, 1);
+  const base = { events: EVENTS, season: "2026-27", now: NOW, managers: one };
+  const season = { "11/1": entryPicks([1, 5]), "11/2": entryPicks([1, 3]), "11/3": entryPicks([1, 2]) };
+
+  it("fetches every gameweek so far, and skips a manager who fails", async () => {
+    const client = fakeClient({ ...season, "22/3": new Error("HTTP 500") });
+    const { teams, requests, failed } = await buildManagerTeams({ ...base, client, managers: TWO });
     expect(failed).toEqual(["b"]);
-    expect(requests).toBe(4); // two teams and a history for a, one failed team for b
+    expect(requests).toBe(5); // three teams and a history for a, one failed team for b
+    expect(client.calls).toHaveLength(5);
     expect(teams).toMatchObject({ gameweek: 3, settled: false, season: "2026-27" });
-    expect(Object.keys(teams!.managers[0].gameweeks)).toEqual(["2", "3"]);
-    expect(managerTeamsSchema.safeParse(teams).success).toBe(true);
+    const { gameweeks } = teams!.managers[0];
+    expect(Object.keys(gameweeks)).toEqual(["1", "2", "3"]);
+    expect(Object.values(gameweeks).map((g) => g.final)).toEqual([true, true, false]);
   });
 
-  it("reuses earlier gameweeks from the previous file", async () => {
-    const first = await buildManagerTeams({
-      client: fakeClient({ "11/3": entryPicks([1, 2]), "11/2": entryPicks([1, 3]) }),
-      events: EVENTS,
-      season: "2026-27",
-      now: NOW,
-      managers: TWO.slice(0, 1),
-    });
+  it("writes picks as tuples and reads them back unchanged", async () => {
+    const { teams } = await buildManagerTeams({ ...base, client: fakeClient(season) });
+    const file = JSON.parse(serializeManagerTeams(teams!));
+    expect(file.version).toBe(3);
+    expect(file.managers[0].gameweeks["3"].picks.slice(0, 3)).toEqual([[1, 2, 1], [2, 1, 2], [900, 1, 0]]);
+    expect(managerTeamsSchema.parse(file)).toEqual(teams);
+    expect(managerTeamsSchema.safeParse({ ...file, version: 2 }).success).toBe(false);
+  });
+
+  it("reuses settled gameweeks from the previous file", async () => {
+    const first = await buildManagerTeams({ ...base, client: fakeClient(season) });
+    const previous = managerTeamsSchema.parse(JSON.parse(serializeManagerTeams(first.teams!)));
     const client = fakeClient({ "11/3": entryPicks([1, 4]) });
-    const second = await buildManagerTeams({ client, events: EVENTS, season: "2026-27", now: NOW, managers: TWO.slice(0, 1), previous: first.teams });
+    const second = await buildManagerTeams({ ...base, client, previous });
     expect(client.calls).toEqual(["11/3", "11/history"]);
+    expect(second.requests).toBe(2);
+    expect(second.teams!.managers[0].gameweeks[1]).toEqual(first.teams!.managers[0].gameweeks[1]);
     expect(second.teams!.managers[0].gameweeks[2]).toEqual(first.teams!.managers[0].gameweeks[2]);
     // Another season's file is not reused: entry ids change.
-    const other = fakeClient({ "11/3": entryPicks([1, 4]), "11/2": entryPicks([1, 3]) });
-    await buildManagerTeams({ client: other, events: EVENTS, season: "2027-28", now: NOW, managers: TWO.slice(0, 1), previous: first.teams });
-    expect(other.calls).toEqual(["11/3", "11/2", "11/history"]);
+    const other = fakeClient(season);
+    await buildManagerTeams({ ...base, client: other, season: "2027-28", previous });
+    expect(other.calls).toEqual(["11/3", "11/history", "11/1", "11/2"]);
+  });
+
+  it("fetches a gameweek again when the previous file has it from before it settled", async () => {
+    const first = await buildManagerTeams({ ...base, client: fakeClient(season) });
+    const events = EVENTS.map((e) => (e.id === 3 ? { ...e, finished: true, data_checked: true } : e));
+    const args = { ...base, events, now: new Date("2026-09-13T12:00:00Z"), previous: first.teams };
+    const client = fakeClient({ "11/3": entryPicks([1, 6]), "11/4": entryPicks([1, 7]) });
+    const { teams } = await buildManagerTeams({ ...args, client });
+    expect(client.calls).toEqual(["11/4", "11/history", "11/3"]);
+    expect(teams!.managers[0].gameweeks[3]).toMatchObject({ final: true, picks: expect.arrayContaining([expect.objectContaining({ element: 6 })]) });
+    // When that fails the earlier copy stands, still not final, so the next run tries again.
+    const failing = await buildManagerTeams({ ...args, client: fakeClient({ "11/4": entryPicks([1, 7]) }) });
+    expect(failing.teams!.managers[0].gameweeks[3]).toEqual(first.teams!.managers[0].gameweeks[3]);
+  });
+
+  it("leaves out a gameweek that can't be fetched, and tries only that one again", async () => {
+    const { "11/2": missing, ...rest } = season;
+    const { teams, failed } = await buildManagerTeams({ ...base, client: fakeClient(rest) });
+    expect(failed).toEqual([]);
+    const { gameweeks } = teams!.managers[0];
+    expect(Object.keys(gameweeks)).toEqual(["1", "3"]);
+    // Two weeks of changes would pass for one: no comparison across the gap.
+    expect(movesOf(gameweeks, 3)).toEqual({ in: [], out: [], against: null });
+    const client = fakeClient({ ...rest, "11/2": missing });
+    const again = await buildManagerTeams({ ...base, client, previous: teams });
+    expect(client.calls).toEqual(["11/3", "11/history", "11/2"]);
+    expect(Object.keys(again.teams!.managers[0].gameweeks)).toEqual(["1", "2", "3"]);
+  });
+
+  it("doesn't ask for gameweeks before a late joiner's first", async () => {
+    const history = { ...HISTORY, current: HISTORY.current.filter((w) => w.event === 2) };
+    const client = fakeClient({ "11/2": entryPicks([1, 3]), "11/3": entryPicks([1, 2]) }, history);
+    const { teams, failed } = await buildManagerTeams({ ...base, client });
+    expect(failed).toEqual([]);
+    expect(client.calls).toEqual(["11/3", "11/history", "11/2"]);
+    expect(Object.keys(teams!.managers[0].gameweeks)).toEqual(["2", "3"]);
   });
 
   it("keeps each manager's season in gameweek order with chips, and does without it when history fails", async () => {
@@ -141,7 +189,7 @@ describe("fetching the teams", () => {
     const without = await buildManagerTeams({ client: fakeClient(teams, new Error("HTTP 503")), events: EVENTS, season: "2026-27", now: NOW, managers: TWO.slice(0, 1) });
     expect(without.failed).toEqual([]);
     expect(without.teams!.managers[0]).toMatchObject({ season: [], past: [] });
-    expect(managerTeamsSchema.safeParse(without.teams).success).toBe(true);
+    expect(managerTeamsSchema.parse(JSON.parse(serializeManagerTeams(without.teams!)))).toEqual(without.teams);
   });
 
   it("looks a week further back when last week was a Free Hit", async () => {
@@ -221,6 +269,107 @@ describe("what the teams say", () => {
   });
 });
 
+describe("ownership over the season", () => {
+  /** Squads by gameweek, from Gameweek 1 (null: no team that week). "fh" as the first entry marks a Free Hit. */
+  type Week = (number | "fh")[] | null;
+  const build = (squads: Record<string, Week[]>): ManagerTeams => ({
+    version: 3,
+    season: "2026-27",
+    gameweek: Math.max(...Object.values(squads).map((w) => w.length)),
+    generatedAt: "2026-09-05T12:00:00Z",
+    settled: true,
+    managers: Object.entries(squads).map(([id, weeks], m) => ({
+      id,
+      entryId: m + 1,
+      season: [],
+      past: [],
+      gameweeks: Object.fromEntries(
+        weeks.flatMap((week, i): [string, ManagerGameweek][] => {
+          if (!week) return [];
+          const ids = week.filter((e) => e !== "fh");
+          const picks = ids.map((element, p) => ({ element, position: p + 1, multiplier: p === 0 ? 2 : p === 1 ? 1 : 0, captain: p === 0, vice: p === 1 }));
+          return [[String(i + 1), { chip: week[0] === "fh" ? "freehit" : null, points: 0, totalPoints: 0, overallRank: null, transfers: 0, transferCost: 0, final: true, picks }]];
+        }),
+      ),
+    })),
+  });
+
+  it("looks past any number of Free Hits for the squad they hold, but not past a missing week", () => {
+    const [manager, gap] = build({ a: [[1, 2], ["fh", 7], ["fh", 8], [1, 3]], b: [[1, 2], null, ["fh", 8], [1, 3]] }).managers;
+    expect(standingGameweek(manager.gameweeks, 3)).toBe(1);
+    expect(comparisonGameweek(manager.gameweeks, 4)).toBe(1);
+    expect(movesOf(manager.gameweeks, 4)).toEqual({ in: [3], out: [2], against: 1 });
+    expect(standingGameweek(gap.gameweeks, 3)).toBeNull();
+  });
+
+  it("counts owned, started and captained by gameweek as fielded, and who is held under a Free Hit", () => {
+    const [one, two, three] = ownershipHistory(build({ a: [[1, 2, 3], ["fh", 9, 1], [1, 2, 3]], b: [null, [2, 1, 4], [2, 1, 4]] }));
+    expect(one).toMatchObject({ gameweek: 1, managers: 1, holders: 1 });
+    expect(one.rows).toContainEqual({ element: 3, owned: 1, started: 0, captained: 0 });
+    expect(two).toMatchObject({ managers: 2, holders: 2 });
+    expect(two.rows[0]).toEqual({ element: 1, owned: 2, started: 2, captained: 0 });
+    expect(two.rows).toContainEqual({ element: 9, owned: 1, started: 1, captained: 1 });
+    expect(two.held.get(9)).toBeUndefined();
+    expect(two.held.get(2)).toBe(2); // a's own squad has 2, though the Free Hit team didn't
+    expect(three.held.get(1)).toBe(2);
+  });
+
+  it("leaves out weeks nobody has, and a Free Hit with no known squad under it", () => {
+    const weeks = ownershipHistory(build({ a: [null, ["fh", 9, 1], null, [1, 2]] }));
+    expect(weeks.map((w) => [w.gameweek, w.managers, w.holders])).toEqual([[2, 1, 0], [4, 1, 1]]);
+  });
+
+  it("finds the biggest risers and fallers over the weeks asked for", () => {
+    const teams = build({
+      a: [[1, 2], [1, 2], [1, 3], [1, 3]],
+      b: [[1, 2], [1, 2], [1, 2], [1, 3]],
+      c: [[1, 4], [1, 4], [1, 4], [1, 4]],
+    });
+    const movers = ownershipMovers(teams)!; // four weeks back is before the season: from Gameweek 1
+    expect(movers).toEqual({
+      from: 1,
+      to: 4,
+      managers: 3,
+      rising: [{ element: 3, before: 0, after: 2 }],
+      falling: [{ element: 2, before: 2, after: 0 }],
+    });
+    expect(ownershipMovers(teams, 1)).toMatchObject({ from: 3, rising: [{ element: 3, before: 1, after: 2 }], falling: [{ element: 2, before: 1, after: 0 }] });
+    expect(ownershipMovers(build({ a: [[1, 2]] }))).toBeNull();
+  });
+
+  it("counts a Free Hit at either end as the squad held before it, and only managers known at both ends", () => {
+    const now = build({ a: [[1, 2], ["fh", 8, 9]], b: [[1, 2], [1, 3]], late: [null, [1, 5]] });
+    expect(ownershipMovers(now)).toEqual({
+      from: 1,
+      to: 2,
+      managers: 2,
+      rising: [{ element: 3, before: 0, after: 1 }],
+      falling: [{ element: 2, before: 2, after: 1 }],
+    });
+    const then = build({ a: [[1, 2], ["fh", 8, 9], [1, 2]] });
+    expect(ownershipMovers(then, 1)).toMatchObject({ from: 2, rising: [], falling: [] });
+  });
+
+  it("orders managers by when they first had a player, with when they last brought them in", () => {
+    const teams = build({
+      late: [[1, 2], [1, 2], [1, 3], [1, 3]],
+      early: [[1, 2], [1, 3], [1, 3], [1, 3]],
+      back: [[1, 3], [1, 2], [1, 2], [1, 3]],
+      sold: [[1, 2], [1, 3], [1, 2], [1, 2]],
+      hit: [[1, 2], ["fh", 1, 3], [1, 2], [1, 2]],
+      through: [[1, 2], [1, 3], ["fh", 1, 9], [1, 3]],
+    });
+    expect(firstMovers(teams, 3)).toEqual([
+      { id: "back", first: 1, since: 4 },
+      { id: "early", first: 2, since: 2 },
+      { id: "sold", first: 2, since: null },
+      { id: "through", first: 2, since: 2 }, // a Free Hit without the player isn't a sale
+      { id: "late", first: 3, since: 3 },
+    ]); // and "hit" had the player only on a Free Hit
+    expect(firstMovers(teams, 99)).toEqual([]);
+  });
+});
+
 describe("the season so far", () => {
   const teams = loadManagerTeams(FIXTURE)!;
   // The game's average score in GW1 to GW3.
@@ -283,6 +432,19 @@ describe("the Elite teams page", () => {
     for (const p of page.backed) expect(p.elite).toBeGreaterThan(p.overall);
     for (const p of page.avoided) expect(p.elite).toBeLessThan(p.overall);
     expect(page.captains[0]).toMatchObject({ name: "Saka", count: 2, percent: 67 });
+
+    // FPL General brought in 411 in GW2 and Pras in GW3; both had 166 before.
+    expect(page.shifts).toMatchObject({ from: 1, to: 3, managers: 3 });
+    expect(page.shifts!.rising[0]).toMatchObject({
+      name: "Haaland",
+      before: 0,
+      after: 2,
+      first: { gameweek: 2, managers: [{ name: "FPL General", path: "/creators/teams/fpl-general/" }], more: 0 },
+    });
+    expect(page.shifts!.falling[0]).toMatchObject({ before: 3, after: 1, first: null });
+    expect(page.ownershipTrend).toMatchObject({ gameweeks: [1, 2, 3], managers: [3, 3, 3] });
+    expect(page.ownershipTrend.players).toContainEqual([411, [0, 1, 2]]);
+    expect(page.ownershipTrend.players.map(([element]) => element)).not.toContain(430); // only ever one owner
 
     // The template: a valid 15 with an XI in a legal formation, led by the players all three own.
     const template = page.template!;
