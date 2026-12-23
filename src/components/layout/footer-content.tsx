@@ -26,7 +26,7 @@ export default function FooterContent({ generatedAt, updated }: Readonly<{ gener
             RSS feed
           </a>
         </p>
-        <p>© 2024 FPL Stats</p>
+        <p>© {generatedAt.slice(0, 4)} FPL Stats</p>
       </div>
     </footer>
   );
