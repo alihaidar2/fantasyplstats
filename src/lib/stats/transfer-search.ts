@@ -66,9 +66,9 @@ export interface FoundPlan {
 }
 
 /** The most entries a position's list may keep, the most it may go through, and the most plans looked at in one go, before the problem is split instead. */
-const MAX_LINES = 20_000;
-const MAX_SEEN = 1_000_000;
-const MAX_LOOKS = 3_000_000;
+const MAX_LINES = 100_000;
+const MAX_SEEN = 5_000_000;
+const MAX_LOOKS = 40_000_000;
 /** The number of transfers is split on first, while the prices are at least this unsure of it. */
 const MOVES_DOUBT = 0.05;
 /** How far under the bound to look first, and how many times further each time that isn't enough. */
@@ -658,10 +658,14 @@ interface Joined {
   lines: [Line, Line, Line, Line];
 }
 
-/** What a plan has to be worth to matter, given the plans in hand and one known to be possible (`sure`). */
-const floorOf = (best: readonly Joined[], count: number, sure: number) => {
-  const top = Math.max(sure, best.length > 0 ? best[0].value : -Infinity);
-  return count === 1 ? top : Math.max(top - FAR, best.length === count ? best[count - 1].value : -Infinity);
+/**
+ * What a plan has to be worth to matter, given the plans in hand and the values of some that are known
+ * to be possible, each with a different first squad (`sure`, best first).
+ */
+const floorOf = (best: readonly Joined[], count: number, sure: readonly number[]) => {
+  const top = Math.max(sure[0], best.length > 0 ? best[0].value : -Infinity);
+  const last = Math.max(sure[count - 1] ?? -Infinity, best.length === count ? best[count - 1].value : -Infinity);
+  return count === 1 ? top : Math.max(top - FAR, last);
 };
 
 /** Lists apart by code, each least loss first. */
@@ -686,7 +690,7 @@ function join(
   reach: number,
   count: number,
   best: Joined[],
-  sure: number,
+  sure: readonly number[],
   counts: Counts,
 ): boolean {
   const { horizon, money, formations } = problem;
@@ -791,6 +795,117 @@ function join(
   return true;
 }
 
+// ─── Good plans, quickly ────────────────────────────────────────────────────
+
+/** How many unfinished plans `goodPlans` carries on with after each transfer. */
+const CARRIED = 12;
+
+/**
+ * The values of up to `count` good plans with different first squads, best first: a guess at the answer,
+ * built up a transfer at a time from the squad now. They are real plans, so nothing worth less than the
+ * last of them can be in the answer. Without them a hard search spends most of its time on plans that
+ * turn out not to matter.
+ */
+function goodPlans(problem: SearchProblem, ways: readonly number[][], prices: Float64Array, count: number): number[] {
+  const { horizon, players, money, formations, perClub, transfers } = problem;
+  const rows = rowsOf(horizon);
+  const costs = new Map(transfers.map((t) => [t.made.join(), t.cost]));
+  const legal = ways.map((list) => new Set(list));
+  const known = new Map<string, number>();
+
+  /** What a squad adds in a gameweek: its best line-up. */
+  const worth = (squad: readonly number[], w: number) => {
+    let sum = 0;
+    let armband = 0;
+    const starts: number[][] = [[], [], [], []];
+    for (const k of squad) {
+      const p = players[k];
+      sum += p.hold[w];
+      armband = Math.max(armband, p.armband[w]);
+      starts[p.line].push(p.start[w]);
+    }
+    for (const line of starts) line.sort((a, b) => b - a);
+    let best = -Infinity;
+    for (const f of formations) {
+      let xi = 0;
+      for (let l = 0; l < LINES; l++) for (let i = 0; i < f[l]; i++) xi += starts[l][i];
+      best = Math.max(best, xi);
+    }
+    return sum + best + armband;
+  };
+
+  /** `seats[s * horizon + w]` is who holds place s in gameweek w. */
+  interface Draft {
+    seats: number[];
+    made: number[];
+    worth: number[];
+    score: number;
+  }
+  const own = players.flatMap((p, k) => (p.own ? [k] : []));
+  const start = own.flatMap((k) => new Array<number>(horizon).fill(k));
+  const squadIn = (seats: readonly number[], w: number) => own.map((_, s) => seats[s * horizon + w]);
+  let drafts: Draft[] = [
+    { seats: start, made: new Array<number>(horizon).fill(0), worth: Array.from({ length: horizon }, (_, w) => worth(own, w)), score: 0 },
+  ];
+  const most = Math.max(...transfers.map((t) => t.made.reduce((a, b) => a + b, 0)));
+
+  for (let made = 0; made < most; made++) {
+    const next = new Map<string, Draft>();
+    for (const draft of drafts) {
+      const squads = Array.from({ length: horizon }, (_, w) => squadIn(draft.seats, w));
+      const wayOf = (k: number, squadsNow: readonly number[][]) => squadsNow.reduce((way, squad, w) => way | (squad.includes(k) ? 1 << w : 0), 0);
+      for (let s = 0; s < own.length; s++) {
+        for (let from = 0; from < horizon; from++) {
+          const out = draft.seats[s * horizon + from];
+          // One transfer is one place changing hands, so the seller has to have held it before.
+          if (out !== (from === 0 ? own[s] : draft.seats[s * horizon + from - 1])) continue;
+          const counts = draft.made.map((n, w) => (w === from ? n + 1 : n));
+          const cost = costs.get(counts.join());
+          if (cost === undefined) continue;
+          let to = from;
+          while (to < horizon && draft.seats[s * horizon + to] === out) to++;
+          for (let k = 0; k < players.length; k++) {
+            const p = players[k];
+            if (p.line !== players[out].line || k === out) continue;
+            const changed = squads.map((squad, w) => (w >= from && w < to ? squad.map((x, i) => (i === s ? k : x)) : squad));
+            if (squads.some((squad, w) => w >= from && w < to && squad.includes(k))) continue;
+            if (!legal[k].has(wayOf(k, changed)) || !legal[out].has(wayOf(out, changed))) continue;
+            let score = -cost;
+            let paysUp = true;
+            let fits = true;
+            const values = [...draft.worth];
+            for (let w = 0; w < horizon; w++) {
+              if (w >= from && w < to) {
+                let club = 0;
+                for (const x of changed[w]) if (players[x].club === p.club) club++;
+                if (club > perClub) fits = false;
+                values[w] = worth(changed[w], w);
+              }
+              const over = changed[w].reduce((sum, x) => sum + players[x].price, 0) - money;
+              // A plan can overspend halfway, at the price of money, if a later transfer makes up for it.
+              if (over > 0) paysUp = false;
+              score += values[w] - Math.max(0, over) * prices[rows.money(w)];
+            }
+            if (!fits) continue;
+            if (paysUp) {
+              const first = [...changed[0]].sort((a, b) => a - b).join();
+              known.set(first, Math.max(known.get(first) ?? -Infinity, score));
+            }
+            const key = changed.map((squad) => [...squad].sort((a, b) => a - b).join()).join(";");
+            if (!next.has(key)) {
+              const seats = draft.seats.map((x, i) => (i >= s * horizon + from && i < s * horizon + to ? k : x));
+              next.set(key, { seats, made: counts, worth: values, score });
+            }
+          }
+        }
+      }
+    }
+    if (next.size === 0) break;
+    drafts = [...next.values()].sort((a, b) => b.score - a.score).slice(0, CARRIED);
+  }
+  return [...known.values()].sort((a, b) => b - a).slice(0, count);
+}
+
 // ─── 4. The search ──────────────────────────────────────────────────────────
 
 /** A part of the problem: what is still allowed. */
@@ -836,14 +951,17 @@ function split({ ways, transfers }: Part, held: Float64Array, moves: readonly nu
 
 /**
  * The `count` best plans whose squads in the first gameweek all differ, best first: proven. Fewer when
- * there are no more, or none within FAR of the best. `sure` is the value of any plan that is possible
+ * there are no more, or none within FAR of the best. `possible` is the value of any plan that is
  * (making no transfer is): nothing worth less is looked at.
  */
-export function searchPlans(whole: SearchProblem, count: number, sure: number): FoundPlan[] {
+export function searchPlans(whole: SearchProblem, count: number, possible: number): FoundPlan[] {
   const { horizon, players } = whole;
   const best: Joined[] = [];
+  let sure: readonly number[] = [possible];
+  let guessed = false;
   const firsts = Array.from({ length: LINES }, () => new Map<string, number>());
 
+  const all = players.map((p) => waysOf(p, horizon));
   const look = (part: Part, from: Float64Array | null, first: number) => {
     const { ways } = part;
     const problem = { ...whole, transfers: part.transfers };
@@ -865,7 +983,13 @@ export function searchPlans(whole: SearchProblem, count: number, sure: number): 
         lists.push(list);
       }
       if (lists.length < LINES || !join(problem, priced, lists, now + SLACK, count, best, sure, counts)) {
-        // Too many. What can't be in a plan good enough is out for both halves.
+        // Too many: worth a moment to find some good plans, so as not to look further than need be.
+        if (!guessed) {
+          guessed = true;
+          const good = goodPlans(whole, all, prices, count).map((value) => value - SLACK);
+          if (good.length > 0 && good[0] > possible) sure = good;
+        }
+        // What can't be in a plan good enough is out for both halves.
         const most = enough() + SLACK;
         const halves = split(
           { transfers: part.transfers, ways: ways.map((list, k) => list.filter((_, i) => priced.loss[k][i] <= most)) },
@@ -887,8 +1011,7 @@ export function searchPlans(whole: SearchProblem, count: number, sure: number): 
     }
   };
 
-  const ways = players.map((p) => waysOf(p, horizon));
-  if (ways.every((w) => w.length > 0) && whole.transfers.length > 0) look({ ways, transfers: whole.transfers }, null, FIRST_REACH);
+  if (all.every((w) => w.length > 0) && whole.transfers.length > 0) look({ ways: all, transfers: whole.transfers }, null, FIRST_REACH);
   return best.filter((plan) => plan.value >= floorOf(best, count, sure)).map(({ value, lines }) => ({
     value,
     squads: Array.from({ length: horizon }, (_, w) =>

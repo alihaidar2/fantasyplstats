@@ -26,7 +26,7 @@ import { PlannerShirt } from "./planner-shirt";
 import { useBestPlan } from "./use-best-plan";
 
 /** The test of following the plans (docs/transfer-solver.md): copy it from there when it is run again. */
-const EVIDENCE = { managers: 28, from: 5, to: 15, season: "2026/27", next: "+1.4", nextThree: "-0.2" } as const;
+const EVIDENCE = { managers: 28, from: 5, to: 15, season: "2026/27", next: "+1.4", nextThree: "-0.2", expected: "+2.6 and +7.2" } as const;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** "+7.9", "0.0", "-1.2". */
@@ -422,8 +422,9 @@ export function BestPlan({
                 Following it hasn&apos;t been shown to help. We tried its first gameweek&apos;s transfers on the real
                 squads of {EVIDENCE.managers} good managers before Gameweeks {EVIDENCE.from} to {EVIDENCE.to} of{" "}
                 {EVIDENCE.season}: against making no transfer they came to {EVIDENCE.next} points in the next gameweek
-                and {EVIDENCE.nextThree} over three, differences luck alone could make, and they did no better than the
-                managers&apos; own transfers or this site&apos;s first transfer idea.
+                and {EVIDENCE.nextThree} over three, where the plans had expected {EVIDENCE.expected}. Luck alone could
+                make those differences, and they did no better than the managers&apos; own transfers or this site&apos;s
+                first transfer idea.
               </p>
               <p>
                 The plan adds up the XI&apos;s expected points with the highest counted twice, a tenth of what the three
