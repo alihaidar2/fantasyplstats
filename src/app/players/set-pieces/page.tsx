@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ordinal } from "@/components/features/players/player-format";
-import { CARD, EmptyState, HubPage, MUTED, PlayerName, STRONG } from "@/components/features/players-hub/hub-ui";
+import { EmptyState, HubPage, PlayerName } from "@/components/features/players-hub/hub-ui";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
 import { badgeUrl } from "@/lib/site";
@@ -16,15 +16,16 @@ export const metadata: Metadata = pageMetadata({
   path: PATH,
 });
 
-const CHIP = "rounded px-1 text-[11px] font-semibold tabular-nums";
-const FIRST = cn(CHIP, "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200");
-const NEXT = cn(CHIP, "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200");
+// The order of preference beside each taker: first choice in the brand colour.
+const ORDER = "chip px-1.5! py-0! tabular-nums";
+const FIRST = cn(ORDER, "chip-brand font-bold");
+const NEXT = cn(ORDER, "chip-plain");
 
 function ClubCard({ club }: Readonly<{ club: ClubSetPieces }>) {
   const headingId = `club-${club.shortName.toLowerCase()}`;
   return (
-    <section aria-labelledby={headingId} className={cn(CARD, "p-4")}>
-      <h2 id={headingId} className={cn("mb-3 flex items-center gap-2 font-bold", STRONG)}>
+    <section aria-labelledby={headingId} className="panel p-4 md:p-5">
+      <h2 id={headingId} className="flex items-center gap-2 text-[15px] leading-tight font-bold">
         {/* eslint-disable-next-line @next/next/no-img-element -- static export: no image optimizer */}
         <img
           src={badgeUrl(club.code)}
@@ -42,17 +43,17 @@ function ClubCard({ club }: Readonly<{ club: ClubSetPieces }>) {
           club.name
         )}
       </h2>
-      <dl className="space-y-2 text-sm">
+      <dl className="mt-3 flex flex-col gap-2.5 text-[13px]">
         {club.duties.map((d) => (
           <div key={d.kind}>
-            <dt className={cn("text-xs font-medium uppercase tracking-wide", MUTED)}>{d.label}</dt>
-            <dd className="mt-0.5">
+            <dt className="kicker">{d.label}</dt>
+            <dd className="mt-1">
               {d.takers.length === 0 ? (
-                <span className={MUTED}>Not listed</span>
+                <span className="text-subtle">Not listed</span>
               ) : (
                 <ol className="flex flex-wrap gap-x-3 gap-y-1">
                   {d.takers.map((t) => (
-                    <li key={t.id} className="inline-flex items-center gap-1">
+                    <li key={t.id} className="inline-flex items-center gap-1.5">
                       <span className={t.order === 1 ? FIRST : NEXT} title={`${ordinal(t.order)} choice`}>
                         {t.order}
                       </span>
@@ -91,7 +92,7 @@ export default function SetPiecesPage() {
       }
     >
       {hasSetPieceData(clubs) ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {clubs.map((c) => (
             <ClubCard key={c.teamId} club={c} />
           ))}
