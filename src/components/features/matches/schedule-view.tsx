@@ -53,7 +53,7 @@ function WeekCard({ week }: Readonly<{ week: PlannerWeek }>) {
       {quiet ? (
         <p className={md.note}>Every club plays once.</p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 [&_li]:min-w-0 [&>div]:min-w-0">
           <div>
             <h4 className="kicker mb-1.5">Plays twice ({week.doubles.length})</h4>
             {week.doubles.length === 0 ? (

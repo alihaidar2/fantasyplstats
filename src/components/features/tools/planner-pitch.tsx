@@ -137,7 +137,7 @@ function PlayerTile({
         tile,
         selected && "bg-[#000]/30 shadow-[0_0_0_3px_var(--plate)] hover:bg-[#000]/30",
         mark?.swap && "shadow-[0_0_0_2px_var(--chalk)]",
-        mark && !mark.swap && "opacity-55",
+        mark && !mark.swap && "opacity-75",
       )}
     >
       <span className="relative mx-auto -mb-[5px] block w-fit">

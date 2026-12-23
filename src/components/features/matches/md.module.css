@@ -141,8 +141,6 @@
 .club {
   --shirt: 26px;
   display: inline-flex;
-  /* A long name is cut short in its cell rather than running over the next one. */
-  max-width: 100%;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -1176,6 +1174,10 @@ a.club:hover,
 @media (min-width: 48rem) {
   .stack {
     --stack-gap: 18px;
+  }
+  /* A long name is cut short in its cell rather than running over the next one (phones show the code, which must not be cut). */
+  .club {
+    max-width: 100%;
   }
   .group {
     margin-top: 34px;
