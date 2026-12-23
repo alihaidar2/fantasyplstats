@@ -55,7 +55,7 @@ test("the live page follows a match in play without a reload", async ({ page }) 
   await expect(table.getByRole("columnheader", { name: "Proj." })).toHaveAttribute("aria-sort", "descending");
 
   // A goal: the next answer is about a minute later.
-  await page.clock.runFor(80_000);
+  await page.clock.runFor(60_000);
   await expect(card.getByRole("heading", { level: 4 })).toContainText(`${goals + 1}– to ${away}`);
   expect(asked()).toBe(2);
 });
@@ -84,6 +84,8 @@ test("the home page's scores go live in place", async ({ page }) => {
 test("a match's page follows it", async ({ page }) => {
   await serveLive(page);
   await page.goto(matchPath(playing.id));
+  // Its gameweek has no page yet, so the way back is the list of them.
+  await expect(page.getByRole("main").getByRole("link", { name: `Gameweek ${GW}` })).toHaveAttribute("href", PATHS.gameweeks);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(String(goals));
   await expect(page.getByText("Live, 67'")).toBeVisible();
   await expect(page.getByText(/In progress when the data was last updated/)).toBeVisible();

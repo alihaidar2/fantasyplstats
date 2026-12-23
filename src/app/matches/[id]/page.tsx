@@ -17,6 +17,7 @@ import {
   matchPath,
   matchTitle,
   seasonLabel,
+  startedGameweeks,
 } from "@/lib/stats/matches";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 import { Band } from "@/components/layout/band";
@@ -47,9 +48,14 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   if (!match) notFound();
   const snapshot = getSnapshot();
   const season = seasonLabel(snapshot);
+  // The page can come before its gameweek's: that one waits for the deadline.
+  const gameweekHref =
+    match.gameweek && startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures).includes(match.gameweek)
+      ? gameweekPath(match.gameweek)
+      : MATCHES_PATHS.gameweeks;
   const crumb = (
     <>
-      <Link href={match.gameweek ? gameweekPath(match.gameweek) : MATCHES_PATHS.gameweeks} className="inline-flex items-center gap-1">
+      <Link href={gameweekHref} className="inline-flex items-center gap-1">
         <ArrowLeft className="h-4 w-4" aria-hidden />
         {match.gameweek ? `Gameweek ${match.gameweek}` : "All gameweeks"}
       </Link>
@@ -61,7 +67,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
     <div className={md.stack}>
       <JsonLd
         data={breadcrumbJsonLd(
-          match.gameweek ? [`Gameweek ${match.gameweek}`, gameweekPath(match.gameweek)] : ["Gameweeks", MATCHES_PATHS.gameweeks],
+          [match.gameweek && gameweekHref !== MATCHES_PATHS.gameweeks ? `Gameweek ${match.gameweek}` : "Gameweeks", gameweekHref],
           [matchTitle(match), matchPath(match.id)],
         )}
       />
