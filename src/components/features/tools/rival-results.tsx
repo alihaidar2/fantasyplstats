@@ -13,6 +13,8 @@ import {
   type RivalsAnswer,
 } from "@/lib/stats/rivals";
 import type { ToolsData } from "@/lib/stats/tools";
+import { PlannerShirt, POSITION_CLASS } from "./planner-shirt";
+import styles from "./rivals.module.css";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
 const LIST_LENGTH = 12;
@@ -24,24 +26,42 @@ const teams = (n: number) => `${n} ${n === 1 ? "rival" : "rivals"}`;
 
 const nameOf = (data: ToolsData, id: number) => data.byId.get(id)?.name ?? `Player ${id}`;
 
-function Player({ id, data }: Readonly<{ id: number; data: ToolsData }>) {
+/** A player in a row: a small shirt on the position's tint, the name (linked) and the club's code. */
+function Player({ id, data, children }: Readonly<{ id: number; data: ToolsData; children?: React.ReactNode }>) {
   const player = data.byId.get(id);
-  // Signed since the site was last built: no name and no page yet.
-  if (!player) return <span className="text-fg2">Player {id}</span>;
   return (
-    <>
-      <Link href={playerPath(id)} prefetch={false} className="text-fg hover:underline">
-        {player.name}
-      </Link>{" "}
-      <span className="font-mono text-[11px] text-subtle">{player.team}</span>
-    </>
+    <span className="flex min-w-0 items-center gap-2.5">
+      {player ? <PlannerShirt team={player.team} position={player.position} tile="sm" /> : <span className="shirt-tile size-[34px] rounded-[11px]" />}
+      {/* One line on wide screens; on a phone the club and "You" go under the name, so neither is cut off. */}
+      <span className="min-w-0 max-sm:flex max-sm:flex-col sm:truncate">
+        {player ? (
+          <Link href={playerPath(id)} prefetch={false} className="truncate font-[650] underline-offset-[3px] hover:underline">
+            {player.name}
+          </Link>
+        ) : (
+          // Signed since the site was last built: no name and no page yet.
+          <span className="text-fg2">Player {id}</span>
+        )}
+        {(player || children) && (
+          <span className="text-sm text-subtle sm:ml-1.5">
+            {player?.team}
+            {children}
+          </span>
+        )}
+      </span>
+    </span>
   );
 }
+
+const positionOf = (data: ToolsData, id: number) => {
+  const player = data.byId.get(id);
+  return player ? POSITION_CLASS[player.position] : undefined;
+};
 
 const You = () => (
   <>
     {" "}
-    <span className="chip chip-brand px-1.5 py-0">You</span>
+    <span className="chip chip-plain">You</span>
   </>
 );
 
@@ -53,52 +73,54 @@ function Section({
   className = "",
 }: Readonly<{ id: string; title: string; note: string; children: React.ReactNode; className?: string }>) {
   return (
-    <section aria-labelledby={id} className={`panel min-w-0 p-4 md:p-5 ${className}`}>
+    <section aria-labelledby={id} className={`panel min-w-0 p-[18px] md:p-6 ${className}`}>
       <h2 id={id} className="kicker">
         {title}
       </h2>
-      <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">{note}</p>
-      <div className="mt-3">{children}</div>
+      <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">{note}</p>
+      <div className="mt-3.5">{children}</div>
     </section>
   );
 }
 
-function Differentials({ players, empty, of, data }: Readonly<{ players: RivalPlayer[]; empty: string; of: number; data: ToolsData }>) {
-  if (players.length === 0) return <p className="text-sm text-subtle">{empty}</p>;
+const EMPTY = "text-[15px] text-subtle";
+const ROW = "border-t border-row-line py-2.5 first:border-t-0 first:pt-0 last:pb-0";
+
+/** A player with a count of rivals out of all of them, and that share as a bar in the position's colour. */
+function ShareRow({ id, count, of, data, yours }: Readonly<{ id: number; count: number; of: number; data: ToolsData; yours?: boolean }>) {
   return (
-    <dl className="stats">
+    <li className={`${ROW} ${positionOf(data, id) ?? ""}`}>
+      <div className="flex items-center justify-between gap-3">
+        <Player id={id} data={data}>
+          {yours && <You />}
+        </Player>
+        <span className="flex-none text-[15px] font-[750] whitespace-nowrap">
+          {count} of {of}
+        </span>
+      </div>
+      <span className="bar mt-2 ml-11 h-2" aria-hidden>
+        <span style={{ width: `${(count / of) * 100}%` }} />
+      </span>
+    </li>
+  );
+}
+
+function Differentials({ players, empty, of, data }: Readonly<{ players: RivalPlayer[]; empty: string; of: number; data: ToolsData }>) {
+  if (players.length === 0) return <p className={EMPTY}>{empty}</p>;
+  return (
+    <ul>
       {players.slice(0, LIST_LENGTH).map((p) => (
-        <div key={p.id}>
-          <dt className="min-w-0 truncate">
-            <Player id={p.id} data={data} />
-          </dt>
-          <dd className="flex-none">
-            {p.owned} of {of}
-          </dd>
-        </div>
+        <ShareRow key={p.id} id={p.id} count={p.owned} of={of} data={data} />
       ))}
-    </dl>
+    </ul>
   );
 }
 
 function Captains({ comparison, data }: Readonly<{ comparison: RivalComparison; data: ToolsData }>) {
   return (
-    <ul className="flex flex-col gap-3">
+    <ul>
       {comparison.captains.map((c) => (
-        <li key={c.id} className="text-[13px]">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 truncate">
-              <Player id={c.id} data={data} />
-              {c.yours && <You />}
-            </span>
-            <span className="flex-none font-mono tabular-nums">
-              {c.rivals} of {comparison.rivals}
-            </span>
-          </div>
-          <span className="bar mt-1.5" aria-hidden>
-            <span style={{ width: `${(c.rivals / comparison.rivals) * 100}%` }} />
-          </span>
-        </li>
+        <ShareRow key={c.id} id={c.id} count={c.rivals} of={comparison.rivals} data={data} yours={c.yours} />
       ))}
     </ul>
   );
@@ -109,45 +131,62 @@ function Ownership({ comparison, data }: Readonly<{ comparison: RivalComparison;
   const rows = all ? comparison.ownership : comparison.ownership.slice(0, LIST_LENGTH);
   return (
     <>
-      <div className="overflow-x-auto">
-        <table aria-label="Ownership among your rivals" className="tbl">
-          <thead>
-            <tr>
-              <th scope="col">Player</th>
-              <th scope="col" className="num">
-                Owned
-              </th>
-              <th scope="col" className="num">
-                Started
-              </th>
-              <th scope="col" className="num">
-                <abbr title="Effective ownership: a starter counts once, a captain twice, a triple captain three times" className="no-underline">
-                  Eff.
-                </abbr>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <Player id={p.id} data={data} />
+      <table aria-label="Ownership among your rivals" className={`tbl ${styles.table}`}>
+        <thead>
+          <tr>
+            <th scope="col">Player</th>
+            <th scope="col" className="num">
+              Owned
+            </th>
+            <th scope="col" className="num">
+              Started
+            </th>
+            <th scope="col" className="num">
+              <abbr title="Effective ownership: a starter counts once, a captain twice, a triple captain three times" className="no-underline">
+                Eff.
+              </abbr>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.id}>
+              <td>
+                <Player id={p.id} data={data}>
                   {p.yours && <You />}
-                </td>
-                <td className="num">{p.share}%</td>
-                <td className="num">{p.started}</td>
-                <td className="num">{p.effective}%</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                </Player>
+              </td>
+              <td className="num">{p.share}%</td>
+              <td className="num">{p.started}</td>
+              <td className="num">{p.effective}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {comparison.ownership.length > LIST_LENGTH && (
-        <button type="button" aria-expanded={all} onClick={() => setAll((on) => !on)} className="btn mt-3">
+        <button type="button" aria-expanded={all} onClick={() => setAll((on) => !on)} className="btn mt-4">
           {all ? "Show fewer" : `Show all ${comparison.ownership.length} players`}
         </button>
       )}
     </>
+  );
+}
+
+/** Players as small shirts with their names, for a rival's row. */
+function Squad({ ids, data, empty }: Readonly<{ ids: number[]; data: ToolsData; empty: string }>) {
+  if (ids.length === 0) return <>{empty}</>;
+  return (
+    <span className="flex flex-wrap justify-end gap-1.5">
+      {ids.map((id) => {
+        const player = data.byId.get(id);
+        return (
+          <span key={id} className="inline-flex items-center gap-1.5 rounded-full bg-sunk py-1 pr-2.5 pl-1.5 text-sm font-[650]">
+            {player && <PlannerShirt team={player.team} size={18} className="drop-shadow-none" />}
+            {nameOf(data, id)}
+          </span>
+        );
+      })}
+    </span>
   );
 }
 
@@ -156,42 +195,46 @@ function Rivals({ comparison, answer, data }: Readonly<{ comparison: RivalCompar
     <div className="flex flex-col">
       {comparison.lines.map((line) => (
         <details key={line.entry} className="group border-t border-row-line first:border-t-0">
-          <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-[13px]">
-            <span className="w-9 flex-none font-mono text-subtle tabular-nums">{number(line.rank)}</span>
-            <span className="min-w-0 flex-[1_1_80px] truncate font-medium text-fg">{line.team}</span>
-            <span className="font-mono text-fg2 tabular-nums">
+          <summary className={`flex min-h-14 cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-[15px] ${styles.summary}`}>
+            <span className="w-8 flex-none text-subtle">{number(line.rank)}</span>
+            <span className="min-w-0 flex-[1_1_80px] truncate font-[650]">{line.team}</span>
+            <span className="text-fg2">
               {line.gap === 0 ? "level" : `${number(Math.abs(line.gap))} ${line.gap > 0 ? "ahead" : "behind"}`}
             </span>
-            <span className="chip chip-plain">
+            <span className="chip chip-plain leading-6">
               {line.theirs.length} diff<span className="hidden sm:inline">erent</span>
-              <span aria-hidden className="ml-1.5 inline-block group-open:rotate-90">
+              <span aria-hidden className="ml-1.5 inline-block transition-transform group-open:rotate-90">
                 ›
               </span>
             </span>
           </summary>
-          <dl className="stats pb-3 pl-0 sm:pl-12">
+          <dl className="stats pb-3 pl-0 sm:pl-11">
             <div>
               <dt className="flex-none">Captain</dt>
-              <dd className="font-sans">{line.captain === null ? "None played" : nameOf(data, line.captain)}</dd>
+              <dd>{line.captain === null ? "None played" : nameOf(data, line.captain)}</dd>
             </div>
             {line.chip && (
               <div>
                 <dt className="flex-none">Chip</dt>
-                <dd className="font-sans">{CHIPS[line.chip] ?? line.chip}</dd>
+                <dd>{CHIPS[line.chip] ?? line.chip}</dd>
               </div>
             )}
             <div>
               <dt className="flex-none">They have</dt>
-              <dd className="font-sans">{line.theirs.map((id) => nameOf(data, id)).join(", ") || "Nobody you don't"}</dd>
+              <dd>
+                <Squad ids={line.theirs} data={data} empty="Nobody you don't" />
+              </dd>
             </div>
             <div>
               <dt className="flex-none">You have</dt>
-              <dd className="font-sans">{line.yours.map((id) => nameOf(data, id)).join(", ") || "Nobody they don't"}</dd>
+              <dd>
+                <Squad ids={line.yours} data={data} empty="Nobody they don't" />
+              </dd>
             </div>
           </dl>
         </details>
       ))}
-      <p className="mt-2 text-xs text-subtle">
+      <p className="mt-3 text-sm text-subtle">
         Points gaps are against your {number(answer.you.total)}. Open a rival to see where your squads differ.
       </p>
     </div>
@@ -209,36 +252,46 @@ function Elite({ comparison, elite, data, gameweek }: Readonly<{ comparison: Riv
       }`}
     >
       {gaps.length === 0 ? (
-        <p className="text-sm text-subtle">No big differences.</p>
+        <p className={EMPTY}>No big differences.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table aria-label="Your rivals against the elite teams" className="tbl">
-            <thead>
-              <tr>
-                <th scope="col">Player</th>
-                <th scope="col" className="num">
-                  Elite
-                </th>
-                <th scope="col" className="num">
-                  Rivals
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {gaps.map((g) => (
-                <tr key={g.id}>
-                  <td>
-                    <Player id={g.id} data={data} />
+        <table aria-label="Your rivals against the elite teams" className={`tbl ${styles.table}`}>
+          <thead>
+            <tr>
+              <th scope="col">Player</th>
+              <th scope="col" className="num">
+                Elite
+              </th>
+              <th scope="col" className="num">
+                Rivals
+              </th>
+              <td className={styles.bars} />
+            </tr>
+          </thead>
+          <tbody>
+            {gaps.map((g) => (
+              <tr key={g.id} className={positionOf(data, g.id)}>
+                <td>
+                  <Player id={g.id} data={data}>
                     {g.yours && <You />}
-                  </td>
-                  <td className="num">{g.elite}%</td>
-                  <td className="num">{g.rivals}%</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </Player>
+                </td>
+                <td className="num">{g.elite}%</td>
+                <td className="num">{g.rivals}%</td>
+                {/* The two shares again as bars, the elite's above the rivals'. */}
+                <td className={styles.bars} aria-hidden>
+                  <span className="bar h-2">
+                    <span style={{ width: `${Math.min(100, g.elite)}%` }} />
+                  </span>
+                  <span className="bar mt-1 h-2">
+                    <span className="opacity-50" style={{ width: `${Math.min(100, g.rivals)}%` }} />
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
+      {gaps.length > 0 && <p className="mt-3 hidden text-sm text-subtle min-[30rem]:block">Bars: the elite teams above, your rivals below.</p>}
     </Section>
   );
 }
@@ -265,42 +318,37 @@ export function RivalResults({ answer, version }: Readonly<{ answer: RivalsAnswe
   const captain = comparison.captains.find((c) => c.yours);
   const freeHits = [answer.you, ...answer.rivals].filter((t) => t.chip === "freehit").length;
 
+  const threat = comparison.theyHave[0];
+  const figures = [
+    { label: "Your place", value: number(answer.you.rank), note: `${number(answer.you.total)} points` },
+    { label: "Your differentials", value: String(comparison.youHave.length), note: "Owned by few rivals" },
+    { label: "Biggest threat", value: threat ? nameOf(data, threat.id) : "None", note: threat ? `${threat.share}% of rivals own` : "You own them all" },
+    { label: "Your captain", value: captain ? nameOf(data, captain.id) : "None", note: captain ? `Same as ${teams(captain.rivals)}` : "Neither armband played" },
+  ];
+
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
+    <div className="flex flex-col gap-3 md:gap-[18px]">
       <div role="status">
-        <h2 className="text-[17px] font-bold tracking-[-0.01em]">
+        <h2 className="sec-title">
           {answer.league.name}: Gameweek {answer.gameweek}
         </h2>
-        <p className="mt-1 max-w-prose text-sm leading-normal text-subtle">
+        <p className="mt-1.5 max-w-prose text-[15px] leading-normal text-subtle">
           {scope(answer)}
           {freeHits > 0 && ` ${freeHits === 1 ? "One team is" : `${freeHits} teams are`} on a Free Hit, which lasts this gameweek only.`}
         </p>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        <div className="kpi">
-          <dt>Your place</dt>
-          <dd>{number(answer.you.rank)}</dd>
-          <dd>{number(answer.you.total)} points</dd>
-        </div>
-        <div className="kpi">
-          <dt>Your differentials</dt>
-          <dd>{comparison.youHave.length}</dd>
-          <dd>Owned by few rivals</dd>
-        </div>
-        <div className="kpi">
-          <dt>Biggest threat</dt>
-          <dd className="truncate">{comparison.theyHave[0] ? nameOf(data, comparison.theyHave[0].id) : "None"}</dd>
-          <dd>{comparison.theyHave[0] ? `${comparison.theyHave[0].share}% of rivals own` : "You own them all"}</dd>
-        </div>
-        <div className="kpi">
-          <dt>Your captain</dt>
-          <dd className="truncate">{captain ? nameOf(data, captain.id) : "None"}</dd>
-          <dd>{captain ? `Same as ${teams(captain.rivals)}` : "Neither armband played"}</dd>
-        </div>
+      <dl className={`panel px-[18px] py-4 md:px-7 md:py-5 ${styles.figures}`}>
+        {figures.map((f) => (
+          <div key={f.label}>
+            <dt className="text-sm text-subtle">{f.label}</dt>
+            <dd className="truncate text-[26px] leading-[1.15] font-[850] tracking-[-0.04em] md:text-[32px]">{f.value}</dd>
+            <dd className="truncate text-sm text-subtle">{f.note}</dd>
+          </div>
+        ))}
       </dl>
 
-      <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-3">
         <Section id="they-have" title="They have, you don't" note="Most owned among these rivals first.">
           <Differentials players={comparison.theyHave} empty="Nobody: you own everyone they do." of={comparison.rivals} data={data} />
         </Section>
@@ -312,8 +360,8 @@ export function RivalResults({ answer, version }: Readonly<{ answer: RivalsAnswe
         </Section>
       </div>
 
-      <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+      <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-3 md:gap-[18px]">
           <Section id="league-ownership" title="Ownership in the league" note="Share of these rivals who own each player. Your own team isn't counted.">
             <Ownership comparison={comparison} data={data} />
           </Section>

@@ -1,16 +1,16 @@
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { AVAILABILITY_LABELS, type Availability } from "@/lib/fpl/transforms";
 
 // Shared by the players table (every view) and the player page header. Plain
 // component with no hooks, so it renders in server and client components.
 
-/** Amber while there's still a chance of playing, red when FPL rules the player out. */
+/**
+ * The amber tint while there's still a chance of playing, the hard red when FPL
+ * rules the player out: the tokens the availability flag uses. The text says
+ * which, so it is never colour alone.
+ */
 function tone({ status, chance }: Availability): string {
-  if (status === "doubtful" || (chance !== null && chance > 0)) {
-    return "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200";
-  }
-  return "bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200";
+  return status === "doubtful" || (chance !== null && chance > 0) ? "bg-gk-tint text-fg" : "fdr-4";
 }
 
 /** "75%" for a doubtful player, otherwise the status ("Injured"). */
@@ -33,13 +33,8 @@ export function AvailabilityBadge({
   if (!availability) return null;
   const description = availabilityDescription(availability);
   return (
-    <Badge
-      className={cn("text-xs border-transparent", tone(availability), className)}
-      title={description}
-      role="img"
-      aria-label={description}
-    >
+    <span className={cn("chip whitespace-nowrap", tone(availability), className)} title={description} role="img" aria-label={description}>
       {availabilityText(availability)}
-    </Badge>
+    </span>
   );
 }

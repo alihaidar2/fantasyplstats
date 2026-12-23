@@ -10,6 +10,7 @@ import {
   buildRecapPage,
   RECAP_PLACEHOLDER_PARAMS,
   recapParams,
+  wideCards,
 } from "../src/lib/recap-pages";
 import { compareNewestFirst, parseGameweekParam, toPublishedRecap, type PublishedRecap } from "../src/lib/recaps";
 import { buildSitemap } from "../src/lib/sitemap";
@@ -78,7 +79,8 @@ describe("buildGameweekStats", () => {
 describe("buildRecapEntities", () => {
   it("links and badges every player and club the cards name, from the snapshot", () => {
     const entities = buildRecapEntities(loadSnapshot(), toPublishedRecap(sample()));
-    expect(entities.players.p411).toEqual({ path: "/players/411/", team: "MCI", badge: 43 });
+    expect(entities.players.p411).toEqual({ path: "/players/411/", team: "MCI", badge: 43, position: "fwd" });
+    expect(entities.players.p1.position).toBe("gk");
     expect(entities.players.p94).toMatchObject({ path: "/players/94/", team: "BRE" });
     // Every ref on the sample's cards.
     expect(Object.keys(entities.players).sort()).toEqual(
@@ -152,6 +154,11 @@ describe("buildRecapArchive", () => {
       summary: toPublishedRecap(sample()).summary,
       writtenAt: "2026-11-23T03:00:00.000Z",
       writtenLabel: "23 Nov 2026",
+      figures: [
+        { value: "69", label: "average score" },
+        { value: "151", label: "highest manager score" },
+      ],
+      captain: { player: "Haaland", points: 9 },
     };
     expect(card.summary).not.toBe("");
     expect(buildRecapArchive(recaps)).toEqual([
@@ -179,8 +186,28 @@ describe("buildRecapArchive", () => {
     expect(season.recaps[0].writtenLabel).toBe("18 Aug 2026");
   });
 
+  it("gives the captain a club and position from a snapshot of the recap's season only", () => {
+    const [thisSeason, lastSeason] = buildRecapArchive([published("2026-27", 4), published("2025-26", 38)], loadSnapshot());
+    expect(thisSeason.recaps[0].captain).toEqual({ player: "Haaland", points: 9, team: "MCI", position: "fwd" });
+    expect(lastSeason.recaps[0].captain).toEqual({ player: "Haaland", points: 9 });
+  });
+
+  it("has no figures for a recap of paragraphs", () => {
+    const recap: PublishedRecap = { ...published("2026-27", 4), body: { kind: "paragraphs", paragraphs: ["One."] } };
+    expect(buildRecapArchive([recap])[0].recaps[0]).toMatchObject({ figures: [], captain: null });
+  });
+
   it("is empty with no recaps", () => {
     expect(buildRecapArchive([])).toEqual([]);
+  });
+});
+
+describe("wideCards", () => {
+  it("spans the strip, the captaincy and the last of an odd run, so no row has a hole", () => {
+    expect(wideCards(["captaincy", "matches", "players", "transfers", "notes"])).toEqual([true, false, false, false, false]);
+    expect(wideCards(["players", "captaincy", "transfers", "matches", "notes"])).toEqual([true, true, false, false, true]);
+    expect(wideCards(["numbers", "players"])).toEqual([true, true]);
+    expect(wideCards([])).toEqual([]);
   });
 });
 
