@@ -43,7 +43,7 @@ HiGHS, an open-source solver (MIT), was tried first as WebAssembly (`highs` 1.16
 
 | | HiGHS in WebAssembly | `transfer-search.ts` |
 | --- | --- | --- |
-| Download, gzipped | 1.4 MB (4.1 MB unpacked), plus 170 KB of code | @@SIZE@@ |
+| Download, gzipped | 1.4 MB (4.1 MB unpacked), plus 170 KB of code | 16 KB, loaded only when the button is pressed, plus a few KB of the bundler's own worker code |
 | Best plan plus three others, three gameweeks, on the same machine | 0.1 to 2.1 s with 1 free transfer, 1.9 to 13.6 s with 2, 5 to 16 s with 5 (four squads each, after the same narrowing down) | see below |
 | Answers | the same | the same |
 
