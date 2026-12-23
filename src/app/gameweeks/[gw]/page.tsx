@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { JsonLd } from "@/components/common/json-ld";
-import { Empty, linkClass, SectionCard } from "@/components/features/matches/bits";
-import GameweekNumbers from "@/components/features/matches/gameweek-numbers";
+import { Empty } from "@/components/features/matches/bits";
+import GameweekNumbers, { GameweekStrip } from "@/components/features/matches/gameweek-numbers";
+import { Card, md } from "@/components/features/matches/md";
 import ResultsList from "@/components/features/matches/results-list";
 import TeamOfTheWeek from "@/components/features/matches/team-of-the-week";
 import { getSnapshot } from "@/lib/data";
@@ -43,17 +44,13 @@ export async function generateMetadata({ params }: PageProps<"/gameweeks/[gw]">)
   return page ? gameweekMetadata(page.summary, seasonLabel(getSnapshot())) : matchesNotFoundMetadata;
 }
 
-function Neighbour({ gameweek, direction }: { gameweek: number; direction: "previous" | "next" }) {
+function Neighbour({ gameweek, direction }: Readonly<{ gameweek: number; direction: "previous" | "next" }>) {
   const previous = direction === "previous";
   return (
-    <Link
-      href={gameweekPath(gameweek)}
-      rel={previous ? "prev" : "next"}
-      className={`inline-flex items-center gap-1 text-sm ${linkClass}`}
-    >
-      {previous && <ArrowLeft className="h-4 w-4" aria-hidden />}
+    <Link href={gameweekPath(gameweek)} rel={previous ? "prev" : "next"} className="btn">
+      {previous && <span aria-hidden>←</span>}
       Gameweek {gameweek}
-      {!previous && <ArrowRight className="h-4 w-4" aria-hidden />}
+      {!previous && <span aria-hidden>→</span>}
     </Link>
   );
 }
@@ -63,14 +60,16 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw
   if (!page) notFound();
   const { summary, results, teamOfTheWeek, previous, next } = page;
   const season = seasonLabel(getSnapshot());
+  const live = getSnapshot().live?.gameweek === summary.gameweek && summary.state !== "settled";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={md.stack}>
       <JsonLd
         data={breadcrumbJsonLd(["Gameweeks", MATCHES_PATHS.gameweeks], [`Gameweek ${summary.gameweek}`, gameweekPath(summary.gameweek)])}
       />
       <Band
         title={`Gameweek ${summary.gameweek}`}
+        long={Boolean(teamOfTheWeek)}
         crumb={
           <>
             <Link href={MATCHES_PATHS.gameweeks} className="inline-flex items-center gap-1">
@@ -82,38 +81,40 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[gw
         }
         lead={summary.deadline ? `Deadline ${summary.deadline}` : undefined}
         actions={
-          getSnapshot().live?.gameweek === summary.gameweek &&
-          summary.state !== "settled" && (
+          live && (
             <Link href={PATHS.live} className="btn btn-brand">
               Live points for this gameweek
             </Link>
           )
         }
+        aside={teamOfTheWeek ? <TeamOfTheWeek team={teamOfTheWeek} /> : undefined}
       >
         <p className="mt-3">
           <span className="pill">{GAMEWEEK_STATE_LABELS[summary.state]}</span>
         </p>
       </Band>
 
-      <GameweekNumbers summary={summary} />
+      <GameweekStrip summary={summary} />
 
-      <SectionCard id="results" title="Results">
-        <ResultsList matches={results} />
-      </SectionCard>
-
-      <SectionCard id="team-of-the-week" title="Team of the week">
-        {teamOfTheWeek ? (
-          <TeamOfTheWeek team={teamOfTheWeek} />
-        ) : (
-          <Empty>
-            The team of the week appears once FPL settles the gameweek: after the last match, when bonus points are
-            confirmed and FPL has checked the data.
-          </Empty>
-        )}
-      </SectionCard>
+      <div className="grid gap-3.5 md:gap-[18px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+        <Card id="results" title="Results">
+          <ResultsList matches={results} />
+        </Card>
+        <div className="grid min-w-0 gap-3.5 md:gap-[18px]">
+          <GameweekNumbers summary={summary} />
+          {!teamOfTheWeek && (
+            <Card id="team-of-the-week" title="Team of the week">
+              <Empty>
+                The team of the week appears once FPL settles the gameweek: after the last match, when bonus points
+                are confirmed and FPL has checked the data.
+              </Empty>
+            </Card>
+          )}
+        </div>
+      </div>
 
       {(previous || next) && (
-        <nav aria-label="Other gameweeks" className="flex justify-between gap-3">
+        <nav aria-label="Other gameweeks" className="mt-2 flex justify-between gap-3">
           {previous ? <Neighbour gameweek={previous} direction="previous" /> : <span />}
           {next ? <Neighbour gameweek={next} direction="next" /> : <span />}
         </nav>

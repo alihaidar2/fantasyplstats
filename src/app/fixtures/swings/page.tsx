@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
-import { RunsPanel, SwingPanel } from "@/components/features/fixtures/fixture-swings";
-import { DifficultyKey } from "@/components/features/home/home-dashboard";
-import { EmptyState } from "@/components/features/players-hub/hub-ui";
+import { BiggestSwings, RunsPanel, SwingPanel } from "@/components/features/fixtures/fixture-swings";
+import { FxKey, Message, md } from "@/components/features/matches/md";
 import { getSnapshot } from "@/lib/data";
 import { swingsMetadata } from "@/lib/metadata";
 import { PATHS } from "@/lib/site";
@@ -19,7 +18,7 @@ export default function FixtureSwingsPage() {
   const { horizon, windows, runs } = swings;
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
+    <div className={md.stack}>
       <Band
         title="Fixture swings"
         lead={
@@ -40,22 +39,22 @@ export default function FixtureSwingsPage() {
             Full fixture matrix
           </Link>
         }
+        aside={windows ? <BiggestSwings swings={swings} windows={windows} /> : undefined}
       />
       {runs.length > 0 && (
-        <p className="flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-subtle">
-          <DifficultyKey />
+        <FxKey>
           <span>both matches of a double count</span>
           <span>a blank (—) counts as a 5</span>
-        </p>
+        </FxKey>
       )}
 
       {!horizon ? (
-        <EmptyState title="The season's last deadline has passed.">
+        <Message title="The season's last deadline has passed.">
           There are no fixtures left to plan for. This page fills in again once FPL publishes next season&apos;s
           fixtures.
-        </EmptyState>
+        </Message>
       ) : !windows ? (
-        <EmptyState title="Too few gameweeks left for a swing.">
+        <Message title="Too few gameweeks left for a swing.">
           Only {span(horizon)} {horizon.from === horizon.to ? "is" : "are"} still to come, too short to compare one run
           of fixtures with the next.{" "}
           {runs.length === 0 && (
@@ -67,9 +66,9 @@ export default function FixtureSwingsPage() {
               for each club&apos;s last matches.
             </>
           )}
-        </EmptyState>
+        </Message>
       ) : (
-        <div className="grid gap-3 md:gap-4 xl:grid-cols-2 xl:items-start">
+        <div className="grid gap-3.5 md:gap-[18px] xl:grid-cols-2 xl:items-start">
           <SwingPanel direction="improving" swings={swings.improving} windows={windows} />
           <SwingPanel direction="worsening" swings={swings.worsening} windows={windows} />
         </div>

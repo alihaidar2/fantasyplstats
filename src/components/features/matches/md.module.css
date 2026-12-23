@@ -1,0 +1,1421 @@
+/*
+ * The Matchday look of the fixtures, gameweek, match, club, live and points
+ * pages. Their repeated parts (a row, a cell, a shirt with a name) carry no
+ * classes of their own: each class name would be written into the export
+ * several times over on about 400 match pages, so rows are styled from their
+ * container. Colours are the tokens in src/app/globals.css; nothing here is
+ * under 12 px.
+ */
+
+/* ─── Page frame ─── */
+
+/* A page: its band, then cards 14 px apart (18 px from md). */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* A titled group of cards on the page gets more air above it. */
+.group {
+  margin-top: 22px;
+}
+.group > header {
+  margin-bottom: 14px;
+}
+.group > header p {
+  margin-top: 4px;
+  color: var(--subtle);
+  font-size: 15px;
+}
+.card {
+  min-width: 0;
+  padding: 18px;
+}
+.card > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+.card > header p {
+  flex-basis: 100%;
+  max-width: 65ch;
+  color: var(--subtle);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.note {
+  color: var(--subtle);
+  font-size: 14px;
+  line-height: 1.45;
+}
+/* A notice under the band: something on the page is provisional. */
+.notice {
+  display: flex;
+  gap: 10px;
+  padding: 14px 18px;
+  color: var(--fg2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.notice::before {
+  content: "!";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--panel);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* ─── The figure strip: one card divided into columns, lifted into the band ─── */
+
+.strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 16px;
+  overflow: hidden;
+  padding: 16px 0;
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.strip[data-n="2"],
+.strip[data-n="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* The band's bottom margin and the stack's gap, then 24 px into the grass. */
+.lift {
+  margin-top: -62px;
+}
+.strip > div {
+  min-width: 0;
+  padding: 0 8px 0 16px;
+  box-shadow: -1px 0 0 var(--row-line);
+}
+.strip dt {
+  color: var(--subtle);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.strip dd {
+  overflow: hidden;
+  font-size: 29px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip dd + dd {
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+.strip dd a {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+/* A figure that is a name, not a number. */
+.strip dd.word {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  line-height: 1.5;
+}
+
+/* ─── On the grass ─── */
+
+/* A darker well on the band, for the page's "one main thing". */
+.turf {
+  border-radius: 22px;
+  background: rgb(0 0 0 / 0.2);
+  padding: 16px 18px;
+  color: #fff;
+}
+.turf h2,
+.turf h3 {
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.turf p {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.turf a:hover {
+  text-decoration: underline;
+}
+.turfs {
+  display: grid;
+  gap: 10px;
+}
+/* A short ranked list in a well: shirt, name, figure. */
+.rank {
+  margin-top: 8px;
+}
+.rank li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.rank li + li {
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+}
+.rank li > :last-child {
+  margin-left: auto;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.rank small {
+  font-size: 14px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+/* A white card on the band (the next fixtures). */
+.oncard {
+  padding: 16px;
+  color: var(--fg);
+}
+.oncard h2 {
+  margin-bottom: 10px;
+}
+.oncard :focus-visible {
+  outline-color: var(--fg);
+}
+
+/* ─── A club: its shirt and its name ─── */
+
+.club {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 650;
+}
+.club > span,
+.club > a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.club:hover,
+.club > a:hover {
+  text-decoration: underline;
+}
+/* The full name from md up, the code on phones. */
+.club abbr {
+  text-decoration: none;
+}
+.club .full {
+  display: none;
+}
+
+/* ─── Fixture cells ─── */
+
+.fxs :global(.fx) b,
+.cell b {
+  font-weight: 650;
+}
+.fxs :global(.fx) small {
+  font-size: 13px;
+}
+/* A blank gameweek: no fill, a dashed edge. */
+.blank {
+  border: 1.5px dashed var(--line);
+  color: var(--subtle);
+}
+/* A double gameweek stacks its two cells. */
+.double {
+  display: grid;
+  gap: 3px;
+}
+/* Dense cells for a table of many rows. */
+.dense :global(.fx) {
+  height: 42px;
+  border-radius: 11px;
+  font-size: 14px;
+  line-height: 1.15;
+}
+.dense :global(.fx) small {
+  font-size: 12px;
+}
+/* Eight cells across a phone: a size smaller still. */
+.tight :global(.fx) {
+  height: 40px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+/* A cell outside the run a row is about. */
+.muted {
+  background: none !important;
+  color: var(--subtle) !important;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--subtle);
+  font-size: 14px;
+}
+.key i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 7px;
+  border-radius: 5px;
+  vertical-align: -2px;
+}
+/* A week's label over its cell. */
+.weeks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+.weeks > li > small {
+  display: block;
+  overflow: hidden;
+  margin-bottom: 3px;
+  color: var(--subtle);
+  font-size: 13px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── The fixture matrix and the other grids of cells ─── */
+
+.scroll {
+  overflow-x: auto;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+.grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px 5px;
+  table-layout: fixed;
+}
+.grid th {
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+}
+.grid td {
+  padding: 0;
+  vertical-align: middle;
+}
+/* The first column: the club, pinned when the grid scrolls sideways. */
+.grid tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 58px;
+  background: var(--panel);
+  text-align: left;
+}
+.grid tbody th {
+  color: var(--fg);
+  font-size: 15px;
+}
+.grid .avg {
+  width: 38px;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 750;
+  text-align: center;
+}
+.grid thead .avg {
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 500;
+}
+.grid .rowgroup {
+  position: static;
+  padding-top: 10px;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 750;
+  text-align: left;
+}
+/* Sort buttons fill their heading; the focus ring is drawn inside the cell. */
+.grid thead button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 11px;
+  font-weight: 600;
+}
+.grid thead button:hover {
+  color: var(--fg);
+}
+.grid thead button:focus-visible {
+  outline-offset: -3px;
+}
+.grid thead [aria-sort] button {
+  background: var(--nav-active);
+  color: var(--fg);
+  font-weight: 750;
+}
+.grid thead tr > :first-child button {
+  justify-content: flex-start;
+  padding-left: 6px;
+}
+/* Gameweek columns share the room; with many of them the grid scrolls sideways. */
+.matrix {
+  min-width: calc(102px + var(--weeks, 6) * 40px);
+}
+/* The count of matches in a gameweek: 2 is a double, 0 a blank. */
+.count td {
+  height: 34px;
+  border-radius: 9px;
+  color: var(--subtle);
+  font-size: 15px;
+  text-align: center;
+}
+.count {
+  min-width: calc(70px + var(--weeks, 6) * 34px);
+}
+.count td[data-n="2"],
+.count td[data-n="3"],
+.swatch2 {
+  background: var(--fg);
+  color: var(--panel);
+  font-weight: 750;
+}
+.count td[data-n="0"],
+.swatch0 {
+  border: 1.5px dashed var(--line);
+}
+.count td:last-child {
+  color: var(--fg);
+  font-weight: 750;
+}
+.swatch0,
+.swatch2 {
+  display: inline-block;
+  min-width: 24px;
+  border-radius: 7px;
+  text-align: center;
+}
+
+/* ─── The range slider on the band ─── */
+
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.range b {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.slider {
+  height: 44px;
+}
+.slider :global(.radix-slider-track) {
+  height: 8px;
+  background: rgb(0 0 0 / 0.3);
+}
+.slider :global(.radix-slider-range) {
+  background: #fff;
+}
+.slider :global(.radix-slider-thumb) {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.3);
+}
+.slider :global(.radix-slider-thumb):focus-visible {
+  outline-color: #fff;
+}
+.runs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 22px;
+  margin-top: 6px;
+}
+
+/* ─── Match rows: shirt, club, score, club, shirt ─── */
+
+.matches > li + li {
+  border-top: 1px solid var(--row-line);
+}
+.matches > li > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 56px;
+  padding: 6px 0;
+  border-radius: 12px;
+}
+.matches a:hover {
+  background: var(--sunk);
+}
+.matches li > * > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 650;
+}
+.matches li > * > :first-child {
+  justify-content: flex-end;
+  text-align: right;
+}
+.matches b {
+  display: block;
+  border-radius: 10px;
+  background: var(--sunk);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 36px;
+  text-align: center;
+  white-space: nowrap;
+}
+.matches b:global(.v) {
+  background: none;
+  color: var(--subtle);
+  font-size: 15px;
+  font-weight: 500;
+}
+.matches small {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+  color: var(--subtle);
+  font-size: 13px;
+  text-align: center;
+}
+.matches abbr {
+  text-decoration: none;
+}
+.matches :global(.full) {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── The match page's band: a scoreboard ─── */
+
+.board {
+  --mid: 92px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--mid) minmax(0, 1fr);
+  align-items: start;
+  gap: 0 10px;
+  text-align: center;
+}
+.board > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.board a:hover {
+  text-decoration: underline;
+}
+.board > b {
+  align-self: center;
+  border-radius: 16px;
+  background: rgb(0 0 0 / 0.22);
+  font-size: 38px;
+  font-weight: 850;
+  line-height: 60px;
+  white-space: nowrap;
+}
+.board > b:global(.v) {
+  background: none;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+/* Who scored, under each club. */
+.board.scorers {
+  align-items: start;
+}
+.scorers {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.scorers ul {
+  margin-top: 10px;
+}
+.scorers a {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.5);
+  text-underline-offset: 3px;
+}
+.scorers a:hover {
+  text-decoration-color: #fff;
+}
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  margin-top: 16px;
+  font-size: 15px;
+}
+
+/* ─── The match page's tables ─── */
+
+/* Who did what, by side: home on the left, the stat in the middle, away on the right. */
+.sides {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 15px;
+}
+.sides thead th {
+  padding-bottom: 8px;
+  font-weight: 650;
+}
+.sides thead th > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sides tr > :first-child {
+  padding-right: 6px;
+  text-align: right;
+}
+.sides tr > :last-child {
+  padding-left: 6px;
+  text-align: left;
+}
+.sides td {
+  padding: 9px 0;
+  vertical-align: top;
+  line-height: 1.6;
+}
+.sides tbody tr {
+  border-top: 1px solid var(--row-line);
+}
+.sides tbody th {
+  padding: 10px 2px;
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  vertical-align: top;
+}
+.sides tbody th small {
+  display: block;
+  font-size: 13px;
+}
+.sides li > a,
+.bps a {
+  display: inline-block;
+  font-weight: 650;
+}
+.sides li > a:hover,
+.bps a:hover {
+  text-decoration: underline;
+}
+.sides :global(.none) {
+  color: var(--subtle);
+}
+/* Players by BPS: rank, shirt and name, then three figures. */
+.bps {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 15px;
+}
+.bps th {
+  padding-bottom: 8px;
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.bps th:nth-child(2) {
+  text-align: left;
+}
+.bps td {
+  height: 46px;
+  border-top: 1px solid var(--row-line);
+  text-align: right;
+}
+.bps tr > :first-child {
+  width: 28px;
+  color: var(--subtle);
+  text-align: left;
+}
+.bps tr > :nth-child(3) {
+  width: 52px;
+}
+.bps tr > :nth-child(4) {
+  width: 56px;
+}
+.bps tr > :nth-child(5) {
+  width: 68px;
+}
+.bps td:nth-child(2) > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+.bps td:nth-child(2) a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bps td small {
+  color: var(--subtle);
+  font-size: 13px;
+}
+.bps td:nth-child(3) {
+  font-weight: 750;
+}
+.bps abbr {
+  text-decoration: none;
+}
+.bps :global(.shirt-tile) {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+
+/* ─── Team of the week: shirts on a pitch ─── */
+
+.pitch {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 14px 6px 16px;
+  border: 2px solid rgb(255 255 255 / 0.55);
+  border-radius: 4px;
+}
+/* The penalty area and the goal area, in chalk. */
+.pitch::before,
+.pitch::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 52%;
+  height: 84px;
+  border: 2px solid rgb(255 255 255 / 0.55);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.pitch::after {
+  width: 24%;
+  height: 34px;
+}
+.pitch ul {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.pitch li {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 116px;
+}
+.pitch a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 12px;
+}
+.pitch a > span {
+  overflow: hidden;
+  width: 100%;
+  margin-top: -6px;
+  padding: 0 4px;
+  border-radius: 7px 7px 0 0;
+  background: #fff;
+  color: #12261b;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pitch a > b small {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.pitch a > b {
+  width: 100%;
+  border-radius: 0 0 7px 7px;
+  background: rgb(0 0 0 / 0.45);
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 22px;
+  text-align: center;
+}
+.pitch a:hover > span {
+  text-decoration: underline;
+}
+.pitchnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 14px;
+  margin-bottom: 10px;
+}
+.pitchnote p {
+  font-size: 15px;
+}
+
+/* ─── W, D and L ─── */
+
+.form {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+}
+.form > span,
+.wdl {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1;
+}
+/* The newest result is ringed. */
+.form > span:last-child {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--fg);
+}
+.onband > span:last-child {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* ─── Plain tables in the Matchday style (the league table, home and away, squad) ─── */
+
+.table {
+  width: 100%;
+  font-size: 15px;
+}
+.table th {
+  padding: 0 0 8px 12px;
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.table td {
+  height: 46px;
+  padding-left: 12px;
+  border-top: 1px solid var(--row-line);
+  text-align: right;
+  white-space: nowrap;
+}
+.table tbody th {
+  height: 46px;
+  padding-bottom: 0;
+  border-top: 1px solid var(--row-line);
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 650;
+}
+.table tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.table abbr {
+  text-decoration: none;
+}
+.table :global(.left) {
+  text-align: left;
+}
+.table :global(.strong) {
+  font-weight: 800;
+}
+.table a:hover {
+  text-decoration: underline;
+}
+.muted0 {
+  color: var(--subtle);
+}
+/* Gameweek by gameweek: the five name columns read from the left. */
+.gwt tr > :nth-child(n + 4):nth-child(-n + 8) {
+  text-align: left;
+}
+.gwt td {
+  font-weight: 500;
+}
+/* A club's top players: the name, a position chip in its own slot, then figures. */
+.squad {
+  min-width: 26rem;
+}
+.squad tr > :nth-child(2) {
+  width: 62px;
+  text-align: left;
+}
+.squad tr > :nth-child(3) {
+  font-weight: 800;
+}
+.squad :global(.pos) {
+  width: 42px;
+  padding: 0;
+  text-align: center;
+}
+/* The league table: position and club pinned; phones leave out W, D, L, GF and GA (the club pages have them). */
+.league {
+  min-width: max-content;
+}
+.league td,
+.league tbody th {
+  height: 54px;
+}
+.league tr > :nth-child(-n + 2) {
+  position: sticky;
+  z-index: 1;
+  background: var(--panel);
+}
+.league tr > :first-child {
+  left: 0;
+  width: 34px;
+  min-width: 34px;
+  font-weight: 750;
+}
+.league tr > :nth-child(2) {
+  left: 34px;
+  padding-left: 4px;
+  text-align: left;
+}
+.league tr > :nth-child(n + 4):nth-child(-n + 8) {
+  display: none;
+}
+.league tr > :nth-child(10) {
+  color: var(--fg);
+  font-weight: 800;
+}
+.league tr > :nth-child(11) {
+  text-align: left;
+}
+
+/* ─── A club's results and fixtures: rows of two lines on a phone, one from md ─── */
+
+.rows > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 56px;
+  padding: 7px 0;
+  border-top: 1px solid var(--row-line);
+  font-size: 15px;
+}
+.rows > li:first-child {
+  border-top: 0;
+}
+.rows > li > :nth-child(2) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-width: 0;
+}
+.rows a:hover {
+  text-decoration: underline;
+}
+.rows li > :nth-child(2) > a {
+  font-weight: 650;
+}
+.rows small {
+  flex-basis: 100%;
+  padding-left: 30px;
+  color: var(--subtle);
+  font-size: 13px;
+}
+.rows li > :last-child {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.rows li > a:last-child {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+.rows li > a:last-child:hover {
+  text-decoration-color: currentColor;
+}
+.rows i {
+  color: var(--subtle);
+  font-style: normal;
+  font-weight: 500;
+  text-align: center;
+}
+.diff {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+/* ─── The live page ─── */
+
+.top li {
+  display: grid;
+  grid-template-columns: 22px 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  border-top: 1px solid var(--row-line);
+}
+.top li:first-child {
+  border-top: 0;
+}
+.top li > :first-child {
+  color: var(--subtle);
+  text-align: right;
+}
+.top li > :nth-child(3) {
+  min-width: 0;
+  line-height: 1.3;
+}
+.top a {
+  font-weight: 650;
+}
+.top a:hover {
+  text-decoration: underline;
+}
+.top small {
+  display: block;
+  color: var(--subtle);
+  font-size: 13px;
+}
+.top li > :last-child {
+  font-size: 19px;
+  font-weight: 800;
+  text-align: right;
+}
+.top li > :last-child small {
+  font-weight: 400;
+}
+/* The live table: the player pinned, the figures scroll. */
+.live {
+  min-width: 37rem;
+}
+.live th {
+  padding: 0;
+}
+.live th button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-weight: 600;
+  scroll-margin-left: 12rem;
+}
+.live th button:hover {
+  color: var(--fg);
+}
+.live th button:focus-visible {
+  outline-offset: -3px;
+}
+.live td {
+  padding: 0 6px;
+}
+.live tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 11.5rem;
+  max-width: 11.5rem;
+  padding: 0 8px 0 0;
+  background: var(--panel);
+}
+.live thead tr > :first-child {
+  padding-bottom: 0;
+  line-height: 44px;
+}
+.live td:first-child > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.live td:first-child a {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.live td small {
+  color: var(--subtle);
+  font-size: 13px;
+}
+.bonus td {
+  height: 38px;
+  font-size: 15px;
+}
+.bonus td:first-child {
+  width: 36px;
+}
+.bonus td:last-child {
+  color: var(--subtle);
+  text-align: right;
+  white-space: nowrap;
+}
+.bonus a {
+  font-weight: 650;
+}
+.bonus a:hover {
+  text-decoration: underline;
+}
+.bonus small {
+  margin-left: 6px;
+  color: var(--subtle);
+  font-size: 13px;
+}
+.bonus b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--panel);
+  font-size: 14px;
+}
+/* Provisional bonus: a dashed ring instead of a filled disc. */
+.bonus[data-provisional] b {
+  border: 1.5px dashed var(--fg2);
+  background: none;
+  color: var(--fg);
+}
+
+/* ─── The points rules ─── */
+
+.rules {
+  width: 100%;
+  min-width: 35rem;
+  font-size: 15px;
+}
+.rules th {
+  padding: 0 10px 8px;
+  color: var(--subtle);
+  font-size: 14px;
+  font-weight: 600;
+}
+.rules tbody th {
+  padding: 10px 10px 10px 0;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 650;
+}
+.rules tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel);
+  text-align: left;
+}
+.rules td {
+  padding: 10px;
+  text-align: center;
+  vertical-align: top;
+}
+.rules tbody tr {
+  border-top: 1px solid var(--row-line);
+}
+.rules td b {
+  display: block;
+  font-weight: 750;
+}
+.rules td small {
+  display: block;
+  color: var(--subtle);
+  font-size: 13px;
+}
+.up {
+  color: var(--brand);
+}
+.down {
+  color: var(--danger);
+}
+.lines {
+  width: 100%;
+  font-size: 15px;
+}
+.lines caption {
+  padding-bottom: 2px;
+  color: var(--subtle);
+  font-size: 14px;
+  text-align: left;
+}
+.lines td {
+  padding: 7px 0;
+  border-top: 1px solid var(--row-line);
+}
+.lines td:last-child {
+  font-weight: 750;
+  text-align: right;
+}
+
+/* ─── Gameweeks, one block each on a phone ─── */
+
+.weeklist > li {
+  padding: 12px 0;
+  border-top: 1px solid var(--row-line);
+}
+.weeklist > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.weeklist dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: 15px;
+}
+.weeklist dt {
+  color: var(--subtle);
+  font-size: 13px;
+}
+.weeklist dd {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.weeklist a:hover {
+  text-decoration: underline;
+}
+.chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.chips li {
+  padding: 10px 14px;
+}
+.chips li span {
+  display: block;
+  color: var(--subtle);
+  font-size: 14px;
+}
+.chips li b {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+@media (min-width: 40rem) {
+  .matches :global(.full) {
+    display: inline;
+  }
+  .matches abbr {
+    display: none;
+  }
+  .league tr > :nth-child(n + 4):nth-child(-n + 8) {
+    display: table-cell;
+  }
+  .weeks {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 48rem) {
+  .stack {
+    gap: 18px;
+  }
+  .group {
+    margin-top: 30px;
+  }
+  .card {
+    padding: 24px;
+  }
+  .card > header {
+    margin-bottom: 14px;
+  }
+  .lift {
+    margin-top: -78px;
+  }
+  .strip {
+    border-radius: 24px;
+    padding: 20px 0;
+  }
+  .strip > div {
+    padding: 0 12px 0 22px;
+  }
+  .strip dd {
+    font-size: 38px;
+    line-height: 1.1;
+  }
+  .strip dd.word {
+    font-size: 26px;
+    line-height: 1.6;
+  }
+  .turf {
+    padding: 18px 22px;
+  }
+  .club .full {
+    display: inline;
+  }
+  .club .full + abbr {
+    display: none;
+  }
+  .grid {
+    border-spacing: 6px;
+  }
+  .grid tr > :first-child {
+    width: 172px;
+  }
+  .grid .avg {
+    width: 60px;
+    font-size: 16px;
+  }
+  .matrix {
+    min-width: calc(250px + var(--weeks, 6) * 80px);
+  }
+  .tight :global(.fx) {
+    height: 42px;
+    border-radius: 11px;
+    font-size: 14px;
+  }
+  .matches > li > * {
+    grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr) 12.5rem;
+    padding: 6px 10px;
+    gap: 4px 12px;
+  }
+  .matches small {
+    grid-column: auto;
+    margin: 0;
+    font-size: 14px;
+    text-align: right;
+  }
+  .board {
+    --mid: 168px;
+    gap: 0 28px;
+    align-items: center;
+  }
+  .board > span {
+    flex-direction: row;
+    gap: 18px;
+    font-size: 34px;
+    letter-spacing: -0.04em;
+    text-align: left;
+  }
+  .board > span:first-child {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  .board > b {
+    border-radius: 22px;
+    font-size: 60px;
+    line-height: 92px;
+  }
+  .scorers > :first-child {
+    text-align: right;
+  }
+  .scorers > :last-child {
+    text-align: left;
+  }
+  .scorers ul {
+    margin-top: 14px;
+  }
+  .status {
+    margin-top: 22px;
+  }
+  .pitch {
+    gap: 16px;
+    padding: 18px 14px 22px;
+  }
+  .pitch ul {
+    gap: 12px;
+  }
+  .pitch a > span {
+    font-size: 15px;
+    line-height: 26px;
+  }
+  .rows > li {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    min-height: 48px;
+  }
+  .rows small {
+    flex-basis: auto;
+    margin-left: auto;
+    padding-left: 0;
+    font-size: 14px;
+  }
+  .rows li > :last-child {
+    min-width: 44px;
+    text-align: right;
+  }
+  .rows li > .diff {
+    min-width: 30px;
+    text-align: center;
+  }
+  /* A long list in two columns. */
+  .cols {
+    columns: 2;
+    column-gap: 40px;
+  }
+  .cols > li {
+    break-inside: avoid;
+  }
+  .weeklist {
+    display: none;
+  }
+}
+
+@media (min-width: 64rem) {
+  .strip {
+    grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)) !important;
+  }
+  .turfs {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+}
+
+/* The gameweeks table is a table only from md; phones get the list above. */
+@media (max-width: 47.99rem) {
+  .wide {
+    display: none;
+  }
+}
