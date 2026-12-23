@@ -54,6 +54,8 @@ export default function EliteTeamsPage() {
           lead="The real teams of well-known top FPL managers, after each deadline. Nothing has been fetched yet: check back after the next deadline."
           aside={
             template && (
+              <>
+              <p className="mb-2.5 text-[15px] font-[650]">Meanwhile, the whole game&apos;s template team</p>
               <Pitch
                 id="template"
                 title="The whole game's template team"
@@ -64,6 +66,7 @@ export default function EliteTeamsPage() {
                 mark="most captained"
                 note="Not the elite's: this is the squad all FPL managers own most between them, with how many in every 100 own each player. The elite's own takes its place here."
               />
+              </>
             )
           }
         />

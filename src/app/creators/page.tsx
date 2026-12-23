@@ -73,7 +73,7 @@ export default function CreatorsPage() {
               Calls are added as the podcasts come out, in the last four days before each deadline. Each one lists the transfers, the
               captain and any chip, and once the gameweek is over it is graded here.
             </EmptyCard>
-            <Sec id="listening" title="Who we listen to" note="Their free podcasts, read before every deadline.">
+            <Sec id="listening" title="Who we listen to" note="The free podcasts the calls are read from.">
               <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {CREATORS.map((creator) => (
                   <li key={creator.id} className="panel px-[18px] py-3.5">

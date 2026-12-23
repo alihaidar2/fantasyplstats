@@ -51,6 +51,9 @@ function Prose({ children }: Readonly<{ children: React.ReactNode }>) {
   return <div className="max-w-prose space-y-2 text-[15px] leading-normal text-fg2">{children}</div>;
 }
 
+/** Names short enough to stay on one line beside five figures on a phone; the text over the table gives the full ones. */
+const PHONE_LABELS: Partial<Record<Graded, string>> = { fpl: "FPL's own" };
+
 interface PhoneGroup {
   gameweek: number;
   /** One row per forecast: its name, then a figure per column. */
@@ -283,7 +286,7 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
             ...GRADED.map((name) => {
               const score = grade.forecasts[name];
               return {
-                label: GRADED_LABELS[name],
+                label: PHONE_LABELS[name] ?? GRADED_LABELS[name],
                 figures: [
                   fixed(score.spearman, 2),
                   fixed(score.absoluteError / Math.max(1, score.players), 2),
@@ -293,7 +296,7 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
                 ],
               };
             }),
-            { label: "Most-owned XI", figures: ["–", "–", "–", "–", points(grade.templateXi)] },
+            { label: "Most-owned", figures: ["–", "–", "–", "–", points(grade.templateXi)] },
           ],
         }))}
       />
