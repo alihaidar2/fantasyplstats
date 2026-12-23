@@ -11,7 +11,7 @@ import type { ManagerTeams } from "./creators/teams";
 import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
 import { formatSeason } from "./recaps";
-import { playerPath } from "./site";
+import { managerPath, playerPath } from "./site";
 import { pickMaxWeightSquad, pickStartingXI, SQUAD_SIZE } from "./stats/players-hub/template";
 import type { EliteOwnership } from "./stats/squad-vs-elite";
 
@@ -31,6 +31,9 @@ export interface OwnedPlayer extends PagePlayer {
 }
 
 export interface ManagerLine {
+  id: string;
+  /** Their page on this site. */
+  path: string;
   name: string;
   /** Their team on the FPL site for this gameweek. */
   url: string;
@@ -46,6 +49,8 @@ export interface ManagerLine {
 }
 
 export interface SaidDidLine {
+  /** The manager's id (managers.ts). */
+  id: string;
   creator: string;
   status: "final" | "provisional";
   /** "Did what they said", "Changed plans", ... */
@@ -58,6 +63,8 @@ export interface SaidDidLine {
 }
 
 export interface SeasonLine {
+  id: string;
+  path: string;
   name: string;
   url: string;
   rank: string | null;
@@ -209,6 +216,7 @@ export function buildTeamsPage(
     const strayed = result.notMade.in.length + result.notMade.out.length + result.unannounced.in.length + result.unannounced.out.length;
     return [
       {
+        id: manager!.id,
         creator: manager!.name,
         status: call.status,
         asSaid: result.asSaid,
@@ -266,6 +274,8 @@ export function buildTeamsPage(
   const season = seasonStats(teams, averages).map((r): SeasonLine => {
     const compared = [...averages.keys()].filter((gw) => gw <= r.played).length;
     return {
+      id: r.id,
+      path: managerPath(r.id),
       name: names.get(r.id) ?? r.id,
       url: `https://fantasy.premierleague.com/entry/${r.entryId}/history`,
       rank: r.overallRank === null ? null : RANK.format(r.overallRank),
@@ -310,6 +320,8 @@ export function buildTeamsPage(
     sold: counts(stats.sold, stats.movers),
     movers: stats.movers,
     lines: rows.map((r) => ({
+      id: r.id,
+      path: managerPath(r.id),
       name: names.get(r.id) ?? r.id,
       url: `https://fantasy.premierleague.com/entry/${r.entryId}/event/${teams.gameweek}`,
       points: r.points,
@@ -371,5 +383,126 @@ export function eliteMoves(page: TeamsPage | null): EliteMoves | null {
     managers: page.movers,
     bought: page.bought.slice(0, HOME_ELITE_LENGTH),
     sold: page.sold.slice(0, HOME_ELITE_LENGTH),
+  };
+}
+
+// ─── One manager's page ─────────────────────────────────────────────────────
+
+export interface SquadPlayer extends PagePlayer {
+  club: string;
+  captain: boolean;
+  vice: boolean;
+  /** How many of the tracked managers own the player. */
+  count: number;
+}
+
+export interface ManagerWeekLine {
+  gameweek: number;
+  /** Points after any hit. */
+  points: number;
+  /** Against the game's average that week: "+12"; null without an average. */
+  diff: string | null;
+  diffSign: -1 | 0 | 1;
+  rank: string | null;
+  /** "WC", "FH", "BB", "TC", or null. */
+  chip: string | null;
+  hit: number;
+}
+
+export interface ManagerPage {
+  id: string;
+  name: string;
+  seasonLabel: string;
+  gameweek: number;
+  managers: number;
+  /** This gameweek: rank, points, chip, captain and moves. */
+  line: ManagerLine;
+  /** Their XI by line (goalkeeper first) and bench, in their own order. */
+  squad: { label: string; players: SquadPlayer[] }[];
+  bench: SquadPlayer[];
+  /** "4-4-2". */
+  formation: string;
+  season: SeasonLine | null;
+  /** Newest first. */
+  weeks: ManagerWeekLine[];
+  /** Earlier seasons, newest first: "2025/26" and "9,100". */
+  past: { season: string; rank: string | null }[];
+  saidDid: SaidDidLine | null;
+}
+
+/** The ids of the managers who have a page: those with a team in the file. Empty without one. */
+export function managerPageIds(snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">, teams: ManagerTeams | null): string[] {
+  return buildTeamsPage(snapshot, teams)?.lines.map((l) => l.id) ?? [];
+}
+
+/** The route's one param when no manager has a page: a static export refuses a dynamic route with none. It renders the not-found page. */
+export const MANAGER_PLACEHOLDER_ID = "none";
+
+export function buildManagerPage(
+  snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">,
+  teams: ManagerTeams | null,
+  calls: readonly CreatorCallsFile[],
+  id: string,
+): ManagerPage | null {
+  const page = buildTeamsPage(snapshot, teams, calls);
+  const manager = teams?.managers.find((m) => m.id === id);
+  const line = page?.lines.find((l) => l.id === id);
+  const team = manager?.gameweeks[teams!.gameweek];
+  if (!page || !manager || !line || !team) return null;
+
+  const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
+  const clubs = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
+  const owned = new Map(page.ownership.owned.map(([element, count]) => [element, count]));
+  const picks = [...team.picks].sort((a, b) => a.position - b.position);
+  const toPlayer = (pick: (typeof picks)[number]): SquadPlayer => {
+    const e = elements.get(pick.element);
+    return {
+      name: e?.web_name ?? `Player ${pick.element}`,
+      path: e ? playerPath(pick.element) : null,
+      club: e ? (clubs.get(e.team) ?? "") : "",
+      captain: pick.captain,
+      vice: pick.vice,
+      count: owned.get(pick.element) ?? 0,
+    };
+  };
+  // Bench Boost plays all 15: positions 12 to 15 are still the bench as they set it.
+  const starters = picks.filter((p) => p.position <= 11);
+  const typeOf = (pick: (typeof picks)[number]) => elements.get(pick.element)?.element_type ?? 0;
+  const squad = [1, 2, 3, 4].map((type) => ({
+    label: ["Goalkeeper", "Defenders", "Midfielders", "Forwards"][type - 1],
+    players: starters.filter((p) => typeOf(p) === type).map(toPlayer),
+  }));
+
+  const averages = new Map(
+    snapshot.bootstrap.events.filter((e) => e.finished && e.average_entry_score > 0).map((e) => [e.id, e.average_entry_score]),
+  );
+  const weeks = [...manager.season].reverse().map((w): ManagerWeekLine => {
+    const net = w.points - w.transferCost;
+    const average = averages.get(w.gameweek);
+    return {
+      gameweek: w.gameweek,
+      points: net,
+      diff: average === undefined ? null : signed(net - average),
+      diffSign: average === undefined ? 0 : (Math.sign(net - average) as -1 | 0 | 1),
+      rank: w.overallRank === null ? null : RANK.format(w.overallRank),
+      chip: w.chip ? (CHIP_CODES[w.chip] ?? w.chip) : null,
+      hit: w.transferCost,
+    };
+  });
+
+  return {
+    id,
+    name: line.name,
+    seasonLabel: page.seasonLabel,
+    gameweek: page.gameweek,
+    managers: page.managers,
+    line,
+    squad,
+    bench: picks.filter((p) => p.position > 11).map(toPlayer),
+    formation: squad.slice(1).map((l) => l.players.length).join("-"),
+    season: page.season.find((s) => s.id === id) ?? null,
+    weeks,
+    past: [...manager.past].reverse().map((p) => ({ season: p.season, rank: p.rank === null ? null : RANK.format(p.rank) })),
+    saidDid: page.saidDid.find((s) => s.id === id) ?? null,
   };
 }

@@ -5,7 +5,7 @@
 import type { MetadataRoute } from "next";
 import { settledGameweeks, type Snapshot } from "./fpl";
 import type { PublishedRecap } from "./recaps";
-import { absoluteUrl, gameweekPath, matchPath, PATHS, playerPath, SITE_URL } from "./site";
+import { absoluteUrl, gameweekPath, managerPath, matchPath, PATHS, playerPath, SITE_URL } from "./site";
 import { hasMatchPage, startedGameweeks } from "./stats/matches/shared";
 import { buildClubs } from "./stats/teams";
 
@@ -72,6 +72,8 @@ export function buildSitemap(
   creatorCalls: readonly { updatedAt: string }[] = [],
   /** When the tracked managers' teams were fetched; null when the Elite teams page has nothing to show. */
   managerTeamsAt: string | null = null,
+  /** The tracked managers who have a page (their ids), listed with the same date. */
+  managerIds: readonly string[] = [],
 ): MetadataRoute.Sitemap {
   const lastModified = snapshot.generatedAt;
   const ids = [...new Set(snapshot.bootstrap.elements.map((e) => e.id))].sort((a, b) => a - b);
@@ -105,7 +107,15 @@ export function buildSitemap(
       ? [{ url: absoluteUrl(PATHS.creators), lastModified: newestCalls, changeFrequency: "daily" as const, priority: 0.8 }]
       : []),
     ...(managerTeamsAt
-      ? [{ url: absoluteUrl(PATHS.creatorTeams), lastModified: managerTeamsAt, changeFrequency: "daily" as const, priority: 0.8 }]
+      ? [
+          { url: absoluteUrl(PATHS.creatorTeams), lastModified: managerTeamsAt, changeFrequency: "daily" as const, priority: 0.8 },
+          ...managerIds.map((id) => ({
+            url: absoluteUrl(managerPath(id)),
+            lastModified: managerTeamsAt,
+            changeFrequency: "daily" as const,
+            priority: 0.5,
+          })),
+        ]
       : []),
     ...buildClubs(snapshot.bootstrap.teams).map((club) => ({
       url: absoluteUrl(club.path),

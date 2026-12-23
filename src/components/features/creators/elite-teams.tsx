@@ -2,8 +2,9 @@
 // ownership, each manager's week, and creators' calls beside what they did.
 // Server components with no hooks: they ship no client JavaScript.
 
+import Link from "next/link";
 import { cn } from "@/lib/utils";
-import type { EliteTemplate, ManagerLine, OwnedPlayer, SaidDidLine, SeasonLine, TemplatePlayer } from "@/lib/manager-pages";
+import type { EliteTemplate, ManagerLine, ManagerWeekLine, OwnedPlayer, SaidDidLine, SeasonLine, SquadPlayer, TemplatePlayer } from "@/lib/manager-pages";
 import { Player, TD, TH } from "./creator-calls";
 
 const TONE = { [-1]: "text-danger", 0: "text-subtle", 1: "text-brand" } as const;
@@ -113,9 +114,9 @@ export function ManagersTable({ lines }: { lines: ManagerLine[] }) {
             {lines.map((line) => (
               <tr key={line.url} className="border-t border-row-line align-top">
                 <td className="py-1.5 pr-4 whitespace-nowrap">
-                  <a href={line.url} rel="noopener nofollow" className="hover:underline">
+                  <Link href={line.path} prefetch={false} className="hover:underline">
                     {line.name}
-                  </a>
+                  </Link>
                   {line.chip && <span className="chip chip-brand ml-2">{line.chip}</span>}
                 </td>
                 <td className={TD}>{line.rank ?? <span className="text-subtle">—</span>}</td>
@@ -216,9 +217,9 @@ export function SeasonTable({ lines, trendWeeks }: { lines: SeasonLine[]; trendW
             {lines.map((line) => (
               <tr key={line.url} className="border-t border-row-line">
                 <td className="py-1.5 pr-4 whitespace-nowrap">
-                  <a href={line.url} rel="noopener nofollow" className="hover:underline">
+                  <Link href={line.path} prefetch={false} className="hover:underline">
                     {line.name}
-                  </a>
+                  </Link>
                 </td>
                 <td className={TD}>{line.rank ?? DASH}</td>
                 <td className={cn(TD, TONE[line.rankGainSign])}>{line.rankGain ?? DASH}</td>
@@ -293,6 +294,93 @@ export function TemplatePitch({ template, managers }: { template: EliteTemplate;
           <TemplateCard key={p.name + p.club} player={p} of={managers} />
         ))}
       </ol>
+    </section>
+  );
+}
+
+function SquadCard({ player, of }: { player: SquadPlayer; of: number }) {
+  return (
+    <li className="w-[6.5rem] rounded-lg border border-line bg-panel px-1.5 py-1.5 text-center sm:w-32">
+      <Player player={player} className="block truncate text-[13px] font-medium" />
+      <span className="block font-mono text-[11px] text-subtle">
+        {player.club} · {player.count}/{of}
+      </span>
+      {(player.captain || player.vice) && (
+        <span className={cn("chip mt-1 px-1.5! py-0! text-[10px]!", player.captain ? "chip-brand" : "chip-plain")}>
+          {player.captain ? "C" : "V"}
+          <span className="sr-only">{player.captain ? ": captain" : ": vice-captain"}</span>
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** One manager's team as they set it: the XI by line, then the bench. */
+export function SquadPitch({ squad, bench, formation, managers }: { squad: { label: string; players: SquadPlayer[] }[]; bench: SquadPlayer[]; formation: string; managers: number }) {
+  return (
+    <section aria-labelledby="squad" className="panel p-4 md:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="squad" className="kicker">
+          Their team
+        </h2>
+        <p className="font-mono text-xs text-subtle">{formation} · the small figure is how many of the {managers} own the player</p>
+      </div>
+      <div className="mt-3 flex flex-col gap-3 rounded-lg bg-nav-active px-2 py-4" role="group" aria-label={`Starting XI, ${formation}`}>
+        {squad.map((line) => (
+          <div key={line.label}>
+            <h3 className="sr-only">{line.label}</h3>
+            <ul className="flex flex-wrap justify-center gap-2 sm:gap-3">
+              {line.players.map((p) => (
+                <SquadCard key={p.name + p.club} player={p} of={managers} />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <h3 className="mt-3 text-center font-mono text-[11px] text-subtle uppercase">Bench</h3>
+      <ol className="mt-2 flex flex-wrap justify-center gap-2 sm:gap-3">
+        {bench.map((p) => (
+          <SquadCard key={p.name + p.club} player={p} of={managers} />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** One manager's season, newest gameweek first. */
+export function WeeksTable({ weeks }: { weeks: ManagerWeekLine[] }) {
+  return (
+    <section aria-labelledby="weeks" className="panel min-w-0 flex-[2_1_420px] p-4 md:p-5">
+      <h2 id="weeks" className="kicker">
+        Gameweek by gameweek
+      </h2>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="font-mono text-[11px] text-subtle uppercase">
+            <tr>
+              <th className={TH}>GW</th>
+              <th className={TH}>Points</th>
+              <th className={TH}>vs average</th>
+              <th className={TH}>Overall rank</th>
+              <th className={TH}>Chip</th>
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((w) => (
+              <tr key={w.gameweek} className="border-t border-row-line">
+                <td className={TD}>{w.gameweek}</td>
+                <td className={TD}>
+                  {w.points}
+                  {w.hit > 0 && <span className="text-danger"> (−{w.hit})</span>}
+                </td>
+                <td className={cn(TD, TONE[w.diffSign])}>{w.diff ?? DASH}</td>
+                <td className={TD}>{w.rank ?? DASH}</td>
+                <td className={TD}>{w.chip ?? DASH}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

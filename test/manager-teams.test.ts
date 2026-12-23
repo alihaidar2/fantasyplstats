@@ -9,9 +9,9 @@ import { CREATORS } from "../src/lib/creators/sources";
 import { comparisonGameweek, movesOf, saidAndDid, seasonStats, teamStats } from "../src/lib/creators/team-stats";
 import { buildManagerTeams, isFresh, latestStartedGameweek, managerTeamsSchema, type ManagerTeams } from "../src/lib/creators/teams";
 import type { EntryHistory, EntryPicks, FplEntryClient } from "../src/lib/fpl";
-import { buildTeamsPage, eliteMoves, eliteStandings } from "../src/lib/manager-pages";
+import { buildManagerPage, buildTeamsPage, eliteMoves, eliteStandings, managerPageIds } from "../src/lib/manager-pages";
 import { loadManagerTeams, managerTeamsFile } from "../src/lib/manager-teams";
-import { creatorTeamsMetadata } from "../src/lib/metadata";
+import { creatorTeamsMetadata, managerMetadata } from "../src/lib/metadata";
 import { buildNav, sectionOf } from "../src/lib/nav";
 import { buildSitemap } from "../src/lib/sitemap";
 import { buildFixtureSnapshot } from "./fixture-client";
@@ -352,6 +352,47 @@ describe("the Elite teams page", () => {
     // Nobody moved: no panel.
     const still = { ...teams!, managers: teams!.managers.map((m) => ({ ...m, gameweeks: { ...m.gameweeks, 2: m.gameweeks[3] } })) };
     expect(eliteMoves(buildTeamsPage(snapshot, still))).toBeNull();
+  });
+
+  it("builds a page per manager: their team as they set it, their weeks and their call", async () => {
+    const { snapshot } = await buildFixtureSnapshot(NOW);
+    const teams = loadManagerTeams(FIXTURE);
+    const calls = loadCreatorCalls(CALLS);
+    expect(managerPageIds(snapshot, teams)).toEqual(["fpl-harry", "fpl-general", "pras"]);
+    expect(managerPageIds(snapshot, null)).toEqual([]);
+
+    const page = buildManagerPage(snapshot, teams, calls, "fpl-general")!;
+    expect(page).toMatchObject({ name: "FPL General", gameweek: 3, managers: 3, line: { rank: "70,000", path: "/creators/teams/fpl-general/" } });
+    const xi = page.squad.flatMap((l) => l.players);
+    expect(xi).toHaveLength(11);
+    expect(page.bench).toHaveLength(4);
+    expect(page.squad[0].players).toHaveLength(1);
+    expect(page.formation).toBe(page.squad.slice(1).map((l) => l.players.length).join("-"));
+    expect(xi.filter((p) => p.captain).map((p) => p.name)).toEqual(["Gabriel"]);
+    expect(xi.filter((p) => p.vice).map((p) => p.name)).toEqual(["Saka"]);
+    expect(xi.find((p) => p.name === "Mount")).toMatchObject({ count: 1, path: "/players/430/" });
+    // Newest gameweek first; GW3 isn't finished in the fixture snapshot, so it has no average yet.
+    expect(page.weeks.map((w) => w.gameweek)).toEqual([3, 2, 1]);
+    expect(page.weeks[0]).toMatchObject({ points: 48, diff: null, rank: "70,000", chip: null });
+    expect(page.weeks[1].diff).toMatch(/^[+−]?\d+$/);
+    expect(page.past).toEqual([
+      { season: "2025/26", rank: "9,100" },
+      { season: "2024/25", rank: "40,210" },
+      { season: "2023/24", rank: "8,500" },
+    ]);
+    expect(page.season).toMatchObject({ id: "fpl-general", record: "3 seasons, 2 top-10k, best 8,500" });
+    expect(page.saidDid).toMatchObject({ id: "fpl-general", verdict: "Did what they said" });
+
+    const harry = buildManagerPage(snapshot, teams, calls, "fpl-harry")!;
+    expect(harry.saidDid).toBeNull(); // no GW3 call in the sample
+    expect(harry.weeks[0]).toMatchObject({ chip: "BB" });
+    expect(buildManagerPage(snapshot, teams, calls, "nobody")).toBeNull();
+    expect(buildManagerPage(snapshot, null, calls, "fpl-general")).toBeNull();
+
+    expect(managerMetadata(page).alternates?.canonical).toBe("/creators/teams/fpl-general/");
+    const urls = buildSitemap(snapshot, [], [], "2026-09-05T12:00:00Z", ["fpl-harry"]).map((e) => e.url);
+    expect(urls).toContain("https://fantasyplstats.com/creators/teams/fpl-harry/");
+    expect(buildSitemap(snapshot, [], [], null, ["fpl-harry"]).some((e) => e.url.includes("/creators/teams/"))).toBe(false);
   });
 
   it("has nothing to show without a file or from another season", async () => {

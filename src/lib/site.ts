@@ -51,6 +51,9 @@ export const SITE_OG_IMAGE = {
 
 export const playerPath = (id: number | string) => `/players/${id}/`;
 
+/** A tracked manager's page: /creators/teams/fpl-harry/ (ids come from src/lib/creators/managers.ts). */
+export const managerPath = (id: string) => `${PATHS.creatorTeams}${id}/`;
+
 /** A club page: /teams/manchester-city/ (slugs come from src/lib/stats/teams.ts). */
 export const teamPath = (slug: string) => `${PATHS.teams}${slug}/`;
 

@@ -12,7 +12,7 @@
 import type { Metadata } from "next";
 import type { PlayerDetail } from "./fpl";
 import { formatSeason, type PublishedRecap } from "./recaps";
-import { PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
+import { managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
 
 type OpenGraph = NonNullable<Metadata["openGraph"]>;
 
@@ -187,6 +187,20 @@ export function creatorTeamsMetadata(hasTeams: boolean): Metadata {
   });
   return hasTeams ? metadata : { ...metadata, robots: { index: false } };
 }
+
+/** A tracked manager's page: their name and gameweek in the title. */
+export function managerMetadata(manager: { id: string; name: string; gameweek: number }): Metadata {
+  return pageMetadata({
+    title: `${manager.name}'s FPL team: Gameweek ${manager.gameweek}`,
+    description: `${manager.name}'s real Fantasy Premier League team in Gameweek ${manager.gameweek}: the XI, captain and transfers, their season week by week and their record in earlier seasons.`,
+    path: managerPath(manager.id),
+  });
+}
+
+export const managerNotFoundMetadata: Metadata = {
+  title: "Manager not found",
+  robots: { index: false },
+};
 
 /** The 404 page: no canonical. Next adds <meta name="robots" content="noindex"> to not-found pages itself. */
 export const notFoundMetadata: Metadata = {
