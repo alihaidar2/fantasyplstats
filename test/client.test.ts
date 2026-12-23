@@ -87,6 +87,16 @@ describe("createFplClient", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("reads a manager's season history", async () => {
+    const { client, fetch } = clientWith([() => json(loadRaw("entry-history.json"))]);
+    const history = await client.getEntryHistory(3054);
+    expect(fetch).toHaveBeenCalledWith("https://fpl.test/api/entry/3054/history/", expect.anything());
+    expect(history.current.map((w) => w.event)).toEqual([1, 2, 3]);
+    expect(history.chips[0]).toEqual({ name: "bboost", event: 1 });
+    expect(history.past[0]).toEqual({ season_name: "2016/17", total_points: 2302, rank: 10979 });
+    await expect(client.getEntryHistory(-1)).rejects.toThrow(/Invalid entry id/);
+  });
+
   it("rejects invalid player ids without a request", async () => {
     const { client, fetch } = clientWith([]);
     await expect(client.getElementSummary(0)).rejects.toThrow("Invalid player id");

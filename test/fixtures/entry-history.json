@@ -1,0 +1,128 @@
+{
+ "current": [
+  {
+   "event": 1,
+   "points": 74,
+   "total_points": 74,
+   "rank": 279827,
+   "rank_sort": 279966,
+   "overall_rank": 279827,
+   "percentile_rank": 5,
+   "overall_rank_percentage": "3",
+   "bank": 0,
+   "value": 1000,
+   "event_transfers": 0,
+   "event_transfers_cost": 0,
+   "points_on_bench": 0
+  },
+  {
+   "event": 2,
+   "points": 108,
+   "total_points": 182,
+   "rank": 743106,
+   "rank_sort": 743278,
+   "overall_rank": 141593,
+   "percentile_rank": 10,
+   "overall_rank_percentage": "1",
+   "bank": 0,
+   "value": 1002,
+   "event_transfers": 0,
+   "event_transfers_cost": 0,
+   "points_on_bench": 10
+  },
+  {
+   "event": 3,
+   "points": 53,
+   "total_points": 235,
+   "rank": 4504227,
+   "rank_sort": 4504358,
+   "overall_rank": 159189,
+   "percentile_rank": 45,
+   "overall_rank_percentage": "2",
+   "bank": 0,
+   "value": 1004,
+   "event_transfers": 0,
+   "event_transfers_cost": 0,
+   "points_on_bench": 14
+  }
+ ],
+ "past": [
+  {
+   "season_name": "2016/17",
+   "total_points": 2302,
+   "rank": 10979,
+   "rank_percentage": "0.2"
+  },
+  {
+   "season_name": "2017/18",
+   "total_points": 2057,
+   "rank": 752900,
+   "rank_percentage": "13"
+  },
+  {
+   "season_name": "2018/19",
+   "total_points": 2371,
+   "rank": 13845,
+   "rank_percentage": "0.2"
+  },
+  {
+   "season_name": "2019/20",
+   "total_points": 2254,
+   "rank": 125929,
+   "rank_percentage": "2"
+  },
+  {
+   "season_name": "2020/21",
+   "total_points": 2521,
+   "rank": 3819,
+   "rank_percentage": "0.0"
+  },
+  {
+   "season_name": "2021/22",
+   "total_points": 2692,
+   "rank": 1345,
+   "rank_percentage": "0.0"
+  },
+  {
+   "season_name": "2022/23",
+   "total_points": 2673,
+   "rank": 510,
+   "rank_percentage": "0.0"
+  },
+  {
+   "season_name": "2023/24",
+   "total_points": 2590,
+   "rank": 5401,
+   "rank_percentage": "0.0"
+  },
+  {
+   "season_name": "2024/25",
+   "total_points": 2612,
+   "rank": 6470,
+   "rank_percentage": "0.1"
+  },
+  {
+   "season_name": "2025/26",
+   "total_points": 2372,
+   "rank": 26743,
+   "rank_percentage": "0.2"
+  }
+ ],
+ "chips": [
+  {
+   "name": "bboost",
+   "time": "2026-08-21T13:22:13.361662Z",
+   "event": 1
+  },
+  {
+   "name": "3xc",
+   "time": "2026-09-01T13:44:47.223622Z",
+   "event": 3
+  },
+  {
+   "name": "wildcard",
+   "time": "2026-10-09T11:21:59.682291Z",
+   "event": 6
+  }
+ ]
+}

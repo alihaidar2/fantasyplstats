@@ -3,7 +3,7 @@
 // Server components with no hooks: they ship no client JavaScript.
 
 import { cn } from "@/lib/utils";
-import type { ManagerLine, OwnedPlayer, SaidDidLine } from "@/lib/manager-pages";
+import type { ManagerLine, OwnedPlayer, SaidDidLine, SeasonLine } from "@/lib/manager-pages";
 import { Player, TD, TH } from "./creator-calls";
 
 const TONE = { [-1]: "text-danger", 0: "text-subtle", 1: "text-brand" } as const;
@@ -183,6 +183,62 @@ export function SaidDidPanel({ lines, gameweek }: { lines: SaidDidLine[]; gamewe
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+const DASH = <span className="text-subtle">—</span>;
+
+/** Each manager's season so far against the game's average, with their record in earlier seasons. */
+export function SeasonTable({ lines, trendWeeks }: { lines: SeasonLine[]; trendWeeks: number }) {
+  return (
+    <section aria-labelledby="season" className="panel p-4 md:p-5">
+      <h2 id="season" className="kicker">
+        The season so far
+      </h2>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="font-mono text-[11px] text-subtle uppercase">
+            <tr>
+              <th className={TH}>Manager</th>
+              <th className={TH}>Rank</th>
+              <th className={TH}>Last {trendWeeks} GWs</th>
+              <th className={TH}>Points</th>
+              <th className={TH}>vs average / GW</th>
+              <th className={TH}>GWs above</th>
+              <th className={TH}>Best GW</th>
+              <th className={TH}>Hits</th>
+              <th className={TH}>Chips played</th>
+              <th className={TH}>Before this season</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line) => (
+              <tr key={line.url} className="border-t border-row-line">
+                <td className="py-1.5 pr-4 whitespace-nowrap">
+                  <a href={line.url} rel="noopener nofollow" className="hover:underline">
+                    {line.name}
+                  </a>
+                </td>
+                <td className={TD}>{line.rank ?? DASH}</td>
+                <td className={cn(TD, TONE[line.rankGainSign])}>{line.rankGain ?? DASH}</td>
+                <td className={TD}>{line.total}</td>
+                <td className={cn(TD, TONE[line.perWeekSign])}>{line.perWeek}</td>
+                <td className={TD}>{line.weeksAbove}</td>
+                <td className={TD}>{line.best ?? DASH}</td>
+                <td className={TD}>{line.hits ? <span className="text-danger">−{line.hits}</span> : DASH}</td>
+                <td className="py-1.5 pr-4 whitespace-nowrap">{line.chips ?? DASH}</td>
+                <td className="py-1.5 whitespace-nowrap text-subtle">{line.record ?? "first season"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 max-w-prose text-xs leading-normal text-subtle">
+        &quot;Last {trendWeeks} GWs&quot; is places gained or lost in the overall rank. &quot;vs average&quot; is their
+        gameweek score after hits against the game&apos;s average score, per gameweek. Chips: WC Wildcard, FH Free Hit, BB
+        Bench Boost, TC Triple Captain, each with its gameweek.
+      </p>
     </section>
   );
 }

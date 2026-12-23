@@ -6,9 +6,9 @@ import { loadCreatorCalls } from "../src/lib/creator-calls";
 import type { CreatorCall } from "../src/lib/creators/calls";
 import { MANAGERS, type TrackedManager } from "../src/lib/creators/managers";
 import { CREATORS } from "../src/lib/creators/sources";
-import { comparisonGameweek, movesOf, saidAndDid, teamStats } from "../src/lib/creators/team-stats";
+import { comparisonGameweek, movesOf, saidAndDid, seasonStats, teamStats } from "../src/lib/creators/team-stats";
 import { buildManagerTeams, isFresh, latestStartedGameweek, managerTeamsSchema, type ManagerTeams } from "../src/lib/creators/teams";
-import type { EntryPicks, FplEntryClient } from "../src/lib/fpl";
+import type { EntryHistory, EntryPicks, FplEntryClient } from "../src/lib/fpl";
 import { buildTeamsPage, eliteMoves, eliteStandings } from "../src/lib/manager-pages";
 import { loadManagerTeams, managerTeamsFile } from "../src/lib/manager-teams";
 import { creatorTeamsMetadata } from "../src/lib/metadata";
@@ -42,10 +42,24 @@ const TWO: TrackedManager[] = [
   { id: "b", name: "B", entryId: 22 },
 ];
 
-function fakeClient(teams: Record<string, EntryPicks | Error>): FplEntryClient & { calls: string[] } {
+const HISTORY: EntryHistory = {
+  current: [
+    { event: 2, points: 60, total_points: 110, overall_rank: 5000, event_transfers: 2, event_transfers_cost: 4, points_on_bench: 6 },
+    { event: 1, points: 54, total_points: 54, overall_rank: 9000, event_transfers: 0, event_transfers_cost: 0, points_on_bench: 2 },
+  ],
+  past: [{ season_name: "2025/26", total_points: 2500, rank: 7000 }],
+  chips: [{ name: "3xc", event: 2 }],
+};
+
+function fakeClient(teams: Record<string, EntryPicks | Error>, history: EntryHistory | Error = HISTORY): FplEntryClient & { calls: string[] } {
   const calls: string[] = [];
   return {
     calls,
+    getEntryHistory: async (entryId) => {
+      calls.push(`${entryId}/history`);
+      if (history instanceof Error) throw history;
+      return history;
+    },
     getEntryPicks: async (entryId, gameweek) => {
       const key = `${entryId}/${gameweek}`;
       calls.push(key);
@@ -92,7 +106,7 @@ describe("fetching the teams", () => {
     const client = fakeClient({ "11/3": entryPicks([1, 2]), "11/2": entryPicks([1, 3]), "22/3": new Error("HTTP 500") });
     const { teams, requests, failed } = await buildManagerTeams({ client, events: EVENTS, season: "2026-27", now: NOW, managers: TWO });
     expect(failed).toEqual(["b"]);
-    expect(requests).toBe(3);
+    expect(requests).toBe(4); // two teams and a history for a, one failed team for b
     expect(teams).toMatchObject({ gameweek: 3, settled: false, season: "2026-27" });
     expect(Object.keys(teams!.managers[0].gameweeks)).toEqual(["2", "3"]);
     expect(managerTeamsSchema.safeParse(teams).success).toBe(true);
@@ -108,12 +122,26 @@ describe("fetching the teams", () => {
     });
     const client = fakeClient({ "11/3": entryPicks([1, 4]) });
     const second = await buildManagerTeams({ client, events: EVENTS, season: "2026-27", now: NOW, managers: TWO.slice(0, 1), previous: first.teams });
-    expect(client.calls).toEqual(["11/3"]);
+    expect(client.calls).toEqual(["11/3", "11/history"]);
     expect(second.teams!.managers[0].gameweeks[2]).toEqual(first.teams!.managers[0].gameweeks[2]);
     // Another season's file is not reused: entry ids change.
     const other = fakeClient({ "11/3": entryPicks([1, 4]), "11/2": entryPicks([1, 3]) });
     await buildManagerTeams({ client: other, events: EVENTS, season: "2027-28", now: NOW, managers: TWO.slice(0, 1), previous: first.teams });
-    expect(other.calls).toEqual(["11/3", "11/2"]);
+    expect(other.calls).toEqual(["11/3", "11/2", "11/history"]);
+  });
+
+  it("keeps each manager's season in gameweek order with chips, and does without it when history fails", async () => {
+    const teams = { "11/3": entryPicks([1, 2]), "11/2": entryPicks([1, 3]) };
+    const ok = await buildManagerTeams({ client: fakeClient(teams), events: EVENTS, season: "2026-27", now: NOW, managers: TWO.slice(0, 1) });
+    expect(ok.teams!.managers[0].season).toEqual([
+      { gameweek: 1, points: 54, totalPoints: 54, overallRank: 9000, transferCost: 0, benchPoints: 2, chip: null },
+      { gameweek: 2, points: 60, totalPoints: 110, overallRank: 5000, transferCost: 4, benchPoints: 6, chip: "3xc" },
+    ]);
+    expect(ok.teams!.managers[0].past).toEqual([{ season: "2025/26", rank: 7000 }]);
+    const without = await buildManagerTeams({ client: fakeClient(teams, new Error("HTTP 503")), events: EVENTS, season: "2026-27", now: NOW, managers: TWO.slice(0, 1) });
+    expect(without.failed).toEqual([]);
+    expect(without.teams!.managers[0]).toMatchObject({ season: [], past: [] });
+    expect(managerTeamsSchema.safeParse(without.teams).success).toBe(true);
   });
 
   it("looks a week further back when last week was a Free Hit", async () => {
@@ -193,6 +221,42 @@ describe("what the teams say", () => {
   });
 });
 
+describe("the season so far", () => {
+  const teams = loadManagerTeams(FIXTURE)!;
+  // The game's average score in GW1 to GW3.
+  const averages = new Map([[1, 50], [2, 60], [3, 50]]);
+
+  it("sums each manager's season against the average, best rank first", () => {
+    const rows = seasonStats(teams, averages);
+    expect(rows.map((r) => r.id)).toEqual(["fpl-harry", "fpl-general", "pras"]);
+    expect(rows[0]).toMatchObject({
+      played: 3,
+      totalPoints: 197,
+      overallRank: 12140,
+      aboveAverage: 11 + 10 + 16,
+      weeksAbove: 3,
+      best: { gameweek: 2, points: 70 },
+      hits: 0,
+      benchPoints: 9,
+      chips: [{ name: "bboost", gameweek: 3 }],
+      past: { seasons: 2, top10k: 1, bestRank: 1200 },
+    });
+    // Pras: 55, 55 and 52 less a 4-point hit, against 50, 60 and 50.
+    expect(rows[2]).toMatchObject({ aboveAverage: 5 - 5 - 2, weeksAbove: 1, hits: 4, best: { gameweek: 1, points: 55 }, past: { seasons: 0, top10k: 0, bestRank: null } });
+    expect(rows[2].aboveAveragePerWeek).toBeCloseTo(-2 / 3);
+    // Three gameweeks in: no rank from four gameweeks ago.
+    expect(rows[0].rankGain).toBeNull();
+  });
+
+  it("measures the rank trend over four gameweeks, and skips weeks with no average or managers with no history", () => {
+    const week = (gameweek: number, overallRank: number) => ({ gameweek, points: 50, totalPoints: 50 * gameweek, overallRank, transferCost: 0, benchPoints: 0, chip: null });
+    const long = { ...teams, managers: [{ ...teams.managers[0], season: [1, 2, 3, 4, 5].map((gw) => week(gw, 60000 - gw * 10000)) }, { ...teams.managers[1], season: [] }] };
+    const [row, ...rest] = seasonStats(long, new Map([[1, 40]]));
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({ rankGain: 40000, aboveAverage: 10, aboveAveragePerWeek: 10, weeksAbove: 1 });
+  });
+});
+
 describe("loading the teams file", () => {
   it("is null when missing, and throws when invalid", () => {
     expect(loadManagerTeams(path.join(__dirname, "fixtures", "nope.json"))).toBeNull();
@@ -219,6 +283,21 @@ describe("the Elite teams page", () => {
     for (const p of page.backed) expect(p.elite).toBeGreaterThan(p.overall);
     for (const p of page.avoided) expect(p.elite).toBeLessThan(p.overall);
     expect(page.captains[0]).toMatchObject({ name: "Saka", count: 2, percent: 67 });
+
+    // The season so far, best rank first, with each manager's earlier record.
+    expect(page.season.map((l) => l.name)).toEqual(["FPL Harry", "FPL General", "Pras"]);
+    expect(page.season[0]).toMatchObject({
+      rank: "12,140",
+      total: 197,
+      best: "GW2, 70",
+      hits: 0,
+      chips: "BB3",
+      rankGain: null,
+      record: "2 seasons, 1 top-10k, best 1,200",
+      url: "https://fantasy.premierleague.com/entry/3054/history",
+    });
+    expect(page.season[0].weeksAbove).toMatch(/^\d of 2$/); // GW1 and GW2 are finished in the fixture snapshot
+    expect(page.season[2]).toMatchObject({ hits: 4, record: null, chips: null });
 
     // The browser's comparison gets every owned player as [id, owned, captained].
     expect(page.ownership).toMatchObject({ gameweek: 3, managers: 3 });

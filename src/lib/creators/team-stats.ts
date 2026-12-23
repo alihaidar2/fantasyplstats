@@ -176,3 +176,69 @@ export function saidAndDid(call: CreatorCall, row: ManagerRow): SaidAndDid | nul
       ins.notMade.length + outs.notMade.length + ins.unannounced.length + outs.unannounced.length === 0 && (captain?.same ?? true),
   };
 }
+
+// ─── The season so far ──────────────────────────────────────────────────────
+
+export interface SeasonRow {
+  id: string;
+  entryId: number;
+  /** Gameweeks played. */
+  played: number;
+  totalPoints: number;
+  overallRank: number | null;
+  /** Their gameweek points (after hits) minus the game's average, summed and per gameweek. */
+  aboveAverage: number;
+  aboveAveragePerWeek: number;
+  /** Gameweeks they beat the game's average. */
+  weeksAbove: number;
+  /** Their best gameweek, after hits. */
+  best: { gameweek: number; points: number } | null;
+  /** Points spent on extra transfers. */
+  hits: number;
+  benchPoints: number;
+  chips: { name: string; gameweek: number }[];
+  /** Overall rank `RANK_TREND_WEEKS` gameweeks ago minus rank now: positive is a climb. Null without both ranks. */
+  rankGain: number | null;
+  /** Earlier seasons played, top-10k finishes among them, and the best finish. */
+  past: { seasons: number; top10k: number; bestRank: number | null };
+}
+
+/** How far back the rank trend looks. */
+export const RANK_TREND_WEEKS = 4;
+
+/**
+ * Each manager's season from their history, best overall rank first. `averages`
+ * is the game's average score by gameweek (FPL's `average_entry_score`);
+ * a gameweek without one is left out of the comparison with the average.
+ */
+export function seasonStats(teams: ManagerTeams, averages: ReadonlyMap<number, number>): SeasonRow[] {
+  return teams.managers
+    .filter((m) => m.season.length > 0)
+    .map((m): SeasonRow => {
+      const weeks = m.season;
+      const last = weeks[weeks.length - 1];
+      const net = (w: (typeof weeks)[number]) => w.points - w.transferCost;
+      const compared = weeks.filter((w) => averages.has(w.gameweek));
+      const above = compared.reduce((sum, w) => sum + net(w) - averages.get(w.gameweek)!, 0);
+      const best = weeks.reduce<(typeof weeks)[number] | null>((b, w) => (b === null || net(w) > net(b) ? w : b), null);
+      const before = weeks.find((w) => w.gameweek === last.gameweek - RANK_TREND_WEEKS);
+      const ranks = m.past.flatMap((p) => (p.rank === null ? [] : [p.rank]));
+      return {
+        id: m.id,
+        entryId: m.entryId,
+        played: weeks.length,
+        totalPoints: last.totalPoints,
+        overallRank: last.overallRank,
+        aboveAverage: above,
+        aboveAveragePerWeek: compared.length ? above / compared.length : 0,
+        weeksAbove: compared.filter((w) => net(w) > averages.get(w.gameweek)!).length,
+        best: best ? { gameweek: best.gameweek, points: net(best) } : null,
+        hits: weeks.reduce((sum, w) => sum + w.transferCost, 0),
+        benchPoints: weeks.reduce((sum, w) => sum + w.benchPoints, 0),
+        chips: weeks.flatMap((w) => (w.chip ? [{ name: w.chip, gameweek: w.gameweek }] : [])),
+        rankGain: before?.overallRank != null && last.overallRank != null ? before.overallRank - last.overallRank : null,
+        past: { seasons: m.past.length, top10k: ranks.filter((r) => r <= 10_000).length, bestRank: ranks.length ? Math.min(...ranks) : null },
+      };
+    })
+    .sort((a, b) => (a.overallRank ?? Infinity) - (b.overallRank ?? Infinity) || b.totalPoints - a.totalPoints || a.id.localeCompare(b.id));
+}
