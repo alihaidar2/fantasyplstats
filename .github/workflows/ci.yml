@@ -116,6 +116,9 @@ jobs:
           grep -q 'Moving in and out' out/creators/teams/index.html || { echo "::error::The Elite teams page has no ownership movers"; exit 1; }
           grep -q 'Compare my squad' out/creators/teams/index.html || { echo "::error::The Elite teams page has no squad comparison"; exit 1; }
           grep -q 'Did what they said' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't compare calls with teams"; exit 1; }
+          grep -q 'id="captaincy"' out/creators/teams/index.html || { echo "::error::The Elite teams page has no Captaincy section"; exit 1; }
+          grep -q 'id="said-did-season"' out/creators/teams/index.html || { echo "::error::The Elite teams page has no said-and-did record"; exit 1; }
+          grep -q 'id="captaincy"' out/creators/teams/fpl-harry/index.html || { echo "::error::The manager page has no captaincy record"; exit 1; }
           grep -q '"elite":' out/tools/data.json || { echo "::error::The tools data has no elite ownership"; exit 1; }
           grep -q 'Elite moves' out/index.html || { echo "::error::The home page has no elite moves panel"; exit 1; }
           grep -q 'of <!-- -->3<!-- --> elite teams\|of 3 elite teams' out/players/1/index.html || { echo "::error::Player 1's page doesn't show elite ownership"; exit 1; }

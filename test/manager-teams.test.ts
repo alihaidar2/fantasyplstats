@@ -543,10 +543,10 @@ describe("the Elite teams page", () => {
       { season: "2023/24", rank: "8,500" },
     ]);
     expect(page.season).toMatchObject({ id: "fpl-general", record: "3 seasons, 2 top-10k, best 8,500" });
-    expect(page.saidDid).toMatchObject({ id: "fpl-general", verdict: "Did what they said" });
+    expect(page.saidDid!.weeks[0]).toMatchObject({ gameweek: 3, id: "fpl-general", verdict: "Did what they said" });
 
     const harry = buildManagerPage(snapshot, teams, calls, "fpl-harry")!;
-    expect(harry.saidDid).toBeNull(); // no GW3 call in the sample
+    expect(harry.saidDid!.weeks.map((w) => w.gameweek)).toEqual([2]); // no GW3 call in the sample
     expect(harry.weeks[0]).toMatchObject({ chip: "BB" });
     expect(buildManagerPage(snapshot, teams, calls, "nobody")).toBeNull();
     expect(buildManagerPage(snapshot, null, calls, "fpl-general")).toBeNull();

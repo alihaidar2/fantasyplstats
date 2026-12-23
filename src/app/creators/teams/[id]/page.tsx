@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Player } from "@/components/features/creators/creator-calls";
-import { SaidDidPanel, SquadPitch, WeeksTable } from "@/components/features/creators/elite-teams";
+import { ManagerCaptaincyPanel, SaidDidHistoryPanel } from "@/components/features/creators/elite-records";
+import { SquadPitch, WeeksTable } from "@/components/features/creators/elite-teams";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
+import { buildManagerCaptaincy } from "@/lib/elite-records";
 import { chipsLeft } from "@/lib/elite-trends";
 import { buildManagerPage, MANAGER_PLACEHOLDER_ID, managerPageIds } from "@/lib/manager-pages";
 import { managerMetadata, managerNotFoundMetadata } from "@/lib/metadata";
@@ -28,12 +30,13 @@ export async function generateMetadata({ params }: PageProps<"/creators/teams/[i
 }
 
 // One tracked manager: this gameweek's team as a pitch, their moves, the
-// season week by week, earlier seasons, and for a creator their podcast call
-// beside what they did.
+// season week by week, earlier seasons, who they captained, and for a creator
+// their podcast calls beside what they did.
 export default async function ManagerPage({ params }: PageProps<"/creators/teams/[id]">) {
   const page = find((await params).id);
   if (!page) notFound();
   const { line, season } = page;
+  const captaincy = buildManagerCaptaincy(getSnapshot(), getManagerTeams(), page.id);
   const left = chipsLeft(getManagerTeams(), page.id);
 
   const kpis: [label: string, value: React.ReactNode, note: string][] = [
@@ -126,9 +129,10 @@ export default async function ManagerPage({ params }: PageProps<"/creators/teams
           )}
         </section>
         {page.weeks.length > 0 && <WeeksTable weeks={page.weeks} />}
+        {captaincy && <ManagerCaptaincyPanel captaincy={captaincy} />}
       </div>
 
-      {page.saidDid && <SaidDidPanel lines={[page.saidDid]} gameweek={page.gameweek} />}
+      {page.saidDid && <SaidDidHistoryPanel history={page.saidDid} />}
     </div>
   );
 }

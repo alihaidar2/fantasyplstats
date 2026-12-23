@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { CountList } from "@/components/features/creators/creator-calls";
 import { ChipsPanel, JumpList, RankChartPanel, TrendsPanel } from "@/components/features/creators/elite-trends";
 import { GapList, ManagersTable, OwnershipShiftsPanel, OwnershipTable, SaidDidPanel, SeasonTable, TemplatePitch } from "@/components/features/creators/elite-teams";
+import { CaptaincyPanel, SaidDidSeasonPanel } from "@/components/features/creators/elite-records";
 import SquadVsElite from "@/components/features/creators/squad-vs-elite";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
+import { buildCaptaincyPage, buildSaidDidSeason } from "@/lib/elite-records";
 import { buildEliteTrends } from "@/lib/elite-trends";
 import { buildTeamsPage } from "@/lib/manager-pages";
 import { creatorTeamsMetadata } from "@/lib/metadata";
@@ -37,6 +39,8 @@ export default function EliteTeamsPage() {
     );
   }
 
+  const captaincy = buildCaptaincyPage(getSnapshot(), getManagerTeams());
+  const saidDidSeason = buildSaidDidSeason(getSnapshot(), getManagerTeams(), getCreatorCalls());
   const of = `of ${teams.managers}`;
   const trends = buildEliteTrends(getSnapshot(), getManagerTeams());
   // In page order. A section that isn't shown has no link.
@@ -49,9 +53,10 @@ export default function EliteTeamsPage() {
     ["shifts", "First movers", teams.shifts !== null],
     ["chips", "Chips", Boolean(trends?.chips.length)],
     ["managers", "Managers", true],
-    ["said-did", "Said and did", teams.saidDid.length > 0],
+    [teams.saidDid.length > 0 ? "said-did" : "said-did-season", "Said and did", teams.saidDid.length > 0 || saidDidSeason !== null],
     ["ranks", "Ranks", Boolean(trends?.ranks)],
     ["season", "Season", teams.season.length > 0],
+    ["captaincy", "Captaincy", captaincy !== null],
     ["ownership", "Ownership", true],
   ];
   return (
@@ -86,8 +91,10 @@ export default function EliteTeamsPage() {
       {trends && trends.chips.length > 0 && <ChipsPanel sections={trends.chips} />}
       <ManagersTable lines={teams.lines} />
       {teams.saidDid.length > 0 && <SaidDidPanel lines={teams.saidDid} gameweek={teams.gameweek} />}
+      {saidDidSeason && <SaidDidSeasonPanel season={saidDidSeason} />}
       {trends?.ranks && <RankChartPanel chart={trends.ranks} />}
       {teams.season.length > 0 && <SeasonTable lines={teams.season} trendWeeks={teams.trendWeeks} />}
+      {captaincy && <CaptaincyPanel captaincy={captaincy} />}
       <OwnershipTable players={teams.owned} managers={teams.managers} />
 
       <p className="max-w-prose text-xs leading-normal text-subtle">
