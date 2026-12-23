@@ -305,3 +305,20 @@ test("the feed and the sitemap are valid XML", async ({ page, request }) => {
     expect(parsed.entries, `${path}: entries`).toBeGreaterThan(0);
   }
 });
+
+test("the expected points table sorts by a column", async ({ page }) => {
+  await page.goto(PATHS.projections);
+  const table = page.getByRole("table", { name: /Expected points for Gameweek/ });
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(50);
+  const chances = async () => (await rows.locator("td:nth-child(4)").allTextContents()).map((text) => parseInt(text, 10));
+  await table.getByRole("button", { name: "Start chance" }).click();
+  await expect(table.getByRole("columnheader", { name: "Start chance" })).toHaveAttribute("aria-sort", "descending");
+  const down = await chances();
+  expect(down).toEqual([...down].sort((a, b) => b - a));
+  await table.getByRole("button", { name: "Start chance" }).click();
+  await expect(table.getByRole("columnheader", { name: "Start chance" })).toHaveAttribute("aria-sort", "ascending");
+  const up = await chances();
+  expect(up).toEqual([...up].sort((a, b) => a - b));
+  await expect(page.getByRole("heading", { name: "The record so far" })).toBeVisible();
+});

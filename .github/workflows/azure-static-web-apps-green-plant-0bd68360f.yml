@@ -132,6 +132,22 @@ jobs:
         continue-on-error: true
         run: npm run fetch:managers
 
+      # The deadline archive (docs/deadline-archive.md): what the site's
+      # projections said before each deadline, which /projections/ grades
+      # against what happened (docs/projections.md). Only the newest commit of
+      # the data branch is fetched. Optional: without it the page says nothing
+      # has been graded yet, so a failure here never stops a deploy.
+      - name: 🗄️ Fetch the deadline archive
+        if: steps.plan.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          if git fetch -q --no-tags --depth=1 origin "+refs/heads/data:refs/remotes/origin/data"; then
+            git worktree add -q --detach .data/deadline-archive origin/data
+            ls .data/deadline-archive/deadlines/*/ 2> /dev/null | tail -n 5
+          else
+            echo "No data branch to read: the build has no graded record."
+          fi
+
       - name: 🛠️ Build static site
         if: steps.plan.outputs.run == 'true'
         run: npm run build
