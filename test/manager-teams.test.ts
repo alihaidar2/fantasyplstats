@@ -9,7 +9,7 @@ import { CREATORS } from "../src/lib/creators/sources";
 import { comparisonGameweek, movesOf, saidAndDid, teamStats } from "../src/lib/creators/team-stats";
 import { buildManagerTeams, isFresh, latestStartedGameweek, managerTeamsSchema, type ManagerTeams } from "../src/lib/creators/teams";
 import type { EntryPicks, FplEntryClient } from "../src/lib/fpl";
-import { buildTeamsPage } from "../src/lib/manager-pages";
+import { buildTeamsPage, eliteMoves, eliteStandings } from "../src/lib/manager-pages";
 import { loadManagerTeams, managerTeamsFile } from "../src/lib/manager-teams";
 import { creatorTeamsMetadata } from "../src/lib/metadata";
 import { buildNav, sectionOf } from "../src/lib/nav";
@@ -233,6 +233,27 @@ describe("the Elite teams page", () => {
     ]);
     expect(page.saidDid[0]).toMatchObject({ made: "out Lewis-Skelly; in Mount", notMade: null, unannounced: null, captain: "Gabriel, as said" });
     expect(page.saidDid[1]).toMatchObject({ notMade: "in Mount", captain: "said Gabriel, went Saka" });
+  });
+
+  it("gives each player's standing for their page, and the home page's moves", async () => {
+    const { snapshot } = await buildFixtureSnapshot(NOW);
+    const teams = loadManagerTeams(FIXTURE);
+    const standings = eliteStandings(snapshot, teams)!;
+    expect(standings).toMatchObject({ managers: 3, gameweek: 3 });
+    expect(standings.byPlayer.get(4)).toEqual({ owned: 3, captained: 1, managers: 3, gameweek: 3 });
+    expect(standings.byPlayer.get(7)).toBeUndefined(); // sold by the only manager who had him
+    expect(eliteStandings(snapshot, null)).toBeNull();
+    expect(eliteStandings(snapshot, { ...teams!, season: "2025-26" })).toBeNull();
+
+    const moves = eliteMoves(buildTeamsPage(snapshot, teams))!;
+    expect(moves).toMatchObject({ gameweek: 3, managers: 3 });
+    expect(moves.bought.length).toBeLessThanOrEqual(3);
+    expect(moves.bought.map((p) => p.name)).toContain("Mount");
+    expect(moves.sold.map((p) => p.name)).toContain("Lewis-Skelly");
+    expect(eliteMoves(null)).toBeNull();
+    // Nobody moved: no panel.
+    const still = { ...teams!, managers: teams!.managers.map((m) => ({ ...m, gameweeks: { ...m.gameweeks, 2: m.gameweeks[3] } })) };
+    expect(eliteMoves(buildTeamsPage(snapshot, still))).toBeNull();
   });
 
   it("has nothing to show without a file or from another season", async () => {

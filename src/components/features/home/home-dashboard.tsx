@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { formatNumber, formatPrice } from "@/components/features/players/player-format";
 import type { EasyRun, HomeGameweek, HomeKpi, HomeRecap, PriceMove, ThisWeek, TransferTarget } from "@/lib/home";
+import type { EliteMoves } from "@/lib/manager-pages";
 import { PATHS } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -342,6 +343,42 @@ export function TransfersPanel({ players, data }: { players: TransferTarget[]; d
       </div>
       <Link href={`${PATHS.prices}#transfers`} className="more mt-3">
         All transfers →
+      </Link>
+    </section>
+  );
+}
+
+/** What the tracked top managers bought and sold this gameweek, with a link to their teams. */
+export function EliteMovesPanel({ moves }: { moves: EliteMoves }) {
+  const side = (title: string, players: EliteMoves["bought"]) => (
+    <div className="min-w-0 flex-1">
+      <h3 className="font-mono text-[11px] text-subtle uppercase">{title}</h3>
+      {players.length ? (
+        <ol className="mt-1.5 flex flex-col gap-1.5">
+          {players.map((p, i) => (
+            <li key={i} className="flex justify-between gap-2 text-sm md:text-[13px]">
+              <span className="min-w-0 truncate">{p.path ? <PlayerLink player={{ name: p.name, path: p.path }} /> : p.name}</span>
+              <span className="shrink-0 font-mono text-fg2 tabular-nums">{p.count}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mt-1.5 text-sm text-subtle">Nobody.</p>
+      )}
+    </div>
+  );
+  return (
+    <section aria-labelledby="elite-moves" className="panel flex min-w-0 flex-[1_1_260px] flex-col p-4 md:p-5">
+      <h2 id="elite-moves" className="kicker">
+        Elite moves · GW{moves.gameweek}
+      </h2>
+      <p className="mt-1.5 text-xs text-subtle">Transfers by {moves.managers} well-known top managers.</p>
+      <div className="mt-3 flex flex-1 gap-4">
+        {side("Bought", moves.bought)}
+        {side("Sold", moves.sold)}
+      </div>
+      <Link href={PATHS.creatorTeams} className="more mt-3">
+        Their teams →
       </Link>
     </section>
   );
