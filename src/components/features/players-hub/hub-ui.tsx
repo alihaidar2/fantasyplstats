@@ -16,6 +16,7 @@ export const JUMP = "chip chip-brand hover:underline";
 const HUB_LINKS = [
   { href: PATHS.players, label: "All players" },
   { href: PLAYERS_HUB_PATHS.availability, label: "Injuries" },
+  { href: PLAYERS_HUB_PATHS.suspensions, label: "Suspension watch" },
   { href: PLAYERS_HUB_PATHS.prices, label: "Price changes" },
   { href: PLAYERS_HUB_PATHS.value, label: "Value" },
   { href: PLAYERS_HUB_PATHS.setPieces, label: "Set pieces" },

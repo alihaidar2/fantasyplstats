@@ -1,14 +1,17 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Bootstrap, Element, Snapshot } from "../src/lib/fpl";
+import type { Bootstrap, Element, Fixture, Snapshot } from "../src/lib/fpl";
 import {
   AVAILABILITY_GROUP_ORDER,
+  BOOKING_THRESHOLDS,
   buildAvailability,
   buildPriceChanges,
   buildSetPieces,
+  buildSuspensionWatch,
   buildTemplateTeam,
   buildValueRankings,
   hasSetPieceData,
   MAX_PER_CLUB,
+  nextBooking,
   pickMaxWeightSquad,
   pickStartingXI,
   PLAYERS_HUB_PATHS,
@@ -20,7 +23,7 @@ import {
   valueMinutesThreshold,
 } from "../src/lib/stats/players-hub";
 import { buildFixtureSnapshot } from "./fixture-client";
-import { loadBootstrap } from "./helpers";
+import { loadBootstrap, loadFixtures } from "./helpers";
 
 // The CI fixture snapshot: 436 players, GW3 current (GW1–2 finished).
 let snapshot: Snapshot;
@@ -405,5 +408,174 @@ describe("buildTemplateTeam", () => {
   it("is null when nobody is owned or a squad can't be filled", () => {
     expect(buildTemplateTeam(bootstrapWith([el({ id: 1, selected_by_percent: "0.0" })]))).toBeNull();
     expect(buildTemplateTeam(bootstrapWith([el({ id: 1, selected_by_percent: owned(5) })]))).toBeNull();
+  });
+});
+
+describe("nextBooking", () => {
+  it("keeps the FA's thresholds in order", () => {
+    expect(BOOKING_THRESHOLDS.map((t) => [t.cards, t.byMatch, t.banMatches])).toEqual([
+      [5, 19, 1],
+      [10, 32, 2],
+      [15, 38, 3],
+    ]);
+  });
+
+  it("finds the next threshold, the cards to it and the matches left", () => {
+    expect(nextBooking(4, 16)).toMatchObject({ threshold: { cards: 5 }, cardsAway: 1, matchesLeft: 3 });
+    expect(nextBooking(0, 0)).toMatchObject({ threshold: { cards: 5 }, cardsAway: 5, matchesLeft: 19 });
+    // The first ban doesn't reset the count: a player on 5 is five away from 10.
+    expect(nextBooking(5, 16)).toMatchObject({ threshold: { cards: 10 }, cardsAway: 5, matchesLeft: 16 });
+    expect(nextBooking(14, 37)).toMatchObject({ threshold: { cards: 15 }, cardsAway: 1, matchesLeft: 1 });
+  });
+
+  it("includes the cut-off match itself, then moves to the next threshold", () => {
+    expect(nextBooking(4, 18)).toMatchObject({ threshold: { cards: 5 }, matchesLeft: 1 });
+    expect(nextBooking(4, 19)).toMatchObject({ threshold: { cards: 10 }, cardsAway: 6, matchesLeft: 13 });
+    expect(nextBooking(9, 31)).toMatchObject({ threshold: { cards: 10 }, cardsAway: 1, matchesLeft: 1 });
+    expect(nextBooking(9, 32)).toMatchObject({ threshold: { cards: 15 }, cardsAway: 6 });
+  });
+
+  it("is null when no threshold is left", () => {
+    expect(nextBooking(15, 30)).toBeNull();
+    expect(nextBooking(4, 38)).toBeNull();
+  });
+});
+
+describe("buildSuspensionWatch", () => {
+  const baseFixture = loadFixtures()[0];
+  let fixtureId = 0;
+  const fixture = (home: number, away: number, overrides: Partial<Fixture> = {}): Fixture => ({
+    ...baseFixture,
+    id: ++fixtureId,
+    team_h: home,
+    team_a: away,
+    ...overrides,
+  });
+  const played = (home: number, away: number, count: number, overrides: Partial<Fixture> = {}) =>
+    Array.from({ length: count }, () =>
+      fixture(home, away, {
+        started: true,
+        finished: true,
+        finished_provisional: true,
+        team_h_score: 1,
+        team_a_score: 0,
+        ...overrides,
+      }),
+    );
+  const upcoming = (home: number, away: number, event: number | null, kickoff: string | null) =>
+    fixture(home, away, {
+      event,
+      kickoff_time: kickoff,
+      started: false,
+      finished: false,
+      finished_provisional: false,
+      team_h_score: null,
+      team_a_score: null,
+    });
+  /** A regular (every minute of a 38-match season) unless overridden. */
+  const booked = (id: number, team: number, yellow_cards: number, overrides: Partial<Element> = {}) =>
+    el({ id, team, yellow_cards, red_cards: 0, minutes: 3420, selected_by_percent: owned(1), ...overrides });
+  const ids = (rows: { id: number }[]) => rows.map((r) => r.id);
+  const shortName = (id: number) => template.teams.find((t) => t.id === id)!.short_name;
+
+  it("lists players exactly one and two away, most-owned first", () => {
+    const watch = buildSuspensionWatch(
+      bootstrapWith([
+        booked(1, 1, 4),
+        booked(2, 1, 4, { selected_by_percent: owned(30) }),
+        booked(3, 1, 3),
+        booked(4, 1, 5),
+        booked(5, 1, 2),
+        booked(6, 1, 9),
+        booked(7, 1, 8, { selected_by_percent: owned(5) }),
+      ]),
+      played(1, 2, 16),
+    );
+    expect(ids(watch.oneAway)).toEqual([2, 1, 6]);
+    expect(ids(watch.twoAway)).toEqual([7, 3]);
+    expect(watch.oneAway[0]).toMatchObject({ yellowCards: 4, cardsAway: 1, matchesLeft: 3, nextFixture: null });
+    expect(watch.oneAway[2]).toMatchObject({ threshold: { cards: 10, banMatches: 2 }, matchesLeft: 16 });
+  });
+
+  it("counts each club's own matches, so a game in hand keeps the threshold open", () => {
+    // Clubs 1 and 2 have played 19; 3 and 4 have 18 and a postponed match.
+    const watch = buildSuspensionWatch(bootstrapWith([booked(1, 1, 4), booked(2, 3, 4), booked(3, 3, 3)]), [
+      ...played(1, 2, 19),
+      ...played(3, 4, 18),
+      upcoming(3, 4, null, null),
+    ]);
+    expect(ids(watch.oneAway)).toEqual([2]);
+    expect(watch.oneAway[0].matchesLeft).toBe(1);
+    // Two more yellows can't both come in the one match left.
+    expect(watch.twoAway).toEqual([]);
+  });
+
+  it("counts a provisional full time but not a match in progress", () => {
+    const elements = [booked(1, 1, 4)];
+    const before = played(1, 2, 17);
+    const left = (last: Fixture[]) =>
+      buildSuspensionWatch(bootstrapWith(elements), [...before, ...last]).oneAway[0].matchesLeft;
+    expect(left(played(1, 2, 1, { finished: false }))).toBe(1);
+    expect(left(played(1, 2, 1, { finished: false, finished_provisional: false }))).toBe(2);
+  });
+
+  it("gives the next fixture by kickoff, home or away, skipping undated postponements", () => {
+    const watch = buildSuspensionWatch(bootstrapWith([booked(1, 1, 4), booked(2, 3, 4)]), [
+      upcoming(1, 2, null, null),
+      upcoming(2, 1, 18, "2026-12-30T15:00:00Z"),
+      upcoming(3, 1, 17, "2026-12-26T15:00:00Z"),
+    ]);
+    const next = new Map(watch.oneAway.map((r) => [r.id, r.nextFixture]));
+    expect(next.get(1)).toEqual({ gameweek: 17, opponent: shortName(3), home: false });
+    expect(next.get(2)).toEqual({ gameweek: 17, opponent: shortName(1), home: true });
+  });
+
+  it("leaves out players who left and those under a quarter of the club's minutes", () => {
+    const watch = buildSuspensionWatch(
+      bootstrapWith([
+        booked(1, 1, 4, { minutes: 360 }), // exactly a quarter of 16 matches
+        booked(2, 1, 4, { minutes: 359 }),
+        booked(3, 1, 4, { status: "u" }),
+        booked(4, 1, 4, { status: "i" }),
+      ]),
+      played(1, 2, 16),
+    );
+    expect(ids(watch.oneAway)).toEqual([1, 4]);
+  });
+
+  it("cuts the two-away list to its limit and says how many there are", () => {
+    const watch = buildSuspensionWatch(
+      bootstrapWith([1, 2, 3, 4].map((id) => booked(id, 1, 3))),
+      played(1, 2, 10),
+      2,
+    );
+    expect(ids(watch.twoAway)).toEqual([1, 2]);
+    expect(watch.twoAwayTotal).toBe(4);
+  });
+
+  it("lists every suspended player with FPL's news, however little they've played", () => {
+    const watch = buildSuspensionWatch(
+      bootstrapWith([
+        booked(1, 1, 5, { status: "s", news: " Suspended until 30 Dec ", minutes: 10 }),
+        booked(2, 1, 0, { status: "s", red_cards: 1, news: "Suspended until 2 Jan", selected_by_percent: owned(8) }),
+        booked(3, 1, 5),
+      ]),
+      played(1, 2, 16),
+    );
+    expect(ids(watch.suspended)).toEqual([2, 1]);
+    expect(watch.suspended[0]).toMatchObject({ yellowCards: 0, redCards: 1 });
+    expect(watch.suspended[1].news).toBe("Suspended until 30 Dec");
+  });
+
+  it("is empty with no players, and reads the fixture snapshot", () => {
+    expect(buildSuspensionWatch(bootstrapWith([]), [])).toEqual({
+      oneAway: [],
+      twoAway: [],
+      twoAwayTotal: 0,
+      suspended: [],
+    });
+    const watch = buildSuspensionWatch(snapshot.bootstrap, snapshot.fixtures);
+    expect(watch.suspended).toHaveLength(4);
+    for (const row of watch.oneAway) expect(row.threshold.cards - row.yellowCards).toBe(1);
   });
 });
