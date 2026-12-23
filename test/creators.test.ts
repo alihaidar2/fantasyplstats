@@ -201,6 +201,27 @@ describe("checkSubmission", () => {
     expect(errors).toMatch(/captain N.Jackson is being sold/);
   });
 
+  it("keeps a uniquely named player when the club given is wrong, and lists candidates otherwise", () => {
+    // Jackson moved: the model remembers Chelsea, FPL says Aston Villa.
+    const moved = submission({ transfersOut: [pick("Nicolas Jackson", "is to sell Jackson", "CHE")] });
+    expect(checkSubmission(moved, ctx)).toMatchObject({ errors: [], call: { transfersOut: [{ id: 166, name: "N.Jackson" }] } });
+    const wrongClub = submission({ transfersIn: [pick("Palmer", "bringing in Palmer from Chelsea", "LEE")] });
+    expect(checkSubmission(wrongClub, ctx).errors.join(" ")).toMatch(/"Palmer" isn't at LEE\. It could be: Palmer \(CHE\), Palmer \(IPS\)/);
+    const noClub = submission({ transfersIn: [pick("Palmer", "bringing in Palmer from Chelsea")] });
+    expect(checkSubmission(noClub, ctx).errors.join(" ")).toMatch(/Palmer \(CHE\), Palmer \(IPS\)\. Add their club/);
+  });
+
+  it("needs a plan quote for a call with no picks", () => {
+    const undecided = { transfersOut: [], transfersIn: [], captain: null, status: "provisional" as const, notes: "Torn between two moves." };
+    expect(checkSubmission(submission(undecided), ctx).errors.join(" ")).toMatch(/Give planQuote/);
+    const quoted = submission({ ...undecided, planQuote: { at: "0:00", quote: "my plans for this week" } });
+    expect(checkSubmission(quoted, ctx)).toMatchObject({ errors: [], call: { evidence: [{ at: "12:58", text: "my plans for this week" }] } });
+    const invented = submission({ ...undecided, planQuote: { at: "0:00", quote: "I will roll my transfer" } });
+    expect(checkSubmission(invented, ctx).errors.join(" ")).toMatch(/planQuote: the quote .* is not in the transcript/);
+    // Every call that passes has a quote, so the saved file always validates.
+    expect(checkSubmission(submission(), ctx).call?.evidence.length).toBeGreaterThan(0);
+  });
+
   it("returns no call when the creator doesn't share their plans", () => {
     expect(checkSubmission(submission({ mentioned: false }), ctx)).toEqual({ errors: [], call: null });
   });
