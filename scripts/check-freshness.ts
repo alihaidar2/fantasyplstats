@@ -5,13 +5,16 @@
 // commented on and closed when it ends. Stale data first triggers a rebuild
 // (the deploy workflow, dispatched on master) and alerts only if it is still
 // stale 90 minutes later; an unreachable site alerts at once, because a rebuild
-// can't fix it. See freshness-alert.ts. The exit code
+// can't fix it. See freshness-alert.ts. Two kinds of old data don't alert,
+// going by why the deploy workflow's last data fetch failed: FPL being down
+// between seasons, and FPL updating the game (for a few hours). See freshness.ts. The exit code
 // is non-zero only when the check itself breaks, such as the GitHub API call
 // that manages the issue failing.
 // Run: npx tsx scripts/check-freshness.ts
 //
 // Env: HEALTH_URL (default https://fantasyplstats.com/health.json),
-// MAX_AGE_HOURS (default 6), GITHUB_STEP_SUMMARY (receives the result).
+// MAX_AGE_HOURS (default 6), FETCH_FAILURE_FILE (default
+// .data/fetch-failure.json, restored from the deploy workflow's cache), GITHUB_STEP_SUMMARY (receives the result).
 // Issue alerts run only when GITHUB_TOKEN and GITHUB_REPOSITORY are set (the
 // workflow sets them); DEPLOY_WORKFLOW and DEPLOY_REF name the workflow file and
 // branch to rebuild; GITHUB_API_URL, GITHUB_SERVER_URL and GITHUB_RUN_ID
@@ -20,10 +23,12 @@
 import { appendFileSync } from "node:fs";
 import {
   DEFAULT_HEALTH_URL,
+  UPDATING_LIMIT_HOURS,
   checkFreshness,
   parseMaxAgeHours,
   type FreshnessResult,
 } from "./freshness";
+import { readFetchFailure } from "./fetch-failure";
 import {
   decideAlert,
   failureReason,
@@ -69,7 +74,7 @@ async function run(url: string): Promise<FreshnessResult> {
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     try {
       const body = await fetchHealth(url);
-      return checkFreshness(body, new Date(), maxAgeHours);
+      return checkFreshness(body, new Date(), maxAgeHours, readFetchFailure(process.env.FETCH_FAILURE_FILE));
     } catch (err) {
       lastError = err;
       if (attempt < ATTEMPTS) await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
@@ -98,6 +103,11 @@ async function applyAlert(result: FreshnessResult): Promise<AlertOutcome> {
   const github = githubApi(repo, token);
   const now = new Date();
   const openIssue = findAlertIssue(await github.listOpen());
+
+  if (result.paused && openIssue === null) {
+    console.log("FPL is updating the game: waiting before alerting.");
+    return { action: { kind: "none" }, rebuildNote: `FPL is updating the game; no alert until the data is ${UPDATING_LIMIT_HOURS} hours old.` };
+  }
 
   let outcome = result;
   let rebuildNote = "";

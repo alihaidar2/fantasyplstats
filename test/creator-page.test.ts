@@ -65,12 +65,16 @@ describe("creator pages", () => {
     expect(page.weeks.every((w) => w.result === null)).toBe(true);
   });
 
-  it("are in the sitemap, dated from the newest file with their call, and in the Creators section", async () => {
+  it("are in the sitemap, dated from the newest file with their call or its grading, and in the Creators section", async () => {
     const { snapshot } = await buildFixtureSnapshot(NOW);
     const entries = buildSitemap(snapshot, [], files);
     const dated = (id: string) => entries.find((e) => e.url === `https://fantasyplstats.com/creators/${id}/`)?.lastModified;
     expect(dated("fpl-harry")).toBe(files[0].updatedAt);
-    expect(dated("zophar")).toBe(files.find((f) => f.calls.some((c) => c.creatorId === "zophar"))!.updatedAt);
+    // zophar's only file is older than Gameweek 2 settling, which graded its calls: the page changed then.
+    const zophar = files.find((f) => f.calls.some((c) => c.creatorId === "zophar"))!.updatedAt;
+    const gw2 = entries.find((e) => e.url.endsWith("/gameweeks/2/"))!.lastModified as string;
+    expect(Date.parse(zophar)).toBeLessThan(Date.parse(gw2));
+    expect(dated("zophar")).toBe(gw2);
     expect(buildSitemap(snapshot).some((e) => /\/creators\/[^/]+\/$/.test(e.url))).toBe(false);
     expect(sectionOf("/creators/fpl-harry/")).toBe("creators");
     expect(creatorMetadata({ id: "pras", name: "Pras", gameweek: 4 })).toMatchObject({
