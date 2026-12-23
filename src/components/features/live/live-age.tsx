@@ -47,7 +47,10 @@ export function useLiveAge(state: LiveState): { mode: "following" | "behind" | "
   return { mode, ago: age === null ? null : formatAge(age) };
 }
 
-const Dot = () => <span aria-hidden className="mr-2 inline-block size-2 rounded-full bg-danger align-[0.1em]" />;
+/** Red on a card or the canvas; in the text's own white on the grass, where red is hard to see. */
+const Dot = ({ onBand }: { onBand?: boolean }) => (
+  <span aria-hidden className={`mr-2 inline-block size-2 rounded-full align-[0.1em] ${onBand ? "bg-current" : "bg-danger"}`} />
+);
 
 /** When the figures on the page are from: the feed's time, or the build's. */
 export function FiguresTime({ state, builtAt }: Readonly<{ state: LiveState; builtAt: string }>) {
@@ -60,13 +63,13 @@ export function FiguresTime({ state, builtAt }: Readonly<{ state: LiveState; bui
  * changes on its own every few seconds, so it is never announced: a screen
  * reader finds it when it gets there.
  */
-export function LiveLine({ state, builtAt, className }: Readonly<{ state: LiveState; builtAt: string; className?: string }>) {
+export function LiveLine({ state, builtAt, onBand }: Readonly<{ state: LiveState; builtAt: string; onBand?: boolean }>) {
   const { mode, ago } = useLiveAge(state);
   return (
-    <span className={className} data-live={mode}>
+    <span>
       {mode === "following" ? (
         <>
-          <Dot />
+          <Dot onBand={onBand} />
           Live. Updated {ago}
         </>
       ) : mode === "behind" ? (
@@ -82,15 +85,17 @@ export function LiveLine({ state, builtAt, className }: Readonly<{ state: LiveSt
   );
 }
 
-/** The same for the live page's band, where it is the main thing: a title, the age and what to expect. */
+/** The same for the live page's band, where it is the main thing: a title, the age and what to expect, in as many lines in every state. */
 export function LiveFreshness({ state, builtAt }: Readonly<{ state: LiveState; builtAt: string }>) {
   const { mode, ago } = useLiveAge(state);
+  const following = mode === "following";
+  const time = <FiguresTime state={state} builtAt={builtAt} />;
   return (
-    <div data-live={mode}>
+    <>
       <h2>
-        {mode === "following" ? (
+        {following ? (
           <>
-            <Dot />
+            <Dot onBand />
             Live, updated
           </>
         ) : (
@@ -98,22 +103,14 @@ export function LiveFreshness({ state, builtAt }: Readonly<{ state: LiveState; b
         )}
       </h2>
       <p className="mt-1">
-        {mode === "following" ? (
-          <span className="text-[22px] font-extrabold tracking-[-0.03em]">{ago}</span>
-        ) : (
-          <>
-            <span className="text-[22px] font-extrabold tracking-[-0.03em]">
-              <FiguresTime state={state} builtAt={builtAt} />
-            </span>{" "}
-            {state.feed ? ago && `(${ago})` : <UpdatedAgo iso={builtAt} />}
-          </>
-        )}
+        <span className="block text-[22px] font-extrabold tracking-[-0.03em]">{following ? ago : time}</span>
+        <span className="block min-h-[1.4em]">{following ? time : state.feed ? ago : <UpdatedAgo iso={builtAt} />}</span>
       </p>
       <p className="mt-2 opacity-85">
         {mode === "behind"
           ? "Live updates aren't getting through right now, so these are the last figures we have. The page keeps trying."
           : "While matches are on, scores and points here update by themselves about once a minute. No need to reload."}
       </p>
-    </div>
+    </>
   );
 }

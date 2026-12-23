@@ -88,7 +88,7 @@ test("a match's page follows it", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("link", { name: `Gameweek ${GW}` })).toHaveAttribute("href", PATHS.gameweeks);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(String(goals));
   await expect(page.getByText("Live, 67'")).toBeVisible();
-  await expect(page.getByText(/In progress when the data was last updated/)).toBeVisible();
+  await expect(page.getByText(/In progress, 67 minutes played/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Bonus points system (BPS)" }).getByRole("row").nth(1)).toContainText("3");
 });
 

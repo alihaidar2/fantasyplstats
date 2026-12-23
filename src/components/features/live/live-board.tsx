@@ -61,7 +61,7 @@ function TopScorers({ players }: Readonly<{ players: readonly LiveTableRow[] }>)
               <PlayerLink id={p.id} name={p.name} />
               <small>
                 {p.team} · {POSITION_LABEL[p.positionId] ?? "—"}
-                {p.provisionalBonus > 0 && ` · incl. ${p.provisionalBonus} provisional bonus`}
+                {p.provisionalBonus > 0 && ` · incl. ${p.provisionalBonus} prov. bonus`}
               </small>
             </span>
             <span>

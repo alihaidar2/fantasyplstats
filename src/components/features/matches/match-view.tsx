@@ -92,19 +92,19 @@ export function ScoreDetails({ match, hold }: Readonly<{ match: MatchPageData; h
   );
 }
 
-/** What is still provisional about a match that isn't confirmed yet. */
-export function ProvisionalNote({ match, updated }: Readonly<{ match: MatchPageData; updated: string }>) {
+/** What is still provisional about a match that isn't confirmed yet. The band says how old the figures are. */
+export function ProvisionalNote({ match }: Readonly<{ match: MatchPageData }>) {
   if (match.state === "finished") return null;
   return (
     <p className={`panel ${md.notice}`}>
       <span>
         {match.state === "live"
-          ? `In progress when the data was last updated (${updated}, ${match.minutes} minutes played). Everything here is provisional.`
+          ? `In progress, ${match.minutes} minutes played. Everything here is provisional.`
           : match.state === "provisional"
-            ? `Full time, but FPL hasn't confirmed the result yet (data from ${updated}). Stats can still be corrected.`
+            ? "Full time, but FPL hasn't confirmed the result yet. Stats can still be corrected."
             : match.state === "postponed"
-              ? `This match was postponed (data from ${updated}). Its stats appear here once it is played.`
-              : `This match hadn't kicked off when the data was last updated (${updated}). Its score and stats appear here once it starts.`}
+              ? "This match was postponed. Its stats appear here once it is played."
+              : "Not kicked off yet. The score and the stats appear here once it starts."}
         {match.bonusSource === "provisional"
           ? " Bonus points are worked out from the current BPS, the way FPL awards them, and may change."
           : match.bonusSource === "fpl"
