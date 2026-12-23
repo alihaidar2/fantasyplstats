@@ -66,6 +66,7 @@ jobs:
           for file in out/index.html out/health.json out/players/1/index.html out/recap/index.html out/creators/index.html; do
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
+          grep -q 'aria-label="Points, GW1 to GW' out/players/1/index.html || { echo "::error::Player 1's charts aren't in the HTML"; exit 1; }
           test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
           test -s out/fixtures/swings/index.html || { echo "::error::Missing or empty out/fixtures/swings/index.html"; exit 1; }
           grep -q 'Best runs coming up' out/fixtures/swings/index.html || { echo "::error::The Fixture swings page lists no runs"; exit 1; }
