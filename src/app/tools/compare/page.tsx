@@ -17,16 +17,13 @@ export default function ComparePage() {
   const { generatedAt } = getSnapshot();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 md:gap-4">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Compare players</h1>
-        <p className="mt-1 max-w-prose text-sm text-gray-600 dark:text-gray-400">
+        <h1 className="text-[22px] font-bold tracking-[-0.01em] md:text-2xl">Compare players</h1>
+        <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
           Put two to four players side by side, with the better number in each row highlighted. The page link keeps your
           selection, so you can share it. Ready to choose?{" "}
-          <Link
-            href={TOOLS_PATHS.planner}
-            className="font-medium text-emerald-700 hover:underline dark:text-emerald-300"
-          >
+          <Link href={TOOLS_PATHS.planner} className="text-brand hover:underline">
             Plan your squad
           </Link>
           .
