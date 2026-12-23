@@ -6,47 +6,64 @@
  */
 
 .axis {
-  font: 10px/1 var(--font-mono);
+  font: 12px/1 var(--font-sans);
   color: var(--subtle);
   font-variant-numeric: tabular-nums;
 }
 
 /* ─── Ownership sparklines ─── */
 
+.sparks ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+  margin-top: 14px;
+}
 .sparks li {
   min-width: 0;
 }
 .sparks h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 650;
+}
+.sparks h4 a {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 500;
+}
+.sparks h4 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sparks small {
-  font: 400 11px/1 var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
   color: var(--subtle);
 }
 .sparks div {
   position: relative;
-  margin: 4px 0 6px;
-  padding-left: 18px;
+  margin: 6px 0;
+  padding-left: 20px;
 }
 /* The scale: every manager at the top line, nobody at the bottom one. */
 .sparks i {
   position: absolute;
   top: 0;
   left: 0;
-  width: 12px;
+  width: 14px;
   text-align: right;
-  font: 10px/1 var(--font-mono);
+  font: normal 12px/1 var(--font-sans);
   color: var(--subtle);
 }
 .sparks i + i {
   top: auto;
   bottom: 0;
 }
-.sparks svg {
+.sparks div svg {
   display: block;
   width: 100%;
   overflow: visible;
@@ -54,20 +71,20 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-.sparks path {
+.sparks div path {
   stroke-width: 2;
   fill: none;
 }
-.sparks path:first-child {
+.sparks div path:first-child {
   stroke: var(--line);
   stroke-width: 1;
 }
-.sparks path:nth-child(2) {
+.sparks div path:nth-child(2) {
   stroke: none;
   fill: var(--viz-s1);
   opacity: 0.12;
 }
-.sparks circle {
+.sparks div circle {
   fill: var(--viz-s1);
   stroke: var(--panel);
   stroke-width: 1.5;
@@ -75,12 +92,12 @@
 .sparks p {
   display: flex;
   justify-content: space-between;
-  padding-left: 18px;
-  font: 11px/1.4 var(--font-mono);
+  padding-left: 20px;
+  font: 13px/1.4 var(--font-sans);
   color: var(--subtle);
 }
 .sparks b {
-  font-weight: 500;
+  font-weight: 700;
   color: var(--fg);
 }
 
@@ -148,7 +165,7 @@
   font-weight: inherit;
 }
 .names small {
-  font: 400 10px/1 var(--font-mono);
+  font: 400 12px/1 var(--font-sans);
   color: var(--subtle);
 }
 @media (width < 48rem) {
@@ -166,34 +183,46 @@
   align-items: end;
   column-gap: 2px;
   border-bottom: 1px solid color-mix(in srgb, var(--subtle) 50%, transparent);
-  font: 10px/1 var(--font-mono);
+  font: 12px/1 var(--font-sans);
   color: var(--fg2);
   text-align: center;
 }
 .bars i {
   display: block;
   margin-top: 2px;
-  border-radius: 2px 2px 0 0;
+  border-radius: 5px 5px 0 0;
   background: var(--viz-s1);
 }
-.cells td + td {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+.cells td:first-child {
+  font-weight: 650;
+}
+.cells td > span {
+  white-space: nowrap;
 }
 .cells small {
   font-size: inherit;
   color: var(--subtle);
 }
 @media (width < 48rem) {
+  .cells {
+    table-layout: fixed;
+  }
+  .cells th:first-child {
+    width: 30%;
+  }
   .cells td {
-    font-size: 12px;
+    font-size: 13px;
   }
   .cells td:first-child {
     white-space: normal;
-    font-size: 13px;
+  }
+  .cells td:first-child {
+    font-size: 14px;
+    font-weight: 650;
   }
   .cells td > span {
-    padding-inline: 5px;
+    padding: 1px 6px;
+    font-size: 12px;
   }
   .cells small {
     display: block;

@@ -2,7 +2,16 @@
 // Server-side only: the FPL API must never be called from the browser.
 
 import type { z } from "zod";
-import { entryHistorySchema, entryPicksSchema, type EntryHistory, type EntryPicks } from "./entry";
+import {
+  entryHistorySchema,
+  entryPicksSchema,
+  entrySchema,
+  leagueStandingsSchema,
+  type Entry,
+  type EntryHistory,
+  type EntryPicks,
+  type LeagueStandings,
+} from "./entry";
 import {
   dreamTeamSchema,
   eventLiveSchema,
@@ -62,6 +71,14 @@ export interface FplEntryClient {
   getEntryPicks(entryId: number, gameweek: number): Promise<EntryPicks>;
   /** Every gameweek of the season so far, earlier seasons' finishes, and chips played. */
   getEntryHistory(entryId: number): Promise<EntryHistory>;
+}
+
+/** A manager's leagues and a league's table, for the rival analysis API (api/). */
+export interface FplLeagueClient {
+  /** The manager's team name, their name and the leagues they're in. 404 for an unknown id. */
+  getEntry(entryId: number): Promise<Entry>;
+  /** One page (50 teams) of a classic league's table. */
+  getLeagueStandings(leagueId: number, page?: number): Promise<LeagueStandings>;
 }
 
 export class FplRequestError extends Error {
@@ -146,7 +163,7 @@ function checkGameweek(gameweek: number): void {
   }
 }
 
-export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient & FplEntryClient {
+export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient & FplEntryClient & FplLeagueClient {
   const {
     baseUrl = DEFAULT_FPL_BASE_URL,
     concurrency = 5,
@@ -251,6 +268,15 @@ export function createFplClient(options: FplClientOptions = {}): FplClient & Fpl
     getEntryHistory: async (entryId) => {
       if (!Number.isInteger(entryId) || entryId < 1) throw new Error(`Invalid entry id: ${entryId}`);
       return getJson(`entry/${entryId}/history/`, entryHistorySchema);
+    },
+    getEntry: async (entryId) => {
+      if (!Number.isInteger(entryId) || entryId < 1) throw new Error(`Invalid entry id: ${entryId}`);
+      return getJson(`entry/${entryId}/`, entrySchema);
+    },
+    getLeagueStandings: async (leagueId, page = 1) => {
+      if (!Number.isInteger(leagueId) || leagueId < 1) throw new Error(`Invalid league id: ${leagueId}`);
+      if (!Number.isInteger(page) || page < 1) throw new Error(`Invalid standings page: ${page}`);
+      return getJson(`leagues-classic/${leagueId}/standings/?page_standings=${page}`, leagueStandingsSchema);
     },
   };
 }

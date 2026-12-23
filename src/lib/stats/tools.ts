@@ -22,6 +22,7 @@ export const TOOLS_PATHS = {
   hub: PATHS.tools,
   planner: PATHS.planner,
   compare: PATHS.compare,
+  rivals: PATHS.rivals,
 } as const;
 
 /** Where the build writes the compact data file the tools fetch. */
@@ -690,6 +691,188 @@ export function keepTransfers(state: PlannerState, players: PlayerLookup): Plann
     freeTransfers: state.chip === "none" ? Math.max(0, state.freeTransfers - done.length) : state.freeTransfers,
     chip: "none",
   };
+}
+
+// ─── The squad on a pitch ───────────────────────────────────────────────────
+
+/**
+ * One place in the squad as the planner draws it: a player, a player sold
+ * with no replacement picked yet (`id` is the player going out, who holds the
+ * place), or a place nobody has been picked for.
+ */
+export type PitchSlot =
+  | { kind: "player"; id: number; position: PositionId; replaces: number | null }
+  | { kind: "open"; id: number; position: PositionId }
+  | { kind: "empty"; position: PositionId; key: string };
+
+export interface PitchLayout {
+  /** The starting XI in four lines: goalkeeper, defenders, midfielders, forwards. A line can be empty. */
+  lines: PitchSlot[][];
+  /** Everyone else, goalkeeper first, then by position. */
+  bench: PitchSlot[];
+}
+
+/** The XI a squad's empty places are drawn in until the players picked say otherwise: 4-4-2. */
+const DEFAULT_XI: PositionCounts = { 1: 1, 2: 4, 3: 4, 4: 2 };
+
+/**
+ * Lays the squad after transfers out as a pitch. Players keep the squad's
+ * order within a line. A player sold with no replacement keeps his place as
+ * an "open" slot. While building, the places still to pick are "empty" slots:
+ * on the pitch while the XI has room for them (towards 4-4-2), on the bench
+ * otherwise; where a new player really goes is addPlayer's decision.
+ */
+export function pitchLayout(state: PlannerState, players: PlayerLookup): PitchLayout {
+  const lines: PitchSlot[][] = [[], [], [], []];
+  const bench: PitchSlot[] = [];
+  const replacement = new Map(state.transfers.map((t) => [t.out, t.in]));
+  const starters = new Set(state.starters);
+  const have = zeroCounts();
+  const onPitch = zeroCounts();
+
+  for (const id of state.squad) {
+    const incoming = replacement.get(id);
+    const slotId = incoming ?? id;
+    const p = players.get(slotId);
+    if (!p) continue;
+    const slot: PitchSlot =
+      incoming === null
+        ? { kind: "open", id, position: p.position }
+        : { kind: "player", id: slotId, position: p.position, replaces: incoming === undefined ? null : id };
+    have[p.position]++;
+    if (starters.has(slotId)) {
+      onPitch[p.position]++;
+      lines[p.position - 1].push(slot);
+    } else bench.push(slot);
+  }
+
+  if (state.mode === "squad") {
+    const missing = POSITION_RULES.map((r) => Math.max(0, r.squad - have[r.id]));
+    const place = (position: PositionId, index: number, starts: boolean) => {
+      const slot: PitchSlot = { kind: "empty", position, key: `empty-${position}-${index}` };
+      if (starts) {
+        onPitch[position]++;
+        lines[position - 1].push(slot);
+      } else bench.push(slot);
+    };
+    const benched: [PositionId, number][] = [];
+    for (const r of POSITION_RULES) {
+      for (let i = 0; i < missing[r.id - 1]; i++) {
+        const starts =
+          total(onPitch) < XI_SIZE && onPitch[r.id] < DEFAULT_XI[r.id] && canAddStarter(onPitch, r.id);
+        if (starts) place(r.id, i, true);
+        else benched.push([r.id, i]);
+      }
+    }
+    // Places 4-4-2 has no room for still start when the XI is short (five defenders picked, say).
+    for (const [position, i] of benched) {
+      place(position, i, total(onPitch) < XI_SIZE && canAddStarter(onPitch, position));
+    }
+  }
+
+  // A stable sort: the bench by position, in the squad's order within one.
+  bench.sort((a, b) => a.position - b.position);
+  return { lines, bench };
+}
+
+/** Which way an arrow key (or Home or End) moves across the pitch's rows. */
+export type PitchMove = "left" | "right" | "up" | "down" | "home" | "end";
+
+/**
+ * Where the keyboard goes next on the pitch. `rows` holds how many slots each
+ * row has, top to bottom (empty rows are skipped over). Left and right stop
+ * at the row's ends; up and down go to the slot that sits nearest on the
+ * screen, since every row is centred.
+ */
+export function pitchMove(
+  rows: readonly number[],
+  at: Readonly<{ row: number; col: number }>,
+  move: PitchMove,
+): { row: number; col: number } {
+  const length = rows[at.row] ?? 0;
+  if (length === 0) return { ...at };
+  const col = Math.min(Math.max(at.col, 0), length - 1);
+  switch (move) {
+    case "left":
+      return { row: at.row, col: Math.max(0, col - 1) };
+    case "right":
+      return { row: at.row, col: Math.min(length - 1, col + 1) };
+    case "home":
+      return { row: at.row, col: 0 };
+    case "end":
+      return { row: at.row, col: length - 1 };
+    default: {
+      const step = move === "up" ? -1 : 1;
+      let row = at.row + step;
+      while (row >= 0 && row < rows.length && rows[row] === 0) row += step;
+      if (row < 0 || row >= rows.length) return { row: at.row, col };
+      // The slot whose middle is nearest this one's, as a share of the row's width.
+      const middle = (col + 0.5) / length;
+      return { row, col: Math.min(rows[row] - 1, Math.max(0, Math.round(middle * rows[row] - 0.5))) };
+    }
+  }
+}
+
+/** Which rule an XI with these counts breaks or can no longer meet, in words, or null. */
+function formationProblem(c: PositionCounts): string | null {
+  if (canCompleteFormation(c)) return null;
+  const free = XI_SIZE - total(c);
+  for (const r of POSITION_RULES) {
+    const name = (n: number) => (n === 1 ? r.plural.toLowerCase().replace(/s$/, "") : r.plural.toLowerCase());
+    if (r.minXI === r.maxXI && c[r.id] !== r.minXI && (c[r.id] > r.maxXI || free === 0)) {
+      return `an XI has exactly ${r.minXI} ${name(r.minXI)}`;
+    }
+    if (c[r.id] > r.maxXI) return `an XI has at most ${r.maxXI} ${name(r.maxXI)}`;
+    if (free === 0 && c[r.id] < r.minXI) return `an XI needs at least ${r.minXI} ${name(r.minXI)}`;
+  }
+  return "it would leave no room for the players every XI needs";
+}
+
+/**
+ * Why a starter and a bench player can't change places, or null when they can
+ * (the same test as swapPlayers): "an XI needs at least 3 defenders".
+ */
+export function swapBlockReason(
+  state: PlannerState,
+  starterId: number,
+  benchId: number,
+  players: PlayerLookup,
+): string | null {
+  const s = players.get(starterId);
+  const b = players.get(benchId);
+  if (!s || !b || !state.starters.includes(starterId) || state.starters.includes(benchId)) {
+    return "one of them has to start and the other be on the bench";
+  }
+  if (!resultingSquad(state).includes(benchId)) return "he is not in your squad";
+  const next = positionCounts(state.starters, players);
+  next[s.position]--;
+  next[b.position]++;
+  return formationProblem(next);
+}
+
+/** Why a bench player can't simply start, or null when he can (the same test as startPlayer). */
+export function startBlockReason(state: PlannerState, id: number, players: PlayerLookup): string | null {
+  const p = players.get(id);
+  if (!p || !resultingSquad(state).includes(id)) return "he is not in your squad";
+  if (state.starters.includes(id)) return "he already starts";
+  if (state.starters.length >= XI_SIZE) return "your XI is full: swap him with a starter";
+  const next = positionCounts(state.starters, players);
+  next[p.position]++;
+  return formationProblem(next);
+}
+
+/**
+ * What can be spent on replacements right now, in tenths: the bank after the
+ * transfers already made, plus the price of every player sold with no
+ * replacement yet. The planner only uses it to narrow the player list; going
+ * over still shows as a negative bank.
+ */
+export function replacementBudget(
+  state: Pick<PlannerState, "transfers" | "bank" | "freeTransfers" | "chip">,
+  players: PlayerLookup,
+): number {
+  const open = state.transfers.filter((t) => t.in === null).map((t) => t.out);
+  return transferSummary(state, players).bankAfter + squadCost(open, players);
 }
 
 // ─── Transfers ──────────────────────────────────────────────────────────────
