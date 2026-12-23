@@ -50,6 +50,8 @@ The most-bought player in the position still beats the ideas. Part of that is th
 
 With elite ownership in the ranking and hard runs alone still suggested, there were 671 ideas (a median of 3 a squad; 4 squad-weeks of 209 had none). Without them there are 361 (a median of 2; 35 squad-weeks have none, 56 have one).
 
+On the live data of 23 December 2026 (few clubs had a hard run), 15 of the 28 tracked managers' squads got no idea, against 5 under the old rules; 200 squads drawn at random by ownership averaged 2.8 ideas, against 3.3, and 6 of them got none. Well-kept squads will often see an empty list with their hard runs listed under it.
+
 The ideas that remain are as good against the player sold and no better against the other two comparisons. The differences, per gameweek, are +0.1 (−0.3 to 0.6), +0.1 (−1.3 to 1.4) and −0.2 (−2.3 to 1.7) against the player sold; 0.0 (−0.7 to 0.6), −0.6 (−1.6 to 0.4) and −0.3 (−2.0 to 1.2) against a same-price regular; +0.2 (−0.4 to 0.8), −0.7 (−1.7 to 0.1) and −0.5 (−1.8 to 0.9) against the most-bought player.
 
 The swaps that were dropped were not bad swaps: they gained +1.4 (0.3 to 2.5), +4.4 (2.1 to 6.0) and +5.7 (1.7 to 8.7) against the player sold. That came from the replacement doing well, not from the sold player doing badly. So the rule is right about who to sell and costs some good buys. Listing hard-run players last instead of leaving them out scored +0.1 to +0.2 better than suggesting them first at every horizon (intervals from −0.1 to +0.4), and is the alternative if the shorter list proves too short.
