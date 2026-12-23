@@ -48,6 +48,7 @@ import {
 import { cn } from "@/lib/utils";
 import { FixtureRun, FixtureRunHeader } from "./fixture-run";
 import { PlayerPicker, PositionBadge } from "./player-picker";
+import { TransferIdeas } from "./transfer-ideas";
 import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, type SavedPlan } from "./planner-storage";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
@@ -97,6 +98,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
   const [filter, setFilter] = React.useState<PlayerFilter>(DEFAULT_FILTER);
   const [swapFrom, setSwapFrom] = React.useState<number | null>(null);
   const [copied, setCopied] = React.useState<"idle" | "copied" | "failed">("idle");
+  const [ideasOpen, setIdeasOpen] = React.useState(false);
   const searchRef = React.useRef<HTMLInputElement>(null);
   const pickerRef = React.useRef<HTMLDivElement>(null);
 
@@ -478,6 +480,19 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
           <span aria-live="polite" className="text-xs text-subtle">
             {copied === "copied" ? "Link copied" : copied === "failed" ? "Copy the address bar to share" : ""}
           </span>
+          {/* Always here, so nothing moves when the squad fills up. No fixtures left, no ideas. */}
+          {data.gameweeks.length > 0 && (
+            <button
+              type="button"
+              className={ideasOpen ? neutralButton : primaryButton}
+              aria-expanded={ideasOpen}
+              aria-controls={ideasOpen ? "transfer-ideas" : undefined}
+              disabled={!ideasOpen && !fullSquad}
+              onClick={() => setIdeasOpen((open) => !open)}
+            >
+              {ideasOpen ? "Hide transfer ideas" : "Transfer ideas"}
+            </button>
+          )}
           <button type="button" className={neutralButton} onClick={copyLink} disabled={plan.squad.length === 0}>
             Copy share link
           </button>
@@ -488,7 +503,7 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       </div>
       {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && (
         <p className="-mt-1.5 text-xs text-subtle md:-mt-2">
-          Pick all {SQUAD_SIZE} players to plan transfers.
+          Pick all {SQUAD_SIZE} players to plan transfers and see transfer ideas.
         </p>
       )}
       {transfers && plan.transfers.length > 0 && (
@@ -500,6 +515,18 @@ function Planner({ data }: Readonly<{ data: ToolsData }>) {
       <Summary plan={plan} check={check} summary={summary} onChange={update} />
 
       <Issues issues={check.issues} complete={check.complete} />
+
+      {ideasOpen && (
+        <TransferIdeas
+          id="transfer-ideas"
+          plan={plan}
+          data={data}
+          onChange={(next) => {
+            setSwapFrom(null);
+            update(next);
+          }}
+        />
+      )}
 
       <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section aria-labelledby="squad-heading" className="panel flex min-w-0 scroll-mt-4 flex-col">
