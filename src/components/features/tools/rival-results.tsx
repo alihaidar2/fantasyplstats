@@ -155,14 +155,19 @@ function Rivals({ comparison, answer, data }: Readonly<{ comparison: RivalCompar
   return (
     <div className="flex flex-col">
       {comparison.lines.map((line) => (
-        <details key={line.entry} className="border-t border-row-line first:border-t-0">
+        <details key={line.entry} className="group border-t border-row-line first:border-t-0">
           <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-[13px]">
             <span className="w-9 flex-none font-mono text-subtle tabular-nums">{number(line.rank)}</span>
-            <span className="min-w-0 flex-[1_1_120px] truncate font-medium text-fg">{line.team}</span>
+            <span className="min-w-0 flex-[1_1_80px] truncate font-medium text-fg">{line.team}</span>
             <span className="font-mono text-fg2 tabular-nums">
               {line.gap === 0 ? "level" : `${number(Math.abs(line.gap))} ${line.gap > 0 ? "ahead" : "behind"}`}
             </span>
-            <span className="chip chip-plain">{line.theirs.length} different</span>
+            <span className="chip chip-plain">
+              {line.theirs.length} diff<span className="hidden sm:inline">erent</span>
+              <span aria-hidden className="ml-1.5 inline-block group-open:rotate-90">
+                ›
+              </span>
+            </span>
           </summary>
           <dl className="stats pb-3 pl-0 sm:pl-12">
             <div>
@@ -308,15 +313,15 @@ export function RivalResults({ answer, version }: Readonly<{ answer: RivalsAnswe
       </div>
 
       <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-2">
-        <Section id="league-ownership" title="Ownership in the league" note="Share of these rivals who own each player. Your own team isn't counted.">
-          <Ownership comparison={comparison} data={data} />
-        </Section>
         <div className="flex min-w-0 flex-col gap-3 md:gap-4">
-          <Section id="rival-by-rival" title="Rival by rival" note="In table order, with the gap to you and how many of their 15 players you don't own.">
-            <Rivals comparison={comparison} answer={answer} data={data} />
+          <Section id="league-ownership" title="Ownership in the league" note="Share of these rivals who own each player. Your own team isn't counted.">
+            <Ownership comparison={comparison} data={data} />
           </Section>
           {data.elite && <Elite comparison={comparison} elite={data.elite} data={data} gameweek={answer.gameweek} />}
         </div>
+        <Section id="rival-by-rival" title="Rival by rival" note="In table order, with the gap to you and how many of their 15 players you don't own.">
+          <Rivals comparison={comparison} answer={answer} data={data} />
+        </Section>
       </div>
     </div>
   );

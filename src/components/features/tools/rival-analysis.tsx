@@ -111,7 +111,7 @@ export default function RivalAnalysis({ version }: Readonly<{ version: string }>
         <p id="team-id-help" className="mt-3 max-w-prose text-xs leading-normal text-subtle">
           To find your id, sign in on the FPL website, open the Points page and look at the address: it is the number
           after <span className="font-mono text-fg2">/entry/</span>. You can paste the whole address here. No password is
-          needed, and the id is saved only in this browser.
+          needed. This site uses the id to read the team and its leagues from FPL, and remembers it only in this browser.
         </p>
       </section>
 
