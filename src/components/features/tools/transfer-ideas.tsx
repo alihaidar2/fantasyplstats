@@ -249,9 +249,6 @@ export function TransferIdeas({
     });
   };
 
-  // After the season's last deadline there is nothing to transfer for; the planner says so above.
-  if (data.gameweeks.length === 0) return null;
-
   const summary = transferSummary(plan, data.byId);
   const nextCosts =
     plan.mode === "transfers" &&

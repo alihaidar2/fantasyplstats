@@ -73,7 +73,6 @@ test.describe("the last gameweek", () => {
     await expect(page.getByRole("region", { name: "Your squad", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).toContainText("no fixtures left to plan for");
     await expect(page.getByText("Your squad is full")).toBeVisible();
-    // It used to say "a hard run of fixtures (Gameweeks undefined to undefined ...)".
     await expect(page.getByText("Transfer ideas")).toHaveCount(0);
     await expect(page.getByRole("main")).not.toContainText("undefined");
   });
