@@ -30,6 +30,8 @@ export const entryPicksSchema = z.object({
     event_transfers_cost: z.number().int(),
   }),
   picks: z.array(entryPickSchema).min(11).max(15),
+  /** Swaps FPL made after the matches. `picks` already has them applied, so this is what it takes to see the team as it was picked. */
+  automatic_subs: z.array(z.object({ element_in: z.number().int(), element_out: z.number().int() })).optional(),
 });
 
 /** A manager's season so far and earlier seasons: entry/{team_id}/history/. */

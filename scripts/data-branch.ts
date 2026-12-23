@@ -15,6 +15,8 @@ export const PUSH_ATTEMPTS = 5;
 
 const PRICES_LINE =
   "- `prices/<season>/<YYYY-MM>.json`: every player's price after each night's changes, written by the Price record workflow.";
+const TOP_MANAGERS_LINE =
+  "- `top-managers/<season>/gw<NN>.json`: how many of the top 1,000 and proven managers own, start, captain, buy and sell each player, written by the Top managers workflow. Counts only.";
 const README_LINES = [
   "# fantasyplstats data",
   "",
@@ -22,6 +24,7 @@ const README_LINES = [
   "",
   "- `deadlines/<season>/gw<NN>.json`: what FPL showed before each gameweek's deadline, written by the Deadline archive workflow. See `docs/deadline-archive.md` on `master`.",
   PRICES_LINE,
+  TOP_MANAGERS_LINE,
   "",
   "`docs/data-branch.md` on `master` describes everything here. Don't edit these files by hand or rewrite this branch's history: each commit is one capture.",
   "",
@@ -74,10 +77,13 @@ export function syncDataBranch({ repo, dir, branch = DATA_BRANCH }: DataBranchOp
   }
 }
 
-/** Says what the prices folder is in the branch's README, once. */
+/** Says what each folder is in the branch's README, once. */
 function describeInReadme(dir: string): void {
   const file = path.join(dir, "README.md");
-  if (existsSync(file) && readFileSync(file, "utf8").includes("`prices/")) return;
+  if (existsSync(file)) {
+    const text = readFileSync(file, "utf8");
+    if (["`prices/", "`top-managers/"].every((folder) => text.includes(folder))) return;
+  }
   writeFileSync(file, README_LINES.join("\n"));
 }
 

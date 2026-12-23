@@ -107,6 +107,8 @@ jobs:
           grep -q '/players/opinions/' out/sitemap.xml || { echo "::error::The sitemap doesn't list Second opinions"; exit 1; }
           grep -q 'How these are made and how they have done' out/players/1/index.html || { echo "::error::Player 1's page has no expected points"; exit 1; }
           python3 -c 'import json, sys; p = json.load(open("out/tools/data.json")).get("projections") or {}; sys.exit(not (p.get("gameweek") == 4 and len(p.get("players", [])) > 300 and all(len(r) == 4 for r in p["players"])))' || { echo "::error::out/tools/data.json doesn't carry the expected points for gameweek 4"; exit 1; }
+          grep -q 'No gameweek has been counted yet' out/creators/teams/top-managers/index.html || { echo "::error::The Top managers page doesn't say that nothing is counted yet"; exit 1; }
+          if grep -q '/creators/teams/top-managers/' out/sitemap.xml out/index.html; then echo "::error::The build with no group counts links to the Top managers page"; exit 1; fi
           if grep -q 'id="by-night"' out/players/prices/index.html; then echo "::error::The Prices page lists nights with no price record"; exit 1; fi
           echo "Build output looks complete."
 
@@ -188,6 +190,12 @@ jobs:
           grep -q 'The record so far' out/projections/index.html || { echo "::error::The Expected points page has no record summary"; exit 1; }
           if grep -q 'No gameweek has been graded yet' out/projections/index.html; then echo "::error::The Expected points page shows the empty record beside a graded one"; exit 1; fi
           grep -q 'href="/projections/"' out/index.html || { echo "::error::The menu doesn't link to the Expected points page"; exit 1; }
+          for text in 'Highest effective ownership' 'Where they differ from the crowd' 'Chips they played' 'Does copying them work?'; do
+            grep -q "$text" out/creators/teams/top-managers/index.html || { echo "::error::The Top managers page has no '$text'"; exit 1; }
+          done
+          grep -q '/creators/teams/top-managers/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Top managers page"; exit 1; }
+          grep -q 'href="/creators/teams/top-managers/"' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't link to the Top managers page"; exit 1; }
+          grep -q 'proven managers' out/players/1/index.html || { echo "::error::Player 1's page doesn't show the proven managers' ownership"; exit 1; }
           grep -q 'id="by-night"' out/players/prices/index.html || { echo "::error::The Prices page doesn't list the nights of the sample price record"; exit 1; }
           grep -q 'Sunday 6 September' out/players/prices/index.html || { echo "::error::The Prices page lacks a night of the sample price record"; exit 1; }
           for source in model elite creators crowd; do
