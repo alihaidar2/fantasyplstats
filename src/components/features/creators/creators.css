@@ -1,0 +1,1507 @@
+/*
+ * The Creators section in the Matchday design: Elite teams, a manager's page,
+ * Creator calls and a creator's page. Plain classes, all starting "cr-", for
+ * the pieces those four pages share. Repeated parts (a row, a table cell, a
+ * shirt on the pitch) carry no classes of their own: they are styled from
+ * their container, because each class name is written into the export several
+ * times over. Colours are the tokens in src/app/globals.css.
+ */
+
+/* ─── Page rhythm: sections with a talking title, cards inside ─── */
+
+.cr {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+.cr-sec {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.cr-sec > header p,
+.cr-note {
+  max-width: 65ch;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--subtle);
+}
+.cr-sec > header p {
+  margin-top: 4px;
+}
+.cr h2,
+.cr h3 {
+  scroll-margin-top: 24px;
+}
+.cr-card {
+  min-width: 0;
+  padding: 18px;
+}
+.cr-card > h3 + p {
+  margin-top: 4px;
+}
+.cr-two,
+.cr-three {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.cr-up {
+  color: var(--brand);
+}
+.cr-dn {
+  color: var(--danger);
+}
+.cr-mut {
+  color: var(--subtle);
+}
+@media (width >= 48rem) {
+  .cr {
+    gap: 52px;
+  }
+  .cr-sec {
+    gap: 18px;
+  }
+  .cr-card {
+    padding: 24px;
+  }
+  .cr-two,
+  .cr-three {
+    gap: 18px;
+  }
+  .cr-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width >= 48rem) and (width < 64rem) {
+  .cr-three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width >= 64rem) {
+  .cr-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ─── Links to the page's sections ─── */
+
+.cr-jump ul {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 2px 16px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cr-jump a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 16px;
+  border-radius: 9999px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.cr-jump a:hover {
+  background: var(--soft);
+}
+@media (width >= 48rem) {
+  .cr-jump ul {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .cr-jump a {
+    min-height: 40px;
+  }
+}
+
+/* ─── In the band: key figures, a shirt card, the pitch ─── */
+
+.cr-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px;
+}
+.cr-facts > div {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgb(0 0 0 / 0.2);
+}
+.cr-facts dt,
+.cr-facts dd + dd {
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.cr-facts dd {
+  font-size: 27px;
+  line-height: 1.15;
+  font-weight: 850;
+  letter-spacing: -0.045em;
+}
+/* A white card on the grass: a shirt, a line about it and a share bar. */
+.cr-call {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: #fff;
+  color: #12261b;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
+}
+.cr-call > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.cr-call b {
+  display: block;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.cr-call small {
+  display: block;
+  font-size: 14px;
+  color: #3a4f44;
+}
+.cr-call .bar {
+  margin-top: 6px;
+  background: #e2eae4;
+}
+/* The tile keeps its light tint in both themes: the card under it is always white. */
+.cr-call .shirt-tile,
+.cr-picks .shirt-tile {
+  color-scheme: light;
+  background: #f2f6f3;
+}
+.cr-call .shirt,
+.cr-picks .shirt {
+  color: rgb(11 31 21 / 0.32);
+}
+.cr-call .pos-gk > .bar > span,
+.cr-call.pos-gk .bar > span {
+  background: #d99a00;
+}
+/* Up to three shirt cards side by side (the creators' consensus). */
+.cr-picks {
+  display: grid;
+  gap: 10px;
+}
+.cr-picks > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: #fff;
+  color: #12261b;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
+}
+.cr-picks > li > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.cr-picks small {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  color: #3a4f44;
+}
+.cr-picks b {
+  display: block;
+  overflow: hidden;
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 850;
+  letter-spacing: -0.035em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cr-picks a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cr-picks :focus-visible {
+  outline-color: #12261b;
+}
+@media (width >= 48rem) {
+  .cr-facts {
+    gap: 12px;
+  }
+  .cr-facts > div {
+    padding: 14px 16px;
+    border-radius: 20px;
+  }
+  .cr-facts dt,
+  .cr-facts dd + dd {
+    font-size: 14px;
+  }
+  .cr-facts dd {
+    font-size: 32px;
+  }
+  .cr-facts.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The pitch: lines of shirts on the grass, then the bench. */
+.cr-pitch {
+  position: relative;
+  margin: 0 -8px;
+  padding: 14px 5px 18px;
+  border: 2px solid rgb(255 255 255 / 0.7);
+}
+/* The penalty area and the six-yard box, in chalk. */
+.cr-pitch::before,
+.cr-pitch::after {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 52%;
+  height: 86px;
+  transform: translateX(-50%);
+  border: 2px solid rgb(255 255 255 / 0.7);
+  border-top: 0;
+  content: "";
+}
+.cr-pitch::after {
+  width: 25%;
+  height: 32px;
+}
+.cr-pitch > div {
+  position: relative;
+  z-index: 1;
+}
+.cr-pitch > div + div {
+  margin-top: 11px;
+}
+.cr-pitch ul,
+.cr-bench ol {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+.cr-pitch li,
+.cr-bench li {
+  position: relative;
+  flex: 0 1 92px;
+  min-width: 0;
+  text-align: center;
+}
+.cr-pitch li > a,
+.cr-bench li > a {
+  display: block;
+  border-radius: 10px;
+}
+.cr-pitch .shirt,
+.cr-bench .shirt {
+  width: 50px;
+  height: 48px;
+  margin: 0 auto -5px;
+  color: rgb(11 31 21 / 0.4);
+  filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.27));
+}
+/* The name plate, then the club and a figure on the position's colour. */
+.cr-pitch b,
+.cr-bench b {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  padding: 0 3px;
+  border-radius: 10px 10px 0 0;
+  background: #fff;
+  color: #12261b;
+  font-size: 12.5px;
+  line-height: 23px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cr-pitch small,
+.cr-bench small {
+  display: block;
+  overflow: hidden;
+  border-radius: 0 0 10px 10px;
+  background: var(--pos, #e6ece8);
+  color: var(--pos-on, #12261b);
+  font-size: 12px;
+  line-height: 19px;
+  white-space: nowrap;
+}
+.cr-pitch a:hover b,
+.cr-bench a:hover b {
+  text-decoration: underline;
+}
+/* Captain: a dark disc. Vice-captain: a white disc with a dark ring. */
+.cr-pitch i,
+.cr-bench i,
+.cr-arm {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 9999px;
+  background: #12261b;
+  color: #fff;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 850;
+  line-height: 1;
+}
+.cr-pitch i,
+.cr-bench i {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 14px);
+  z-index: 1;
+  box-shadow: 0 0 0 2px #fff;
+}
+.cr-pitch i[data-v],
+.cr-bench i[data-v] {
+  background: #fff;
+  color: #12261b;
+  box-shadow: 0 0 0 2px #12261b;
+}
+.cr-arm {
+  flex: none;
+  background: var(--fg);
+  color: var(--panel);
+}
+.cr-bench {
+  margin: 12px -8px 0;
+  padding: 10px 5px 12px;
+  border-radius: 22px;
+  background: rgb(0 0 0 / 0.2);
+}
+.cr-bench h3 {
+  margin-bottom: 6px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+}
+.cr-pitch-note {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgb(255 255 255 / 0.92);
+}
+@media (width >= 48rem) {
+  .cr-pitch {
+    margin: 0;
+    padding: 22px 14px 26px;
+  }
+  .cr-pitch > div + div {
+    margin-top: 16px;
+  }
+  .cr-pitch ul,
+  .cr-bench ol {
+    gap: 12px;
+  }
+  .cr-pitch li,
+  .cr-bench li {
+    flex-basis: 132px;
+  }
+  .cr-pitch .shirt,
+  .cr-bench .shirt {
+    width: 66px;
+    height: 63px;
+  }
+  .cr-pitch b,
+  .cr-bench b {
+    padding: 0 6px;
+    font-size: 15px;
+    line-height: 26px;
+  }
+  .cr-pitch small,
+  .cr-bench small {
+    font-size: 13px;
+    line-height: 22px;
+  }
+  .cr-pitch i,
+  .cr-bench i {
+    left: calc(50% + 20px);
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  .cr-bench {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 14px 0 0;
+    padding: 12px 14px 16px;
+  }
+  .cr-bench h3 {
+    margin: 0;
+    font-size: 16px;
+  }
+  .cr-bench ol {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* ─── Rows of players: a shirt tile, the name over a note or a bar, a figure ─── */
+
+.cr-rows > * {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--row-line);
+}
+.cr-rows > :first-child {
+  border-top: 0;
+}
+.cr-card > h3 + .cr-rows,
+.cr-card > p + .cr-rows {
+  margin-top: 8px;
+}
+/* The middle: everything between the tile and the figure. */
+.cr-rows > * > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.cr-rows a,
+.cr-rows b {
+  font-weight: 650;
+}
+.cr-rows a:hover,
+.cr-chips a:hover,
+.cr-own a:hover,
+.cr-tblx a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cr-rows small {
+  font-size: 14px;
+  color: var(--subtle);
+}
+.cr-rows .bar {
+  margin-top: 5px;
+}
+/* The figure on the right: "5" over "of 18", or "▲ 70". */
+.cr-rows > * > :last-child:not(:nth-child(2)) {
+  flex: none;
+  text-align: right;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.cr-rows > * > :last-child small {
+  display: block;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.cr-rows p {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--subtle);
+}
+.cr-rows p a {
+  font-weight: 500;
+  color: var(--fg2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Two bars, one above the other, each with its figure: these managers, then everyone. */
+.cr-b2 {
+  display: grid;
+  grid-template-columns: 1fr 48px;
+  align-items: center;
+  gap: 3px 10px;
+  margin-top: 5px;
+}
+.cr-b2 .bar {
+  height: 9px;
+  margin: 0;
+}
+.cr-b2 .bar + em + .bar > span,
+.cr-key i + i,
+.cr-all > span {
+  background: var(--subtle);
+}
+.cr-b2 em {
+  font-size: 14px;
+  line-height: 15px;
+  font-style: normal;
+  font-weight: 650;
+}
+.cr-b2 em + .bar + em {
+  font-weight: 400;
+  color: var(--subtle);
+}
+/* What the bars' colours mean. */
+.cr-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--subtle);
+}
+.cr-key i {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--def-bg) 50%, var(--mid-bg) 50%);
+  vertical-align: -3px;
+}
+.cr-key i[data-all] {
+  background: var(--subtle);
+}
+
+/* ─── Small player chips: a shirt and a name on a sunk pill ─── */
+
+.cr-chips {
+  display: inline-flex;
+  vertical-align: middle;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.cr-chips > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px 0 6px;
+  border-radius: 9px;
+  background: var(--sunk);
+  font-size: 14px;
+  line-height: 28px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+/* The rest of a long list of chips, behind "and 9 more". */
+.cr-rest {
+  margin-top: 4px;
+}
+.cr-rest > summary {
+  display: inline-block;
+  min-height: 28px;
+  font-size: 14px;
+  line-height: 28px;
+  font-weight: 650;
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  list-style: none;
+}
+.cr-rest > summary::-webkit-details-marker {
+  display: none;
+}
+.cr-rest[open] > summary {
+  display: none;
+}
+
+/* ─── A manager's week, as a card ─── */
+
+.cr-mc {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+}
+.cr-mc > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* The manager's initials. */
+.cr-mc > header > span:first-child {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  place-items: center;
+  border-radius: 9999px;
+  background: var(--soft);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.cr-mc > header > div {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--subtle);
+}
+.cr-mc h3 {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cr-mc h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* The week's points, with a hit under them. */
+.cr-mc > header > p {
+  text-align: right;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.cr-mc > header > p b {
+  display: block;
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 850;
+  letter-spacing: -0.045em;
+}
+.cr-mc dl {
+  display: grid;
+  gap: 9px;
+  padding-top: 12px;
+  border-top: 1px solid var(--row-line);
+  font-size: 15px;
+}
+.cr-mc dl > div {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+}
+.cr-mc dt {
+  font-size: 14px;
+  line-height: 28px;
+  font-weight: 650;
+}
+.cr-mc dd {
+  min-width: 0;
+  line-height: 28px;
+}
+@media (width >= 48rem) {
+  .cr-mc {
+    padding: 20px;
+  }
+}
+
+/* ─── Said and did: a verdict, then what was said beside what was done ─── */
+
+.cr-sd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.cr-sd h3 {
+  margin: 12px 0 2px;
+}
+.cr-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: var(--nav-active);
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 650;
+}
+.cr-badge[data-yes] {
+  background: var(--d2-bg);
+  color: var(--d2-fg);
+}
+.cr-dl {
+  width: 100%;
+  font-size: 15px;
+}
+.cr-dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+}
+.cr-dl > div + div {
+  border-top: 1px solid var(--row-line);
+}
+.cr-dl dt {
+  color: var(--subtle);
+  white-space: nowrap;
+}
+.cr-dl dd {
+  min-width: 0;
+  text-align: right;
+  font-weight: 600;
+}
+.cr-dl dd a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cr-sd .cr-dl {
+  margin-top: 8px;
+}
+.cr-dl dd .cr-chips {
+  justify-content: flex-end;
+}
+.cr-strip.cr-past dd {
+  font-size: 22px;
+}
+
+/* ─── Key figures as one divided strip ─── */
+
+.cr-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  gap: 1px;
+  padding: 0;
+  background: var(--row-line);
+}
+.cr-strip > div {
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--panel);
+}
+.cr-strip > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.cr-strip dt,
+.cr-strip dd + dd {
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--subtle);
+}
+.cr-strip dd {
+  font-size: 29px;
+  line-height: 1.15;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+}
+@media (width >= 64rem) {
+  .cr-strip {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .cr-strip > div {
+    padding: 18px 22px;
+  }
+  .cr-strip > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+  .cr-strip dd {
+    font-size: 38px;
+  }
+}
+
+/* ─── Tables ─── */
+
+/* A wide table scrolls inside its own labelled region, never the page. */
+.cr-scroll {
+  overflow-x: auto;
+}
+.cr-tblx {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 15px;
+}
+.cr-tblx thead th {
+  padding: 10px 14px 10px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--subtle);
+  white-space: nowrap;
+}
+.cr-tblx td,
+.cr-tblx tbody th {
+  padding: 10px 14px 10px 0;
+  border-top: 1px solid var(--row-line);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.cr-tblx tbody th {
+  font-weight: 650;
+}
+.cr-tblx tr > :last-child {
+  padding-right: 0;
+}
+/* Numbers sit right, under a right-aligned heading. */
+.cr-nums :is(td, thead th):not(:first-child) {
+  text-align: right;
+}
+.cr-tblx tr[data-total] > * {
+  font-weight: 750;
+}
+.cr-wrap td {
+  white-space: normal;
+}
+
+/*
+ * On a phone a table of figures becomes stacked rows: the first cell is the
+ * row's title and every other cell sits under its column's name, which comes
+ * from --l (set per column below, so no cell carries a label attribute).
+ */
+@media (width < 48rem) {
+  .cr-stack,
+  .cr-stack tbody {
+    display: block;
+  }
+  .cr-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .cr-stack tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 14px 0;
+    border-top: 1px solid var(--row-line);
+  }
+  .cr-stack tbody tr:first-child {
+    border-top: 0;
+    padding-top: 4px;
+  }
+  .cr-stack :is(td, tbody th) {
+    padding: 0;
+    border: 0;
+    text-align: left !important;
+    white-space: normal;
+  }
+  .cr-stack tr > :first-child {
+    grid-column: 1 / -1;
+    font-size: 17px;
+    font-weight: 650;
+  }
+  .cr-stack td:not(:first-child)::before {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--subtle);
+    content: var(--l);
+  }
+  .cr-stack .wide {
+    grid-column: 1 / -1;
+  }
+  .cr-stack.two tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The season so far. */
+.cr-sea td:nth-child(2) {
+  --l: "Points";
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.cr-sea td:nth-child(3) {
+  --l: "Rank";
+}
+.cr-sea td:nth-child(4) {
+  --l: var(--recent);
+}
+.cr-sea td:nth-child(5) {
+  --l: "Per week";
+}
+.cr-sea td:nth-child(6) {
+  --l: "Weeks above";
+}
+.cr-sea td:nth-child(7) {
+  --l: "Best week";
+}
+.cr-sea td:nth-child(8) {
+  --l: "Hits";
+}
+.cr-sea td:nth-child(9) {
+  --l: "Chips played";
+}
+.cr-sea td:nth-child(10) {
+  --l: "Before this season";
+  font-size: 14px;
+  color: var(--subtle);
+}
+.cr-sea :is(td, thead th):nth-child(n + 2):nth-child(-n + 8) {
+  text-align: right;
+}
+/* The place in the group: 1 to 3 in ink. */
+.cr-sea tbody {
+  counter-reset: place;
+}
+.cr-sea tbody th::before {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  margin-right: 10px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--sunk);
+  font-size: 14px;
+  font-weight: 700;
+  content: counter(place);
+  counter-increment: place;
+}
+.cr-sea tbody tr:nth-child(-n + 3) th::before {
+  background: var(--fg);
+  color: var(--panel);
+}
+@media (width < 48rem) {
+  .cr-sea td:nth-child(2) {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+  .cr-sea td:nth-child(9) {
+    grid-column: span 2;
+  }
+  .cr-sea td:nth-child(10) {
+    grid-column: 1 / -1;
+  }
+}
+@media (width >= 48rem) and (width < 77.5rem) {
+  .cr-sea :is(td, thead th):nth-child(10) {
+    display: none;
+  }
+}
+
+/* Said and did this season. */
+.cr-sds td:nth-child(2) {
+  --l: "As said";
+}
+.cr-sds td:nth-child(3) {
+  --l: "Final teams";
+}
+.cr-sds td:nth-child(4) {
+  --l: "Early thoughts";
+}
+.cr-sds td:nth-child(5) {
+  --l: "Captain kept";
+}
+.cr-sds td:nth-child(6) {
+  --l: "Moves as said";
+}
+.cr-sds td:nth-child(7) {
+  --l: "Said, not made";
+}
+.cr-sds td:nth-child(8) {
+  --l: "Made, not said";
+}
+
+/* Each manager's captaincy record. */
+.cr-cap td:nth-child(2) {
+  --l: "Points";
+}
+.cr-cap td:nth-child(3) {
+  --l: "Per week";
+}
+.cr-cap td:nth-child(4) {
+  --l: "vs group";
+}
+.cr-cap td:nth-child(5) {
+  --l: "vs whole game";
+}
+.cr-cap td:nth-child(6) {
+  --l: "Best against the group";
+}
+.cr-cap td:nth-child(7) {
+  --l: "Worst";
+}
+.cr-cap td:nth-child(8) {
+  --l: "Most captained";
+}
+.cr-cap :is(td, thead th):nth-child(n + 2):nth-child(-n + 5) {
+  text-align: right;
+}
+@media (width < 48rem) {
+  .cr-cap tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cr-cap td:nth-child(6),
+  .cr-cap td:nth-child(7) {
+    grid-column: span 2;
+  }
+  .cr-cap td:nth-child(8) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Creator calls: how the last gameweek went, the records, earlier gameweeks. */
+.cr-grd td:nth-child(2) {
+  --l: "Captain";
+}
+.cr-grd td:nth-child(3) {
+  --l: "vs consensus";
+}
+.cr-grd td:nth-child(4) {
+  --l: "Transfers";
+}
+.cr-rec td:nth-child(2) {
+  --l: "Gameweeks";
+}
+.cr-rec td:nth-child(3) {
+  --l: "Captain average";
+}
+.cr-rec td:nth-child(4) {
+  --l: "vs consensus";
+}
+.cr-rec td:nth-child(5) {
+  --l: "Transfers, 1 GW";
+}
+.cr-rec td:nth-child(6) {
+  --l: "3 GWs";
+}
+.cr-rec td:nth-child(7) {
+  --l: "6 GWs";
+}
+.cr-ear td:nth-child(2) {
+  --l: "Creators";
+}
+.cr-ear td:nth-child(3) {
+  --l: "Top captain";
+}
+.cr-ear td:nth-child(4) {
+  --l: "Most bought";
+}
+.cr-ear td:nth-child(5) {
+  --l: "Most sold";
+}
+
+/* A manager's gameweeks and captains: narrow enough to stay tables on a phone. */
+@media (width < 48rem) {
+  .cr-fit {
+    font-size: 14px;
+  }
+  .cr-fit thead th {
+    font-size: 13px;
+    white-space: normal;
+    vertical-align: bottom;
+  }
+  .cr-fit :is(td, th) {
+    padding-right: 8px;
+  }
+  .cr-fit td {
+    white-space: normal;
+  }
+}
+
+/* ─── Who they own: a share bar for these managers and one for everyone ─── */
+
+.cr-own tbody th a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+}
+.cr-own tbody th b {
+  display: block;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.cr-own tbody th small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--subtle);
+}
+.cr-own :is(td, tbody th) {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+/* A share: the figure, its bar, then a count. */
+.cr-own td > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cr-own td > div > b {
+  width: 52px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.cr-own td > div > .bar {
+  min-width: 60px;
+  flex: 1;
+}
+.cr-own td > div > small {
+  width: 62px;
+  font-size: 14px;
+  color: var(--subtle);
+}
+.cr-own :is(td, thead th):nth-child(n + 4) {
+  text-align: center;
+}
+.cr-own td:nth-child(4) {
+  font-weight: 700;
+}
+.cr-own :is(td, thead th):nth-child(2) {
+  width: 34%;
+}
+.cr-own :is(td, thead th):nth-child(3) {
+  width: 22%;
+}
+@media (width < 56.25rem) {
+  .cr-own,
+  .cr-own tbody {
+    display: block;
+  }
+  .cr-own thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .cr-own tr {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--row-line);
+  }
+  .cr-own tbody tr:first-child {
+    border-top: 0;
+  }
+  .cr-own :is(td, tbody th) {
+    width: auto !important;
+    padding: 0;
+    border: 0;
+    text-align: left !important;
+  }
+  .cr-own tbody th {
+    grid-column: 1 / 2;
+  }
+  .cr-own td:nth-child(4) {
+    grid-area: 1 / 2 / 2 / 4;
+    align-self: center;
+    font-size: 17px;
+  }
+  .cr-own td:nth-child(2),
+  .cr-own td:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .cr-own td > div {
+    gap: 8px;
+  }
+  .cr-own td > div::before {
+    width: 66px;
+    flex: none;
+    font-size: 14px;
+    color: var(--subtle);
+    content: "These";
+  }
+  .cr-own td:nth-child(3) > div::before {
+    content: "Everyone";
+  }
+  .cr-own td:nth-child(3) > div::after {
+    width: 62px;
+    content: "";
+  }
+  .cr-own td > div > b {
+    width: 50px;
+    font-size: 16px;
+  }
+  .cr-own td:nth-child(n + 5) {
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .cr-own td:nth-child(n + 5)::before {
+    font-weight: 400;
+    color: var(--subtle);
+    content: "Started ";
+  }
+  .cr-own td:nth-child(6) {
+    grid-column: 2 / 4;
+  }
+  .cr-own td:nth-child(6)::before {
+    content: "Captain ";
+  }
+}
+
+/* ─── Captains by gameweek: a grid on wide screens, a row per manager on phones ─── */
+
+.cr-grid {
+  width: max-content;
+  border-collapse: separate;
+  border-spacing: 2px 3px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.cr-grid :is(td, th) {
+  padding: 5px 7px;
+  border-radius: 7px;
+  text-align: left;
+  font-weight: 400;
+}
+.cr-grid thead th,
+.cr-grid tfoot {
+  color: var(--subtle);
+}
+.cr-grid tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding-left: 0;
+  border-radius: 0;
+  background: var(--panel);
+}
+.cr-grid tbody th {
+  font-size: 15px;
+  font-weight: 650;
+}
+.cr-grid th a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* A captain who wasn't the group's choice: gained, cost, or level (or no result yet). Each carries ▲, ▼ or = too. */
+.cr-grid [data-d] {
+  background: var(--nav-active);
+}
+.cr-grid [data-d="1"] {
+  background: var(--d2-bg);
+  color: var(--d2-fg);
+}
+.cr-grid [data-d="-1"] {
+  background: var(--d4-bg);
+  color: var(--d4-fg);
+}
+.cr-grid [data-d]::after {
+  margin-left: 4px;
+  font-size: 12px;
+  content: "=";
+}
+.cr-grid [data-d="1"]::after {
+  content: "▲";
+}
+.cr-grid [data-d="-1"]::after {
+  content: "▼";
+}
+.cr-grid sup {
+  position: static;
+  margin-left: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: baseline;
+}
+.cr-grid button {
+  display: none;
+}
+.cr-swatch {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--nav-active);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.cr-swatch[data-d="1"] {
+  background: var(--d2-bg);
+  color: var(--d2-fg);
+}
+.cr-swatch[data-d="-1"] {
+  background: var(--d4-bg);
+  color: var(--d4-fg);
+}
+/* The codes used in the grid. */
+.cr-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--subtle);
+}
+.cr-codes b {
+  font-weight: 650;
+  color: var(--fg2);
+}
+.cr-codes a:hover {
+  text-decoration: underline;
+}
+@media (width < 48rem) {
+  .cr-gridwrap {
+    overflow: visible;
+  }
+  .cr-grid,
+  .cr-grid :is(tbody, tfoot) {
+    display: block;
+    width: auto;
+    white-space: normal;
+  }
+  .cr-grid thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* The cells run newest first, so the gameweek counts down from the table's --gw. */
+  .cr-grid tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 12px 0;
+    border-top: 1px solid var(--row-line);
+    counter-reset: gw var(--gw);
+  }
+  .cr-grid tbody tr:first-child {
+    border-top: 0;
+    padding-top: 2px;
+  }
+  .cr-grid tr > :first-child {
+    position: static;
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 16px;
+  }
+  .cr-grid tfoot th {
+    font-weight: 650;
+    color: var(--fg);
+  }
+  .cr-grid td {
+    counter-increment: gw -1;
+  }
+  .cr-grid td:not([data-d]) {
+    background: var(--sunk);
+  }
+  .cr-grid td::before {
+    margin-right: 5px;
+    font-size: 12px;
+    color: var(--subtle);
+    content: "GW" counter(gw);
+  }
+  .cr-grid td[data-d="1"]::before,
+  .cr-grid td[data-d="-1"]::before {
+    color: inherit;
+  }
+  .cr-grid button {
+    display: inline-flex;
+    min-height: 36px;
+    flex: none;
+    align-items: center;
+    padding: 0 14px;
+    border-radius: 9999px;
+    background: var(--soft);
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .cr-grid button::after {
+    margin-left: 6px;
+    content: "▾";
+  }
+  .cr-grid button[aria-expanded="true"]::after {
+    content: "▴";
+  }
+  /* Until the script runs every gameweek shows; with it, a row starts with its newest three. */
+  .cr-gridwrap:not([data-ready]) .cr-grid button {
+    display: none;
+  }
+  .cr-gridwrap[data-ready] tr:has(button[aria-expanded="false"]) td:nth-of-type(n + 4) {
+    display: none;
+  }
+}
+
+/* ─── Details that open: "Show the ranks as a table" ─── */
+
+.cr-more > summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 18px;
+  border-radius: 9999px;
+  background: var(--soft);
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.cr-more > summary::-webkit-details-marker {
+  display: none;
+}
+.cr-more > summary::after {
+  margin-left: 8px;
+  content: "▾";
+}
+.cr-more[open] > summary::after {
+  content: "▴";
+}
+.cr-more[open] > summary {
+  margin-bottom: 8px;
+}
+
+/* ─── A creator's call, as a card ─── */
+
+.cr-callcard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 18px;
+}
+.cr-callcard > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+.cr-callcard h3 a {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+.cr-callcard h3 a:hover {
+  text-decoration-color: currentColor;
+}
+.cr-callcard .cr-dl dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 6px;
+}
+.cr-callcard .cr-dl > div {
+  align-items: center;
+  min-height: 44px;
+}
+.cr-callcard > p {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--fg2);
+}
+.cr-callcard > footer {
+  margin-top: auto;
+  padding-top: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--subtle);
+}
+@media (width >= 48rem) {
+  .cr-callcard {
+    padding: 22px;
+  }
+}
