@@ -27,7 +27,6 @@ import {
   type TransferSuggestion,
 } from "@/lib/stats/transfer-ideas";
 import { PlannerShirt } from "./planner-shirt";
-import { PositionBadge } from "./player-picker";
 
 const costLabel = (tenths: number) =>
   tenths === 0 ? "Same price" : tenths > 0 ? `Costs ${formatTenths(tenths)} more` : `Saves ${formatTenths(-tenths)}`;
@@ -54,22 +53,21 @@ function PlayerName({ player }: Readonly<{ player: ToolPlayer }>) {
 function Who({ direction, player }: Readonly<{ direction: "out" | "in"; player: ToolPlayer }>) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <PlannerShirt teamId={player.teamId} team={player.team} className="size-12" />
+      <PlannerShirt team={player.team} position={player.position} tile="lg" />
       <div className="min-w-0">
-        <div className={direction === "out" ? "text-sm font-semibold text-danger" : "text-sm font-semibold text-brand"}>
+        <div className={direction === "out" ? "text-[15px] font-[650] text-danger" : "text-[15px] font-[650] text-brand"}>
           <span aria-hidden>{direction === "out" ? "▼" : "▲"}</span> {direction === "out" ? "Out" : "In"}
           <span className="sr-only">:</span>
         </div>
         <Link
           href={playerPath(player.id)}
           prefetch={false}
-          className="block truncate text-[17px] leading-snug font-bold tracking-tight text-fg hover:underline"
+          className="block truncate text-[19px] leading-tight font-[750] tracking-[-0.02em] text-fg hover:underline"
           title={player.fullName}
         >
           {player.name}
         </Link>
-        <div className="flex items-center gap-1.5 text-[13px] text-subtle tabular-nums">
-          <PositionBadge position={player.position} />
+        <div className="text-sm text-subtle tabular-nums">
           {player.team}, {formatTenths(player.price)}
         </div>
       </div>
@@ -80,8 +78,8 @@ function Who({ direction, player }: Readonly<{ direction: "out" | "in"; player: 
 function Reasons({ title, about, reasons }: Readonly<{ title: string; about: IdeaReason["about"]; reasons: IdeaReason[] }>) {
   return (
     <div className="min-w-0">
-      <h4 className="text-[13px] font-semibold text-subtle">{title}</h4>
-      <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-sm leading-snug text-fg2 marker:text-subtle">
+      <h4 className="text-sm font-[650] text-subtle">{title}</h4>
+      <ul className="mt-1 flex list-disc flex-col gap-1.5 pl-4 text-[15px] leading-snug text-fg2 marker:text-subtle">
         {reasons
           .filter((r) => r.about === about)
           .map((r) => (
@@ -94,7 +92,7 @@ function Reasons({ title, about, reasons }: Readonly<{ title: string; about: Ide
 
 function Money({ suggestion }: Readonly<{ suggestion: TransferSuggestion }>) {
   return (
-    <p className="text-sm text-fg2 tabular-nums">
+    <p className="text-[15px] text-fg2 tabular-nums">
       {costLabel(suggestion.costChange)}, leaves{" "}
       <span className="font-semibold text-fg">{formatTenths(suggestion.bankAfter)}</span>
     </p>
@@ -109,7 +107,7 @@ function ApplyButton({
   return (
     <button
       type="button"
-      className={main ? "btn btn-brand shrink-0 px-5" : "btn shrink-0"}
+      className={main ? "btn btn-brand shrink-0" : "btn shrink-0"}
       aria-label={`Apply: ${suggestion.out.name} out, ${suggestion.in.name} in`}
       onClick={() => onApply(suggestion)}
     >
@@ -124,7 +122,7 @@ type Apply = (suggestion: TransferSuggestion) => void;
 function Idea({ idea, onApply }: Readonly<{ idea: TransferIdea; onApply: Apply }>) {
   const { alternatives } = idea;
   return (
-    <li className="panel flex min-w-0 flex-col gap-3 p-3.5 md:p-4">
+    <li className="panel flex min-w-0 flex-col gap-3.5 p-4 md:p-6">
       <h3 className="sr-only">
         {idea.out.name} out, {idea.in.name} in
       </h3>
@@ -138,7 +136,7 @@ function Idea({ idea, onApply }: Readonly<{ idea: TransferIdea; onApply: Apply }
           <Reasons title="Why in" about="in" reasons={idea.reasons} />
         </div>
       </div>
-      <div className="mt-auto flex items-center justify-between gap-3 rounded-lg bg-nav-active py-2 pr-2 pl-3.5">
+      <div className="well mt-auto flex items-center justify-between gap-3 py-2.5 pr-2.5 pl-4">
         <Money suggestion={idea} />
         <ApplyButton suggestion={idea} onApply={onApply} main />
       </div>
@@ -150,7 +148,7 @@ function Idea({ idea, onApply }: Readonly<{ idea: TransferIdea; onApply: Apply }
           </summary>
           <ul className="mt-2 flex flex-col gap-2">
             {alternatives.map((a) => (
-              <li key={a.in.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-row-line p-3">
+              <li key={a.in.id} className="flex min-w-0 flex-col gap-2 border-t border-row-line pt-3">
                 <div className="flex items-start gap-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <PlayerName player={a.in} />
@@ -212,9 +210,9 @@ export function TransferIdeas({
   const shown = all ? result.ideas : result.ideas.slice(0, FIRST_IDEAS);
 
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className="flex min-w-0 flex-col gap-3 md:gap-4">
+    <section id={id} aria-labelledby={`${id}-heading`} className="flex min-w-0 flex-col gap-4 md:gap-[18px]">
       <div>
-        <h2 id={`${id}-heading`} tabIndex={-1} className="text-xl font-bold tracking-tight text-fg">
+        <h2 id={`${id}-heading`} tabIndex={-1} className="sec-title">
           Transfer ideas
         </h2>
         {applied && applied.plan === plan && (
@@ -223,7 +221,7 @@ export function TransferIdeas({
           </p>
         )}
         {canSuggest(plan) ? (
-          <p className="mt-1 max-w-prose text-sm leading-normal text-fg2">
+          <p className="mt-1.5 max-w-prose text-base leading-normal text-subtle">
             Single transfers for your squad as it stands, found by fixed rules, not predictions. Prices are list prices:
             a player whose price rose since you bought him sells for less.
             {nextCosts && ` Your free transfers are used, so another one costs ${TRANSFER_HIT} points.`}
@@ -238,7 +236,7 @@ export function TransferIdeas({
       {canSuggest(plan) && (
         <>
           {result.ideas.length > 0 && (
-            <ul className="grid gap-3 md:gap-4 lg:grid-cols-2">
+            <ul className="grid gap-3 md:gap-[18px] lg:grid-cols-2">
               {shown.map((idea) => (
                 <Idea key={idea.out.id} idea={idea} onApply={apply} />
               ))}
@@ -250,7 +248,7 @@ export function TransferIdeas({
             </button>
           )}
           {result.ideas.length === 0 && result.stuck.length === 0 && (
-            <p className="panel px-3.5 py-3.5 text-sm text-fg md:px-4">
+            <p className="panel px-4 py-4 text-[15px] text-fg md:px-6">
               Nothing in your squad stands out as a problem, so there is no transfer to suggest.
             </p>
           )}
@@ -261,7 +259,7 @@ export function TransferIdeas({
           )}
           <details className="text-sm">
             <summary className="more w-fit cursor-pointer rounded font-medium">How these are chosen</summary>
-            <div className="mt-2 flex max-w-prose flex-col gap-2 text-sm leading-normal text-fg2">
+            <div className="mt-2 flex max-w-prose flex-col gap-2 text-[15px] leading-normal text-fg2">
               <p>
                 Out, most important first: injured, suspended or doubtful; a hard run of fixtures ({window}, with a
                 blank counting as worse than any fixture); poor form for his price and position; few starts. Problems on

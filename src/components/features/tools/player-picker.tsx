@@ -20,7 +20,6 @@ import {
 } from "@/lib/stats/tools";
 import { cn } from "@/lib/utils";
 import { FixtureRun } from "./fixture-run";
-import { PlannerShirt } from "./planner-shirt";
 
 const PAGE = 25;
 
@@ -200,7 +199,6 @@ export function PlayerPicker({
             <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 md:px-4">
               <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <PlannerShirt teamId={p.teamId} team={p.team} className="size-7 text-[8px]" />
                   <PositionBadge position={p.position} />
                   <Link
                     href={playerPath(p.id)}

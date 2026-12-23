@@ -59,12 +59,12 @@ function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
               <span
                 key={j}
                 className={cn(
-                  "flex-1 truncate px-0.5 leading-tight",
-                  week.length > 1 ? "py-px text-xs" : "py-1 text-[13px] sm:py-[3px]",
+                  "flex-1 overflow-hidden px-px leading-[1.15] whitespace-nowrap",
+                  week.length > 1 ? "py-px text-xs" : "py-1 text-[13px] sm:pt-[3px] sm:pb-1",
                   difficultyClass(f.difficulty),
                 )}
               >
-                <b className="font-semibold">{f.opponent}</b>{" "}
+                <b className="font-[650]">{f.opponent}</b>{" "}
                 <span className={cn("text-xs", week.length === 1 && "sm:block")}>{f.home ? "home" : "away"}</span>
               </span>
             ))
@@ -76,7 +76,7 @@ function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
 }
 
 const tile =
-  "group relative block min-w-0 flex-[0_1_9.5rem] rounded-[14px] px-0.5 pt-1 pb-1 text-center hover:bg-[#000]/15 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[color:var(--plate)] sm:px-1";
+  "group relative block min-w-0 flex-[0_1_9.5rem] rounded-[14px] px-0.5 pt-1 pb-1 text-center hover:bg-[#000]/15 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[color:var(--plate)] sm:px-[3px]";
 
 function PlayerTile({
   slot,
@@ -139,25 +139,25 @@ function PlayerTile({
         mark && !mark.swap && "opacity-55",
       )}
     >
-      <span className="relative mx-auto -mb-1.5 block w-fit">
+      <span className="relative mx-auto -mb-[5px] block w-fit">
         <PlannerShirt
-          teamId={player.teamId}
           team={player.team}
-          className={cn("size-11 sm:size-[3.25rem]", open && "opacity-40 grayscale")}
+          size={62}
+          className={cn("max-sm:[&>svg]:h-[46px] max-sm:[&>svg]:w-12", open && "opacity-45 grayscale")}
         />
         {captain && (
-          <span className="absolute -top-0.5 -right-3 grid size-6 place-items-center rounded-full bg-(--plate-ink) text-[13px] font-extrabold text-(--plate) shadow-[0_0_0_2px_var(--plate)]">
+          <span className="absolute top-0 -right-3 grid size-[26px] place-items-center rounded-full bg-(--plate-ink) text-sm font-[850] text-(--plate) shadow-[0_0_0_2px_var(--plate)] max-sm:-right-2 max-sm:size-6">
             C
           </span>
         )}
         {vice && (
-          <span className="absolute -top-0.5 -right-3 grid size-6 place-items-center rounded-full bg-(--plate) text-[13px] font-extrabold text-(--plate-ink) shadow-[0_0_0_2px_var(--plate-ink)]">
+          <span className="absolute top-0 -right-3 grid size-[26px] place-items-center rounded-full bg-(--plate) text-sm font-[850] text-(--plate-ink) shadow-[0_0_0_2px_var(--plate-ink)] max-sm:-right-2 max-sm:size-6">
             V
           </span>
         )}
-        <span className="absolute top-0 right-full -mr-4 flex flex-col items-end gap-0.5 sm:-mr-2">
+        <span className="absolute top-0.5 right-full -mr-3 flex flex-col items-end gap-0.5 sm:-mr-1.5">
           {isNew && (
-            <span className="rounded-lg bg-(--plate) px-1.5 py-px text-xs font-extrabold text-(--plate-ink)">New</span>
+            <span className="rounded-lg bg-(--plate) px-[7px] py-px text-xs font-extrabold text-[#0c5a33]">New</span>
           )}
           {!open && player.availability && (
             <span className="grid size-5 place-items-center rounded-full bg-(--plate) text-xs font-extrabold text-(--plate-ink) shadow-[0_0_0_1.5px_var(--plate-ink)]">
@@ -168,7 +168,7 @@ function PlayerTile({
       </span>
       <span
         className={cn(
-          "relative block truncate bg-(--plate) px-1 text-[12.5px] leading-[1.6rem] font-bold tracking-tight text-(--plate-ink) sm:px-1.5 sm:text-[15px]",
+          "relative block truncate bg-(--plate) px-1 text-[12.5px] leading-[26px] font-[750] tracking-[-0.02em] text-(--plate-ink) sm:px-1.5 sm:text-[15px]",
           open ? "rounded-[10px] line-through opacity-80" : "rounded-t-[10px]",
           weeks.length === 0 && "rounded-[10px]",
         )}
@@ -206,7 +206,7 @@ function EmptyTile({
       onClick={onPress}
       className={tile}
     >
-      <span className="mx-auto -mb-1.5 grid size-11 place-items-center rounded-full border-2 border-dashed border-(--chalk) text-2xl leading-none font-light sm:size-[3.25rem]">
+      <span className="mx-auto -mb-[5px] grid h-[46px] w-12 place-items-center rounded-2xl border-2 border-dashed border-(--chalk) text-2xl leading-none font-light sm:h-[59px] sm:w-[62px]">
         +
       </span>
       <span className="relative block truncate rounded-[10px] border border-dashed border-(--chalk) bg-[#000]/15 px-1 text-[12.5px] leading-[1.6rem] font-semibold sm:text-[15px]">
@@ -310,9 +310,9 @@ export function PlannerPitch({
         const key = (event.target as HTMLElement).dataset?.slot;
         if (key) setLast(key);
       }}
-      className="rounded-[20px] bg-[var(--grass,#116b3d)] p-2 text-[#fff] [--chalk:#ffffff8c] [--plate-ink:#12261b] [--plate:#fff] sm:p-3 dark:bg-[var(--grass,#0d5532)]"
+      className="text-[#fff] [--chalk:#ffffff8c] [--plate-ink:#12261b] [--plate:#fff]"
     >
-      <div className="relative px-1 pt-3 pb-4 sm:px-3">
+      <div className="relative px-1 pt-3.5 pb-5 sm:px-3">
         {/* The chalk: the touchlines, the penalty area and the six-yard box. */}
         <div aria-hidden className="pointer-events-none absolute inset-0 border-[3px] border-(--chalk)">
           <div className="absolute -top-[3px] left-1/4 h-[4.5rem] w-1/2 border-[3px] border-(--chalk) sm:h-24" />
@@ -324,15 +324,15 @@ export function PlannerPitch({
               key={i}
               role="group"
               aria-label={POSITION_RULES[i].plural}
-              className={cn("flex justify-center gap-0.5 sm:gap-3", line.length === 0 && "hidden")}
+              className={cn("flex justify-center gap-0.5", line.length > 4 ? "sm:gap-1.5" : "sm:gap-3", line.length === 0 && "hidden")}
             >
               {line.map((slot) => renderSlot(slot, true))}
             </div>
           ))}
         </div>
       </div>
-      <div className="mt-2 flex flex-col gap-1 rounded-[18px] bg-[#000]/20 px-1 pt-1.5 pb-2 sm:mt-3 sm:px-3 lg:flex-row lg:items-center lg:gap-2.5">
-        <h3 id="bench-heading" className="text-center text-[15px] font-bold lg:pl-1">
+      <div className="mt-3 flex flex-col gap-1 rounded-[22px] bg-[#000]/20 px-1 pt-2 pb-2.5 sm:px-3 lg:flex-row lg:items-center lg:gap-2.5">
+        <h3 id="bench-heading" className="text-center text-base font-bold lg:pl-1">
           Bench
         </h3>
         {layout.bench.length > 0 ? (
