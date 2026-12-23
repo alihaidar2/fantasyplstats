@@ -28,7 +28,7 @@ test.describe("a busy week", () => {
     await page.goto(PATHS.live);
     const row = page.getByRole("table").getByRole("row").filter({ hasText: /Raya.*×2/ });
     await expect(row.getByRole("cell", { name: "17", exact: true })).toBeVisible();
-    await page.getByRole("main").getByRole("link", { name: "Match stats: Sunderland v Arsenal" }).click();
+    await page.getByRole("main").getByRole("link", { name: /Sunderland v Arsenal/ }).click();
     await expect(page.getByRole("main")).toContainText("Live, 63'");
     await expect(page.getByRole("main")).toContainText("Bonus is provisional");
   });
