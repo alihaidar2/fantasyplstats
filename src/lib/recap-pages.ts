@@ -239,11 +239,30 @@ export function buildRecapPage(
   };
 }
 
+export interface ArchiveRecap {
+  path: string;
+  gameweek: number;
+  headline: string;
+  /** The recap's plain-text summary; the archive card clamps it. */
+  summary: string;
+  /** When the recap was written (ISO), for `<time dateTime>`. */
+  writtenAt: string;
+  /** That day in UK time: "22 Dec 2026". */
+  writtenLabel: string;
+}
+
 export interface ArchiveSeason {
   season: string;
   label: string;
-  recaps: { path: string; gameweek: number; headline: string }[];
+  recaps: ArchiveRecap[];
 }
+
+const writtenFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
 /** The archive, grouped by season, newest first. Expects newest-first recaps. */
 export function buildRecapArchive(recaps: readonly PublishedRecap[]): ArchiveSeason[] {
@@ -254,7 +273,14 @@ export function buildRecapArchive(recaps: readonly PublishedRecap[]): ArchiveSea
       group = { season: r.season, label: formatSeason(r.season), recaps: [] };
       seasons.push(group);
     }
-    group.recaps.push({ path: r.path, gameweek: r.gameweek, headline: r.headline });
+    group.recaps.push({
+      path: r.path,
+      gameweek: r.gameweek,
+      headline: r.headline,
+      summary: r.summary,
+      writtenAt: r.generatedAt,
+      writtenLabel: writtenFormat.format(new Date(r.generatedAt)),
+    });
   }
   return seasons;
 }
