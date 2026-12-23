@@ -292,7 +292,9 @@ test("the squad planner fills a squad, keeps it after a reload and suggests tran
   await expect(panel.getByText("How these are chosen")).toBeVisible();
 });
 
-test("the squad planner imports a team by its FPL id, explains what it can't know, and undoes it", async ({ page }) => {
+test("the squad planner imports a team by its FPL id, explains what it can't know, and undoes it", async ({ page, problems }) => {
+  // The API's "FPL is updating" answer is a 503, which the browser logs.
+  problems.allowMissing("/api/team/41");
   const { state } = cheapest;
   const order = [...state.starters, ...state.squad.filter((id) => !state.starters.includes(id))];
   const answer = {
