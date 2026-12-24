@@ -105,10 +105,11 @@ function beats(a: SolverPlayer, b: SolverPlayer, horizon: number): boolean {
  * filling it (a club that has three in the squad now is left out of the count: it may be full anyway).
  * So with T or more of them, one is always free, and B isn't needed. Doing this again and again ends,
  * because each step moves up a strict order, so some best plan buys only players kept here.
+ *
+ * `limit` is T. A chip that makes every transfer free (chip-search.ts) passes its own, larger one.
  */
-export function worthBuying(input: SolveInput): SolverPlayer[] {
+export function worthBuying(input: SolveInput, limit: number = mostTransfers(input)): SolverPlayer[] {
   const horizon = input.weights.length;
-  const limit = mostTransfers(input);
   if (limit <= 0) return [];
   const squad = new Set(input.squad);
   const avoid = new Set(input.avoid ?? []);
