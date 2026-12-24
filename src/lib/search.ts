@@ -159,6 +159,7 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   [PATHS.fixtures]: "fdr ticker schedule",
   [PATHS.schedule]: "dgw bgw double blank postponed",
   [PATHS.swings]: "runs easier harder",
+  [PATHS.rotation]: "rotate planners goalkeepers keepers defenders bench cheap clean sheets",
   [PATHS.players]: "table stats search",
   [PATHS.leaders]: "top scorers most goals assists golden boot xg clean sheets bonus saves per 90",
   [PATHS.availability]: "injured doubtful doubts availability fitness news flags",

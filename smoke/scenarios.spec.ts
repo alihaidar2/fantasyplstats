@@ -28,6 +28,10 @@ test.describe("a busy week", () => {
     await page.goto(PATHS.live);
     const row = page.getByRole("table").getByRole("row").filter({ hasText: /Raya.*×2/ });
     await expect(row.getByRole("cell", { name: "17", exact: true })).toBeVisible();
+    // Filtered to one match, a player's figures are from that match alone.
+    await page.getByRole("combobox", { name: "Filter by match" }).selectOption({ label: "SUN 0–2 ARS" });
+    await expect(row.getByRole("cell", { name: "63", exact: true })).toBeAttached();
+    await expect(page.getByRole("main")).toContainText("The figures are from this match only");
     await page.getByRole("main").getByRole("link", { name: /Sunderland v Arsenal/ }).click();
     await expect(page.getByRole("main")).toContainText("Live, 63'");
     await expect(page.getByRole("main")).toContainText("Bonus is provisional");
@@ -68,10 +72,17 @@ test.describe("the last gameweek", () => {
     await expect(page.getByRole("region", { name: "Next fixtures", exact: true })).toContainText("No fixtures left this season.");
   });
 
+  test("the fixture matrix ranks no runs", async ({ page }) => {
+    await page.goto(PATHS.fixtures);
+    await expect(page.getByRole("main")).toContainText("there are no runs of fixtures left to plan for");
+    await expect(page.getByRole("heading", { name: "Easiest runs" })).toHaveCount(0);
+  });
+
   test("the planner still checks a squad, without fixtures or transfer ideas", async ({ page }) => {
     await page.goto(plannerWith());
     await expect(page.getByRole("region", { name: "Your squad", exact: true })).toBeVisible();
-    await expect(page.getByRole("main")).toContainText("no fixtures left to plan for");
+    await expect(page.getByRole("main")).toContainText("there are no transfers left to plan");
+    await expect(page.getByRole("main")).not.toContainText("season is over");
     await expect(page.getByText("Your squad is full")).toBeVisible();
     for (const name of ["Transfer ideas", "Best plan"]) {
       await expect(page.getByRole("heading", { name, exact: true })).toHaveCount(0);

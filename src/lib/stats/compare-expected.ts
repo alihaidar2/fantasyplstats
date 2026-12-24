@@ -29,7 +29,7 @@ export function expectedRows(
   };
   const one = (v: number) => v.toFixed(1);
   return [
-    row("startChance", "Start chance", "Of starting his club's next match", (v) => `${Math.round(v * 100)}%`, 100),
+    row("startChance", "Start chance", `Of starting his club's match in Gameweek ${projections.gameweek}`, (v) => `${Math.round(v * 100)}%`, 100),
     row("xp", "Expected points", `In Gameweek ${projections.gameweek}`, one, 10),
     ...(projections.gameweeks.length > 1
       ? [row("xp3", `Expected points, next ${projections.gameweeks.length}`, `Over ${horizonLabel(projections.gameweeks)}, later ones counting less`, one, 10)]

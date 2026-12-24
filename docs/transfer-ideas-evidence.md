@@ -116,7 +116,7 @@ What this run can't say: the walk-forward figures have no injury flags (FPL keep
 ## Caveats
 
 - One season and 11 gameweeks. The intervals are wide, and most differences here are inside them.
-- No double or blank gameweeks fell in the period, so nothing here says how the rules behave around them.
+- No double or blank gameweeks fell in the period, so nothing here says how the rules behave around them. The rules count a blank as 6 in a run's average, where the averages shown on the site count it as 5 (`runAverage` in `src/lib/fpl/transforms.ts`): the 6 is part of the rules that were tested, so it stays until a run with blanks in it supports a change.
 - Fixture difficulty is today's rating for every past match. FPL revises its ratings, so the fixtures part of the rules was tested with hindsight.
 - Injury and suspension flags are not recorded anywhere. A regular starter who played no minutes in the previous gameweek was treated as doubtful instead.
 - The "most-bought" figure for a past gameweek is the net transfers recorded for it, which includes moves made right up to the deadline. The planner sees only the moves made so far, so the crowd's buying looked better in the test than it can be in use. The same applies to the most-bought comparison in the tables.

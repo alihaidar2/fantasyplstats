@@ -35,9 +35,10 @@ const SORTS: { id: PlayerSort; label: string }[] = [
 ];
 
 /** Offered only when the data has the site's expected points and the page asks for them. */
-const EXPECTED_SORTS: { id: PlayerSort; label: string }[] = [
+const expectedSortsFor = (weeks: number): { id: PlayerSort; label: string }[] => [
   { id: "xp", label: "Expected" },
-  { id: "xp3", label: "Next 3" },
+  // The weighted figure is only a second sort when it covers more than the next gameweek.
+  ...(weeks > 1 ? [{ id: "xp3" as const, label: `Next ${weeks}` }] : []),
 ];
 
 /** The filter selects, as Matchday form fields: 48 px, the field's border and colours in both themes. */
@@ -87,8 +88,7 @@ export function PlayerPicker({
 }>) {
   const [shown, setShown] = React.useState(PAGE);
   const withExpected = expected && !!data.projections;
-  // The weighted figure is only a second sort when it covers more than the next gameweek.
-  const expectedSorts = (data.projections?.gameweeks.length ?? 0) > 1 ? EXPECTED_SORTS : EXPECTED_SORTS.slice(0, 1);
+  const expectedSorts = expectedSortsFor(data.projections?.gameweeks.length ?? 0);
   const sorts = withExpected ? [...SORTS.slice(0, 1), ...expectedSorts, ...SORTS.slice(1)] : SORTS;
   // A sort the data can't serve (expected points in a file without them) falls back to points.
   const sort = sorts.some((s) => s.id === filter.sort) ? filter.sort : "points";

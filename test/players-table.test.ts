@@ -6,7 +6,6 @@ import {
   formatPriceChange,
   formatSignedDecimal,
   formatSignedInteger,
-  ordinal,
 } from "../src/components/features/players/players-table-format";
 import { packPlayers, unpackPlayers } from "../src/components/features/players/players-table-data";
 import {
@@ -19,6 +18,7 @@ import {
   viewFromHash,
   visibilityForView,
 } from "../src/components/features/players/players-table-views";
+import { ordinal } from "../src/lib/stats/words";
 import { loadBootstrap } from "./helpers";
 
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZE_SCRIPT, parsePageSize, priceCaps } from "../src/components/features/players/players-table-rows";

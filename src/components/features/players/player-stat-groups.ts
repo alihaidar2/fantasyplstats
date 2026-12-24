@@ -3,7 +3,7 @@
 // panels unpack them with it (player-figures.tsx), so labels and values can't
 // get out of step. Not a client module, because the server calls the packing.
 
-import type { PlayerDetail } from "@/lib/fpl";
+import type { PlayerDetail, Snapshot } from "@/lib/fpl";
 import { formatNumber, formatSigned } from "./player-format";
 
 type Stats = PlayerDetail["stats"];
@@ -16,11 +16,53 @@ export type StatValue = string | number;
  */
 export type PlayerKpi = [label: string, value: StatValue, note: string, lead?: string, tone?: "up" | "dn"];
 
-/** One of the next fixtures in the band: gameweek, opponent's short name, 1 at home, difficulty, "26 Dec". */
-export type PlayerFixture = [gameweek: number, opponent: string, home: 0 | 1, difficulty: number, date?: string];
+/** One of the next fixtures in the band: gameweek, opponent's short name, 1 at home, difficulty, "26 Dec". A blank gameweek is just its number. */
+export type PlayerFixture = [gameweek: number, opponent: string, home: 0 | 1, difficulty: number, date?: string] | [gameweek: number];
 
-/** The model's figures in the band: gameweek, expected points, the next three gameweeks' (later ones counting less), start chance in percent (null in a blank). */
-export type PlayerXp = [gameweek: number, points: number, points3: number, start: number | null];
+const FIXTURE_DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
+
+/** How many cells the band's fixtures have. */
+const NEXT_FIXTURES = 6;
+
+/**
+ * A club's next fixtures from the next deadline on, in kickoff order, six at
+ * most: a double gameweek gives two of them, a blank one with no match. Empty
+ * once the season's last deadline has passed, or with no match left.
+ */
+export function nextFixtures({ bootstrap, fixtures }: Pick<Snapshot, "bootstrap" | "fixtures">, teamId: number): PlayerFixture[] {
+  const next = bootstrap.events.find((e) => e.is_next)?.id;
+  if (next === undefined) return [];
+  const short = new Map(bootstrap.teams.map((t) => [t.id, t.short_name]));
+  const ours = fixtures
+    .filter((f) => f.event !== null && f.event >= next && !f.finished && (f.team_h === teamId || f.team_a === teamId))
+    .sort((a, b) => a.event! - b.event! || (a.kickoff_time ?? "").localeCompare(b.kickoff_time ?? "") || a.id - b.id);
+  if (ours.length === 0) return [];
+  return bootstrap.events
+    .filter((e) => e.id >= next)
+    .flatMap(({ id }): PlayerFixture[] => {
+      const week = ours.filter((f) => f.event === id);
+      if (week.length === 0) return [[id]];
+      return week.map((f) => {
+        const home = f.team_h === teamId;
+        const fixture: PlayerFixture = [
+          id,
+          short.get(home ? f.team_a : f.team_h) ?? "?",
+          home ? 1 : 0,
+          home ? f.team_h_difficulty : f.team_a_difficulty,
+        ];
+        if (f.kickoff_time) fixture.push(FIXTURE_DATE.format(new Date(f.kickoff_time)));
+        return fixture;
+      });
+    })
+    .slice(0, NEXT_FIXTURES);
+}
+
+/**
+ * The model's figures in the band: gameweek, expected points, the next gameweeks' (later ones counting
+ * less), start chance in percent (null in a blank), and how many gameweeks the third covers when that
+ * isn't three: two, or one, at the end of the season.
+ */
+export type PlayerXp = [gameweek: number, points: number, points3: number, start: number | null, weeks?: number];
 
 export interface StatRow {
   label: string;

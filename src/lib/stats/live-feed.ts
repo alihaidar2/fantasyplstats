@@ -38,9 +38,11 @@ export type FeedFixture = [number, number | null, number, number, number, number
 /**
  * [id, points, minutes, bonus, goals, assists, clean sheets, BPS, matches]. The
  * matches he played in: a fixture's place in the feed's list, or, with more
- * than one, that place, his minutes and his bonus there for each in turn.
+ * than one, that place, his minutes and his bonus there for each in turn. With
+ * more than one, a tenth entry has his points and clean sheets in each, in the same
+ * order: at the end, so a page from before it reads the rest as it always did.
  */
-export type FeedPlayer = [number, number, number, number, number, number, number, number, number | number[]];
+export type FeedPlayer = [number, number, number, number, number, number, number, number, number | number[], number[]?];
 
 export interface LiveFeed {
   v: typeof LIVE_FEED_VERSION;
@@ -111,7 +113,8 @@ export function packLiveFeed(input: {
           played.length === 1
             ? place.get(played[0].fixture)!
             : played.flatMap((x) => [place.get(x.fixture)!, value(x, "minutes"), value(x, "bonus")]),
-        ];
+          ...(played.length > 1 ? [played.flatMap((x) => [x.stats.reduce((n, l) => n + l.points, 0), value(x, "clean_sheets")])] : []),
+        ] as FeedPlayer;
       }),
     days: input.status.status.filter((d) => d.event === input.gameweek).map((d) => [d.date, d.points, d.bonus_added]),
   };
@@ -151,16 +154,18 @@ export function unpackLiveFeed(feed: LiveFeed): LiveData {
     })),
     live: {
       gameweek: feed.gameweek,
-      elements: feed.players.map(([id, points, minutes, bonus, goals, assists, cleanSheets, bps, matches]) => {
+      elements: feed.players.map(([id, points, minutes, bonus, goals, assists, cleanSheets, bps, matches, byMatch]) => {
         const played = typeof matches === "number" ? [matches, minutes, bonus] : matches;
         return {
           id,
           stats: { total_points: points, minutes, bonus, goals_scored: goals, assists, clean_sheets: cleanSheets, bps },
           explain: Array.from({ length: played.length / 3 }, (_, i) => ({
             fixture: feed.fixtures[played[i * 3]][0],
+            ...(byMatch ? { points: byMatch[i * 2] } : {}),
             stats: [
               { identifier: "minutes", value: played[i * 3 + 1] },
               ...(played[i * 3 + 2] ? [{ identifier: "bonus", value: played[i * 3 + 2] }] : []),
+              ...(byMatch?.[i * 2 + 1] ? [{ identifier: "clean_sheets", value: byMatch[i * 2 + 1] }] : []),
             ],
           })),
         };
@@ -197,7 +202,8 @@ export function isLiveFeed(body: unknown): body is LiveFeed {
         Array.isArray(p) &&
         p.slice(0, 8).length === 8 &&
         p.slice(0, 8).every(isInt) &&
-        (inList(p[8]) || (isFlat(p[8], 3) && (p[8] as number[]).every((v, i) => i % 3 !== 0 || inList(v)))),
+        (inList(p[8]) || (isFlat(p[8], 3) && (p[8] as number[]).every((v, i) => i % 3 !== 0 || inList(v)))) &&
+        (p[9] === undefined || (isFlat(p[9], 2) && Array.isArray(p[8]) && p[9].length / 2 === p[8].length / 3)),
     ) &&
     days.every((d) => Array.isArray(d) && typeof d[0] === "string" && typeof d[1] === "string" && typeof d[2] === "boolean")
   );

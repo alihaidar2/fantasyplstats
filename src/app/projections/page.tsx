@@ -104,6 +104,18 @@ function PhoneTable({ caption, columns, groups }: Readonly<{ caption: string; co
   );
 }
 
+const inPercent = (weight: number) => `${Math.round(weight * 100)}%`;
+
+/** What the table's "Next 3" adds, or "Next 2" with two gameweeks left; with one left there is no such column. */
+function laterGameweeks(weeks: number): string {
+  if (weeks === 1) return "This is the season's last gameweek, so there is nothing further ahead to add.";
+  const added =
+    weeks === 2
+      ? `the season's last gameweek, counted at ${inPercent(HORIZON_WEIGHTS[1])}`
+      : `the two gameweeks after, counted at ${inPercent(HORIZON_WEIGHTS[1])} and ${inPercent(HORIZON_WEIGHTS[2])}`;
+  return `"Next ${weeks}" adds ${added} because accuracy falls the further ahead a projection looks; the site doesn't project beyond three.`;
+}
+
 /** This season's walk-forward test: one row per gameweek, then the whole run with intervals. */
 function WalkForwardTable({ test }: Readonly<{ test: WalkForward }>) {
   const first = test.gameweeks[0].gameweek;
@@ -489,10 +501,8 @@ export default function ProjectionsPage() {
         description={
           projections ? (
             <>
-              Start chance is the chance a player starts his club&apos;s next match. Expected points are what he would average if
-              the gameweek were played many times; any one gameweek will land well above or below. &quot;Next 3&quot; adds the two
-              gameweeks after, counted at {Math.round(HORIZON_WEIGHTS[1] * 100)}% and {Math.round(HORIZON_WEIGHTS[2] * 100)}%
-              because accuracy falls the further ahead a projection looks; the site doesn&apos;t project beyond three. A player
+              Start chance is the chance a player starts his club&apos;s match in Gameweek {projections.gameweek}, or each of them in a double. Expected points are what he would average if
+              the gameweek were played many times; any one gameweek will land well above or below. {laterGameweeks(projections.gameweeks.length)} A player
               FPL has flagged is scaled by FPL&apos;s chance of playing. Every player&apos;s figures are in{" "}
               <a href={PROJECTIONS_FILE_PATH} className={PROSE_LINK_CLASS}>
                 projections.json
@@ -503,7 +513,7 @@ export default function ProjectionsPage() {
         }
       >
         {projections && rows.length ? (
-          <ProjectionTable rows={rows} gameweek={projections.gameweek} />
+          <ProjectionTable rows={rows} gameweek={projections.gameweek} weeks={projections.gameweeks.length} />
         ) : (
           <p className="max-w-prose text-[15px] text-fg2">
             {NO_PROJECTIONS[whyNoProjections(snapshot) ?? "over"]}

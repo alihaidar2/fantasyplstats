@@ -29,6 +29,7 @@ const FIXED_PAGES: readonly [path: string, priority: number, changeFrequency: Ch
   [PATHS.schedule, 0.8, "daily"],
   [PATHS.swings, 0.8, "daily"],
   [PATHS.leaders, 0.8, "daily"],
+  [PATHS.rotation, 0.8, "daily"],
   [PATHS.availability, 0.8, "daily"],
   [PATHS.suspensions, 0.8, "daily"],
   [PATHS.prices, 0.8, "daily"],
