@@ -15,6 +15,7 @@ import {
   type MinutesInputs,
   type MinutesModel,
 } from "./minutes";
+import { forecastFromTrees, treeInputs } from "./minutes-trees";
 import { playerRates, type PlayerRates } from "./rates";
 import { expectedPoints, POINTS_PARTS, type ExpectedPoints, type PointsParts } from "./scoring";
 import { fitTeamModel, fixtureExpectation, type PlayedMatch, type TeamModel } from "./team-model";
@@ -75,8 +76,9 @@ export interface PlayerProjection {
   gameweeks: GameweekProjection[];
   /** The three gameweeks' expected points, each weighted by HORIZON_WEIGHTS. */
   weighted: number;
-  /** The inputs and rates behind it, for anyone checking the sums. */
+  /** The inputs and rates behind it, for anyone checking the sums. `inputs` are the 13 of the earlier linear model. */
   inputs: MinutesInputs;
+  /** The minutes forecast for the next gameweek, before FPL's flag is applied. */
   forecast: MinutesForecast;
   rates: PlayerRates;
 }
@@ -92,7 +94,11 @@ export interface Projections {
 export interface ProjectionOptions {
   /** Priors for a player's rates; the default looks them up by position and price. */
   priorsFor?: (player: ProjectionPlayer) => RatePriors;
-  /** Other minutes coefficients than the published ones, to try them out. */
+  /**
+   * Use the earlier linear minutes model with these coefficients instead of
+   * the published trees: `MINUTES_MODEL` gives "rules-1" again, for comparing
+   * the two.
+   */
   minutesModel?: MinutesModel;
 }
 
@@ -155,18 +161,21 @@ export function project(input: ProjectionInput, options: ProjectionOptions = {})
 
   const players = input.players.map((player): PlayerProjection => {
     const inputs = minutesInputs(player.rows, player.crowd);
-    const forecast = forecastMinutes(inputs, options.minutesModel);
+    const linear = options.minutesModel ? forecastMinutes(inputs, options.minutesModel) : null;
+    // The trees know the gameweek and whether it is a double, so each gameweek has its own forecast.
+    const forecastFor = (gw: number, fixtures: number): MinutesForecast =>
+      linear ??
+      forecastFromTrees(
+        treeInputs(player.rows, player.crowd, { position: player.position, gameweek: gw, fixtures: Math.max(1, fixtures), price: player.price }),
+      );
     const rates = playerRates(player.rows, player.position, priorsFor(player));
-    const weeks = gameweeks.map((gw, ahead) =>
-      projectGameweek(
-        player,
-        gw,
-        byTeam.get(`${gw}:${player.team}`) ?? [],
-        scaleMinutes(forecast, availabilityFactor(player, ahead)),
-        rates,
-        team,
-      ),
-    );
+    const forecasts: MinutesForecast[] = [];
+    const weeks = gameweeks.map((gw, ahead) => {
+      const fixtures = byTeam.get(`${gw}:${player.team}`) ?? [];
+      forecasts.push(forecastFor(gw, fixtures.length));
+      return projectGameweek(player, gw, fixtures, scaleMinutes(forecasts[ahead], availabilityFactor(player, ahead)), rates, team);
+    });
+    const forecast = forecasts[0] ?? forecastFor(input.gameweek, 1);
     return {
       id: player.id,
       next: weeks[0],

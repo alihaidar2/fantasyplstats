@@ -1,4 +1,6 @@
-// Checks the TypeScript expected-points model (src/lib/stats/projections/)
+// Checks the TypeScript expected-points model (src/lib/stats/projections/),
+// with the linear minutes model of "rules-1" (scripts/minutes-port-check.ts
+// checks the trees that replaced it),
 // against the Python backtest it was ported from. Not part of CI: it needs
 // the backtest's own tables, which aren't in this repository. docs/projections.md
 // records the result and how to make the reference file.
@@ -26,6 +28,7 @@ import {
   forecastMinutes,
   mean,
   MINUTES_INPUTS,
+  MINUTES_MODEL,
   minutesInputs,
   project,
   ratesFromSums,
@@ -282,7 +285,7 @@ function main() {
   for (let gw = from; gw <= to; gw++) {
     const asOf = asOfInput(snapshot, gw);
     if (!asOf) continue;
-    const projected = new Map(project(asOf.input).players.map((p) => [p.id, p.next.points]));
+    const projected = new Map(project(asOf.input, { minutesModel: MINUTES_MODEL }).players.map((p) => [p.id, p.next.points]));
     const python = new Map<number, { points: number; actual: number; relevant: boolean }>();
     for (const r of rows.filter((r) => r.gw === gw)) {
       const p = python.get(r.element) ?? { points: 0, actual: 0, relevant: r.own_pct >= 1 || (r.start_l3 ?? 0) > 0 };
@@ -319,7 +322,7 @@ function main() {
   for (let gw = from; gw <= to; gw++) {
     const asOf = asOfInput(snapshot, gw);
     if (!asOf) continue;
-    const projections = project(asOf.input);
+    const projections = project(asOf.input, { minutesModel: MINUTES_MODEL });
     const site = new Map(projections.players.map((p) => [p.id, p]));
     const totals = new Map<number, { python: number; relevant: boolean; swapped: Record<string, number> }>();
     for (const r of rows.filter((r) => r.gw === gw)) {

@@ -572,8 +572,10 @@ export default function ProjectionsPage() {
       <Section id="backtest" title={`The backtest: ${BACKTEST.gameweeks} gameweeks`}>
         <Prose>
           <p>
-            Before any of this was published, the model was tested on {BACKTEST.seasons}: {BACKTEST.gameweeks} gameweeks and{" "}
-            {BACKTEST.playerGameweeks.toLocaleString("en-GB")} player-gameweeks, each projected from earlier matches only.
+            The model was tested on {BACKTEST.seasons}: {BACKTEST.gameweeks} gameweeks and{" "}
+            {BACKTEST.playerGameweeks.toLocaleString("en-GB")} player-gameweeks, each projected from earlier matches only. Its
+            start chances were rebuilt in December 2026, and the new version had to beat the old one on the last two of those
+            seasons, kept back for that test, before it replaced it.
           </p>
           <ul className="list-disc space-y-1 pl-5">
             <li>
@@ -608,9 +610,10 @@ export default function ProjectionsPage() {
         <Prose>
           <ol className="list-decimal space-y-1 pl-5">
             <li>
-              <strong className="font-[650] text-fg">Will he play?</strong> A start chance and expected minutes from 13 things:
-              whether he started and how long he played in his club&apos;s recent matches, how long since he last started or
-              appeared, his ownership, and how many managers are buying or selling him this week.
+              <strong className="font-[650] text-fg">Will he play?</strong> A start chance and expected minutes from 35 things:
+              whether he started and how long he played in his club&apos;s recent matches and over the season, how long since
+              he last started or appeared, his ownership and price changes, and how many managers are buying or selling him
+              this week. A set of small decision trees, fitted on four seasons of matches, turns those into the forecast.
             </li>
             <li>
               <strong className="font-[650] text-fg">What will his team do?</strong> Every club gets an attack and a defence

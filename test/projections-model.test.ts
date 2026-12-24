@@ -10,10 +10,12 @@ import {
   expectedWholeUnits,
   fitTeamModel,
   fixtureExpectation,
+  forecastFromTrees,
   forecastMinutes,
   HORIZON_WEIGHTS,
   MINUTES_INPUTS,
   MINUTES_MODEL,
+  MINUTES_TABLE,
   minutesInputs,
   playerRates,
   POINTS_PARTS,
@@ -23,6 +25,9 @@ import {
   ratesFromSums,
   rateSums,
   scaleMinutes,
+  TREE_INPUTS,
+  treeInputs,
+  treeSum,
   type MatchRow,
   type MinutesInputs,
   type PlayedMatch,
@@ -102,7 +107,101 @@ describe("the 13 minutes inputs", () => {
   });
 });
 
-describe("the minutes model", () => {
+describe("the tree minutes model", () => {
+  const context = { position: 3 as const, gameweek: 10, fixtures: 1, price: 65 };
+
+  it("reads 35 inputs, all zero for a player with no matches except what the gameweek and the crowd say", () => {
+    const inputs = treeInputs([], { ownership: 12, netTransfers: -0.4, priceChange: 0 }, context);
+    expect(Object.keys(inputs)).toEqual([...TREE_INPUTS]);
+    const expected = { sinceStart: 20, sincePlayed: 20, position: 2, gameweek: 10, fixtures: 1, ownership: 12, netTransfers: -0.4, price: 6.5 };
+    for (const name of TREE_INPUTS) expect(inputs[name], name).toBe(expected[name as keyof typeof expected] ?? 0);
+  });
+
+  it("builds each input from his earlier matches", () => {
+    const rows = [
+      row({ minutes: 90, price: 60, netTransfers: 1 }),
+      row({ minutes: 0, started: false, price: 61, netTransfers: 2 }),
+      row({ minutes: 30, started: false, price: 62, netTransfers: 3 }),
+      row({ minutes: 60, price: 63, netTransfers: 6 }),
+    ];
+    const inputs = treeInputs(rows, { ownership: 5, netTransfers: 0.25, priceChange: 0 }, context);
+    expect(inputs).toMatchObject({
+      minutesLast: 60,
+      minutesLast3: 30,
+      minutesLast5: 45,
+      startedLast: 1,
+      startShare5: 0.5,
+      playedShare3: 2 / 3,
+      sixtyShare5: 0.5,
+      sinceStart: 0,
+      sincePlayed: 0,
+      clubMatches: 4,
+      seasonMinutes: 180,
+      seasonStarts: 2,
+      seasonAppearances: 3,
+      matchesInGame: 4,
+      netTransfers: 0.25,
+      priceChange: 2,
+      priceChange3: 4,
+      priceChangeSeason: 5,
+    });
+    expect(inputs.startShare3).toBeCloseTo(1 / 3, 12);
+    expect(inputs.netTransfers3).toBeCloseTo(11 / 3, 12);
+    expect(inputs.minutesRecent).toBeCloseTo(decayedMean([90, 0, 30, 60], 4), 12);
+    expect(inputs.startRateLong).toBeCloseTo(decayedMean([1, 0, 0, 1], 20), 12);
+  });
+
+  it("walks a tree stored depth first: left at or below the threshold, right above it", () => {
+    // input 0 <= 5 ? (input 1 <= 1 ? 10 : 20) : (input 0 <= 8 ? 30 : 40), then a one-leaf tree worth 5
+    const model = {
+      scale: 10,
+      trees: [
+        [
+          [0, 1, -1, -1, 0, -1, -1],
+          [5, 1, 10, 20, 8, 30, 40],
+        ],
+        [[-1], [5]],
+      ] as const,
+    };
+    expect(treeSum(model, [5, 1])).toBe(1.5);
+    expect(treeSum(model, [5, 2])).toBe(2.5);
+    expect(treeSum(model, [6, 0])).toBe(3.5);
+    expect(treeSum(model, [9, 0])).toBe(4.5);
+  });
+
+  it("has a well-formed table: 60 trees a model, every split on a known input, every tree complete", () => {
+    expect(MINUTES_TABLE.inputs).toEqual([...TREE_INPUTS]);
+    for (const model of [MINUTES_TABLE.start, MINUTES_TABLE.play, MINUTES_TABLE.sixty, MINUTES_TABLE.minutes]) {
+      expect(model.trees).toHaveLength(60);
+      for (const [s, v] of model.trees) {
+        expect(v).toHaveLength(s.length);
+        expect(s.every((i) => i >= -1 && i < TREE_INPUTS.length)).toBe(true);
+        // A complete binary tree has one more leaf than splits.
+        expect(s.filter((i) => i < 0).length).toBe(s.filter((i) => i >= 0).length + 1);
+      }
+    }
+  });
+
+  it("rates a nailed, well-owned starter far above a player who never plays", () => {
+    const nailed = forecastFromTrees(treeInputs(Array.from({ length: 10 }, () => row()), { ownership: 30, netTransfers: 0, priceChange: 0 }, context));
+    const unused = forecastFromTrees(treeInputs(Array.from({ length: 10 }, () => bench()), crowd, context));
+    expect(nailed.start).toBeGreaterThan(0.9);
+    expect(nailed.minutes).toBeGreaterThan(80);
+    expect(nailed.minutes).toBeLessThanOrEqual(90);
+    expect(unused.start).toBeLessThan(0.02);
+    expect(unused.minutes).toBeLessThan(3);
+    expect(unused.minutes).toBeGreaterThanOrEqual(0);
+  });
+
+  it("never gives a higher chance of 60 minutes than of playing", () => {
+    for (const rows of [[], [row()], [bench(), row({ minutes: 20, started: false })], Array.from({ length: 6 }, () => row())]) {
+      const forecast = forecastFromTrees(treeInputs(rows, crowd, context));
+      expect(forecast.sixty).toBeLessThanOrEqual(forecast.play);
+    }
+  });
+});
+
+describe("the earlier linear minutes model", () => {
   it("is each model's intercept when every input is zero", () => {
     const forecast = forecastMinutes(zeroInputs);
     expect(forecast.start).toBeCloseTo(sigmoid(MINUTES_MODEL.start.intercept), 12);
@@ -421,7 +520,8 @@ describe("the whole model", () => {
 
   it("matches the pieces put together by hand", () => {
     const p = project(input()).players[0];
-    const forecast = forecastMinutes(minutesInputs(rows, { ownership: 20, netTransfers: 0, priceChange: 0 }));
+    const forecast = forecastFromTrees(treeInputs(rows, { ownership: 20, netTransfers: 0, priceChange: 0 }, { position: 4, gameweek: 10, fixtures: 1, price: 80 }));
+    expect(p.forecast).toEqual(forecast);
     const byHand = expectedPoints(4, forecast, playerRates(rows, 4, ratePriors(4, 80)), {
       goalsFor: 1.5,
       goalsAgainst: 1.2,
@@ -435,9 +535,15 @@ describe("the whole model", () => {
     const single = project(input()).players[0];
     const double = project(input({ fixtures: [{ id: 1, gameweek: 10, home: 1, away: 2 }, { id: 9, gameweek: 10, home: 1, away: 3 }] })).players[0];
     expect(double.next.fixtures).toBe(2);
-    expect(double.next.points).toBeCloseTo(2 * single.next.points, 10);
-    expect(double.next.minutes).toBeCloseTo(2 * single.next.minutes, 10);
-    expect(double.next.startChance).toBeCloseTo(single.next.startChance!, 12);
+    // The trees are told it is a double, so its two matches share a forecast that needn't be a single gameweek's.
+    const forecast = forecastFromTrees(treeInputs(rows, player().crowd, { position: 4, gameweek: 10, fixtures: 2, price: 80 }));
+    expect(double.next.minutes).toBeCloseTo(2 * forecast.minutes, 10);
+    expect(double.next.startChance).toBeCloseTo(forecast.start, 12);
+    expect(double.next.points).toBeGreaterThan(1.5 * single.next.points);
+    // With the linear model there is one forecast for every match.
+    const linear = { minutesModel: MINUTES_MODEL };
+    const twice = project(input({ fixtures: [{ id: 1, gameweek: 10, home: 1, away: 2 }, { id: 9, gameweek: 10, home: 1, away: 3 }] }), linear).players[0];
+    expect(twice.next.points).toBeCloseTo(2 * project(input(), linear).players[0].next.points, 10);
 
     const blank = project(input({ fixtures: [{ id: 2, gameweek: 11, home: 3, away: 1 }] })).players[0];
     expect(blank.next).toMatchObject({ fixtures: 0, startChance: null, minutes: 0, points: 0 });

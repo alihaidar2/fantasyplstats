@@ -35,6 +35,8 @@ export interface MatchRow {
   teamXg: number | null;
   /** His price that gameweek, in tenths of £1m. */
   price: number;
+  /** Transfers in minus out before that gameweek's deadline, as a percent of managers; 0 when unknown. */
+  netTransfers?: number;
 }
 
 /** What the crowd is doing before the deadline. */

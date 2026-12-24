@@ -5,12 +5,13 @@
 //
 //   npm run projections:eval                    gameweeks 5 to the last settled one, from .data/snapshot.json
 //   npm run projections:eval -- --from 5 --to 16 --snapshot <file> [--json]
+//   npm run projections:eval -- --linear        the same test with the earlier linear minutes model ("rules-1")
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { DEFAULT_SNAPSHOT_FILE, parseSnapshot } from "../src/lib/fpl";
 import { FIRST_TESTED_GAMEWEEK, testedGameweeks } from "../src/lib/projection-pages";
-import { FORM, MODEL, walkForward, type Interval } from "../src/lib/stats/projections";
+import { FORM, MINUTES_MODEL, MODEL, walkForward, type Interval } from "../src/lib/stats/projections";
 
 const range = (i: Interval, digits: number) => `${i.value.toFixed(digits)} (${i.low.toFixed(digits)} to ${i.high.toFixed(digits)})`;
 
@@ -21,6 +22,7 @@ function main() {
       from: { type: "string", default: String(FIRST_TESTED_GAMEWEEK) },
       to: { type: "string" },
       json: { type: "boolean", default: false },
+      linear: { type: "boolean", default: false },
     },
   });
   const snapshot = parseSnapshot(JSON.parse(readFileSync(values.snapshot!, "utf8")));
@@ -31,12 +33,13 @@ function main() {
     console.log(`No settled gameweek from ${from} on in ${values.snapshot}: nothing to test.`);
     return;
   }
-  const result = walkForward(snapshot, gameweeks);
+  const result = walkForward(snapshot, gameweeks, values.linear ? { minutesModel: MINUTES_MODEL } : {});
   if (values.json) {
     console.log(JSON.stringify(result, null, 1));
     return;
   }
 
+  if (values.linear) console.log('With the earlier linear minutes model ("rules-1").');
   console.log(`Walk-forward test, gameweeks ${gameweeks[0]} to ${gameweeks[gameweeks.length - 1]} (snapshot ${snapshot.generatedAt}).`);
   console.log("Relevant players: owned by 1% of managers or more, or a start in the club's last three matches.\n");
   console.log("| GW | Players | Rank corr. model | Form | Avg miss model | Form | Top 15 model | Form | Best XI model | Form | Most-owned XI |");

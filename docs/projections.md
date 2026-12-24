@@ -2,7 +2,7 @@
 
 How the site's expected points and start chances are made, how accurate they have been, and how the published record is graded. The page is [`/projections/`](https://fantasyplstats.com/projections/); the code is `src/lib/stats/projections/`.
 
-They are estimates. Most of a gameweek's score is luck: over 130 past gameweeks the model explained about 18% of the variation in players' points, and a simulation suggests about 21% is the most this data allows. Nothing here is a tip, and the site makes no captaincy claim (the backtest found no way to choose a captain that reliably beats captaining the most-owned player).
+They are estimates. Most of a gameweek's score is luck: over 130 past gameweeks the model explained about 19% of the variation in players' points, and a simulation suggests about 21% is the most this data allows. Nothing here is a tip, and the site makes no captaincy claim (the backtest found no way to choose a captain that reliably beats captaining the most-owned player).
 
 ## The model
 
@@ -24,7 +24,7 @@ Everything is read from the snapshot the build already has (`bootstrap-static`, 
 | Step | File | What it does |
 | --- | --- | --- |
 | Inputs | `from-snapshot.ts` | Turns the snapshot into the model's input. `liveInput` is for the next gameweek; `asOfInput` rebuilds what was known before a past deadline, for testing. |
-| 1. Minutes | `minutes.ts` | 13 inputs from a player's earlier club matches and the crowd, then four linear models: chance of starting, of playing, of playing 60 minutes, and expected minutes. |
+| 1. Minutes | `minutes-trees.ts`, `minutes-table.json` | 35 inputs from a player's earlier club matches this season and the crowd, then four sets of small decision trees: chance of starting, of playing, of playing 60 minutes, and expected minutes. (`minutes.ts` is the linear model it replaced, kept for comparison.) |
 | 2. Team strength | `team-model.ts` | An attack and a defence rating per club and one home advantage, fitted to this season's matches. Gives expected goals for and against in any fixture, and the clean-sheet chance. |
 | 3. Rates | `rates.ts` | The player's share of his team's expected goals and assists while on the pitch, and his rates of bonus, yellow cards, saves and defensive-contribution points, each pulled towards the average for his position and price. |
 | 4. Scoring | `scoring.ts` | FPL's rules applied to those expectations, by position. |
@@ -32,25 +32,32 @@ Everything is read from the snapshot the build already has (`bootstrap-static`, 
 
 ### 1. Minutes
 
-A row of FPL's `element-summary` history exists for every match of a player's club while he was in the game, played or not. From those rows, oldest first:
+Model `rules-2`, since 24 December 2026. [minutes-model-evidence.md](minutes-model-evidence.md) is the test that chose it over the linear model of `rules-1`.
 
-| Input | Meaning |
+A row of FPL's `element-summary` history exists for every match of a player's club while he was in the game, played or not. From those rows of this season, oldest first (`treeInputs`):
+
+| Inputs | Meaning |
 | --- | --- |
-| `startedLast` | Started his club's last match (0 or 1). |
-| `startShare3` | Share of the last 3 started. |
-| `startRateRecent`, `startRateLong` | Start rate, with a match 4 (recent) or 20 (long) matches older counting half. |
-| `minutesLast`, `minutesRecent` | Minutes in the last match, and the recent weighted average, as a share of 90. |
-| `playedShare3`, `sixtyShare3` | Share of the last 3 he appeared in, and played 60 minutes in. |
-| `sinceStart`, `sincePlayed` | Matches since he last started, and last appeared, over 20 (capped at 1; 1 if never). |
-| `logOwnership` | ln(1 + ownership %). |
-| `netTransfers` | Transfers in minus out since the last deadline, as a % of managers, between −2 and 2. |
-| `priceChange` | Price now minus price at his club's last match, in tenths of £1m, between −2 and 2. |
+| `minutesLast`, `minutesLast3`, `minutesLast5`, `minutesLast10` | Minutes in the last match, and the average over the last 3, 5 and 10. |
+| `minutesRecent`, `minutesLong` | Average minutes, with a match 4 (recent) or 20 (long) matches older counting half. |
+| `startedLast`, `startShare3`, `startShare5`, `startShare10`, `startRateRecent`, `startRateLong` | The same for starts. |
+| `playedShare3`, `playedShare5`, `playedRateRecent` | Share of matches he appeared in. |
+| `sixtyShare3`, `sixtyShare5`, `sixtyRateRecent` | Share in which he played 60 minutes. |
+| `sinceStart`, `sincePlayed` | Matches since he last started, and last appeared (capped at 20; 20 if never). |
+| `clubMatches`, `seasonMinutes`, `seasonStarts`, `seasonAppearances`, `matchesInGame` | His club's matches so far this season while he was in the game, and his totals in them. (`matchesInGame` equals `clubMatches` on the site; the two differed only in the backtest, where it counted earlier seasons.) |
+| `position`, `gameweek`, `fixtures` | 0 to 3 for goalkeeper to forward; the gameweek forecast; his club's matches in it (2 in a double). |
+| `ownership`, `netTransfers`, `netTransfers3` | Ownership %; transfers in minus out since the last deadline as a % of managers; the average of that over his last 3 matches' gameweeks. |
+| `price`, `priceChange`, `priceChange3`, `priceChangeSeason` | Price in £m; price now minus price at his last match, 3 matches ago, and at his first match of the season, in tenths of £1m. |
 
-The crowd inputs matter because managers sell an injured player before his match rows show anything.
+A player with no match yet gets zeros (and 20 for the two "since" counts). The crowd inputs matter because managers sell an injured player before his match rows show anything.
 
-Each model is `intercept + Σ weight × input`; the three chances go through a logistic function, and "60 minutes" is never above "plays". **The snapshot's history rows don't say whether a player started**, so a start is read as 46 minutes or more (`START_MINUTES`). Where the truth is known that agrees on 96.6% of appearances.
+Each of the four forecasts is the sum of 60 small decision trees (15 leaves each) read from `minutes-table.json`; the three chances go through a logistic function, "60 minutes" is never above "plays", and expected minutes stay between 0 and 90. The trees were fitted in Python (LightGBM) and stored as plain numbers: the build only walks them (`treeSum`), with no machine-learning library. The table is 59 KB and is read by the build only: nothing that runs in the browser may import `minutes-trees.ts`.
+
+Because the trees know the gameweek and whether it is a double, each of the three gameweeks projected has its own minutes forecast from the same match rows. **The snapshot's history rows don't say whether a player started**, so a start is read as 46 minutes or more (`START_MINUTES`). Where the truth is known that agrees on 96.6% of appearances.
 
 When FPL has flagged a player, every part of his forecast is multiplied by FPL's `chance_of_playing_next_round`. This is untested: FPL keeps no history of flags (the deadline archive now does). For the two later gameweeks the doubt is halved each time (50% becomes 75%, then 87.5%), except for a player with status `u` (gone), who stays at FPL's figure. That rule is a judgement, not a measurement.
+
+What was tried and left out: days of rest and matches in a fortnight, teammates competing for the place, the ramp back after an absence, and the club's rotation rate. None improved the start forecast once the trees had the player's own record.
 
 ### 2. Team strength
 
@@ -94,7 +101,7 @@ A double gameweek is the sum of its two matches, each scored as above. A blank i
 
 ### Three gameweeks
 
-`points3` = this gameweek + 0.85 × the next + 0.8 × the one after. The later gameweeks use the same minutes forecast and rates with their own fixtures. The weights are how much less a projection is worth when made earlier: this season the same projection ranked players at 0.47 one gameweek out, 0.41 two out and 0.37 three out (ratios 0.87 and 0.79). The site doesn't project beyond three.
+`points3` = this gameweek + 0.85 × the next + 0.8 × the one after. The later gameweeks use the same match rows and rates with their own fixtures. The weights are how much less a projection is worth when made earlier: when they were set, under `rules-1`, the same projection ranked players at 0.47 one gameweek out, 0.41 two out and 0.37 three out (ratios 0.87 and 0.79). Under `rules-2` the figures are 0.49, 0.42 and 0.37 (0.85 and 0.76); the weights were left as they were. The site doesn't project beyond three.
 
 ## Where each constant comes from
 
@@ -102,8 +109,9 @@ All in `constants.ts`, each with a comment. "The backtest" is the study describe
 
 | Constant | Value | Source |
 | --- | --- | --- |
-| `MINUTES_MODEL` | 4 × 14 numbers | The backtest's `results.json`, `portable_minutes_model_coefficients` (`start_lgc`, `play_lgc`, `p60_lgc`, `emin_lgc`): its last refit, on every player-match of 2022/23 to 2025/26 and 2026/27 gameweeks 1 to 12. |
-| `HALF_LIFE_RECENT`, `HALF_LIFE_LONG`, `SINCE_CAP` | 4, 20, 20 | Fixed before the backtest was run; not tuned. |
+| `minutes-table.json` | 4 × 60 trees | The minutes study's `ship.py`: LightGBM (60 trees, 15 leaves, learning rate 0.1, the backtest's other settings) fitted on 113,260 player-matches of 2022/23 to 2025/26, inputs built from each season alone. Nothing from 2026/27. |
+| `MINUTES_MODEL` | 4 × 14 numbers | `rules-1`'s linear model, no longer published: the backtest's `results.json`, `portable_minutes_model_coefficients`, its last refit, on every player-match of 2022/23 to 2025/26 and 2026/27 gameweeks 1 to 12. |
+| `HALF_LIFE_RECENT`, `HALF_LIFE_LONG`, `SINCE_CAP` | 4, 20, 20 | Fixed before the backtest was run; not tuned. The trees' inputs use the same values. |
 | `START_MINUTES` | 46 | The backtest's rule for rows without `starts`. |
 | `TEAM_HALF_LIFE_DAYS`, `TEAM_RIDGE`, `TEAM_XG_WEIGHT`, `TEAM_MIN_MATCHES`, default goals | 270, 4, 0.7, 30, 1.5 / 1.2 | The backtest's team model, fixed in advance. |
 | `CLEAN_SHEET_FACTOR` | 0.964 | The backtest's running ratio of clean sheets kept to clean sheets predicted, as it stood before 2026/27 (it was 0.977 after gameweek 16). |
@@ -123,14 +131,15 @@ A walk-forward test over 2023/24, 2024/25, 2025/26 and 2026/27 gameweeks 1 to 16
 
 | | This model | Form (weighted) |
 | --- | --- | --- |
-| Rank correlation with points | 0.528 (0.514 to 0.541) | 0.412 (0.398 to 0.425) |
-| Variation explained (R²) | 18.2% | 8.5% |
-| Mean absolute error | 1.87 | 2.00 |
-| Best XI, points a gameweek | 55.8 | 47.7 |
+| Rank correlation with points | 0.541 (0.530 to 0.553) | 0.412 (0.398 to 0.425) |
+| Variation explained (R²) | 19.0% | 8.5% |
+| Mean absolute error | 1.86 | 2.00 |
+| Best XI, points a gameweek | 56.4 | 47.7 |
 
-- The most-owned XI scored 48.6 a gameweek; the model's XI beat it by 7.2 (4.6 to 9.9). That test picks a new XI every week under FPL's rules (£83m for the eleven, formation, three a club) with no transfer limit, bench or chips: it compares forecasts, not seasons anyone could play.
-- Start chance: Brier score 0.081, against 0.105 for "share of his last three started".
-- A gradient-boosted model with every input reached 0.531, and a blend 0.544. Not worth a training pipeline.
+- The most-owned XI scored 48.6 a gameweek; the model's XI beat it by 7.8 (5.2 to 10.5). That test picks a new XI every week under FPL's rules (£83m for the eleven, formation, three a club) with no transfer limit, bench or chips: it compares forecasts, not seasons anyone could play.
+- Start chance: Brier score 0.078, against 0.105 for "share of his last three started".
+- With the linear minutes model of `rules-1` the same figures were 0.528, 18.2%, 1.87, 55.8 and 0.081. The trees were chosen on 2023/24 and 2024/25 and then had to beat `rules-1` on 2025/26 and 2026/27, kept back for one test: start Brier −0.0036 (−0.0057 to −0.0022), rank correlation +0.018 (+0.011 to +0.026), no position or price group worse. The best XI's gain there was not clear of zero (+1.7, −0.3 to +3.8). See [minutes-model-evidence.md](minutes-model-evidence.md).
+- A gradient-boosted model of points with every input reached 0.531, and a blend 0.544. Not worth a second training pipeline.
 - Told the real minutes in advance, the same rules reach 0.775: knowing line-ups is most of what is missing.
 - Captaincy: no reliable gain over the most-owned player.
 
@@ -138,7 +147,11 @@ The numbers on the page are in `backtest.ts`. **The backtest's model saw each pl
 
 ### The port
 
-`scripts/projections-port-check.ts` compares the TypeScript with the Python it was ported from, on the Python's own tables for 2026/27 gameweeks 5 to 16 (8,087 player-matches). It isn't part of CI, because those tables aren't in this repository.
+Two scripts compare the TypeScript with the Python it was ported from. Neither is part of CI, because the Python's tables aren't in this repository.
+
+**The trees** (`scripts/minutes-port-check.ts --reference <file>`; the file is written by the minutes study's `ship.py`). For all 10,636 player-matches of 2026/27 gameweeks 1 to 16, the 35 inputs rebuilt from the player's earlier rows and the table walked: the largest gap from the Python is 6 × 10⁻¹⁴ in any input and 2 × 10⁻¹⁶ in any output.
+
+**Everything else** (`scripts/projections-port-check.ts`, run with the linear minutes model of `rules-1`, on the Python's own tables for 2026/27 gameweeks 5 to 16: 8,087 player-matches). The rest of this section is that check, made when `rules-1` was ported; the team model, rates and scoring have not changed since.
 
 Given the Python's inputs, each piece gives the Python's output:
 
@@ -167,38 +180,39 @@ The reference file is made from the backtest's working tables: its player-match 
 
 ### This season, the site's own model
 
-`npm run projections:eval` runs the published model over this season, each gameweek projected from what was known before its deadline (`asOfInput`). No injury flags are used. Gameweeks 5 to 16, from the snapshot of 23 December 2026:
+`npm run projections:eval` runs the published model over this season, each gameweek projected from what was known before its deadline (`asOfInput`). No injury flags are used. Gameweeks 5 to 16, from the snapshot of 23 December 2026, model `rules-2`:
 
 | GW | Players | Rank corr. model | Form | Avg miss model | Form | Top 15 model | Form | Best XI model | Form | Most-owned XI |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 5 | 295 | 0.512 | 0.412 | 2.05 | 2.26 | 2 | 3 | 39 | 63 | 27 |
-| 6 | 299 | 0.406 | 0.429 | 1.99 | 2.29 | 3 | 1 | 30 | 38 | 67 |
-| 7 | 307 | 0.481 | 0.322 | 2.03 | 2.45 | 4 | 2 | 52 | 35 | 53 |
-| 8 | 310 | 0.431 | 0.283 | 2.03 | 2.49 | 4 | 1 | 50 | 30 | 23 |
-| 9 | 324 | 0.589 | 0.436 | 1.71 | 1.89 | 5 | 5 | 52 | 62 | 48 |
-| 10 | 313 | 0.615 | 0.432 | 1.87 | 2.11 | 6 | 5 | 79 | 64 | 55 |
-| 11 | 307 | 0.448 | 0.408 | 2.06 | 2.17 | 2 | 4 | 33 | 53 | 26 |
-| 12 | 310 | 0.484 | 0.410 | 2.04 | 2.24 | 5 | 5 | 46 | 51 | 37 |
-| 13 | 316 | 0.397 | 0.229 | 1.83 | 2.24 | 4 | 3 | 48 | 37 | 27 |
-| 14 | 317 | 0.377 | 0.371 | 2.13 | 2.27 | 3 | 2 | 50 | 28 | 32 |
-| 15 | 319 | 0.419 | 0.383 | 2.17 | 2.29 | 2 | 2 | 57 | 45 | 62 |
-| 16 | 315 | 0.505 | 0.441 | 1.98 | 2.09 | 4 | 5 | 64 | 54 | 55 |
+| 5 | 295 | 0.507 | 0.412 | 2.04 | 2.26 | 1 | 3 | 39 | 63 | 27 |
+| 6 | 299 | 0.446 | 0.429 | 1.96 | 2.29 | 4 | 1 | 36 | 38 | 67 |
+| 7 | 307 | 0.491 | 0.322 | 2.01 | 2.45 | 2 | 2 | 45 | 35 | 53 |
+| 8 | 310 | 0.437 | 0.283 | 2.03 | 2.49 | 4 | 1 | 43 | 30 | 23 |
+| 9 | 324 | 0.594 | 0.436 | 1.71 | 1.89 | 5 | 5 | 56 | 62 | 48 |
+| 10 | 313 | 0.617 | 0.432 | 1.87 | 2.11 | 7 | 5 | 75 | 64 | 55 |
+| 11 | 307 | 0.485 | 0.408 | 2.01 | 2.17 | 2 | 4 | 37 | 53 | 26 |
+| 12 | 310 | 0.499 | 0.410 | 2.01 | 2.24 | 5 | 5 | 45 | 51 | 37 |
+| 13 | 316 | 0.414 | 0.229 | 1.82 | 2.24 | 4 | 3 | 50 | 37 | 27 |
+| 14 | 317 | 0.389 | 0.371 | 2.11 | 2.27 | 3 | 2 | 50 | 28 | 32 |
+| 15 | 319 | 0.431 | 0.383 | 2.14 | 2.29 | 2 | 2 | 61 | 45 | 62 |
+| 16 | 315 | 0.541 | 0.441 | 1.94 | 2.09 | 5 | 5 | 72 | 54 | 55 |
 
 | Measure (95% interval from resampling gameweeks) | Model | Form | Model minus form |
 |---|---|---|---|
-| Rank correlation | 0.472 (0.434 to 0.514) | 0.380 (0.339 to 0.413) | +0.092 (+0.053 to +0.132) |
-| Mean absolute error, points | 1.989 (1.909 to 2.056) | 2.230 (2.140 to 2.316) | −0.241 (−0.317 to −0.177) |
-| Root mean squared error | 2.799 (2.676 to 2.907) | 3.172 (3.038 to 3.284) | |
-| Top 15 picks among the top 30 scorers | 3.67 (3.00 to 4.42) | 3.17 (2.33 to 4.00) | |
-| Best XI, points a gameweek | 50.0 (42.9 to 57.6) | 46.7 (39.7 to 53.5) | +3.3 (−5.6 to +11.6) |
+| Rank correlation | 0.488 (0.451 to 0.527) | 0.380 (0.339 to 0.413) | +0.108 (+0.074 to +0.142) |
+| Mean absolute error, points | 1.970 (1.897 to 2.033) | 2.230 (2.140 to 2.316) | −0.261 (−0.331 to −0.201) |
+| Root mean squared error | 2.784 (2.666 to 2.891) | 3.172 (3.038 to 3.284) | |
+| Top 15 picks among the top 30 scorers | 3.67 (2.75 to 4.67) | 3.17 (2.33 to 4.00) | |
+| Best XI, points a gameweek | 50.8 (43.9 to 58.0) | 46.7 (39.7 to 53.5) | +4.1 (−4.2 to +11.3) |
 
-- Most-owned XI: 42.7 (34.7 to 51.6). The model's XI minus it: +7.3 (−3.0 to +15.9). Form's XI minus it: +4.0 (−6.5 to +14.0).
-- Start chance, Brier score over 8,087 player-matches: 0.088, against 0.111 for "share of his last three started" and 0.216 for the base rate.
-- Looking 1, 2 and 3 gameweeks ahead: 0.472, 0.409, 0.372.
+- Most-owned XI: 42.7 (34.7 to 51.6). The model's XI minus it: +8.1 (−1.4 to +15.3). Form's XI minus it: +4.0 (−6.5 to +14.0).
+- Start chance, Brier score over 8,087 player-matches: 0.086, against 0.111 for "share of his last three started" and 0.216 for the base rate.
+- Looking 1, 2 and 3 gameweeks ahead: 0.488, 0.415, 0.373.
+- With the linear minutes model (`npm run projections:eval -- --linear`): rank correlation 0.472, average miss 1.989, best XI 50.0, start Brier 0.088.
 
 How to read it. The model ranks players better than form and misses by less, and both gaps are clear of zero. The best-XI gap is the size the backtest found, but twelve gameweeks can't confirm it: the interval includes zero, and the model's XI lost to form's in 5 of the 12 gameweeks and to the most-owned XI in 3. "Form" here is FPL's own kind (points per match over the 30 days before the deadline), the same baseline the published record is graded against.
 
-Two cautions. This is a test after the fact, of a model chosen with the backtest's results in hand, and the backtest included these gameweeks. And the minutes coefficients were fitted on data that includes this season's gameweeks 1 to 12; refitting them on earlier seasons only made no real difference (rank correlation 0.472 and average miss 1.989 both ways; best XI 49.8 against 50.0). The published record below has neither problem.
+Two cautions. This is a test after the fact, of a model chosen with the backtest's results in hand, and both the backtest and the minutes study's final test included these gameweeks. The minutes table itself was fitted on earlier seasons only, so its forecasts here are out of sample; the priors and the two ratios are also from before 2026/27. The published record below has neither problem.
 
 `npm run projections:eval -- --from 5 --to 16` reproduces the tables from the same snapshot; without `--to` it runs to the last settled gameweek, which is what the page shows.
 
@@ -290,8 +304,10 @@ The constants were chosen on the same matches, so expect a little worse elsewher
 - **This season only.** A player's rates and long-run start rate, and every club's rating, begin from nothing each August. Before gameweek 4 there is no team model, and early projections lean on the priors and on price. The backtest's version, which carried earlier seasons in, kept most of its accuracy in gameweeks 1 to 4.
 - **One team model, no promoted-club prior.** Every club starts at average; the backtest started promoted clubs below it.
 - **New signings** are rated as their position and price until they have played, whatever they did elsewhere.
-- **Doubles.** A double is two independent matches with the same minutes forecast; rotation within a double isn't modelled. The backtest found no bias on 1,756 double rows.
-- **Later gameweeks** use today's minutes forecast and today's fixture list.
+- **Doubles.** A double is two independent matches with one minutes forecast, made knowing it is a double; rotation between its two matches isn't modelled. The backtest found no bias on 1,756 double rows, and the minutes study a tie with the linear model on its 818.
+- **Congestion, competition and rotation aren't inputs.** They were tested from league data and added nothing (minutes-model-evidence.md). European and cup matches, which cause most rotation, aren't in FPL's data at all.
+- **Trees step.** Two players with almost the same record can differ by a few points of start chance where a boundary falls between them.
+- **Later gameweeks** use today's match rows and crowd figures and today's fixture list.
 - **Set pieces and penalties** only show through a player's past xG and xA: a change of taker isn't seen until it shows in the numbers.
 - **Bonus** doesn't respond to the fixture.
 - **Departed players** are missing from the snapshot, so a club's past expected goals leave out theirs, and the count of managers runs a little low.
@@ -301,12 +317,14 @@ The constants were chosen on the same matches, so expect a little worse elsewher
 
 In a new season the site shows no expected points until this is done and `PROJECTIONS_SEASON` (`constants.ts`) names the season, and none before gameweek 4 (`FIRST_PROJECTED_GAMEWEEK`), when no club has a rating yet. The other summer jobs are in [new-season.md](new-season.md).
 
-Do this each summer once the season's data is complete, or if the published record's start-chance Brier score drifts well above 0.09.
+Do this each summer once the season's data is complete, or if the published record's start-chance Brier score drifts well above 0.09. It needs Python with pandas, scikit-learn and LightGBM; the scripts are in `evals/minutes-model/` (`features.py`, `wf.py`, `export.py`, `ship.py`).
 
 1. Build the table: one row per player per club match, for as many seasons as you have (the backtest used a public archive of FPL's per-gameweek data for past seasons, and the snapshot for the current one), with minutes, whether he started, and at each deadline his price, ownership count and net transfers.
-2. For every row, compute the 13 inputs from the rows before it. `minutesInputs` is the definition; the first match of a double gameweek supplies the inputs for both.
-3. Fit four models on all rows: logistic regressions for started, played (minutes > 0) and played 60 or more, with a mild L2 penalty (scikit-learn's `LogisticRegression(C=1)`), and a ridge regression (`alpha=1`) for minutes.
-4. Put the intercepts and weights in `MINUTES_MODEL`, in `MINUTES_INPUTS` order, and bump `PROJECTION_MODEL` so archived projections say which model made them.
-5. Check: `npm test`, then `npm run projections:eval`. The start-chance Brier score should stay near 0.088, and the rank correlation shouldn't fall. `walkForward` takes `{ minutesModel }` to try coefficients before committing them.
+2. For every row, compute the 35 inputs from the rows before it **in the same season**. `treeInputs` is the definition; the first match of a double gameweek supplies the inputs for both.
+3. Fit four LightGBM models on all rows of finished seasons (60 trees, 15 leaves, learning rate 0.1, `min_child_samples` 80, `subsample` 0.8 every tree, `colsample_bytree` 0.8, `reg_lambda` 5, one thread, seed 7): classifiers for started, played and played 60 or more, and a regressor for minutes. Leave the season in progress out, so the site's test of it stays out of sample.
+4. Export with `export.py`'s `table` (it shortens each threshold without changing how any fitted row is split, and rounds the leaves) into `minutes-table.json`, keep the file under 60 KB, and bump `PROJECTION_MODEL` so archived projections say which model made them.
+5. Check: `npx tsx scripts/minutes-port-check.ts --reference <file>` (every gap under 1e-6), `npm test`, then `npm run projections:eval`. The start-chance Brier score should stay near 0.086, and the rank correlation shouldn't fall. `-- --linear` runs the old linear model for comparison.
+
+Changing the kind of model, its inputs or its settings is a new study: write the plan first, choose on some seasons and test once on others, as minutes-model-plan.md did.
 
 At the same time, recompute `BAND_PRIORS`, `POSITION_PRIORS`, `ASSIST_FACTOR` and `CLEAN_SHEET_FACTOR` over the seasons you have, check `GOAL_POINTS` and the other scoring tables against FPL's rules for the new season, and update `backtest.ts` if the backtest is run again.
