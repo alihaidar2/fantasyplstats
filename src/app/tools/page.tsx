@@ -108,19 +108,19 @@ function RivalsPicture({ players }: { players: Pick[] }) {
   );
 }
 
-/** The four chips as the planner's tiles: a name over the kind of figure it gets. */
+/** The four chips, each with the kind of figure the planner gives it. */
 function ChipsPicture() {
   const chips = [
-    ["Bench Boost", "the bench's points"],
-    ["Triple Captain", "the captain's again"],
-    ["Free Hit", "the best squad for a week"],
-    ["Wildcard", "the best squad to keep"],
+    ["Bench Boost", "the bench"],
+    ["Triple Captain", "the captain again"],
+    ["Free Hit", "a squad for a week"],
+    ["Wildcard", "a squad to keep"],
   ];
   return (
-    <div className={`${PICTURE} grid grid-cols-2 content-center gap-2 bg-sunk px-3`}>
+    <div className={`${PICTURE} flex flex-col justify-center gap-1.5 bg-sunk px-3`}>
       {chips.map(([name, what]) => (
-        <span key={name} className="flex min-w-0 flex-col rounded-[14px] bg-panel px-3 py-2 shadow-card">
-          <span className="truncate text-[15px] font-extrabold tracking-[-0.02em]">{name}</span>
+        <span key={name} className="flex items-baseline justify-between gap-2 rounded-xl bg-panel px-3 py-1.5 shadow-card">
+          <span className="text-[15px] font-extrabold tracking-[-0.02em] whitespace-nowrap">{name}</span>
           <span className="truncate text-[13px] text-subtle">{what}</span>
         </span>
       ))}
