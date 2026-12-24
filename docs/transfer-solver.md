@@ -116,3 +116,38 @@ What the test can't say:
 - The crowd's transfers used by the expected points include moves made up to the deadline.
 
 The figures in the panel are `EVIDENCE` in `src/components/features/tools/best-plan.tsx`. Update them when the test is run again.
+
+## Six gameweeks and a Wildcard: the test, written before it was run
+
+This section was committed on 24 December 2026 before the replay below existed. The results are in the section after it, whatever they turned out to be. Nothing was tuned after looking: the weights for gameweeks four to six ([projections.md](projections.md#six-gameweeks-for-the-planner-only)), the search's settings and this rule were all fixed first.
+
+**What is replayed.** The 28 tracked managers' real squads at each deadline from Gameweek 5 of 2026/27, with only what was known then: the site's expected points worked out walk-forward for that deadline (no injury flags, which FPL keeps no history of; a player who didn't play in his club's last match isn't bought), each manager's real free transfers (counted from their recorded transfers and chips since Gameweek 1), £0.5m in the bank, prices as they were at each deadline, no paid transfers, default options.
+
+**A policy is followed for six gameweeks, planning again every week.** At the first deadline it plans from the manager's real squad and makes the plan's first-gameweek transfers. At each of the next five deadlines it plans again from the squad it now has, with the free transfers and bank it now has and the expected points for that deadline, and again makes the first gameweek's transfers. That is how a plan would be used. The policies:
+
+| Policy | What it does at each deadline |
+| --- | --- |
+| Six | The plan over six gameweeks (the longer search, `LONG_HORIZON_WEIGHTS`) |
+| Three | The plan over three gameweeks (the exact search, as on the site today) |
+| One | The plan for the next gameweek alone (the earlier test's best setting, to be tried again) |
+| None | No transfer, ever |
+| The manager | The squads the manager really had in those six gameweeks, less the points their real transfers cost. A window in which they played a Wildcard or Free Hit is left out of this comparison only |
+| Six with a Wildcard | The plan over six gameweeks with a Wildcard at the first deadline; from the second deadline on, the plan over six gameweeks without it |
+
+**The score** of a policy over a window is what its squads really scored in the six gameweeks, with the line-up and captain the expected points at each deadline would pick, FPL's automatic substitutions and vice-captain rule (the vice-captain is the second-highest expected), less 4 points for each paid transfer. Every policy is scored the same way, so only the transfers differ. Windows start at Gameweeks 5 to 11, so that all six gameweeks are settled (to Gameweek 16): at most 7 × 28 squad-windows.
+
+**The comparison** is the mean difference between two policies over the same squad-windows, with a 95% interval from resampling the starting gameweeks (squads in one gameweek rise and fall together). The windows overlap, so the intervals are, if anything, too narrow.
+
+**The rule for what ships**, on Six minus Three over the six gameweeks:
+
+1. If the whole interval is below zero, six gameweeks is clearly worse: it is built, and left off the page behind a constant (`LONG_PLAN_SHOWN = false`), as the chip planner's searched figures are.
+2. Otherwise, if the mean is below zero, six doesn't match three: three stays the default and six is offered as a labelled longer look.
+3. Otherwise (the mean is zero or above), six gameweeks becomes the default.
+
+**The rule for words.** The page may say a plan gains points over making no transfer only if that policy's interval against None is wholly above zero. If not, it says the test didn't show it, with the figures. The page never gives a chance of anything.
+
+**The rule for the Wildcard.** The same replay, Six with a Wildcard minus Six. If the whole interval is below zero, the Wildcard option is built and left off behind a constant. Otherwise it is shown as a squad and a plan, with what the test found beside it. Whatever the result, the page gives no figure for what a Wildcard "is worth": the chip planner's version of that figure promised 6.2 points and delivered −8.1 ([chip-planner.md](chip-planner.md)), and six weeks of one season can't overturn that. Six gameweeks is also still little of what a Wildcard is for.
+
+**Also reported**, without a rule attached: each policy against None and against the manager; Three and One over the same windows; the same comparisons over the first gameweek and the first three of each window; how often Six and Three made a different first move; and what the plans promised beside what happened.
+
+**What the test can't say** is listed with the results.
