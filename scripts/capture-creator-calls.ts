@@ -134,7 +134,7 @@ async function main(): Promise<number> {
   const creators = CREATORS.filter((c) => !wanted || wanted.has(c.id));
 
   const now = new Date();
-  const bootstrap = await createFplClient().getBootstrap();
+  const bootstrap = await createFplClient({ baseUrl: process.env.FPL_BASE_URL || undefined }).getBootstrap();
   const window = captureWindow(bootstrap.events, now, gameweek);
   if (!window) {
     console.log("Nothing to capture: no upcoming deadline.");

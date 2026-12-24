@@ -25,10 +25,11 @@ describe("sitemap", () => {
     expect(players.length).toBeGreaterThan(loadBootstrap().elements.length);
 
     expect(urls.slice(0, 4)).toEqual([`${SITE}/`, `${SITE}/fixtures/`, `${SITE}/players/`, `${SITE}/teams/`]);
-    for (const path of Object.values(PATHS).filter((p) => p !== PATHS.recaps && p !== PATHS.creators && p !== PATHS.creatorTeams)) {
+    for (const path of Object.values(PATHS).filter((p) => p !== PATHS.recaps && p !== PATHS.creators && p !== PATHS.creatorTeams && p !== PATHS.topManagers && p !== PATHS.watchlist)) {
       expect(urls, path).toContain(`${SITE}${path}`);
     }
     expect(urls).toContain(`${SITE}/fixtures/swings/`);
+    expect(urls).toContain(`${SITE}/fixtures/rotation/`);
     expect(urls).toContain(`${SITE}/players/suspensions/`);
     const clubs = buildClubs(snapshot.bootstrap.teams);
     const gameweeks = startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures);
@@ -37,14 +38,14 @@ describe("sitemap", () => {
     expect(gameweeks.length).toBeGreaterThan(0);
     expect(matches.length).toBeGreaterThan(0);
     for (const club of clubs) expect(urls).toContain(`${SITE}${club.path}`);
-    for (const gw of gameweeks) expect(urls).toContain(`${SITE}/gameweeks/${gw}/`);
-    for (const id of matches) expect(urls).toContain(`${SITE}/matches/${id}/`);
+    for (const gw of gameweeks) expect(urls).toContain(`${SITE}/gameweeks/2026-27/${gw}/`);
+    for (const id of matches) expect(urls).toContain(`${SITE}/matches/2026-27/${id}/`);
     expect(urls).not.toContain(`${SITE}/tools/data.json`);
 
-    const fixed = Object.keys(PATHS).length - 3; // the recap archive, Creator calls and Elite teams are listed only once they have content
+    const fixed = Object.keys(PATHS).length - 5; // the recap archive, Creator calls, Elite teams and Top managers are listed only once they have content, and the visitor's own watchlist never
     expect(urls).toHaveLength(fixed + clubs.length + gameweeks.length + matches.length + players.length);
     for (const p of players) {
-      expect(urls.filter((u) => u === `${SITE}/players/${p.id}/`), `player ${p.id}`).toHaveLength(1);
+      expect(urls.filter((u) => u === `${SITE}/players/${p.code}/`), `player ${p.id}`).toHaveLength(1);
     }
   });
 
@@ -55,19 +56,19 @@ describe("sitemap", () => {
     expect(first).toMatchObject({ event: 1, kickoff_time: "2026-08-21T19:00:00Z", finished: true });
 
     // Three hours after the day's last kickoff, and the end of the day after the gameweek's last match.
-    expect(date("/matches/1/")).toBe("2026-08-21T22:00:00.000Z");
-    expect(date("/gameweeks/1/")).toBe("2026-08-25T23:00:00.000Z");
+    expect(date("/matches/2026-27/1/")).toBe("2026-08-21T22:00:00.000Z");
+    expect(date("/gameweeks/2026-27/1/")).toBe("2026-08-25T23:00:00.000Z");
     const lastMatchOf = (team: number) =>
       snapshot.fixtures
         .filter((f) => f.finished && (f.team_h === team || f.team_a === team))
-        .map((f) => date(`/matches/${f.id}/`)!)
+        .map((f) => date(`/matches/2026-27/${f.id}/`)!)
         .sort()
         .at(-1);
     for (const club of buildClubs(snapshot.bootstrap.teams)) expect(date(club.path), club.name).toBe(lastMatchOf(club.id));
     for (const path of [PATHS.home, PATHS.live, PATHS.briefing, PATHS.fixtures, PATHS.players, PATHS.prices]) {
       expect(date(path), path).toBe(NOW.toISOString());
     }
-    const newest = snapshot.fixtures.filter((f) => f.finished).map((f) => date(`/matches/${f.id}/`)!).sort().at(-1);
+    const newest = snapshot.fixtures.filter((f) => f.finished).map((f) => date(`/matches/2026-27/${f.id}/`)!).sort().at(-1);
     expect(date(PATHS.teams)).toBe(newest);
   });
 
@@ -76,7 +77,7 @@ describe("sitemap", () => {
     const before = buildSitemap({ ...snapshot, generatedAt: "2027-02-01T12:00:00.000Z" });
     const after = buildSitemap({ ...snapshot, generatedAt: "2027-02-01T18:00:00.000Z" });
     const moved = after.filter((e, i) => e.lastModified !== before[i].lastModified).map((e) => new URL(e.url).pathname);
-    const dated: string[] = [PATHS.teams, PATHS.gameweeks, PATHS.points, PATHS.recaps, PATHS.creators, PATHS.creatorTeams];
+    const dated: string[] = [PATHS.teams, PATHS.gameweeks, PATHS.points, PATHS.recaps, PATHS.creators, PATHS.creatorTeams, PATHS.topManagers, PATHS.watchlist];
     const everyBuild = Object.values<string>(PATHS).filter((p) => !dated.includes(p) && !(p in EVERGREEN_PAGE_DATES));
     expect(moved.sort()).toEqual(everyBuild.sort());
   });
@@ -85,7 +86,7 @@ describe("sitemap", () => {
     const { snapshot } = await buildFixtureSnapshot(NOW);
     const [player] = snapshot.bootstrap.elements;
     const withNews = (news_added: string | null) =>
-      datesOf({ ...snapshot, bootstrap: { ...snapshot.bootstrap, elements: [{ ...player, news_added }] } })(`/players/${player.id}/`);
+      datesOf({ ...snapshot, bootstrap: { ...snapshot.bootstrap, elements: [{ ...player, news_added }] } })(`/players/${player.code}/`);
     const club = datesOf(snapshot)(buildClubs(snapshot.bootstrap.teams).find((c) => c.id === player.team)!.path);
     expect(withNews(null)).toBe(club);
     expect(withNews("2026-07-01T09:00:00Z")).toBe(club);
@@ -115,7 +116,7 @@ describe("sitemap", () => {
         ),
       });
       const match = fixtures.find((f) => f.kickoff_time === last)!;
-      return [date(`/matches/${match.id}/`), date("/gameweeks/1/")];
+      return [date(`/matches/2026-27/${match.id}/`), date("/gameweeks/2026-27/1/")];
     };
     const final = "2026-08-24T22:00:00.000Z";
     expect(at("2026-08-24T20:00:00.000Z", false, false)).toEqual(["2026-08-24T20:00:00.000Z", "2026-08-24T20:00:00.000Z"]);
@@ -136,7 +137,7 @@ describe("sitemap", () => {
       },
       fixtures: snapshot.fixtures.map((f) => ({ ...f, started: false, finished: false, finished_provisional: false })),
     });
-    expect(date(`/players/${snapshot.bootstrap.elements[0].id}/`)).toBeUndefined();
+    expect(date(`/players/${snapshot.bootstrap.elements[0].code}/`)).toBeUndefined();
     expect(date("/teams/arsenal/")).toBeUndefined();
     expect(date(PATHS.teams)).toBeUndefined();
     expect(date(PATHS.home)).toBe("2026-08-01T12:00:00.000Z");
@@ -165,7 +166,7 @@ describe("sitemap", () => {
     expect(normal(PATHS.creatorTeams)).toBe("2026-11-21T12:30:00Z");
     expect(normal("/creators/teams/fpl-harry/")).toBe("2026-11-21T12:30:00Z");
     // Calls older than the last gameweek to settle: the page changed when it graded them.
-    expect(build("2026-08-20T10:00:00Z", "2026-08-20T10:00:00Z")(PATHS.creators)).toBe(datesOf(snapshot)("/gameweeks/2/"));
+    expect(build("2026-08-20T10:00:00Z", "2026-08-20T10:00:00Z")(PATHS.creators)).toBe(datesOf(snapshot)("/gameweeks/2026-27/2/"));
     expect(build("2027-01-01T00:00:00Z", "2027-01-01T00:00:00Z")(PATHS.creators)).toBe("2026-11-21T13:00:00.000Z");
   });
 

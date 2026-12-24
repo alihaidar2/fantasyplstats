@@ -47,6 +47,7 @@ export const PACKED_NUMBERS = [
   ["starts", 1],
   ["bonus", 1],
   ["bps", 1],
+  ["code", 1],
 ] as const satisfies readonly (readonly [NumberField, 1 | 10 | 100])[];
 
 type PackedField = (typeof PACKED_NUMBERS)[number][0];

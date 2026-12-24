@@ -1,15 +1,12 @@
 // Playwright's `test`, with the site served and watched: every test fails on a
 // console error, a page error, a failed request to the site, or a request to
-// another host (the browser must never call FPL).
+// another host (the browser must never call FPL, and the site has no images
+// from anywhere else: clubs are drawn as shirts from its own /shirts.svg).
 
 import { expect, test as base } from "@playwright/test";
 import { serveSite } from "./site";
 
 export { expect };
-
-/** Club badges come from the Premier League's site: tests get a placeholder, so they need no network. */
-const BADGES = "https://resources.premierleague.com/";
-const PLACEHOLDER = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
 
 export interface Problems {
   /** What has gone wrong since the last call. */
@@ -41,11 +38,14 @@ export const test = base.extend<{ problems: Problems }, { siteUrl: string }>({
         (url) => /^https?:$/.test(url.protocol) && !ours(url.href),
         (route) => {
           const url = route.request().url();
-          if (url.startsWith(BADGES)) return route.fulfill({ contentType: "image/svg+xml", body: PLACEHOLDER });
           found.push(`request to another host: ${url}`);
           return route.abort();
         },
       );
+      // The test server has no API. Unless a test answers for it (live.spec.ts, news.spec.ts), it says what the
+      // real one does when FPL is down, with a status the browser doesn't log as an error.
+      await context.route(/\/api\/(live|news)$/, (route) => route.fulfill({ json: { error: "fpl_unavailable" } }));
+
       context.on("console", (message) => {
         const from = message.location().url;
         if (message.type() === "error" && !missing.has(from)) found.push(`console error: ${message.text()} (${from})`);

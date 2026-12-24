@@ -47,6 +47,12 @@ jobs:
       - name: 🧪 Test
         run: npm test
 
+      # Loads the bundle as Azure would, so a missing import fails here.
+      - name: 🧩 Build API
+        run: |
+          npm run build:api
+          node -e 'require("./api/dist/index.js")'
+
       # Recorded responses only: no FPL requests.
       - name: 📼 Build FPL snapshot from fixtures
         run: npm run fetch:fixtures
@@ -60,24 +66,56 @@ jobs:
           RECAP_CONTENT_DIR: test/fixtures/no-recaps
           CREATOR_CALLS_CONTENT_DIR: test/fixtures/no-creator-calls
           MANAGER_TEAMS_FILE: test/fixtures/no-managers.json
+          DEADLINE_ARCHIVE_DIR: test/fixtures/no-deadline-archive
 
-      # Player 1 (Raya) is in test/fixtures/bootstrap-static.json.
+      # Player 1 (Raya, code 154561) is in test/fixtures/bootstrap-static.json.
       - name: ✅ Check build output
         run: |
-          for file in out/index.html out/health.json out/players/1/index.html out/recap/index.html out/creators/index.html; do
+          for file in out/index.html out/health.json out/shirts.svg out/players/154561/index.html out/recap/index.html out/creators/index.html; do
             test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
           done
-          grep -q 'aria-label="Points, GW1 to GW' out/players/1/index.html || { echo "::error::Player 1's charts aren't in the HTML"; exit 1; }
+          grep -q 'aria-label="Points, GW1 to GW' out/players/154561/index.html || { echo "::error::Player 1's charts aren't in the HTML"; exit 1; }
+          grep -q 'id="latest"' out/players/availability/index.html || { echo "::error::The availability page has no Latest news"; exit 1; }
+          grep -q 'class="lead now"' out/players/154561/index.html || { echo "::error::Player 1's page has no line about his availability"; exit 1; }
           test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
           test -s out/fixtures/swings/index.html || { echo "::error::Missing or empty out/fixtures/swings/index.html"; exit 1; }
           grep -q 'Best runs coming up' out/fixtures/swings/index.html || { echo "::error::The Fixture swings page lists no runs"; exit 1; }
+          grep -q 'Rotation planner</h1>' out/fixtures/rotation/index.html || { echo "::error::The Rotation planner has no title"; exit 1; }
+          grep -q 'clean sheet chance </span>[0-9]' out/fixtures/rotation/index.html || { echo "::error::The Rotation planner has no fixtures with clean sheet chances"; exit 1; }
+          grep -q '/fixtures/rotation/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rotation planner"; exit 1; }
+          grep -q 'Your watchlist</h1>' out/players/watchlist/index.html || { echo "::error::The watchlist page has no title"; exit 1; }
+          grep -q '<meta name="robots" content="noindex"' out/players/watchlist/index.html || { echo "::error::The watchlist page isn't noindex"; exit 1; }
+          if grep -q '/players/watchlist/' out/sitemap.xml; then echo "::error::The sitemap lists the watchlist"; exit 1; fi
+          grep -q '<span>Watch</span>' out/players/154561/index.html || { echo "::error::Player 1's page has no Watch button"; exit 1; }
+          python3 -c 'import json, sys; f = json.load(open("out/live/names.json")); sys.exit(not (len(f["players"]) > 400 and len(f["teams"]) == 20 and len(f["positions"]) == 4))' || { echo "::error::out/live/names.json doesn't have the players' names"; exit 1; }
+          grep -q 'scores</h2>' out/index.html || { echo "::error::The home page has no scores for a gameweek in progress"; exit 1; }
+          for page in out/index.html out/live/index.html; do
+            grep -q 'dataset.squad=' "$page" || { echo "::error::$page doesn't hold the room for a saved squad"; exit 1; }
+          done
+          python3 -c 'import json, sys; f = json.load(open("out/tools/data.json")); sys.exit(not isinstance(f.get("oneBooking"), list))' || { echo "::error::out/tools/data.json doesn't say who is near a ban"; exit 1; }
+          test -s out/matches/31/index.html || { echo "::error::A match about to start has no page to follow it on"; exit 1; }
+          if grep -q '/matches/31/' out/sitemap.xml; then echo "::error::The sitemap lists a match that hasn't started"; exit 1; fi
           test -s out/players/suspensions/index.html || { echo "::error::Missing or empty out/players/suspensions/index.html"; exit 1; }
+          for stat in points goals assists xg over under cleanSheets defensive saves bonus value minutes; do
+            grep -q "id=\"l-$stat\"" out/players/leaders/index.html || { echo "::error::The Season leaders page has no $stat list"; exit 1; }
+          done
+          if grep -q 'aria-label="Over"' out/players/leaders/index.html; then echo "::error::Season leaders offers the last 5 gameweeks after 3"; exit 1; fi
+          grep -q '/players/leaders/' out/sitemap.xml || { echo "::error::The sitemap doesn't list Season leaders"; exit 1; }
           test -s out/briefing/index.html || { echo "::error::Missing or empty out/briefing/index.html"; exit 1; }
           grep -q 'No creator calls for Gameweek 4 yet' out/briefing/index.html || { echo "::error::The briefing doesn't say it has no creator calls"; exit 1; }
           if grep -q 'What the elite did' out/briefing/index.html; then echo "::error::The briefing shows elite moves with no manager teams"; exit 1; fi
           python3 -c 'import sys, xml.etree.ElementTree as E; c = E.parse("out/feed.xml").getroot().find("channel"); sys.exit(c.find("title") is None or len(c.findall("item")))' || { echo "::error::out/feed.xml isn't a valid empty feed"; exit 1; }
+          # The sample's deadlines have all passed by the clock, so its calendar is the empty one; npm test covers the events.
+          python3 -c 'import sys; f = open("out/deadlines.ics", "rb").read(); sys.exit(not (f.startswith(b"BEGIN:VCALENDAR\r\n") and f.endswith(b"END:VCALENDAR\r\n") and b"VEVENT" not in f and b"BEGIN:VTIMEZONE" in f and f.count(b"\n") == f.count(b"\r\n") and max(map(len, f.split(b"\r\n"))) <= 75))' || { echo "::error::out/deadlines.ics isn't a valid empty calendar"; exit 1; }
+          grep -q 'href="webcal://' out/briefing/index.html || { echo "::error::The briefing has no link to subscribe to the deadlines"; exit 1; }
+          grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
+          grep -q '/tools/rivals/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rival analysis page"; exit 1; }
+          grep -q 'Chip planner</h1>' out/tools/chips/index.html || { echo "::error::Missing the Chip planner page"; exit 1; }
+          grep -q '/tools/chips/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Chip planner"; exit 1; }
+          grep -q 'What a chip has usually been worth' out/tools/chips/index.html || { echo "::error::The Chip planner has no yardstick table"; exit 1; }
+          if grep -q 'id="chips-elite-' out/tools/chips/index.html; then echo "::error::The Chip planner shows the tracked managers' chips with no manager teams"; exit 1; fi
           if [ -e out/creators/teams/fpl-harry/index.html ]; then echo "::error::A manager page was built with no manager teams"; exit 1; fi
-          if grep -q 'elite teams' out/players/1/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi
+          if grep -q 'elite teams' out/players/154561/index.html; then echo "::error::A player page shows elite ownership with no manager teams"; exit 1; fi
           if grep -q '"elite":' out/tools/data.json; then echo "::error::The tools data has elite ownership with no manager teams"; exit 1; fi
           if grep -q 'href="/creators/teams/"' out/index.html; then echo "::error::The build with no manager teams links to them"; exit 1; fi
           if ls out/creators | grep -qvE '^(index\.|teams$|none$|__next)'; then echo "::error::A creator page was built with no creator calls"; exit 1; fi
@@ -85,6 +123,37 @@ jobs:
           if grep -qE '/creators/[a-z0-9-]+/' out/sitemap.xml; then echo "::error::The sitemap lists creator pages with no creator calls"; exit 1; fi
           if grep -q 'href="/creators/"' out/index.html; then echo "::error::The build with no creator calls links to them"; exit 1; fi
           if grep -q 'Latest recap' out/index.html; then echo "::error::The no-recap build shows a recap"; exit 1; fi
+          grep -q 'a made-up league of' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no example"; exit 1; }
+          grep -q 'id="league-table"' out/tools/rivals/index.html || { echo "::error::The Mini-league hub's example has no table"; exit 1; }
+          grep -q '>Recap</button>' out/tools/rivals/index.html || { echo "::error::The Mini-league hub has no recap"; exit 1; }
+          grep -q 'Highest expected points' out/index.html || { echo "::error::The home page has no expected points"; exit 1; }
+          grep -q 'No elite teams yet' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't say it has no teams"; exit 1; }
+          test -s out/projections/index.html || { echo "::error::Missing or empty out/projections/index.html"; exit 1; }
+          grep -q 'No gameweek has been graded yet' out/projections/index.html || { echo "::error::The Expected points page doesn't say that nothing is graded yet"; exit 1; }
+          grep -q 'Gameweek <!-- -->4<!-- -->: the\|Gameweek 4: the' out/projections/index.html || { echo "::error::The Expected points page has no table for the next gameweek"; exit 1; }
+          python3 -c 'import json, sys; f = json.load(open("out/projections.json")); sys.exit(not (f["v"] == 1 and f["gameweek"] == 4 and len(f["players"]) > 400 and len(f["players"][0]) == len(f["fields"])))' || { echo "::error::out/projections.json isn't the projections for gameweek 4"; exit 1; }
+          grep -q '/projections/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Expected points page"; exit 1; }
+          grep -q '>Every source, player by player<' out/players/opinions/index.html || { echo "::error::Second opinions has no table from the model and the crowd"; exit 1; }
+          if grep -q 'id="source-elite"\|id="source-creators"' out/players/opinions/index.html; then echo "::error::Second opinions shows a source this build doesn't have"; exit 1; fi
+          grep -q '/players/opinions/' out/sitemap.xml || { echo "::error::The sitemap doesn't list Second opinions"; exit 1; }
+          for text in 'Low-owned players, Gameweek 4' 'Do they score as well as popular players?' 'aria-label="Low-owned players"'; do
+            grep -q "$text" out/players/differentials/index.html || { echo "::error::The Differentials page has no '$text'"; exit 1; }
+          done
+          if grep -q 'Proven managers' out/players/differentials/index.html; then echo "::error::The Differentials page shows a group this build has no counts for"; exit 1; fi
+          grep -q '/players/differentials/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Differentials page"; exit 1; }
+          grep -q 'How these are made and how they have done' out/players/154561/index.html || { echo "::error::Player 1's page has no expected points"; exit 1; }
+          python3 -c 'import json, sys; p = json.load(open("out/tools/data.json")).get("projections") or {}; sys.exit(not (p.get("gameweek") == 4 and len(p.get("players", [])) > 300 and len(p.get("weights", [])) == 3 and all(len(r) == 6 for r in p["players"])))' || { echo "::error::out/tools/data.json doesn't carry the expected points from gameweek 4, gameweek by gameweek"; exit 1; }
+          # Addresses from before players were named by code and matches by season lead to the new ones (src/lib/old-addresses.ts).
+          for pair in players/1:players/154561 matches/1:matches/2026-27/1 gameweeks/2:gameweeks/2026-27/2; do
+            test -s "out/${pair#*:}/index.html" || { echo "::error::Missing out/${pair#*:}/index.html"; exit 1; }
+            grep -q "url=/${pair#*:}/\"" "out/${pair%%:*}/index.html" || { echo "::error::/${pair%%:*}/ doesn't lead to /${pair#*:}/"; exit 1; }
+          done
+          if grep -qE '<loc>[^<]*/(matches|gameweeks)/[0-9]+/<|/players/[0-9]{1,3}/<' out/sitemap.xml; then echo "::error::The sitemap lists an old address"; exit 1; fi
+          if grep -rqE 'href="/((matches|gameweeks)/[0-9]+|players/[0-9]{1,3})/' --include=index.html out/index.html out/teams out/gameweeks/2026-27 out/players/index.html; then echo "::error::A page links to an old address"; exit 1; fi
+          grep -q 'No gameweek has been counted yet' out/creators/teams/top-managers/index.html || { echo "::error::The Top managers page doesn't say that nothing is counted yet"; exit 1; }
+          if grep -q '/creators/teams/top-managers/' out/sitemap.xml out/index.html; then echo "::error::The build with no group counts links to the Top managers page"; exit 1; fi
+          if grep -q 'id="by-night"' out/players/prices/index.html; then echo "::error::The Prices page lists nights with no price record"; exit 1; fi
+          python3 -c 'import gzip, json, sys; raw = open("out/search.json", "rb").read(); f = json.loads(raw); sys.exit(not (len(f["clubs"]) == 20 and len(f["players"]["code"]) > 400 and not f["managers"] and not f["creators"] and len(gzip.compress(raw)) < 15 * 1024))' || { echo "::error::out/search.json isn't the players and clubs, or is over 15 KB gzipped"; exit 1; }
           echo "Build output looks complete."
 
       # There are hundreds of player pages, so growth there is what fills the
@@ -103,6 +172,7 @@ jobs:
           RECAP_CONTENT_DIR: test/fixtures/recaps
           CREATOR_CALLS_CONTENT_DIR: test/fixtures/creator-calls
           MANAGER_TEAMS_FILE: test/fixtures/managers.json
+          DEADLINE_ARCHIVE_DIR: test/fixtures/deadline-archive
 
       - name: ✅ Check recap build output
         run: |
@@ -129,9 +199,11 @@ jobs:
           grep -q 'id="captaincy"' out/creators/teams/index.html || { echo "::error::The Elite teams page has no Captaincy section"; exit 1; }
           grep -q 'id="said-did-season"' out/creators/teams/index.html || { echo "::error::The Elite teams page has no said-and-did record"; exit 1; }
           grep -q 'id="captaincy"' out/creators/teams/fpl-harry/index.html || { echo "::error::The manager page has no captaincy record"; exit 1; }
+          grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
           grep -q '"elite":' out/tools/data.json || { echo "::error::The tools data has no elite ownership"; exit 1; }
+          grep -q 'id="chips-elite-0"' out/tools/chips/index.html || { echo "::error::The Chip planner doesn't show how the tracked managers played their chips"; exit 1; }
           grep -q 'Elite moves' out/index.html || { echo "::error::The home page has no elite moves panel"; exit 1; }
-          grep -q 'of <!-- -->3<!-- --> elite teams\|of 3 elite teams' out/players/1/index.html || { echo "::error::Player 1's page doesn't show elite ownership"; exit 1; }
+          grep -q 'of <!-- -->3<!-- --> elite teams\|of 3 elite teams' out/players/154561/index.html || { echo "::error::Player 1's page doesn't show elite ownership"; exit 1; }
           grep -q '/creators/teams/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Elite teams page"; exit 1; }
           grep -q '/creators/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the creators page"; exit 1; }
           for text in 'What the experts say' 'What the elite did' 'Who might not play' 'Read the recap'; do
@@ -151,7 +223,7 @@ jobs:
           # The structured data for search engines (src/lib/structured-data.ts) must parse, with these types.
           python3 - <<'PY' || { echo "::error::A page's structured data is missing or isn't what it should be"; exit 1; }
           import json, re
-          for page, want in {"": ["WebSite", "Organization"], "recap/2026-27/gw4/": ["Article", "BreadcrumbList"], "players/1/": ["BreadcrumbList"], "creators/fpl-harry/": ["BreadcrumbList"]}.items():
+          for page, want in {"": ["WebSite", "Organization"], "recap/2026-27/gw4/": ["Article", "BreadcrumbList"], "players/154561/": ["BreadcrumbList"], "creators/fpl-harry/": ["BreadcrumbList"]}.items():
               html = open(f"out/{page}index.html", encoding="utf-8").read()
               blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
               assert len(blocks) == 1, f"{page}: {len(blocks)} JSON-LD blocks"
@@ -159,6 +231,25 @@ jobs:
               types = [item["@type"] for item in data.get("@graph", [data])]
               assert data["@context"] == "https://schema.org" and types == want, f"{page}: {types}"
           PY
+          grep -q 'One gameweek has' out/projections/index.html || { echo "::error::The Expected points page doesn't grade the sample deadline record"; exit 1; }
+          grep -q 'The record so far' out/projections/index.html || { echo "::error::The Expected points page has no record summary"; exit 1; }
+          if grep -q 'No gameweek has been graded yet' out/projections/index.html; then echo "::error::The Expected points page shows the empty record beside a graded one"; exit 1; fi
+          grep -q 'href="/projections/"' out/index.html || { echo "::error::The menu doesn't link to the Expected points page"; exit 1; }
+          for text in 'Highest effective ownership' 'Where they differ from the crowd' 'Chips they played' 'Does copying them work?'; do
+            grep -q "$text" out/creators/teams/top-managers/index.html || { echo "::error::The Top managers page has no '$text'"; exit 1; }
+          done
+          grep -q '/creators/teams/top-managers/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Top managers page"; exit 1; }
+          grep -q 'href="/creators/teams/top-managers/"' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't link to the Top managers page"; exit 1; }
+          grep -q 'Proven managers' out/players/differentials/index.html || { echo "::error::The Differentials page has no proven managers' column"; exit 1; }
+          grep -q 'proven managers' out/players/154561/index.html || { echo "::error::Player 1's page doesn't show the proven managers' ownership"; exit 1; }
+          grep -q 'id="by-night"' out/players/prices/index.html || { echo "::error::The Prices page doesn't list the nights of the sample price record"; exit 1; }
+          grep -q 'Sunday 6 September' out/players/prices/index.html || { echo "::error::The Prices page lacks a night of the sample price record"; exit 1; }
+          for source in model elite creators crowd; do
+            grep -q "id=\"source-$source\"" out/players/opinions/index.html || { echo "::error::Second opinions has no $source source"; exit 1; }
+          done
+          if grep -q 'never shown on the site' out/players/opinions/index.html; then echo "::error::Second opinions shows transcript quotes"; exit 1; fi
+          grep -q 'href="/players/opinions/"' out/players/154561/index.html || { echo "::error::Player 1's page doesn't link to Second opinions"; exit 1; }
+          python3 -c 'import json, os, sys; f = json.load(open("out/search.json")); sys.exit(not (f["managers"] and f["creators"] and all(os.path.exists(f"out/creators/teams/{i}/index.html") for i, _ in f["managers"]) and all(os.path.exists(f"out/creators/{i}/index.html") for i, _ in f["creators"])))' || { echo "::error::out/search.json lacks the managers or creators, or lists one with no page"; exit 1; }
           echo "Recap and creator pages built."
 
       # The browser smoke tests (smoke/) open the fixtures build above. The
@@ -185,8 +276,29 @@ jobs:
         timeout-minutes: 5
         run: npm run test:smoke
 
+      # The situations an ordinary gameweek doesn't have (test/scenarios.ts, all
+      # made up): a double being played with a double, blanks and a postponed
+      # match ahead, and the last gameweek, with no next one. Every page must
+      # load cleanly in both. The other scenarios are covered by npm test.
+      - name: 🗓️ Build and smoke test a busy week and the last gameweek
+        id: scenarios
+        timeout-minutes: 6
+        run: |
+          for scenario in busy-week last-gameweek; do
+            echo "::group::$scenario"
+            npm run fetch:fixtures -- --scenario "$scenario"
+            npm run build
+            SMOKE_SCENARIO="$scenario" npm run test:smoke -- pages scenarios
+            echo "::endgroup::"
+          done
+        env:
+          RECAP_CONTENT_DIR: test/fixtures/recaps
+          CREATOR_CALLS_CONTENT_DIR: test/fixtures/creator-calls
+          MANAGER_TEAMS_FILE: test/fixtures/managers.json
+          DEADLINE_ARCHIVE_DIR: test/fixtures/deadline-archive
+
       - name: 📤 Upload smoke test report
-        if: failure() && steps.smoke.outcome == 'failure'
+        if: failure() && (steps.smoke.outcome == 'failure' || steps.scenarios.outcome == 'failure')
         uses: actions/upload-artifact@v7
         with:
           name: smoke-report

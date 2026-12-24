@@ -1,5 +1,5 @@
 // The season dashboard (/gameweeks/) and one page per started gameweek
-// (/gameweeks/[gw]/): FPL's own numbers for each gameweek from bootstrap
+// (/gameweeks/[season]/[gw]/): FPL's own numbers for each gameweek from bootstrap
 // `events`, its results, and its team of the week as a formation.
 
 import {
@@ -9,6 +9,7 @@ import {
   type FplEvent,
   type Snapshot,
 } from "../../fpl";
+import { seasonOf } from "../../recap/context";
 import { CHIP_LABELS } from "../../recap-pages";
 import {
   formatKickoff,
@@ -26,7 +27,7 @@ import {
   type TeamRef,
 } from "./shared";
 
-type SnapshotParts = Pick<Snapshot, "bootstrap" | "fixtures">;
+type SnapshotParts = Pick<Snapshot, "bootstrap" | "fixtures"> & Partial<Pick<Snapshot, "generatedAt">>;
 
 export interface ChipPlays {
   chip: string;
@@ -211,6 +212,7 @@ export function buildFormation(snapshot: Pick<Snapshot, "bootstrap" | "dreamTeam
 
 export function buildMatchList(snapshot: SnapshotParts, gameweek: number): MatchListItem[] {
   const team = teamRefs(snapshot.bootstrap);
+  const season = seasonOf(snapshot);
   return fixturesInGameweek(snapshot, gameweek).map((f) => ({
     id: f.id,
     kickoff: f.kickoff_time ? formatKickoff(f.kickoff_time) : null,
@@ -220,13 +222,13 @@ export function buildMatchList(snapshot: SnapshotParts, gameweek: number): Match
     away: team(f.team_a),
     homeScore: f.team_h_score,
     awayScore: f.team_a_score,
-    path: hasMatchPage(f) ? matchPath(f.id) : null,
+    path: hasMatchPage(f) ? matchPath(season, f.id) : null,
   }));
 }
 
-/** Everything /gameweeks/[gw]/ shows, or null for a gameweek that hasn't started (or doesn't exist). */
+/** Everything /gameweeks/[season]/[gw]/ shows, or null for a gameweek that hasn't started (or doesn't exist). */
 export function buildGameweekPage(
-  snapshot: Pick<Snapshot, "bootstrap" | "fixtures" | "dreamTeams">,
+  snapshot: SnapshotParts & Pick<Snapshot, "dreamTeams">,
   gameweek: number,
 ): GameweekPageData | null {
   const event = snapshot.bootstrap.events.find((e) => e.id === gameweek);

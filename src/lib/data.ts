@@ -9,8 +9,14 @@ import { creatorCallsContentDir, loadCreatorCalls } from "@/lib/creator-calls";
 import type { CreatorCallsFile } from "@/lib/creators/calls";
 import type { ManagerTeams } from "@/lib/creators/teams";
 import { eliteStandings } from "@/lib/manager-pages";
+import { buildOpinionsPage, type OpinionsPage } from "@/lib/opinion-pages";
 import { loadManagerTeams, managerTeamsFile } from "@/lib/manager-teams";
+import { buildTopManagersPage, groupOwnership, loadTopManagersFiles, provenOwnership, type GroupOwnership, type TopManagersPage } from "@/lib/top-managers";
+import type { TopManagersFile } from "@/lib/creators/top-managers";
+import { loadDeadlineRecord, projectionArchiveDir } from "@/lib/projection-pages";
+import { seasonOf } from "@/lib/recap/context";
 import { loadRecaps, recapContentDir, type PublishedRecap } from "@/lib/recaps";
+import { fillPlayerCodes, loadSeasonArchives } from "@/lib/seasons";
 
 let cached: Snapshot | undefined;
 
@@ -24,7 +30,7 @@ export function getSnapshot(): Snapshot {
   } catch {
     throw new Error(`No FPL snapshot at ${file}. Run \`npm run fetch\` before building.`);
   }
-  cached = parseSnapshot(JSON.parse(raw));
+  cached = fillPlayerCodes(parseSnapshot(JSON.parse(raw)), loadSeasonArchives());
   return cached;
 }
 
@@ -70,4 +76,48 @@ let cachedStandings: ReturnType<typeof eliteStandings> | undefined;
 export function getEliteStandings(): ReturnType<typeof eliteStandings> {
   if (cachedStandings === undefined) cachedStandings = eliteStandings(getSnapshot(), getManagerTeams());
   return cachedStandings;
+}
+
+let cachedTopManagers: TopManagersFile[] | undefined;
+let cachedTopManagersPage: TopManagersPage | null | undefined;
+let cachedProven: ReturnType<typeof provenOwnership> | undefined;
+
+/** The two newest gameweeks' counts of the top managers' groups, from the data branch's checkout; empty without one. */
+function getTopManagersFiles(): TopManagersFile[] {
+  cachedTopManagers ??= loadTopManagersFiles(undefined, seasonOf(getSnapshot()), { last: 2 });
+  return cachedTopManagers;
+}
+
+/** The Top managers page's data, worked out once per process; null until a gameweek has been counted. */
+export function getTopManagersPage(): TopManagersPage | null {
+  if (cachedTopManagersPage === undefined) cachedTopManagersPage = buildTopManagersPage(getSnapshot(), getTopManagersFiles());
+  return cachedTopManagersPage;
+}
+
+/** The share of the proven managers who own each player; null until a gameweek has been counted. */
+export function getProvenOwnership(): ReturnType<typeof provenOwnership> {
+  if (cachedProven === undefined) cachedProven = provenOwnership(getSnapshot(), getTopManagersFiles());
+  return cachedProven;
+}
+
+/** What share of the proven managers and of the top 1,000 own each player, and the gameweek they were counted for; no groups without a file. */
+export function getGroupOwnership(): { gameweek: number | null; groups: GroupOwnership[] } {
+  const files = getTopManagersFiles();
+  return { gameweek: files.at(-1)?.gameweek ?? null, groups: groupOwnership(getSnapshot(), files) };
+}
+
+let cachedOpinions: OpinionsPage | null | undefined;
+
+/** The Second opinions page's data, worked out once per process; null with fewer than two sources for the next gameweek. */
+export function getOpinions(): OpinionsPage | null {
+  if (cachedOpinions === undefined) {
+    const snapshot = getSnapshot();
+    const next = snapshot.bootstrap.events.find((e) => e.is_next)?.id;
+    cachedOpinions = buildOpinionsPage(snapshot, {
+      managerTeams: getManagerTeams(),
+      creatorCalls: getCreatorCalls(),
+      deadlineRecord: next === undefined ? null : loadDeadlineRecord(projectionArchiveDir(), seasonOf(snapshot), next),
+    });
+  }
+  return cachedOpinions;
 }

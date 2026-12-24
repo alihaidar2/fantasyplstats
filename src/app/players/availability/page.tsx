@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatNumber, formatPrice } from "@/components/features/players/player-format";
+import { formatNumber } from "@/components/features/players/player-format";
+import { AvailabilityNews, ChanceCell, LatestNews, NewsCell, PriceCell } from "@/components/features/players-hub/availability-news";
 import {
+  BandFigures,
   EmptyState,
   HubPage,
   HubTable,
-  JUMP,
-  PlayerName,
-  PositionBadge,
+  PlayerCell,
   Section,
   type Column,
   TeamName,
 } from "@/components/features/players-hub/hub-ui";
-import { formatNewsDate, formatOwnership } from "@/components/features/players-hub/hub-format";
+import { formatNewsDate, formatOwnership, toMinute } from "@/components/features/players-hub/hub-format";
 import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
+import { seasonOf } from "@/lib/recap/context";
+import { newsRows } from "@/lib/stats/news-feed";
 import { buildAvailability, PLAYERS_HUB_PATHS, type AvailabilityRow } from "@/lib/stats/players-hub";
 
 const PATH = PLAYERS_HUB_PATHS.availability;
@@ -27,17 +29,13 @@ export const metadata: Metadata = pageMetadata({
   path: PATH,
 });
 
-function chanceText(chance: number | null): string {
-  return chance === null ? "—" : `${chance}%`;
-}
-
 const COLUMNS: Column<AvailabilityRow>[] = [
-  { header: "Player", cell: (p) => <PlayerName player={p} showAvailability={false} /> },
-  { header: "Team", className: "text-subtle", cell: (p) => <TeamName player={p} /> },
-  { header: "Pos", title: "Position", cell: (p) => <PositionBadge player={p} /> },
-  { header: "Price", numeric: true, cell: (p) => formatPrice(p.price) },
+  { header: "Player", cell: (p) => <PlayerCell player={p} showAvailability={false} /> },
+  { header: "Club", tone: "muted", bare: true, cell: (p) => <TeamName player={p} /> },
+  { header: "Pos", title: "Position", bare: true, cell: (p) => <span className="pos">{p.position}</span> },
+  { header: "Price", numeric: true, cell: (p) => <PriceCell id={p.id} price={Math.round(p.price * 10)} /> },
   {
-    header: "Owned",
+    header: "Owned by",
     title: "Percentage of FPL managers who own the player",
     numeric: true,
     cell: (p) => formatOwnership(p.ownership),
@@ -46,24 +44,24 @@ const COLUMNS: Column<AvailabilityRow>[] = [
     header: "Chance",
     title: "FPL's chance of the player playing in the next gameweek",
     numeric: true,
-    cell: (p) => chanceText(p.chance),
+    strong: true,
+    phone: "key",
+    cell: (p) => <ChanceCell id={p.id} />,
   },
-  {
-    header: "News",
-    className: "min-w-64 max-w-md whitespace-normal text-fg2",
-    cell: (p) => p.news || "—",
-  },
+  { header: "News", tone: "prose", wrap: true, phone: "block", bare: true, cell: (p) => <NewsCell id={p.id} news={p.news} /> },
   {
     header: "Added",
     title: "When FPL last updated the news (UK time)",
-    className: "text-subtle",
+    tone: "muted",
     cell: (p) =>
-      p.newsAdded ? <time dateTime={p.newsAdded}>{formatNewsDate(p.newsAdded)}</time> : "—",
+      // To the minute: FPL's microseconds would be written into the page twice per row.
+      p.newsAdded ? <time dateTime={toMinute(p.newsAdded)}>{formatNewsDate(p.newsAdded)}</time> : "—",
   },
 ];
 
 export default function AvailabilityPage() {
-  const { bootstrap, generatedAt } = getSnapshot();
+  const snapshot = getSnapshot();
+  const { bootstrap, generatedAt } = snapshot;
   const groups = buildAvailability(bootstrap);
   const total = groups.reduce((n, g) => n + g.players.length, 0);
   // Older snapshots have no news dates; drop the column rather than show a column of dashes.
@@ -82,16 +80,31 @@ export default function AvailabilityPage() {
           </p>
           <p>
             For players one booking from a ban, see{" "}
-            <Link href={PLAYERS_HUB_PATHS.suspensions} prefetch={false} className="more">
+            <Link href={PLAYERS_HUB_PATHS.suspensions} prefetch={false}>
               Suspension watch
             </Link>
             .
           </p>
-          <p className="text-xs">
-            As of <time dateTime={generatedAt}>{formatUpdatedAt(generatedAt)}</time>. FPL updates its news
-            through the day; the club&apos;s own team news is the final word.
-          </p>
         </>
+      }
+      note={
+        <>
+          As of <time dateTime={generatedAt}>{formatUpdatedAt(generatedAt)}</time>. FPL updates its news through the
+          day; the club&apos;s own team news is the final word.
+        </>
+      }
+      aside={
+        groups.length > 0 && (
+          <BandFigures
+            label="Statuses"
+            caption={`${formatNumber(total)} flagged ${total === 1 ? "player" : "players"}`}
+            figures={groups.map((g) => ({
+              label: g.label,
+              value: formatNumber(g.players.length),
+              href: `#${g.status}`,
+            }))}
+          />
+        )
       }
     >
       {groups.length === 0 ? (
@@ -99,23 +112,14 @@ export default function AvailabilityPage() {
           FPL hasn&apos;t marked any player as injured, doubtful, suspended or unavailable.
         </EmptyState>
       ) : (
-        <>
-          <nav aria-label="Statuses">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-subtle">
-              {formatNumber(total)} flagged players:
-              {groups.map((g) => (
-                <a key={g.status} href={`#${g.status}`} className={JUMP}>
-                  {g.label} ({g.players.length})
-                </a>
-              ))}
-            </p>
-          </nav>
+        <AvailabilityNews season={seasonOf(snapshot)} builtAt={generatedAt} rows={newsRows(bootstrap)}>
+          <LatestNews />
           {groups.map((g) => (
             <Section key={g.status} id={g.status} title={`${g.label} (${g.players.length})`}>
               <HubTable label={`${g.label} players`} columns={columns} rows={g.players} />
             </Section>
           ))}
-        </>
+        </AvailabilityNews>
       )}
     </HubPage>
   );

@@ -1,0 +1,90 @@
+name: Data jobs
+
+# Checks that the scheduled data jobs did their work: a capture before each
+# deadline (and a complete one after it), the day's prices, creator calls
+# before a deadline, and a recap after each gameweek. One GitHub issue per
+# problem, opened, edited and closed by the freshness check's rules; the run
+# itself stays green, and fails only when the check breaks. The run's summary
+# is the status page: each job, its last success and what is due next.
+# scripts/data-jobs.ts holds the limits, docs/data-branch.md explains them.
+#
+# It only reads the data branch. The one workflow it starts is the clock
+# (docs/clock.md), when that should be running and isn't.
+#
+# When: hourly, and after any run of the jobs it watches, the deploy and the
+# freshness check. GitHub starts an hourly schedule every three to seven hours
+# in practice, and these alerts are worth most in the hours before a deadline,
+# so every other workflow's run is one more chance to notice. This runs
+# master's own code whatever started it; runs for pull requests are ignored.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Say what it finds, change no issue
+        type: boolean
+        default: false
+  schedule:
+    - cron: "26 * * * *"
+  workflow_run:
+    workflows:
+      - Deadline archive
+      - Price record
+      - Creator calls
+      - Recap
+      - Site freshness
+      - Azure Static Web Apps CI/CD
+      - Top managers
+      - Clock
+    types: [completed]
+
+permissions:
+  contents: read
+
+# One at a time, so two checks can't both open the same issue.
+concurrency:
+  group: data-jobs
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: >-
+      github.event_name != 'workflow_run'
+      || (github.event.workflow_run.event != 'pull_request'
+      && github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    name: Check the data jobs
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Open, edit, comment on and close the alert issues.
+      issues: write
+      # List the workflows' runs, and start the clock.
+      actions: write
+      # List the open pull requests.
+      pull-requests: read
+    env:
+      # Only master changes issues. A run from another branch is always a dry run.
+      DRY_RUN: ${{ inputs.dry_run == true || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v7
+
+      - name: 🟢 Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: 📦 Install dependencies
+        run: npm ci
+
+      - name: 🩺 Check the data jobs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          CLOCK: ${{ vars.CLOCK }}
+        run: |
+          args=()
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
+          npm run -s check:data-jobs -- "${args[@]}"

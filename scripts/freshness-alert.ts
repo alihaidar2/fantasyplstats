@@ -145,36 +145,69 @@ export type RebuildPlan = "dispatch" | "wait" | "alert";
 export function planRebuild(
   reason: string,
   alertOpen: boolean,
-  latestDispatchAt: string | null,
+  /** The first rebuild requested in the last REBUILD_WINDOW_MS, by anyone. */
+  firstDispatchAt: string | null,
   now: Date,
 ): RebuildPlan {
   if (reason !== "stale" || alertOpen) return "alert";
-  if (latestDispatchAt === null) return "dispatch";
-  const age = now.getTime() - Date.parse(latestDispatchAt);
+  if (firstDispatchAt === null) return "dispatch";
+  const age = now.getTime() - Date.parse(firstDispatchAt);
   if (!Number.isFinite(age) || age >= REBUILD_WINDOW_MS) return "dispatch";
   return age < REBUILD_GRACE_MS ? "wait" : "alert";
 }
 
-function issueBody(state: AlertState, message: string, now: Date, runUrl: string): string {
+/**
+ * What one alert issue is about, so that other checks (data-jobs.ts) open,
+ * edit and close theirs by the same rules. Each has its own title, which is
+ * how its open issue is found.
+ */
+export interface AlertSpec {
+  title: string;
+  /** The body's first line. */
+  intro: string;
+  /** What kind of failure a message is: a comment is added when it changes. */
+  reasonOf: (message: string) => string;
+  adviceFor: (reason: string) => string;
+  /** How the issue behaves, for whoever reads it. */
+  footer: string;
+  /** Whether to comment once a day while it lasts. Off for what can't be put right. */
+  remind: boolean;
+}
+
+export const FRESHNESS_ALERT: AlertSpec = {
+  title: STALE_ISSUE_TITLE,
+  intro: "The freshness check is failing:",
+  reasonOf: failureReason,
+  adviceFor,
+  footer:
+    "This issue is edited on each hourly check, which sends no notification. " +
+    "The check adds a comment only if the reason changes or, at most once a day, " +
+    "as a reminder that it is still failing, and it comments and closes this issue when the site's data is fresh again.",
+  remind: true,
+};
+
+/** What decideAlert needs of a check's result: FreshnessResult, or a data job's. */
+export type AlertResult = Pick<FreshnessResult, "ok" | "message" | "offSeason">;
+
+function issueBody(state: AlertState, message: string, now: Date, runUrl: string, spec: AlertSpec): string {
   const failingFor = formatDuration(now.getTime() - Date.parse(state.since));
   return (
-    `The freshness check is failing:\n\n> ${message}\n\n` +
+    `${spec.intro}\n\n> ${message}\n\n` +
     `- Failing since: ${state.since} (${failingFor})\n` +
     `- Last checked: ${now.toISOString()}\n` +
     `- Latest run: ${runUrl}\n\n` +
-    `What to do: ${adviceFor(state.reason)}\n\n` +
-    "This issue is edited on each hourly check, which sends no notification. " +
-    "The check adds a comment only if the reason changes or, at most once a day, " +
-    "as a reminder that it is still failing, and it comments and closes this issue when the site's data is fresh again.\n\n" +
+    `What to do: ${spec.adviceFor(state.reason)}\n\n` +
+    `${spec.footer}\n\n` +
     `<!-- freshness-state: ${JSON.stringify(state)} -->`
   );
 }
 
 export function decideAlert(
-  result: FreshnessResult,
+  result: AlertResult,
   openIssue: AlertIssue | null,
   runUrl: string,
   now: Date = new Date(),
+  spec: AlertSpec = FRESHNESS_ALERT,
 ): AlertAction {
   if (result.ok) {
     if (openIssue === null) return { kind: "none" };
@@ -185,15 +218,15 @@ export function decideAlert(
     };
   }
 
-  const reason = failureReason(result.message);
+  const reason = spec.reasonOf(result.message);
   const nowIso = now.toISOString();
 
   if (openIssue === null) {
     const state: AlertState = { since: nowIso, reason, notifiedAt: nowIso };
     return {
       kind: "open",
-      title: STALE_ISSUE_TITLE,
-      body: issueBody(state, result.message, now, runUrl),
+      title: spec.title,
+      body: issueBody(state, result.message, now, runUrl, spec),
     };
   }
 
@@ -208,7 +241,7 @@ export function decideAlert(
   let notifiedAt = previous.notifiedAt;
   if (previous.reason !== reason) {
     comment = `The reason changed:\n\n> ${result.message}\n\nRun: ${runUrl}`;
-  } else if (now.getTime() - Date.parse(previous.notifiedAt) >= REMINDER_INTERVAL_MS) {
+  } else if (spec.remind && now.getTime() - Date.parse(previous.notifiedAt) >= REMINDER_INTERVAL_MS) {
     const failingFor = formatDuration(now.getTime() - Date.parse(previous.since));
     comment = `Still failing after ${failingFor}:\n\n> ${result.message}\n\nRun: ${runUrl}`;
   }
@@ -218,7 +251,7 @@ export function decideAlert(
   return {
     kind: "update",
     issue: openIssue.number,
-    body: issueBody(state, result.message, now, runUrl),
+    body: issueBody(state, result.message, now, runUrl, spec),
     ...(comment ? { comment } : {}),
   };
 }

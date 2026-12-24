@@ -2,48 +2,107 @@ import type { Metadata } from "next";
 import {
   ChipsPanel,
   EliteMovesPanel,
+  ExpectedAndPrices,
   FixturesPanel,
+  HOME_LIST,
   HomeHeader,
   KpiTiles,
-  PricesPanel,
   RecapPanel,
+  SECTION,
+  SectionHead,
+  ToolsPanel,
   TransfersPanel,
 } from "@/components/features/home/home-dashboard";
+import { ScoresPanel } from "@/components/features/home/scores-panel";
+import { HomeSquad } from "@/components/features/squad/home-squad";
+import { SquadLine } from "@/components/features/squad/squad-line";
+import { squadScript } from "@/components/features/tools/planner-storage";
 import { JsonLd } from "@/components/common/json-ld";
 import { getCreatorCalls, getManagerTeams, getRecaps, getSnapshot } from "@/lib/data";
-import { buildHomePage } from "@/lib/home";
+import { buildHomePage, playerKits } from "@/lib/home";
 import { buildTeamsPage, eliteMoves } from "@/lib/manager-pages";
 import { homeMetadata } from "@/lib/metadata";
+import { nextProjections, projectionRows } from "@/lib/projection-pages";
 import { websiteJsonLd } from "@/lib/structured-data";
+import { seasonOf } from "@/lib/recap/context";
+import { openKickoffs } from "@/lib/stats/live-feed";
+import { builtMatchIds } from "@/lib/stats/matches";
+import { nearDeadlines } from "@/lib/stats/saved-squad";
+import { scoresGameweek, scoreTiles } from "@/lib/stats/score-tiles";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = homeMetadata;
 
-// The gameweek at a glance: its header and numbers, the latest AI recap and
-// the chips played, then the easiest fixtures, price moves and transfers in.
-// The tools are in the sidebar (the menu on phones). With no recap published
-// yet, the recap panel is left out and the rest stays. With the tracked
-// managers' teams fetched, what they bought and sold sits beside the chips.
+// The gameweek at a glance. The band says where the gameweek is, with its top
+// scorers and the countdown to the next deadline; the figure strip overlaps
+// it. While a gameweek is on (or close), its scores follow, live during the
+// matches. Then the latest AI recap as "The story of the week", the most
+// transferred-in players, the easiest fixtures, the highest expected points
+// beside the price moves, the chips
+// played beside the elite managers' moves, and the tools. With no recap
+// published yet the story is left out and the rest stays; the elite moves
+// need the tracked managers' teams; before the season starts the page opens
+// on the next deadline.
 export default function Home() {
-  const { latest, gameweek, thisWeek } = buildHomePage(getSnapshot(), getRecaps());
-  const elite = eliteMoves(buildTeamsPage(getSnapshot(), getManagerTeams(), getCreatorCalls()));
+  const snapshot = getSnapshot();
+  const { latest, gameweek, thisWeek } = buildHomePage(snapshot, getRecaps());
+  const elite = eliteMoves(buildTeamsPage(snapshot, getManagerTeams(), getCreatorCalls()));
+  const { deadline } = thisWeek;
+  const { bootstrap, fixtures, generatedAt } = snapshot;
+  const scores = scoresGameweek(bootstrap.events, fixtures, Date.parse(generatedAt));
+  const clubs = Object.fromEntries(bootstrap.teams.map((t) => [t.id, t.short_name]));
+  const projections = nextProjections(snapshot);
+  const expected = projections ? projectionRows(snapshot, projections, HOME_LIST) : [];
 
   return (
-    <div className="flex flex-col gap-3 md:gap-4">
+    <>
       <JsonLd data={websiteJsonLd()} />
-      <HomeHeader gameweek={gameweek} deadline={thisWeek.deadline} />
+      <HomeHeader gameweek={gameweek} deadline={deadline} />
       {gameweek && <KpiTiles gameweek={gameweek} />}
-      {(latest || gameweek || elite) && (
-        <div className="flex flex-wrap gap-3 md:gap-4">
-          {latest && <RecapPanel latest={latest} />}
-          {gameweek && <ChipsPanel gameweek={gameweek} />}
-          {elite && <EliteMovesPanel moves={elite} />}
-        </div>
+      {deadline && (
+        <>
+          {/* A saved squad's card holds its room before the first paint; it is about the next gameweek, so there is none after the last. */}
+          <script dangerouslySetInnerHTML={{ __html: squadScript(seasonOf(snapshot)) }} />
+          <HomeSquad season={seasonOf(snapshot)} version={generatedAt} deadlines={nearDeadlines(bootstrap.events)} className="mt-6 md:mt-8" />
+          <SquadLine gives="how your players are placed for the next deadline" className="mt-5 md:mt-6" />
+        </>
       )}
-      <div className="flex flex-wrap gap-3 md:gap-4">
-        <FixturesPanel data={thisWeek} />
-        <PricesPanel data={thisWeek} />
-        <TransfersPanel players={thisWeek.mostTransferredIn} data={thisWeek} />
-      </div>
-    </div>
+      {scores !== null && (
+        <ScoresPanel
+          season={seasonOf(snapshot)}
+          className={SECTION}
+          gameweek={scores}
+          tiles={scoreTiles(fixtures, scores, clubs, builtMatchIds(snapshot, [scores]), seasonOf(snapshot))}
+          clubs={clubs}
+          builtAt={generatedAt}
+          // The next gameweek too: its first match can kick off before the site is built again.
+          kickoffs={openKickoffs(fixtures, [scores, scores + 1])}
+          matchPages={builtMatchIds(snapshot, [scores, scores + 1])}
+        />
+      )}
+      {latest && <RecapPanel latest={latest} />}
+      <TransfersPanel players={thisWeek.mostTransferredIn} data={thisWeek} />
+      <section aria-labelledby="plan" className={SECTION}>
+        <SectionHead
+          id="plan"
+          title={deadline ? `Plan for Gameweek ${deadline.gameweek}` : "Fixtures and prices"}
+          note={expected.length > 0 ? "Kind runs, expected points and price moves" : deadline ? "Who has a kind run, and whose price just moved" : "Whose price just moved"}
+        />
+        <div className="grid gap-3 md:gap-[18px]">
+          <FixturesPanel data={thisWeek} />
+          <ExpectedAndPrices rows={expected} gameweek={projections?.gameweek ?? null} data={thisWeek} />
+        </div>
+      </section>
+      {(gameweek || elite) && (
+        <section aria-labelledby="managers" className={SECTION}>
+          <SectionHead id="managers" title="How managers played it" note={gameweek ? `Gameweek ${gameweek.gameweek}` : undefined} />
+          <div className={cn("grid gap-3 md:gap-[18px]", gameweek && elite && "lg:grid-cols-2")}>
+            {gameweek && <ChipsPanel gameweek={gameweek} wide={!elite} />}
+            {elite && <EliteMovesPanel moves={elite} kits={playerKits(snapshot.bootstrap)} />}
+          </div>
+        </section>
+      )}
+      <ToolsPanel deadline={deadline} />
+    </>
   );
 }

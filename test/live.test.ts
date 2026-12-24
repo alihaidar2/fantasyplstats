@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { matchStatRows, SCHEDULES, type Fixture, type Snapshot } from "../src/lib/fpl";
+import { matchStatRows, type Fixture, type Snapshot } from "../src/lib/fpl";
 import {
   bonusAdded,
   bonusCheck,
@@ -10,7 +10,6 @@ import {
   matchState,
   pendingBonus,
   provisionalBonus,
-  refreshCadence,
 } from "../src/lib/stats/live";
 import { buildFixtureSnapshot, loadRecordedGameweek } from "./fixture-client";
 
@@ -121,16 +120,6 @@ describe("match state and bonus source", () => {
   });
 });
 
-describe("refresh cadence", () => {
-  it("reads the workflow's schedules", () => {
-    expect(refreshCadence(SCHEDULES)).toEqual({ matchDayMinutes: 30, otherDayHours: 2 });
-    expect(refreshCadence({ "0,15,30,45 * * * *": "match-day", "0 */3 * * *": "two-hourly" })).toEqual({
-      matchDayMinutes: 15,
-      otherDayHours: 3,
-    });
-  });
-});
-
 describe("labels", () => {
   it("formats days and event-status flags", () => {
     expect(formatDayKey("2026-09-05")).toBe("Saturday 5 September");
@@ -169,7 +158,7 @@ describe("the live page", () => {
       ["Gakpo", 2, 43],
       ["A.Becker", 1, 35],
     ]);
-    expect(first.goals).toEqual([{ id: 379, name: "Isak", side: "away", value: 2 }]);
+    expect(first.goals).toEqual([{ id: 379, code: 219168, name: "Isak", side: "away", value: 2 }]);
     expect(page.goals).toBe(page.matches.reduce((n, m) => n + m.home.score! + m.away.score!, 0));
   });
 
@@ -189,7 +178,7 @@ describe("the live page", () => {
 
   it("adds provisional bonus to a match FPL hasn't settled", () => {
     // Replay fixture 21 as if at full time, before FPL added bonus: no bonus
-    // in the match stats or in the live totals.
+    // in the match stats, the live totals or the points breakdown.
     const fixtures = snapshot.fixtures.map((f) =>
       f.id === 21
         ? {
@@ -203,7 +192,11 @@ describe("the live page", () => {
       ...snapshot.live!,
       elements: snapshot.live!.elements.map((e) =>
         e.explain.some((x) => x.fixture === 21)
-          ? { ...e, stats: { ...e.stats, bonus: 0, total_points: e.stats.total_points - e.stats.bonus } }
+          ? {
+              ...e,
+              stats: { ...e.stats, bonus: 0, total_points: e.stats.total_points - e.stats.bonus },
+              explain: e.explain.map((x) => ({ ...x, stats: x.stats.filter((l) => l.identifier !== "bonus") })),
+            }
           : e,
       ),
     };

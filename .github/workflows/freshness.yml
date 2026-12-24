@@ -126,7 +126,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          for workflow in azure-static-web-apps-green-plant-0bd68360f.yml freshness.yml; do
+          for workflow in azure-static-web-apps-green-plant-0bd68360f.yml freshness.yml deadline-archive.yml price-record.yml data-jobs.yml top-managers.yml; do
             gh api -X PUT "repos/$REPO/actions/workflows/$workflow/enable"
             echo "Enabled $workflow"
           done
+          # Disabling the clock by hand is how it is switched off: leave that alone.
+          if [ "$(gh api "repos/$REPO/actions/workflows/clock.yml" --jq .state)" != "disabled_manually" ]; then
+            gh api -X PUT "repos/$REPO/actions/workflows/clock.yml/enable"
+            echo "Enabled clock.yml"
+          fi

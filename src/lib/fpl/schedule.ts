@@ -123,7 +123,7 @@ export const MAX_DATA_AGE_MINUTES = {
   otherDay: 110,
 } as const;
 
-/** What the decision needs from the previous snapshot. */
+/** What the decisions need from the previous snapshot. */
 export interface PreviousSnapshot {
   /** When the previous snapshot was generated (ISO 8601). */
   generatedAt: string;
@@ -163,7 +163,8 @@ export function planScheduledRun(
         ? { run: true, reason: "price-change run (BST)" }
         : { run: false, reason: "BST price-change slot, but the UK is on GMT" };
     case "price-change-gmt":
-      return bst
+      // The night the clocks go forward it is already BST by this slot, and was still GMT at the other: one of them must run.
+      return bst && ukOffsetMinutes(startOfUkDay(now)) !== 0
         ? { run: false, reason: "GMT price-change slot, but the UK is on BST" }
         : { run: true, reason: "price-change run (GMT)" };
     case "match-day":
@@ -181,3 +182,28 @@ export function planScheduledRun(
     }
   }
 }
+
+/**
+ * Whether a run started by hand or by another workflow should go ahead.
+ * `olderThan` is the deploy workflow's `only_if_older_than` input:
+ * - empty: always build (a person's run, the freshness check's rebuild);
+ * - "limit": only when the data is past today's age limit, like a scheduled run;
+ * - an ISO time: only when the data was fetched before that moment.
+ * The clock (clock.ts) always sends one of the last two, so a request too many
+ * costs a minute and no FPL request.
+ */
+export function planDispatchedRun(olderThan: string, now: Date, previous: PreviousSnapshot | null): RunDecision {
+  const wanted = olderThan.trim();
+  if (wanted === "") return { run: true, reason: "asked for" };
+  const moment = Date.parse(wanted);
+  // Anything unreadable gets the ordinary rule rather than an unconditional build.
+  if (Number.isNaN(moment)) return planScheduledRun(ANY_TIME_CRON, now, previous);
+  const generated = previous ? Date.parse(previous.generatedAt) : NaN;
+  if (Number.isNaN(generated)) return { run: true, reason: "no previous snapshot to check the data's age" };
+  return generated < moment
+    ? { run: true, reason: `data is from ${previous!.generatedAt}, before ${wanted}` }
+    : { run: false, reason: `data is from ${previous!.generatedAt}, already newer than ${wanted}` };
+}
+
+/** The cron whose rule is only about the data's age. */
+const ANY_TIME_CRON: keyof typeof SCHEDULES = "5,35 * * * *";

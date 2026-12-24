@@ -4,79 +4,43 @@
 
 import Link from "next/link";
 import type { CaptaincyLine, CaptaincyPage, DifferedStat, ManagerCaptaincy, SaidDidHistory, SaidDidRecordLine, SaidDidSeason } from "@/lib/elite-records";
-import { cn } from "@/lib/utils";
-import { Player } from "./creator-calls";
+import { Shirt } from "@/components/common/shirt";
+import { Arrow, Player, Sec, signClass } from "./creators-ui";
+import { SaidDidRows } from "./elite-teams";
+import { CaptaincyGridTable, type GridRow } from "./captaincy-grid";
 
-const TONE = { [-1]: "text-danger", 0: "text-subtle", 1: "text-brand" } as const;
-const DASH = <span className="text-subtle">—</span>;
+const DASH = <span className="cr-mut">—</span>;
 
-// The grid has a cell per manager per gameweek (over 600 by May), so its styles
-// live on the table and a plain cell carries no class. data-d marks a captain
-// who wasn't the group's choice: 1 gained, -1 cost, 0 level or no result yet.
-const gridClass =
-  "w-max border-separate border-spacing-x-0.5 border-spacing-y-0 font-mono text-[11px] whitespace-nowrap tabular-nums " +
-  "[&_td]:rounded [&_td]:px-1.5 [&_td]:py-1 [&_th]:px-1.5 [&_th]:py-1 [&_th]:text-left [&_th]:font-normal [&_thead]:text-subtle " +
-  "[&_tr>:first-child]:sticky [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-10 [&_tr>:first-child]:bg-panel [&_tr>:first-child]:pl-0 " +
-  "[&_tbody_th]:max-w-28 [&_tbody_th]:truncate [&_tbody_th]:font-sans [&_tbody_th]:text-[13px] sm:[&_tbody_th]:max-w-none " +
-  "[&_[data-d='1']]:bg-brand/20 [&_[data-d='-1']]:bg-danger/20 [&_[data-d='0']]:bg-line " +
-  "[&_sup]:ml-0.5 [&_sup]:text-[9px] [&_sup]:font-bold [&_sup]:text-gold";
+/** "+12" as "12": the arrow beside it carries the direction. */
+const unsigned = (text: string) => text.replace(/^[+−-]/, "");
 
+const MARKS = { [-1]: "-", 0: "=", 1: "+" } as const;
+
+// The grid is drawn by a client component (captaincy-grid.tsx), which takes
+// each row as short strings: see GridRow there for the format.
 function CaptaincyGrid({ captaincy }: { captaincy: CaptaincyPage }) {
   const { gameweeks, lines, key } = captaincy;
+  // The phone layout numbers the cells by counting down from the newest gameweek, which needs them to be consecutive.
+  const newest = gameweeks[0]?.gameweek ?? 0;
+  const counted = gameweeks.every((gw, i) => gw.gameweek === newest - i);
+  const rows = lines.map(
+    (line): GridRow => [
+      line.name,
+      line.path,
+      line.cells.map((cell) => (cell ? `${cell.differed === null ? "" : MARKS[cell.differed]}${cell.text}${cell.triple ? "*" : ""}` : "")),
+    ],
+  );
+  const summary: GridRow[] = [
+    ["Group’s choice", null, gameweeks.map((gw) => gw.cohort)],
+    ["Whole game", null, gameweeks.map((gw) => gw.game ?? "")],
+  ];
   return (
     <>
-      <div className="mt-3 overflow-x-auto" tabIndex={0} role="group" aria-label="Captains by gameweek">
-        <table className={gridClass}>
-          <caption className="sr-only">Each manager&apos;s captain and his points by gameweek, newest first</caption>
-          <thead>
-            <tr>
-              <th scope="col">Manager</th>
-              {gameweeks.map((gw) => (
-                <th key={gw.gameweek} scope="col">{`GW${gw.gameweek}`}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line) => (
-              <tr key={line.id}>
-                <th scope="row">
-                  <Link href={line.path} prefetch={false} className="hover:underline">
-                    {line.name}
-                  </Link>
-                </th>
-                {line.cells.map((cell, i) =>
-                  cell ? (
-                    <td key={i} data-d={cell.differed ?? undefined}>
-                      {cell.text}
-                      {cell.triple && <sup>TC</sup>}
-                    </td>
-                  ) : (
-                    <td key={i}>—</td>
-                  ),
-                )}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className="text-subtle">
-            <tr>
-              <th scope="row">Group&apos;s choice</th>
-              {gameweeks.map((gw) => (
-                <td key={gw.gameweek}>{gw.cohort}</td>
-              ))}
-            </tr>
-            <tr>
-              <th scope="row">Whole game</th>
-              {gameweeks.map((gw) => (
-                <td key={gw.gameweek}>{gw.game ?? "—"}</td>
-              ))}
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-subtle" aria-label="Player codes">
+      <CaptaincyGridTable gameweeks={gameweeks.map((gw) => gw.gameweek)} rows={rows} summary={summary} collapsible={counted} />
+      <ul className="cr-codes" aria-label="Player codes">
         {key.map((p) => (
           <li key={p.code}>
-            <span className="font-mono text-fg2">{p.code}</span> <Player player={p} />
+            <b>{p.code}</b> <Player player={p} />
           </li>
         ))}
       </ul>
@@ -89,83 +53,90 @@ function Differed({ stat }: { stat: DifferedStat }) {
   if (stat.weeks === 0) return DASH;
   return (
     <>
-      <span className={TONE[stat.sign]}>{stat.gain}</span> <span className="text-subtle">({stat.weeks})</span>
+      <span className={signClass[stat.sign]}>
+        <Arrow sign={stat.sign} />
+        {unsigned(stat.gain)}
+      </span>{" "}
+      <span className="cr-mut">({stat.weeks})</span>
     </>
   );
 }
 
 function CaptaincyTable({ lines }: { lines: CaptaincyLine[] }) {
   return (
-    <div className="mt-2 overflow-x-auto">
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th scope="col">Manager</th>
-            <th scope="col" className="num">Points</th>
-            <th scope="col" className="num">Per GW</th>
-            <th scope="col" className="num">vs group</th>
-            <th scope="col" className="num">vs whole game</th>
-            <th scope="col">Best against the group</th>
-            <th scope="col">Worst</th>
-            <th scope="col">Most captained</th>
+    <table className="cr-tblx cr-stack cr-cap cr-wrap mt-2">
+      <thead>
+        <tr>
+          <th scope="col">Manager</th>
+          <th scope="col">Points</th>
+          <th scope="col">Per GW</th>
+          <th scope="col">vs group</th>
+          <th scope="col">vs whole game</th>
+          <th scope="col">Best against the group</th>
+          <th scope="col">Worst</th>
+          <th scope="col">Most captained</th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((line) => (
+          <tr key={line.id}>
+            <th scope="row">
+              <Link href={line.path} prefetch={false}>
+                {line.name}
+              </Link>
+            </th>
+            <td>{line.points}</td>
+            <td>{line.average ?? DASH}</td>
+            <td>
+              <Differed stat={line.vsCohort} />
+            </td>
+            <td>
+              <Differed stat={line.vsGame} />
+            </td>
+            <td>{line.best ?? DASH}</td>
+            <td>{line.worst ?? DASH}</td>
+            <td>{line.favourites}</td>
           </tr>
-        </thead>
-        <tbody>
-          {lines.map((line) => (
-            <tr key={line.id}>
-              <td>
-                <Link href={line.path} prefetch={false} className="hover:underline">
-                  {line.name}
-                </Link>
-              </td>
-              <td className="num">{line.points}</td>
-              <td className="num">{line.average ?? DASH}</td>
-              <td className="num">
-                <Differed stat={line.vsCohort} />
-              </td>
-              <td className="num">
-                <Differed stat={line.vsGame} />
-              </td>
-              <td>{line.best ?? DASH}</td>
-              <td>{line.worst ?? DASH}</td>
-              <td>{line.favourites}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 /** Who every manager captained each gameweek, each one's record, and how the group split. */
 export function CaptaincyPanel({ captaincy }: { captaincy: CaptaincyPage }) {
   return (
-    <section aria-labelledby="captaincy" className="panel min-w-0 p-4 md:p-5">
-      <h2 id="captaincy" className="kicker">
-        Captaincy
-      </h2>
-      <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">
-        Who had the armband each gameweek and his own points, not doubled. A shaded cell went against the
-        group&apos;s most-captained player: <span className="rounded bg-brand/20 px-1 text-fg">green</span> scored more,{" "}
-        <span className="rounded bg-danger/20 px-1 text-fg">red</span> less,{" "}
-        <span className="rounded bg-line px-1 text-fg">grey</span> the same or no result yet.{" "}
-        <span className="font-mono font-bold text-gold">TC</span> is a Triple Captain.
-      </p>
-      <CaptaincyGrid captaincy={captaincy} />
+    <Sec
+      id="captaincy"
+      title="Who had the armband"
+      note={
+        <>
+          Each gameweek&apos;s captain and his own points, not doubled. A filled cell went against the group&apos;s
+          most-captained player: <span className="cr-swatch" data-d="1">▲ scored more</span>,{" "}
+          <span className="cr-swatch" data-d="-1">▼ less</span>, <span className="cr-swatch">= the same, or no result yet</span>.{" "}
+          <b>TC</b> is a Triple Captain.
+        </>
+      }
+    >
+      <div className="panel cr-card">
+        <CaptaincyGrid captaincy={captaincy} />
+      </div>
 
-      <h3 className="mt-5 text-[13px] font-medium">Each manager&apos;s record</h3>
-      <CaptaincyTable lines={captaincy.lines} />
-      <p className="mt-3 max-w-prose text-xs leading-normal text-subtle">
-        Settled gameweeks only. &quot;vs group&quot; and &quot;vs whole game&quot; are the points gained or lost by
-        captaining someone other than the most-captained player, here and in the whole game, with the number of gameweeks
-        they did in brackets. When a captain didn&apos;t play, the vice-captain counts. A few weeks decide these numbers:
-        read them as a story, not a skill rating.
-      </p>
+      <section aria-labelledby="captaincy-record" className="panel cr-card">
+        <h3 id="captaincy-record" className="kicker">
+          Each manager&apos;s record
+        </h3>
+        <CaptaincyTable lines={captaincy.lines} />
+        <p className="cr-note mt-3">
+          Settled gameweeks only. &quot;vs group&quot; and &quot;vs whole game&quot; are the points gained or lost by
+          captaining someone other than the most-captained player, here and in the whole game, with the number of gameweeks
+          they did in brackets. When a captain didn&apos;t play, the vice-captain counts. A few weeks decide these numbers:
+          read them as a story, not a skill rating.
+        </p>
 
-      <details className="mt-4 text-[13px]">
-        <summary className="cursor-pointer font-medium">How the group split each gameweek</summary>
-        <div className="mt-2 overflow-x-auto">
-          <table className="tbl">
+        <details className="cr-more mt-4">
+          <summary>How the group split each gameweek</summary>
+          <table className="cr-tblx cr-wrap cr-fit">
             <thead>
               <tr>
                 <th scope="col">GW</th>
@@ -175,24 +146,24 @@ export function CaptaincyPanel({ captaincy }: { captaincy: CaptaincyPage }) {
             <tbody>
               {captaincy.gameweeks.map((gw) => (
                 <tr key={gw.gameweek}>
-                  <td className="font-mono">{gw.gameweek}</td>
+                  <th scope="row">{gw.gameweek}</th>
                   <td>
                     {gw.split.map((p, i) => (
                       <span key={i}>
                         {i > 0 && " · "}
-                        {p.name} <span className="font-mono">{p.count}</span>
-                        {p.points !== null && <span className="text-subtle">{` (${p.points} pts)`}</span>}
+                        {p.name} <b>{p.count}</b>
+                        {p.points !== null && <span className="cr-mut">{` (${p.points} pts)`}</span>}
                       </span>
                     ))}
-                    {!gw.settled && <span className="text-subtle"> · no result yet</span>}
+                    {!gw.settled && <span className="cr-mut"> · no result yet</span>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </details>
-    </section>
+        </details>
+      </section>
+    </Sec>
   );
 }
 
@@ -201,13 +172,13 @@ const gameweeksSoFar = (n: number) => `${n} ${n === 1 ? "gameweek" : "gameweeks"
 function RecordCells({ line }: { line: SaidDidSeason["total"] }) {
   return (
     <>
-      <td className="num">{line.asSaid}</td>
-      <td className="num">{line.final ?? DASH}</td>
-      <td className="num">{line.provisional ?? DASH}</td>
-      <td className="num">{line.captainKept ?? DASH}</td>
-      <td className="num">{line.made}</td>
-      <td className="num">{line.notMade}</td>
-      <td className="num">{line.unannounced}</td>
+      <td>{line.asSaid}</td>
+      <td>{line.final ?? DASH}</td>
+      <td>{line.provisional ?? DASH}</td>
+      <td>{line.captainKept ?? DASH}</td>
+      <td>{line.made}</td>
+      <td>{line.notMade}</td>
+      <td>{line.unannounced}</td>
     </>
   );
 }
@@ -215,45 +186,43 @@ function RecordCells({ line }: { line: SaidDidSeason["total"] }) {
 /** How often each creator did what their podcast said, over every gameweek that can be compared. */
 export function SaidDidSeasonPanel({ season }: { season: SaidDidSeason }) {
   return (
-    <section aria-labelledby="said-did-season" className="panel min-w-0 p-4 md:p-5">
-      <h2 id="said-did-season" className="kicker">
+    <section aria-labelledby="said-did-season" className="panel cr-card">
+      <h3 id="said-did-season" className="kicker">
         Said and did this season · {gameweeksSoFar(season.gameweeks)}
-      </h2>
-      <div className="mt-3 overflow-x-auto">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th scope="col">Creator</th>
-              <th scope="col" className="num">As said</th>
-              <th scope="col" className="num">Final teams</th>
-              <th scope="col" className="num">Early thoughts</th>
-              <th scope="col" className="num">Captain kept</th>
-              <th scope="col" className="num">Moves as said</th>
-              <th scope="col" className="num">Said, not made</th>
-              <th scope="col" className="num">Made, not said</th>
+      </h3>
+      <table className="cr-tblx cr-stack cr-sds cr-nums mt-2">
+        <thead>
+          <tr>
+            <th scope="col">Creator</th>
+            <th scope="col">As said</th>
+            <th scope="col">Final teams</th>
+            <th scope="col">Early thoughts</th>
+            <th scope="col">Captain kept</th>
+            <th scope="col">Moves as said</th>
+            <th scope="col">Said, not made</th>
+            <th scope="col">Made, not said</th>
+          </tr>
+        </thead>
+        <tbody>
+          {season.lines.map((line: SaidDidRecordLine) => (
+            <tr key={line.id}>
+              <th scope="row">
+                <Link href={line.path} prefetch={false}>
+                  {line.name}
+                </Link>
+              </th>
+              <RecordCells line={line} />
             </tr>
-          </thead>
-          <tbody>
-            {season.lines.map((line: SaidDidRecordLine) => (
-              <tr key={line.id}>
-                <td>
-                  <Link href={line.path} prefetch={false} className="hover:underline">
-                    {line.name}
-                  </Link>
-                </td>
-                <RecordCells line={line} />
-              </tr>
-            ))}
-            {season.lines.length > 1 && (
-              <tr className="font-medium">
-                <td>Everyone</td>
-                <RecordCells line={season.total} />
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-3 max-w-prose text-xs leading-normal text-subtle">
+          ))}
+          {season.lines.length > 1 && (
+            <tr data-total="">
+              <th scope="row">Everyone</th>
+              <RecordCells line={season.total} />
+            </tr>
+          )}
+        </tbody>
+      </table>
+      <p className="cr-note mt-3">
         &quot;As said&quot; is the calls they followed exactly: every move, the captain, and nothing else. It is split by
         whether the podcast gave a final team or early thoughts. Moves count players, so one transfer is two: one out, one
         in. Wildcard and Free Hit weeks aren&apos;t compared.{" "}
@@ -267,106 +236,96 @@ export function SaidDidSeasonPanel({ season }: { season: SaidDidSeason }) {
 export function ManagerCaptaincyPanel({ captaincy }: { captaincy: ManagerCaptaincy }) {
   const { vsCohort, vsGame } = captaincy;
   return (
-    <section aria-labelledby="captaincy" className="panel min-w-0 flex-[2_1_420px] p-4 md:p-5">
-      <h2 id="captaincy" className="kicker">
+    <section aria-labelledby="captaincy" className="panel cr-card">
+      <h3 id="captaincy" className="kicker">
         Captaincy
-      </h2>
+      </h3>
       {captaincy.scored > 0 && (
-        <p className="mt-1.5 max-w-prose text-[13px] leading-normal text-fg2">
+        <p className="cr-note">
           {captaincy.points} captain points in {captaincy.scored} settled {captaincy.scored === 1 ? "gameweek" : "gameweeks"} (
           {captaincy.average} each, not doubled). Went against the group&apos;s choice in {vsCohort.weeks}
           {vsCohort.weeks > 0 && (
             <>
-              , for <span className={cn("font-mono", TONE[vsCohort.sign])}>{vsCohort.gain}</span>
+              , for <b className={signClass[vsCohort.sign]}>{vsCohort.gain}</b>
             </>
           )}
           , and against the whole game&apos;s in {vsGame.weeks}
           {vsGame.weeks > 0 && (
             <>
-              , for <span className={cn("font-mono", TONE[vsGame.sign])}>{vsGame.gain}</span>
+              , for <b className={signClass[vsGame.sign]}>{vsGame.gain}</b>
             </>
           )}
           .
         </p>
       )}
-      <div className="mt-3 overflow-x-auto">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th scope="col">GW</th>
-              <th scope="col">Captain</th>
-              <th scope="col" className="num">Points</th>
-              <th scope="col">vs group</th>
+      <table className="cr-tblx cr-fit cr-mcap mt-2">
+        <thead>
+          <tr>
+            <th scope="col">GW</th>
+            <th scope="col">Captain</th>
+            <th scope="col">Points</th>
+            <th scope="col">vs group</th>
+          </tr>
+        </thead>
+        <tbody>
+          {captaincy.weeks.map((w) => (
+            <tr key={w.gameweek}>
+              <th scope="row">{w.gameweek}</th>
+              <td>
+                <span className="cr-chips">
+                  <span>
+                    <Shirt club={w.captain.club ?? ""} />
+                    <Player player={w.captain} />
+                  </span>
+                </span>
+                {w.triple && <b className="ml-1.5 text-xs text-gold">TC</b>}
+                {w.replaced && <span className="cr-mut block text-sm">{`vice: ${w.replaced} didn't play`}</span>}
+              </td>
+              <td>{w.points ?? DASH}</td>
+              <td>
+                {w.against ? (
+                  <>
+                    {w.against.gain !== null && (
+                      <b className={signClass[w.against.sign]}>
+                        <Arrow sign={w.against.sign} />
+                        {unsigned(w.against.gain)}{" "}
+                      </b>
+                    )}
+                    <span className="cr-mut">v {w.against.player}</span>
+                  </>
+                ) : (
+                  <span className="cr-mut">same</span>
+                )}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {captaincy.weeks.map((w) => (
-              <tr key={w.gameweek}>
-                <td className="font-mono">{w.gameweek}</td>
-                <td>
-                  <Player player={w.captain} />
-                  {w.triple && <span className="ml-1.5 font-mono text-[11px] font-bold text-gold">TC</span>}
-                  {w.replaced && <span className="block text-xs text-subtle">{`vice: ${w.replaced} didn't play`}</span>}
-                </td>
-                <td className="num">{w.points ?? DASH}</td>
-                <td>
-                  {w.against ? (
-                    <>
-                      {w.against.gain !== null && <span className={cn("font-mono", TONE[w.against.sign])}>{w.against.gain} </span>}
-                      <span className="text-subtle">v {w.against.player}</span>
-                    </>
-                  ) : (
-                    <span className="text-subtle">same</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }
 
-/** One creator's podcast calls beside the team they fielded, newest first. */
+/** One creator's podcast calls beside the team they fielded, newest first: a card per gameweek. */
 export function SaidDidHistoryPanel({ history }: { history: SaidDidHistory }) {
   return (
-    <section aria-labelledby="said-did" className="panel min-w-0 p-4 md:p-5">
-      <h2 id="said-did" className="kicker">
-        Said and did · {gameweeksSoFar(history.weeks.length)}
-      </h2>
-      <p className="mt-1.5 max-w-prose text-xs leading-normal text-subtle">
-        What they said on their podcast beside the team they fielded: {history.record.asSaid} followed exactly. Early
-        thoughts often change before the deadline, and Wildcard and Free Hit weeks aren&apos;t compared.
-      </p>
-      <div className="mt-3 overflow-x-auto">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th scope="col">GW</th>
-              <th scope="col">Result</th>
-              <th scope="col">From</th>
-              <th scope="col">Made as said</th>
-              <th scope="col">Said, not made</th>
-              <th scope="col">Made, not said</th>
-              <th scope="col">Captain</th>
-            </tr>
-          </thead>
-          <tbody>
-            {history.weeks.map((w) => (
-              <tr key={w.gameweek}>
-                <td className="font-mono">{w.gameweek}</td>
-                <td className={w.asSaid ? "text-brand" : undefined}>{w.verdict}</td>
-                <td className="text-subtle">{w.status === "final" ? "final team" : "early thoughts"}</td>
-                <td>{w.made ?? DASH}</td>
-                <td>{w.notMade ?? DASH}</td>
-                <td>{w.unannounced ?? DASH}</td>
-                <td>{w.captain ?? DASH}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <Sec
+      id="said-did"
+      title={`Said and did: ${gameweeksSoFar(history.weeks.length)}`}
+      note={`What they said on their podcast beside the team they fielded: ${history.record.asSaid} followed exactly. Early thoughts often change before the deadline, and Wildcard and Free Hit weeks aren't compared.`}
+    >
+      <ul className="cr-three">
+        {history.weeks.map((w) => (
+          <li key={w.gameweek} className="panel cr-card cr-sd">
+            <span className="cr-badge" data-yes={w.asSaid ? "" : undefined}>
+              <span aria-hidden="true">{w.asSaid ? "✓" : "⇄"}</span>
+              {w.verdict}
+            </span>
+            <h3 className="kicker">Gameweek {w.gameweek}</h3>
+            <p className="cr-note">from {w.status === "final" ? "their final team" : "early thoughts"}</p>
+            <SaidDidRows line={w} />
+          </li>
+        ))}
+      </ul>
+    </Sec>
   );
 }

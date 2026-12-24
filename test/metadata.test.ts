@@ -7,6 +7,7 @@ import {
   notFoundMetadata,
   playerMetadata,
   playersMetadata,
+  rotationMetadata,
   swingsMetadata,
   rootMetadata,
 } from "../src/lib/metadata";
@@ -34,11 +35,12 @@ const pages: [string, Metadata, string][] = [
   ["home", homeMetadata, PATHS.home],
   ["fixtures", fixturesMetadata, PATHS.fixtures],
   ["swings", swingsMetadata, PATHS.swings],
+  ["rotation", rotationMetadata, PATHS.rotation],
   ["players", playersMetadata, PATHS.players],
   ...bootstrap.elements.slice(0, 25).map((e): [string, Metadata, string] => [
     `player ${e.id}`,
     playerMetadata(player(e.id)),
-    playerPath(e.id),
+    playerPath(e),
   ]),
 ];
 
@@ -115,7 +117,7 @@ describe("player metadata", () => {
       type: "profile",
       siteName: "FPL Stats",
       locale: "en_GB",
-      url: playerPath(1),
+      url: playerPath(player(1)),
     });
   });
 });

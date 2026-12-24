@@ -15,3 +15,9 @@ export function formatNewsDate(iso: string | null): string {
 
 /** 47.8 -> "47.8%". */
 export const formatOwnership = (percent: number) => `${percent.toFixed(1)}%`;
+
+/** An ISO time to the minute in UTC ("2026-10-21T20:30Z") for a <time> element; undefined when unparseable. */
+export function toMinute(iso: string): string | undefined {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? undefined : `${date.toISOString().slice(0, 16)}Z`;
+}

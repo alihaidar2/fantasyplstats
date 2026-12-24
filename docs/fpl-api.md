@@ -31,8 +31,10 @@ Anything marked *unverified* comes from client libraries or older guides and has
 - **Nullable**: `chance_of_playing_*` is `null` when there's no injury news; fixture scores are `null` before kickoff; `event` on a fixture is `null` while it's unscheduled (postponed).
 - **Ids**:
   - `element` / `id` (player): unique within a season only.
-  - `code` (player): stable across seasons; `history_past` is keyed by `element_code`.
+  - `code` (player): stable across seasons; `history_past` is keyed by `element_code`. The player pages are named by it. `photo` is the same number (`154561.jpg`). A new signing can have a temporary one for a while (`has_temporary_code`).
   - `team` (1–20): per season, alphabetical by club. `team_code` is stable across seasons.
+  - Fixture `id` (1–380): per season. A fixture also has a `code`, which the site doesn't use.
+  - Manager entry ids: a new one every season, so last season's number is someone else's team.
   - `event` (1–38): the gameweek. FPL calls gameweeks "events" everywhere.
   - `element_type` (position): 1 GK, 2 DEF, 3 MID, 4 FWD.
 - **Player status**: `a` available, `d` doubtful, `i` injured, `s` suspended, `u` unavailable (left the club or loan), `n` not eligible (*unverified*).
@@ -111,7 +113,7 @@ Two things to know when looking back at a past gameweek:
 | Identity | `id`, `code`, `opta_code`, `first_name`, `second_name`, `web_name`, `known_name`, `team`, `team_code`, `element_type`, `squad_number`, `birth_date`, `team_join_date`, `region`, `photo`, `has_temporary_code`, `special`, `removed`, `can_select`, `can_transact` |
 | Availability | `status`, `news`, `news_added`, `chance_of_playing_this_round`, `chance_of_playing_next_round`, `scout_news_link`, `scout_risks` |
 | Price and ownership | `now_cost`, `now_cost_rank`, `now_cost_rank_type`, `cost_change_event`, `cost_change_event_fall`, `cost_change_start`, `cost_change_start_fall`, `selected_by_percent`, `selected_rank`, `selected_rank_type`, `transfers_in`, `transfers_out`, `transfers_in_event`, `transfers_out_event` |
-| Price-change projections | `price_change_percent`, `price_change_hourly_rate`, `price_change_projections` (`[{offset, projected_percent, likelihood}]`), `price_change_locked_until`, `price_change_calibrating`. Present in the 2026/27 data; their exact meaning isn't documented anywhere we found. Don't build on them without checking how they behave over a few days. |
+| Price-change projections | `price_change_percent`, `price_change_hourly_rate`, `price_change_projections` (`[{offset, projected_percent, likelihood}]`), `price_change_locked_until`, `price_change_calibrating`. Present in the 2026/27 data; their exact meaning isn't documented anywhere we found. What they looked like on real values, and what it would take to use them, is in [data-branch.md](data-branch.md#fpls-own-price-gauge); they are kept daily from December 2026. |
 | Points and form | `total_points`, `event_points`, `points_per_game`, `points_per_game_rank`, `points_per_game_rank_type`, `form`, `form_rank`, `form_rank_type`, `ep_this`, `ep_next` (FPL's own expected points), `value_form`, `value_season`, `bonus`, `bps`, `dreamteam_count`, `in_dreamteam` |
 | Season totals | `minutes`, `starts`, `starts_per_90`, `goals_scored`, `assists`, `clean_sheets`, `clean_sheets_per_90`, `goals_conceded`, `goals_conceded_per_90`, `own_goals`, `penalties_saved`, `penalties_missed`, `yellow_cards`, `red_cards`, `saves`, `saves_per_90` |
 | Expected stats | `expected_goals`, `expected_assists`, `expected_goal_involvements`, `expected_goals_conceded`, each with a `_per_90` version |
@@ -184,6 +186,8 @@ Whether the current gameweek's points are final, per day: `status: [{ date, even
 
 Used by `npm run fetch:managers` (`getEntryHistory`) for the season table on `/creators/teams/`: `current` (`event`, `points`, `total_points`, `overall_rank`, `event_transfers`, `event_transfers_cost`, `points_on_bench`), `past` (`season_name`, `total_points`, `rank`) and `chips` (`name`, `event`). `points` is before the transfer cost; `total_points` is after.
 
+The Mini-league hub (`/tools/rivals/`) asks for the same `current` and `chips` of up to 20 teams through `GET /api/league-history` (`src/lib/stats/league-history.ts`): one request a team, kept for an hour. The answer says nothing about who was captain, which needs every gameweek's `picks/`.
+
 ### entry/{team_id}/event/{gw}/picks/
 
 - `active_chip`: `null` or the chip played.
@@ -199,6 +203,7 @@ Used by `npm run fetch:managers` (`src/lib/fpl/entry.ts`, `getEntryPicks`) for t
 
 - `league`: `id`, `name`, `created`, `closed`, `max_entries`, `league_type`, `scoring`, `admin_entry`, `start_event`, `code_privacy`, `has_cup`, `cup_league`, `rank`.
 - `standings`: `{ has_next, page, results: [{ id, entry, entry_name, player_name, rank, last_rank, rank_sort, total, event_total }] }`, 50 per page.
+- `league.start_event` is the first gameweek whose points the table counts. The hub takes a team's earlier points off its total (*unverified* against a real league that starts later).
 - `new_entries`: same paging, for managers who joined before the league's first scoring gameweek.
 - `last_updated_data`: when FPL last updated the table.
 

@@ -1,4 +1,4 @@
-// The site's main navigation: the sidebar's groups (and the phone menu's),
+// The site's main navigation: the top bar's menus (and the phone menu's),
 // which section a URL belongs to (for the active state), and the phone's tab
 // bar. Pure data and functions; relative imports, not `@/`, so the Vitest
 // tests can import it.
@@ -22,6 +22,8 @@ export interface NavSection {
 }
 
 export interface NavGameweeks {
+  /** "2026-27": part of a gameweek page's address. */
+  season: string;
   /** The newest gameweek with a page (the current one once it has started); null pre-season. */
   latest: number | null;
   /** The newest gameweek FPL has published a team of the week for; null before any is settled. */
@@ -32,13 +34,17 @@ export interface NavGameweeks {
   creators: boolean;
   /** Whether the tracked managers' teams are fetched; the Elite teams item is left out until they are. */
   teams: boolean;
+  /** Whether the top managers' group counts are there; the Top managers item is left out until they are. */
+  topManagers?: boolean;
+  /** Whether at least two sources have a view on the next gameweek; the Second opinions item is left out otherwise. */
+  opinions?: boolean;
 }
 
 /**
- * The navigation's sections, in order (the sidebar's groups). The gameweek links depend on the snapshot,
+ * The navigation's sections, in order (the top bar's items). The gameweek links depend on the snapshot,
  * so they are passed in (and left out before the season starts).
  */
-export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: NavGameweeks): NavSection[] {
+export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, teams, opinions, topManagers = false }: NavGameweeks): NavSection[] {
   return [
     {
       id: "fixtures",
@@ -48,6 +54,7 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
         { label: "Fixture difficulty", href: PATHS.fixtures },
         { label: "Doubles and blanks", href: PATHS.schedule },
         { label: "Fixture swings", href: PATHS.swings },
+        { label: "Rotation pairs", href: PATHS.rotation },
       ],
     },
     {
@@ -56,24 +63,29 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
       href: PATHS.players,
       links: [
         { label: "All players", href: PATHS.players },
+        { label: "Season leaders", href: PATHS.leaders },
+        { label: "Watchlist", href: PATHS.watchlist },
         { label: "Injuries", href: PATHS.availability },
         { label: "Suspension watch", href: PATHS.suspensions },
         { label: "Price changes", href: PATHS.prices },
         { label: "Value", href: PATHS.value },
         { label: "Set pieces", href: PATHS.setPieces },
         { label: "Template team", href: PATHS.template },
+        { label: "Differentials", href: PATHS.differentials },
+        { label: "Expected points", href: PATHS.projections },
+        ...(opinions ? [{ label: "Second opinions", href: PATHS.opinions }] : []),
       ],
     },
-    { id: "teams", label: "Teams", href: PATHS.teams, links: [{ label: "Table and clubs", href: PATHS.teams }] },
+    { id: "teams", label: "Clubs", href: PATHS.teams, links: [{ label: "Table and clubs", href: PATHS.teams }] },
     {
       id: "gameweeks",
       label: "Gameweeks",
       href: PATHS.gameweeks,
       links: [
         { label: "Live points", href: PATHS.live },
-        ...(latest ? [{ label: `Gameweek ${latest} results`, href: gameweekPath(latest) }] : []),
+        ...(latest ? [{ label: `Gameweek ${latest} results`, href: gameweekPath(season, latest) }] : []),
         ...(teamOfTheWeek
-          ? [{ label: `Team of the week (GW${teamOfTheWeek})`, href: `${gameweekPath(teamOfTheWeek)}#team-of-the-week` }]
+          ? [{ label: `Team of the week (GW${teamOfTheWeek})`, href: `${gameweekPath(season, teamOfTheWeek)}#team-of-the-week` }]
           : []),
         { label: "All gameweeks", href: PATHS.gameweeks },
         { label: "How points work", href: PATHS.points },
@@ -86,21 +98,24 @@ export function buildNav({ latest, teamOfTheWeek, recaps, creators, teams }: Nav
       links: [
         { label: "Squad planner", href: PATHS.planner },
         { label: "Compare players", href: PATHS.compare },
+        { label: "Mini-league hub", href: PATHS.rivals },
+        { label: "Chip planner", href: PATHS.chips },
         { label: "All tools", href: PATHS.tools },
       ],
     },
     ...(recaps
       ? [{ id: "recap" as const, label: "Recaps", href: PATHS.recaps, links: [{ label: "Gameweek recaps", href: PATHS.recaps }] }]
       : []),
-    ...(creators || teams
+    ...(creators || teams || topManagers
       ? [
           {
             id: "creators" as const,
             label: "Creators",
-            href: creators ? PATHS.creators : PATHS.creatorTeams,
+            href: creators ? PATHS.creators : teams ? PATHS.creatorTeams : PATHS.topManagers,
             links: [
               ...(creators ? [{ label: "Creator calls", href: PATHS.creators }] : []),
               ...(teams ? [{ label: "Elite teams", href: PATHS.creatorTeams }] : []),
+              ...(topManagers ? [{ label: "Top managers", href: PATHS.topManagers }] : []),
             ],
           },
         ]
@@ -129,6 +144,7 @@ export function normalisePath(pathname: string): string {
 const SECTION_PREFIXES: readonly [string, NavSectionId][] = [
   [PATHS.fixtures, "fixtures"],
   [PATHS.players, "players"],
+  [PATHS.projections, "players"],
   [PATHS.teams, "teams"],
   [PATHS.gameweeks, "gameweeks"],
   ["/matches/", "gameweeks"],

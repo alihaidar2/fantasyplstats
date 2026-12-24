@@ -10,7 +10,8 @@
 import {
   AVAILABILITY_LABELS,
   availabilityOf,
-  averageDifficulty,
+  BLANK_DIFFICULTY,
+  runAverage,
   type Availability,
   type MatrixFixture,
 } from "../fpl/transforms";
@@ -22,6 +23,8 @@ export const TOOLS_PATHS = {
   hub: PATHS.tools,
   planner: PATHS.planner,
   compare: PATHS.compare,
+  rivals: PATHS.rivals,
+  chips: PATHS.chips,
 } as const;
 
 /** Where the build writes the compact data file the tools fetch. */
@@ -103,6 +106,9 @@ export const PLAYER_FIELDS = [
   "status",
   "chance",
   "news",
+  "transfersIn",
+  "transfersOut",
+  "recentMinutes",
 ] as const;
 
 export type PlayerTuple = [
@@ -129,6 +135,10 @@ export type PlayerTuple = [
   status?: string,
   chance?: number | null,
   news?: string,
+  /** Transfers in and out since the last deadline, and minutes in the club's last matches (all missing in older files). */
+  transfersIn?: number,
+  transfersOut?: number,
+  recentMinutes?: number,
 ];
 
 /** [opponent team id, 1 at home or 0 away, difficulty]. */
@@ -139,16 +149,60 @@ export interface ToolsDataFile {
   generatedAt: string;
   /** "2026-27": player ids are only stable within a season, so saved squads are kept per season. */
   season: string;
-  /** The gameweeks `fixtures` covers, from the next deadline on; empty once the season is over. */
+  /** The gameweeks `fixtures` covers, from the next deadline on; empty once the season's last deadline has passed. */
   gameweeks: number[];
+  /** With no gameweek left to plan for, the last one while it is still being played; left out once it has finished. */
+  playing?: number;
   /** [id, short name, name, matches played so far (missing in older files)]. */
   teams: [id: number, short: string, name: string, played?: number][];
   /** Team id (as a string key) to one entry per gameweek in `gameweeks`: none in a blank, two in a double. */
   fixtures: Record<string, FixtureTuple[][]>;
   fields: readonly string[];
   players: PlayerTuple[];
+  /** Each player's `code` (his page's address, playerPath), in the order of `players`; missing in older files. */
+  codes?: number[];
   /** What the tracked managers own; left out when the build has no manager teams. */
   elite?: ToolsEliteFile;
+  /**
+   * How many of each club's latest finished matches the players' `recentMinutes` covers. Left out
+   * (and the figures with it) until every club has finished that many, and in older files.
+   */
+  recentMatches?: number;
+  /** What each fixture difficulty has meant this season; left out in older files. */
+  fixtureRecord?: FixtureRecordTuple[];
+  /** The site's expected points (docs/projections.md); left out when no gameweek is next, and in older files. */
+  projections?: ToolsProjectionsFile;
+  /** Regulars one yellow card from a ban (suspensions.ts). Optional: older files don't have it. */
+  oneBooking?: number[];
+}
+
+/**
+ * The expected-points model's published figures in the data file, the same as /projections.json:
+ * `[player id, start chance 0 to 1 (null in a blank), expected points next gameweek, the three
+ * gameweeks' weighted expected points, then the unweighted expected points of the second and the third
+ * gameweek]`. Players the model gives 0 for all three gameweeks are left out. The last two figures and
+ * `weights` are missing in older files; a gameweek the season doesn't have is left out of the row.
+ */
+export interface ToolsProjectionsFile {
+  /** The model's version (PROJECTION_MODEL). */
+  model: string;
+  /** The gameweek projected, and the gameweeks the weighted figure covers (it first). */
+  gameweek: number;
+  gameweeks: number[];
+  /** How much each of them counts in the weighted figure. */
+  weights?: number[];
+  players: [id: number, start: number | null, points: number, points3: number, second?: number, third?: number][];
+}
+
+/** [difficulty, team-matches finished at that difficulty, goals the team scored, matches it conceded none]. */
+export type FixtureRecordTuple = [difficulty: number, matches: number, goalsFor: number, cleanSheets: number];
+
+/** What a fixture difficulty has meant so far this season, for the teams that had it. */
+export interface FixtureRecord {
+  difficulty: number;
+  matches: number;
+  goalsFor: number;
+  cleanSheets: number;
 }
 
 /** The tracked managers' ownership in the data file: [player id, managers who own him], owned players only. */
@@ -170,6 +224,8 @@ export interface ToolTeam {
 
 export interface ToolPlayer {
   id: number;
+  /** FPL's number for the player in every season: his page's address (playerPath). Missing in older files. */
+  code?: number;
   name: string;
   fullName: string;
   teamId: number;
@@ -194,17 +250,72 @@ export interface ToolPlayer {
   cleanSheets: number;
   saves: number;
   availability: Availability | null;
+  /** Transfers in and out since the last deadline; undefined when the file doesn't say. */
+  transfersIn?: number;
+  transfersOut?: number;
+  /** Minutes in his club's last `ToolsData.recentMatches` finished matches; undefined when the file doesn't say. */
+  recentMinutes?: number;
+  /**
+   * The site's expected points for the next gameweek and, weighted, for the next three, and his
+   * chance of starting (0 to 1; null when his club has no match). All undefined when the file has
+   * no projections; in a file that has them, a player the model left out reads 0.
+   */
+  xp?: number;
+  xp3?: number;
+  startChance?: number | null;
+  /** His expected points in each of `ToolsProjections.gameweeks`, unweighted; undefined when the file doesn't have them by gameweek. */
+  xpWeeks?: readonly number[];
+  /**
+   * Set only in the squad planner, for a player whose figures above are the visitor's (your-view.ts):
+   * what the site's are, and which of them the visitor gave.
+   */
+  own?: OwnFigures;
+  /**
+   * Set only in the squad planner, for a player FPL has news on since the build (planner-news.ts): his
+   * flag above is newer than his expected points, or his price was `oldPrice`.
+   */
+  fresh?: { flag: boolean; oldPrice: number | null };
+}
+
+export interface OwnFigures {
+  site: { xp: number; xp3: number; startChance: number };
+  /** The visitor gave a start chance, and expected points; points not given are worked out from the start chance. */
+  start: boolean;
+  points: boolean;
+  /** For every gameweek with expected points, not the next one alone. */
+  all: boolean;
+}
+
+/** What the data file's expected points are for. */
+export interface ToolsProjections {
+  model: string;
+  /** The next gameweek, which `xp` is for. */
+  gameweek: number;
+  /** The gameweeks `xp3` covers: up to three, fewer at the end of the season. */
+  gameweeks: number[];
+  /** How much each gameweek counts in `xp3`; undefined in a file without the figures by gameweek (`xpWeeks`). */
+  weights?: readonly number[];
 }
 
 export interface ToolsData {
   generatedAt: string;
   season: string;
   gameweeks: number[];
+  /** The season's last gameweek while it is being played (its deadline has passed); otherwise null. Optional for data built before it existed. */
+  playing?: number | null;
   teams: ReadonlyMap<number, ToolTeam>;
   players: ToolPlayer[];
   byId: ReadonlyMap<number, ToolPlayer>;
   /** The tracked managers' ownership by player id; null when the file has none. */
   elite: ToolsElite | null;
+  /** How many club matches `recentMinutes` covers; null when the file has no recent minutes. */
+  recentMatches: number | null;
+  /** What each fixture difficulty has meant this season, easiest first; empty when the file doesn't say. */
+  fixtureRecord: FixtureRecord[];
+  /** What the players' expected points are for; null when the file has none. Optional so data built before the figures existed still fits. */
+  projections?: ToolsProjections | null;
+  /** Players one yellow card from a ban; undefined when the file doesn't say. */
+  oneBooking?: ReadonlySet<number>;
 }
 
 export interface ToolsElite {
@@ -220,6 +331,44 @@ function decodeElite(elite: ToolsEliteFile | undefined): ToolsElite | null {
   if (!elite || !isNumber(elite.managers) || elite.managers <= 0 || !Array.isArray(elite.owned)) return null;
   return { gameweek: elite.gameweek, managers: elite.managers, owned: new Map(elite.owned) };
 }
+
+/** The optional track record of the difficulty ratings. Anything unusable is left out. */
+function decodeFixtureRecord(record: FixtureRecordTuple[] | undefined): FixtureRecord[] {
+  if (!Array.isArray(record)) return [];
+  return record
+    .filter((r) => Array.isArray(r) && r.length >= 4 && r.every(isNumber) && r[1] > 0)
+    .map(([difficulty, matches, goalsFor, cleanSheets]) => ({ difficulty, matches, goalsFor, cleanSheets }))
+    .sort((a, b) => a.difficulty - b.difficulty);
+}
+
+type ProjectedFigures = Pick<ToolPlayer, "xp" | "xp3" | "startChance" | "xpWeeks">;
+
+/** The optional expected points. Anything unusable reads as absent: the tools work without them. */
+function decodeProjections(
+  file: ToolsProjectionsFile | undefined,
+): { info: ToolsProjections; byId: Map<number, ProjectedFigures> } | null {
+  if (!file || !isNumber(file.gameweek) || !Array.isArray(file.players) || !Array.isArray(file.gameweeks)) return null;
+  const byId = new Map<number, ProjectedFigures>();
+  const gameweeks = file.gameweeks.filter(isNumber);
+  // By gameweek only when every row can be read that way: older files have just the weighted figure.
+  const weights =
+    Array.isArray(file.weights) && gameweeks.length > 0 && file.weights.length === gameweeks.length && file.weights.every(isNumber)
+      ? file.weights
+      : null;
+  const weeksOf = (row: ToolsProjectionsFile["players"][number]) => [row[2], row[4], row[5]].slice(0, gameweeks.length);
+  const byWeek = weights !== null && file.players.every((row) => Array.isArray(row) && weeksOf(row).every(isNumber));
+  for (const row of file.players) {
+    if (!Array.isArray(row) || !isNumber(row[0]) || !isNumber(row[2])) return null;
+    byId.set(row[0], { startChance: isNumber(row[1]) ? row[1] : null, xp: row[2], xp3: isNumber(row[3]) ? row[3] : row[2], ...(byWeek ? { xpWeeks: weeksOf(row) as number[] } : {}) });
+  }
+  return {
+    info: { model: typeof file.model === "string" ? file.model : "", gameweek: file.gameweek, gameweeks: gameweeks.length ? gameweeks : [file.gameweek], ...(byWeek && weights ? { weights } : {}) },
+    byId,
+  };
+}
+
+/** A player the model left out of a file that has projections: no expected points, no match to start. */
+const NO_PROJECTION = { xp: 0, xp3: 0, startChance: null } as const;
 
 /**
  * Turns the fetched data file into lookups. Throws on a file this version
@@ -253,13 +402,20 @@ export function decodeToolsData(raw: unknown): ToolsData {
     });
   }
 
+  const recentMatches = isNumber(file.recentMatches) && file.recentMatches > 0 ? file.recentMatches : null;
+  const hasTransfers = Array.isArray(file.fields) && file.fields.includes("transfersIn");
+  const numberOr0 = (n: unknown) => (isNumber(n) ? n : 0);
+  const projections = decodeProjections(file.projections);
+  const noProjection = projections?.info.weights ? { ...NO_PROJECTION, xpWeeks: projections.info.gameweeks.map(() => 0) } : NO_PROJECTION;
+
   const players: ToolPlayer[] = [];
-  for (const t of file.players) {
+  for (const [i, t] of file.players.entries()) {
     const [id, name, fullName, teamId, position, price, points, form, selected, minutes, starts] = t;
     // A row this version can't use (say, a new position) is skipped, not fatal: one odd player shouldn't break the tools.
     if (!isNumber(id) || !isPositionId(position) || !isNumber(price) || !teams.has(teamId)) continue;
     players.push({
       id,
+      ...(isNumber(file.codes?.[i]) ? { code: file.codes[i] } : {}),
       name,
       fullName: fullName || name,
       teamId,
@@ -285,6 +441,10 @@ export function decodeToolsData(raw: unknown): ToolsData {
         chance_of_playing_next_round: t[21] ?? null,
         news: t[22] ?? "",
       }),
+      // Trailing zeros are dropped from a row, so in a file that has the column a missing figure is 0.
+      ...(hasTransfers ? { transfersIn: numberOr0(t[23]), transfersOut: numberOr0(t[24]) } : {}),
+      ...(recentMatches !== null ? { recentMinutes: numberOr0(t[25]) } : {}),
+      ...(projections ? (projections.byId.get(id) ?? noProjection) : {}),
     });
   }
 
@@ -292,10 +452,15 @@ export function decodeToolsData(raw: unknown): ToolsData {
     generatedAt: String(file.generatedAt ?? ""),
     season: String(file.season ?? ""),
     gameweeks: file.gameweeks,
+    playing: isNumber(file.playing) ? file.playing : null,
     teams,
     players,
     byId: new Map(players.map((p) => [p.id, p])),
     elite: decodeElite(file.elite),
+    recentMatches,
+    fixtureRecord: decodeFixtureRecord(file.fixtureRecord),
+    projections: projections?.info ?? null,
+    ...(Array.isArray(file.oneBooking) ? { oneBooking: new Set(file.oneBooking.filter(isNumber)) } : {}),
   };
 }
 
@@ -431,7 +596,10 @@ export function defaultStarters(squad: readonly number[], players: PlayerLookup)
 
 // ─── Planner state ──────────────────────────────────────────────────────────
 
-export type Chip = "none" | "wildcard" | "freehit";
+export type Chip = "none" | "wildcard" | "freehit" | "triple" | "bench";
+
+/** Wildcard and Free Hit make every transfer free; Triple Captain and Bench Boost change only how points are counted. */
+export const chipFreesTransfers = (chip: Chip): boolean => chip === "wildcard" || chip === "freehit";
 
 export interface Transfer {
   out: number;
@@ -452,6 +620,8 @@ export interface PlannerState {
   bank: number;
   freeTransfers: number;
   chip: Chip;
+  /** While building: the squad `bank` belongs to, so going back to transfers with the same 15 keeps the money. Not in links or storage. */
+  bankFor?: readonly number[];
 }
 
 export const EMPTY_STATE: PlannerState = {
@@ -465,6 +635,9 @@ export const EMPTY_STATE: PlannerState = {
   freeTransfers: 1,
   chip: "none",
 };
+
+/** The squad that lasts: after a Free Hit, the one from before it. */
+export const lastingSquad = (state: Pick<PlannerState, "squad" | "transfers" | "chip">): number[] => (state.chip === "freehit" ? state.squad : resultingSquad(state));
 
 /** The squad after transfers: each player out is replaced by his replacement, or left out until one is picked. */
 export function resultingSquad(state: Pick<PlannerState, "squad" | "transfers">): number[] {
@@ -652,21 +825,30 @@ export function setVice(state: PlannerState, id: number): PlannerState {
   return { ...state, vice: id, captain: state.captain === id ? state.vice : state.captain };
 }
 
-/** Starts transfers mode on the current squad, with the money left from £100.0m in the bank. */
+/** Starts transfers mode on the current squad, with its own bank if it had one, or the money left from £100.0m. */
 export function startTransfers(state: PlannerState, players: PlayerLookup): PlannerState {
   if (state.mode === "transfers") return state;
+  const { bankFor, ...rest } = state;
+  const same = bankFor !== undefined && bankFor.length === state.squad.length && bankFor.every((id) => state.squad.includes(id));
   return {
-    ...state,
+    ...rest,
     mode: "transfers",
     transfers: [],
-    bank: Math.max(0, BUDGET - squadCost(state.squad, players)),
+    bank: same ? state.bank : Math.max(0, BUDGET - squadCost(state.squad, players)),
   };
 }
 
 /** Back to building, allowed only once the transfers are kept or reset. */
 export function startSquadMode(state: PlannerState): PlannerState {
   if (state.mode === "squad" || state.transfers.length > 0) return state;
-  return { ...state, mode: "squad" };
+  return { ...state, mode: "squad", bankFor: state.squad };
+}
+
+/** Why the planned transfers can't become the squad yet; null when they can. */
+export function keepBlockReason(state: PlannerState, players: PlayerLookup): string | null {
+  if (state.chip === "freehit") return "A Free Hit squad lasts one gameweek: FPL gives this one back after it, so there is nothing to keep.";
+  if (transferSummary(state, players).bankAfter < 0) return "These transfers cost more than you have, so FPL wouldn't confirm them.";
+  return null;
 }
 
 /**
@@ -676,6 +858,7 @@ export function startSquadMode(state: PlannerState): PlannerState {
  * dropped, so their players stay.
  */
 export function keepTransfers(state: PlannerState, players: PlayerLookup): PlannerState {
+  if (keepBlockReason(state, players) !== null) return state;
   const done = state.transfers.filter((t) => t.in !== null);
   const summary = transferSummary(state, players);
   const kept: PlannerState = { ...state, transfers: done };
@@ -687,16 +870,198 @@ export function keepTransfers(state: PlannerState, players: PlayerLookup): Plann
     transfers: [],
     starters: state.starters.filter((id) => current.has(id)),
     bank: summary.bankAfter,
-    freeTransfers: state.chip === "none" ? Math.max(0, state.freeTransfers - done.length) : state.freeTransfers,
+    freeTransfers: chipFreesTransfers(state.chip) ? state.freeTransfers : Math.max(0, state.freeTransfers - done.length),
     chip: "none",
   };
+}
+
+// ─── The squad on a pitch ───────────────────────────────────────────────────
+
+/**
+ * One place in the squad as the planner draws it: a player, a player sold
+ * with no replacement picked yet (`id` is the player going out, who holds the
+ * place), or a place nobody has been picked for.
+ */
+export type PitchSlot =
+  | { kind: "player"; id: number; position: PositionId; replaces: number | null }
+  | { kind: "open"; id: number; position: PositionId }
+  | { kind: "empty"; position: PositionId; key: string };
+
+export interface PitchLayout {
+  /** The starting XI in four lines: goalkeeper, defenders, midfielders, forwards. A line can be empty. */
+  lines: PitchSlot[][];
+  /** Everyone else, goalkeeper first, then by position. */
+  bench: PitchSlot[];
+}
+
+/** The XI a squad's empty places are drawn in until the players picked say otherwise: 4-4-2. */
+const DEFAULT_XI: PositionCounts = { 1: 1, 2: 4, 3: 4, 4: 2 };
+
+/**
+ * Lays the squad after transfers out as a pitch. Players keep the squad's
+ * order within a line. A player sold with no replacement keeps his place as
+ * an "open" slot. While building, the places still to pick are "empty" slots:
+ * on the pitch while the XI has room for them (towards 4-4-2), on the bench
+ * otherwise; where a new player really goes is addPlayer's decision.
+ */
+export function pitchLayout(state: PlannerState, players: PlayerLookup): PitchLayout {
+  const lines: PitchSlot[][] = [[], [], [], []];
+  const bench: PitchSlot[] = [];
+  const replacement = new Map(state.transfers.map((t) => [t.out, t.in]));
+  const starters = new Set(state.starters);
+  const have = zeroCounts();
+  const onPitch = zeroCounts();
+
+  for (const id of state.squad) {
+    const incoming = replacement.get(id);
+    const slotId = incoming ?? id;
+    const p = players.get(slotId);
+    if (!p) continue;
+    const slot: PitchSlot =
+      incoming === null
+        ? { kind: "open", id, position: p.position }
+        : { kind: "player", id: slotId, position: p.position, replaces: incoming === undefined ? null : id };
+    have[p.position]++;
+    if (starters.has(slotId)) {
+      onPitch[p.position]++;
+      lines[p.position - 1].push(slot);
+    } else bench.push(slot);
+  }
+
+  if (state.mode === "squad") {
+    const missing = POSITION_RULES.map((r) => Math.max(0, r.squad - have[r.id]));
+    const place = (position: PositionId, index: number, starts: boolean) => {
+      const slot: PitchSlot = { kind: "empty", position, key: `empty-${position}-${index}` };
+      if (starts) {
+        onPitch[position]++;
+        lines[position - 1].push(slot);
+      } else bench.push(slot);
+    };
+    const benched: [PositionId, number][] = [];
+    for (const r of POSITION_RULES) {
+      for (let i = 0; i < missing[r.id - 1]; i++) {
+        const starts =
+          total(onPitch) < XI_SIZE && onPitch[r.id] < DEFAULT_XI[r.id] && canAddStarter(onPitch, r.id);
+        if (starts) place(r.id, i, true);
+        else benched.push([r.id, i]);
+      }
+    }
+    // Places 4-4-2 has no room for still start when the XI is short (five defenders picked, say).
+    for (const [position, i] of benched) {
+      place(position, i, total(onPitch) < XI_SIZE && canAddStarter(onPitch, position));
+    }
+  }
+
+  // A stable sort: the bench by position, in the squad's order within one.
+  bench.sort((a, b) => a.position - b.position);
+  return { lines, bench };
+}
+
+/** Which way an arrow key (or Home or End) moves across the pitch's rows. */
+export type PitchMove = "left" | "right" | "up" | "down" | "home" | "end";
+
+/**
+ * Where the keyboard goes next on the pitch. `rows` holds how many slots each
+ * row has, top to bottom (empty rows are skipped over). Left and right stop
+ * at the row's ends; up and down go to the slot that sits nearest on the
+ * screen, since every row is centred.
+ */
+export function pitchMove(
+  rows: readonly number[],
+  at: Readonly<{ row: number; col: number }>,
+  move: PitchMove,
+): { row: number; col: number } {
+  const length = rows[at.row] ?? 0;
+  if (length === 0) return { ...at };
+  const col = Math.min(Math.max(at.col, 0), length - 1);
+  switch (move) {
+    case "left":
+      return { row: at.row, col: Math.max(0, col - 1) };
+    case "right":
+      return { row: at.row, col: Math.min(length - 1, col + 1) };
+    case "home":
+      return { row: at.row, col: 0 };
+    case "end":
+      return { row: at.row, col: length - 1 };
+    default: {
+      const step = move === "up" ? -1 : 1;
+      let row = at.row + step;
+      while (row >= 0 && row < rows.length && rows[row] === 0) row += step;
+      if (row < 0 || row >= rows.length) return { row: at.row, col };
+      // The slot whose middle is nearest this one's, as a share of the row's width.
+      const middle = (col + 0.5) / length;
+      return { row, col: Math.min(rows[row] - 1, Math.max(0, Math.round(middle * rows[row] - 0.5))) };
+    }
+  }
+}
+
+/** Which rule an XI with these counts breaks or can no longer meet, in words, or null. */
+function formationProblem(c: PositionCounts): string | null {
+  if (canCompleteFormation(c)) return null;
+  const free = XI_SIZE - total(c);
+  for (const r of POSITION_RULES) {
+    const name = (n: number) => (n === 1 ? r.plural.toLowerCase().replace(/s$/, "") : r.plural.toLowerCase());
+    if (r.minXI === r.maxXI && c[r.id] !== r.minXI && (c[r.id] > r.maxXI || free === 0)) {
+      return `an XI has exactly ${r.minXI} ${name(r.minXI)}`;
+    }
+    if (c[r.id] > r.maxXI) return `an XI has at most ${r.maxXI} ${name(r.maxXI)}`;
+    if (free === 0 && c[r.id] < r.minXI) return `an XI needs at least ${r.minXI} ${name(r.minXI)}`;
+  }
+  return "it would leave no room for the players every XI needs";
+}
+
+/**
+ * Why a starter and a bench player can't change places, or null when they can
+ * (the same test as swapPlayers): "an XI needs at least 3 defenders".
+ */
+export function swapBlockReason(
+  state: PlannerState,
+  starterId: number,
+  benchId: number,
+  players: PlayerLookup,
+): string | null {
+  const s = players.get(starterId);
+  const b = players.get(benchId);
+  if (!s || !b || !state.starters.includes(starterId) || state.starters.includes(benchId)) {
+    return "one of them has to start and the other be on the bench";
+  }
+  if (!resultingSquad(state).includes(benchId)) return "he is not in your squad";
+  const next = positionCounts(state.starters, players);
+  next[s.position]--;
+  next[b.position]++;
+  return formationProblem(next);
+}
+
+/** Why a bench player can't simply start, or null when he can (the same test as startPlayer). */
+export function startBlockReason(state: PlannerState, id: number, players: PlayerLookup): string | null {
+  const p = players.get(id);
+  if (!p || !resultingSquad(state).includes(id)) return "he is not in your squad";
+  if (state.starters.includes(id)) return "he already starts";
+  if (state.starters.length >= XI_SIZE) return "your XI is full: swap him with a starter";
+  const next = positionCounts(state.starters, players);
+  next[p.position]++;
+  return formationProblem(next);
+}
+
+/**
+ * What can be spent on replacements right now, in tenths: the bank after the
+ * transfers already made, plus the price of every player sold with no
+ * replacement yet. The planner only uses it to narrow the player list; going
+ * over still shows as a negative bank.
+ */
+export function replacementBudget(
+  state: Pick<PlannerState, "transfers" | "bank" | "freeTransfers" | "chip">,
+  players: PlayerLookup,
+): number {
+  const open = state.transfers.filter((t) => t.in === null).map((t) => t.out);
+  return transferSummary(state, players).bankAfter + squadCost(open, players);
 }
 
 // ─── Transfers ──────────────────────────────────────────────────────────────
 
 /** Points deducted for `made` transfers with `free` free ones. A wildcard or free hit makes them all free. */
 export function transferHitCost(made: number, free: number, chip: Chip = "none"): number {
-  if (chip !== "none") return 0;
+  if (chipFreesTransfers(chip)) return 0;
   return Math.max(0, made - Math.max(0, free)) * TRANSFER_HIT;
 }
 
@@ -927,16 +1292,23 @@ export function checkSquad(state: PlannerState, players: PlayerLookup): SquadChe
 // Ids are joined by "." (safe in a URL without escaping). "in" lines up with
 // "out"; 0 is a transfer with no replacement yet.
 
-const CHIP_CODES: Record<Exclude<Chip, "none">, string> = { wildcard: "wc", freehit: "fh" };
+const CHIP_CODES: Record<Exclude<Chip, "none">, string> = { wildcard: "wc", freehit: "fh", triple: "tc", bench: "bb" };
 
 /**
  * A link carries `s=2026-27`, the season of the data it was made from: player
  * ids are only stable within a season, so a link from another season would
  * name the wrong players.
  */
-export const linkSeason = (search: string): string | null => new URLSearchParams(search).get("s");
+export const linkSeason = (search: string): string | null => {
+  const params = new URLSearchParams(search);
+  const names = params.has("squad") || params.has("add") || params.has("ids");
+  return params.get("s") ?? (names ? UNTAGGED_LINK_SEASON : null);
+};
 
-/** Whether a link says it was made in a different season from `season`. Links without one are taken as current. */
+/** The season of a link that names players and no season: the first links had none, and they were all made in this one. */
+export const UNTAGGED_LINK_SEASON = "2026-27";
+
+/** Whether a link names players by another season's ids. A link that names none is never from another season. */
 export const isOtherSeason = (search: string, season: string): boolean => {
   const linked = linkSeason(search);
   return linked !== null && linked !== season;
@@ -1083,7 +1455,7 @@ export function decodePlannerState(search: string, players: PlayerLookup): Decod
   const ft = Number(params.get("ft"));
   const bank = Number(params.get("bank"));
   const chipCode = params.get("chip");
-  const chip: Chip = chipCode === "wc" ? "wildcard" : chipCode === "fh" ? "freehit" : "none";
+  const chip: Chip = (Object.keys(CHIP_CODES) as Exclude<Chip, "none">[]).find((c) => CHIP_CODES[c] === chipCode) ?? "none";
 
   return {
     state: {
@@ -1107,9 +1479,81 @@ function resultingSlots(state: Pick<PlannerState, "squad" | "transfers">): numbe
   return state.squad.map((id) => (byOut.has(id) ? (byOut.get(id) ?? id) : id));
 }
 
+// ─── Expected points ────────────────────────────────────────────────────────
+
+/** A starter with a start chance under this is pointed out: three in five. */
+export const LOW_START_CHANCE = 0.6;
+
+export type ExpectedLookup = ReadonlyMap<number, Pick<ToolPlayer, "xp" | "startChance">>;
+
+export interface ExpectedTotal {
+  /** The lineup's expected points for the next gameweek, the captain's counted twice (three times on a Triple Captain); with a Bench Boost the bench's too. */
+  points: number;
+  /** The players counted: the XI, and the bench on a Bench Boost. */
+  players: number;
+  /** The captain's own expected points, counted again in `points` (twice again on a Triple Captain); null with no captain in the XI. */
+  captain: number | null;
+  /** How many times the captain's points count: 2, or 3 on a Triple Captain; 1 with no captain. */
+  captainTimes: 1 | 2 | 3;
+  /** The bench's expected points, whether or not they are in `points`. */
+  bench: number;
+  /** Starters whose chance of starting is under LOW_START_CHANCE, in the XI's order. A blank (no chance at all) isn't one: the fixtures already show it. */
+  doubts: number[];
+}
+
+/**
+ * The expected points of the plan's lineup after its transfers, from the players' published
+ * next-gameweek figures. A sum of the figures on the Expected points page and nothing more: no
+ * automatic substitutions and no vice-captain, so it is the lineup as picked. Null when the data
+ * has no projections. A sold starter with no replacement yet counts for nothing.
+ */
+export function expectedTotal(
+  state: Pick<PlannerState, "squad" | "transfers" | "starters" | "captain" | "chip">,
+  players: ExpectedLookup,
+): ExpectedTotal | null {
+  const squad = resultingSquad(state);
+  if (squad.every((id) => players.get(id)?.xp === undefined)) return null;
+  const xp = (id: number) => players.get(id)?.xp ?? 0;
+  const inSquad = new Set(squad);
+  const starters = state.starters.filter((id) => inSquad.has(id));
+  const starting = new Set(starters);
+  const bench = squad.filter((id) => !starting.has(id));
+  const captain = state.captain !== null && starting.has(state.captain) ? state.captain : null;
+  const captainTimes = captain === null ? 1 : state.chip === "triple" ? 3 : 2;
+  const benchPoints = bench.reduce((sum, id) => sum + xp(id), 0);
+  const points =
+    starters.reduce((sum, id) => sum + xp(id), 0) +
+    (captain === null ? 0 : (captainTimes - 1) * xp(captain)) +
+    (state.chip === "bench" ? benchPoints : 0);
+  return {
+    points,
+    players: starters.length + (state.chip === "bench" ? bench.length : 0),
+    captain: captain === null ? null : xp(captain),
+    captainTimes,
+    bench: benchPoints,
+    doubts: starters.filter((id) => {
+      const chance = players.get(id)?.startChance;
+      return chance !== null && chance !== undefined && chance < LOW_START_CHANCE;
+    }),
+  };
+}
+
+/** "the next 3 gameweeks", "the next 2 gameweeks" or "the next gameweek": what the weighted figure covers. */
+export const horizonLabel = (gameweeks: readonly number[]): string =>
+  gameweeks.length > 1 ? `the next ${gameweeks.length} gameweeks` : "the next gameweek";
+
+/** Why the planner has no gameweek to plan for: the last one is still being played, or the season is over. Null when it has one. */
+export function nothingToPlanNote({ gameweeks, playing }: Pick<ToolsData, "gameweeks" | "playing">): string | null {
+  if (gameweeks.length > 0) return null;
+  return playing
+    ? `Gameweek ${playing} is the season's last and its deadline has passed, so there are no transfers left to plan. The planner still checks squads against FPL's rules at today's prices.`
+    : "The season is over, so there are no fixtures left to plan for. The planner still checks squads against FPL's rules at this season's final prices.";
+}
+
 // ─── Search and filters ─────────────────────────────────────────────────────
 
-export type PlayerSort = "points" | "price" | "form" | "selected" | "xgi";
+/** `xp` and `xp3` (expected points next gameweek and over the next three) only sort a file that has projections. */
+export type PlayerSort = "points" | "price" | "form" | "selected" | "xgi" | "xp" | "xp3";
 
 export interface PlayerFilter {
   query: string;
@@ -1123,7 +1567,7 @@ export interface PlayerFilter {
 export const DEFAULT_FILTER: PlayerFilter = { query: "", position: null, teamId: null, maxPrice: null, sort: "points" };
 
 /** Filters and sorts players for the pickers. `matches` is the site's name search (matchesPlayerSearch). */
-export function filterPlayers<P extends Pick<ToolPlayer, "id" | "position" | "teamId" | "price" | PlayerSort>>(
+export function filterPlayers<P extends Pick<ToolPlayer, "id" | "position" | "teamId" | "price" | "points" | PlayerSort>>(
   players: readonly P[],
   filter: PlayerFilter,
   matches: (player: P, query: string) => boolean,
@@ -1135,7 +1579,7 @@ export function filterPlayers<P extends Pick<ToolPlayer, "id" | "position" | "te
       (filter.maxPrice === null || p.price <= filter.maxPrice) &&
       (!filter.query.trim() || matches(p, filter.query)),
   );
-  return out.sort((a, b) => b[filter.sort] - a[filter.sort] || b.points - a.points || a.id - b.id);
+  return out.sort((a, b) => (b[filter.sort] ?? 0) - (a[filter.sort] ?? 0) || b.points - a.points || a.id - b.id);
 }
 
 // ─── Comparison ─────────────────────────────────────────────────────────────
@@ -1160,15 +1604,15 @@ export function pointsPerMillion(points: number, priceTenths: number): number | 
 export interface FixtureOutlook {
   /** Matches in the window: a blank counts 0, a double 2. */
   matches: number;
-  /** Mean difficulty of those matches, to 2 decimals; null with none. */
+  /** Average difficulty by the site's rule (runAverage: a blank counts as 5), to 2 decimals; null with no match. */
   averageDifficulty: number | null;
 }
 
-/** Matches and average difficulty over a team's next gameweeks. Reuses the fixture matrix's average (a double counts twice). */
+/** Matches and average difficulty over a team's next gameweeks. The average is the fixture matrix's: a double counts both matches, a blank as 5. */
 export function fixtureOutlook(team: Pick<ToolTeam, "short" | "fixtures"> | undefined): FixtureOutlook {
   if (!team) return { matches: 0, averageDifficulty: null };
   const weeks = team.fixtures;
-  const avg = averageDifficulty({ team: team.short, weeks }, 1, weeks.length);
+  const avg = runAverage(weeks);
   return {
     matches: weeks.reduce((n, w) => n + w.length, 0),
     averageDifficulty: avg === undefined ? null : Math.round(avg * 100) / 100,
@@ -1191,8 +1635,8 @@ export interface CompareMetric {
 
 export const COMPARE_METRICS: readonly CompareMetric[] = [
   { id: "price", label: "Price", group: "Overview", better: "lower", format: "price", value: (p) => p.price },
-  { id: "selected", label: "Ownership", group: "Overview", better: null, format: "pct", value: (p) => p.selected },
-  { id: "points", label: "Total points", group: "Overview", better: "higher", format: "int", value: (p) => p.points },
+  { id: "selected", label: "Owned by", group: "Overview", better: null, format: "pct", value: (p) => p.selected },
+  { id: "points", label: "Points", group: "Overview", better: "higher", format: "int", value: (p) => p.points },
   {
     id: "form",
     label: "Form",
@@ -1309,7 +1753,7 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     group: "Fixtures",
     better: "lower",
     format: "dec2",
-    hint: "FPL's rating: 1 easiest, 5 hardest",
+    hint: `FPL's rating: 1 easiest, 5 hardest. A blank counts as ${BLANK_DIFFICULTY}`,
     value: (_, t) => fixtureOutlook(t).averageDifficulty,
   },
 ];

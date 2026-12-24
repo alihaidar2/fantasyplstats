@@ -8,6 +8,7 @@ import { creatorPageIds } from "./creator-pages";
 import type { PublishedRecap } from "./recaps";
 import { absoluteUrl, creatorPath, gameweekPath, managerPath, matchPath, PATHS, playerPath, SITE_URL } from "./site";
 import { hasMatchPage, startedGameweeks } from "./stats/matches/shared";
+import { seasonOf } from "./recap/context";
 import { buildClubs } from "./stats/teams";
 import { latestDate, noLaterThan, sitemapDates } from "./sitemap-dates";
 
@@ -27,14 +28,21 @@ const FIXED_PAGES: readonly [path: string, priority: number, changeFrequency: Ch
   [PATHS.gameweeks, 0.8, "daily"],
   [PATHS.schedule, 0.8, "daily"],
   [PATHS.swings, 0.8, "daily"],
+  [PATHS.leaders, 0.8, "daily"],
+  [PATHS.rotation, 0.8, "daily"],
   [PATHS.availability, 0.8, "daily"],
   [PATHS.suspensions, 0.8, "daily"],
   [PATHS.prices, 0.8, "daily"],
   [PATHS.template, 0.8, "daily"],
+  [PATHS.projections, 0.8, "daily"],
+  [PATHS.opinions, 0.7, "daily"],
+  [PATHS.differentials, 0.8, "daily"],
   [PATHS.planner, 0.8, "daily"],
   [PATHS.value, 0.7, "daily"],
   [PATHS.setPieces, 0.7, "daily"],
   [PATHS.compare, 0.7, "daily"],
+  [PATHS.rivals, 0.7, "weekly"],
+  [PATHS.chips, 0.7, "daily"],
   [PATHS.tools, 0.6, "weekly"],
   [PATHS.points, 0.5, "weekly"],
 ];
@@ -60,9 +68,14 @@ export function buildSitemap(
   managerIds: readonly string[] = [],
   /** The build time: no content file's date may be later. (They can be newer than the snapshot.) */
   now: Date = new Date(),
+  /** Whether Second opinions has enough sources; without them it is a short noindex page and isn't listed. */
+  hasOpinions = true,
+  /** When the top managers' groups were last counted; null when that page has nothing to show. */
+  topManagersAt: string | null = null,
 ): MetadataRoute.Sitemap {
   const dates = sitemapDates(snapshot);
-  const players = [...new Map(snapshot.bootstrap.elements.map((e) => [e.id, e])).values()].sort((a, b) => a.id - b.id);
+  const season = seasonOf(snapshot);
+  const players = [...new Map(snapshot.bootstrap.elements.map((e) => [e.id, e])).values()].filter((e) => e.code > 0).sort((a, b) => a.id - b.id);
   const fileDate = (date: string) => noLaterThan(date, now.toISOString());
   const newestRecap = latestDate(recaps.map((r) => fileDate(r.generatedAt)));
   const newestCalls = latestDate(creatorCalls.map((c) => fileDate(c.updatedAt)));
@@ -77,7 +90,7 @@ export function buildSitemap(
   });
 
   return [
-    ...FIXED_PAGES.map(([path, priority, changeFrequency]) => ({
+    ...FIXED_PAGES.filter(([path]) => hasOpinions || path !== PATHS.opinions).map(([path, priority, changeFrequency]) => ({
       url: absoluteUrl(path),
       lastModified: dates.fixedPage(path),
       changeFrequency,
@@ -122,6 +135,9 @@ export function buildSitemap(
           })),
         ]
       : []),
+    ...(topManagersAt
+      ? [{ url: absoluteUrl(PATHS.topManagers), lastModified: fileDate(topManagersAt), changeFrequency: "daily" as const, priority: 0.7 }]
+      : []),
     ...buildClubs(snapshot.bootstrap.teams).map((club) => ({
       url: absoluteUrl(club.path),
       lastModified: dates.club(club.id),
@@ -129,14 +145,14 @@ export function buildSitemap(
       priority: 0.7,
     })),
     ...startedGameweeks(snapshot.bootstrap.events, snapshot.fixtures).map((gw) =>
-      gameweekEntry(gw, absoluteUrl(gameweekPath(gw)), dates.gameweek(gw), 0.6),
+      gameweekEntry(gw, absoluteUrl(gameweekPath(season, gw)), dates.gameweek(gw), 0.6),
     ),
     ...snapshot.fixtures
       .filter(hasMatchPage)
       .sort((a, b) => a.id - b.id)
-      .map((f) => gameweekEntry(f.event, absoluteUrl(matchPath(f.id)), dates.match(f), 0.5)),
+      .map((f) => gameweekEntry(f.event, absoluteUrl(matchPath(season, f.id)), dates.match(f), 0.5)),
     ...players.map((player) => ({
-      url: absoluteUrl(playerPath(player.id)),
+      url: absoluteUrl(playerPath(player)),
       lastModified: dates.player(player),
       changeFrequency: "daily" as const,
       priority: 0.6,

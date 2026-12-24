@@ -1,24 +1,17 @@
 // The live gameweek page (/live/): provisional bonus from BPS, each match's
 // state, and every player's points so far, from the snapshot's `live` data and
-// fixtures. Pure functions of the snapshot; no Next.js, React or `@/` imports,
-// so tests and a future Azure Function can use them.
+// fixtures. Pure functions; no Next.js, React or `@/` imports, so the tests
+// and the API can use them.
 //
-// The site is static and rebuilt on a schedule, so "live" means "as of the
-// snapshot's generatedAt".
+// The build runs them on the snapshot. During a match the browser runs the
+// same ones on the API's live feed (live-feed.ts), so the rules are written
+// once. That is why the values below come from the data layer's own files and
+// not "../fpl": the index would bring the zod schemas into the page.
 
-import {
-  fixturesInGameweek,
-  liveGameweek,
-  matchStatRows,
-  SCHEDULES,
-  ukDateKey,
-  UK_TIME_ZONE,
-  type EventStatusDay,
-  type Fixture,
-  type LiveExplain,
-  type Side,
-  type Snapshot,
-} from "../fpl";
+import type { Bootstrap, EventStatusDay, Fixture, Side, SnapshotLiveStats } from "../fpl";
+import { fixturesInGameweek, matchStatRows } from "../fpl/accessors";
+import { ukDateKey, UK_TIME_ZONE } from "../fpl/schedule";
+import { seasonOfKickoffs } from "../season";
 import { matchPath } from "../site";
 import { hasMatchPage } from "./matches/shared";
 import { buildClubs } from "./teams";
@@ -122,33 +115,6 @@ export function matchState(
   return "upcoming";
 }
 
-// ─── Refresh schedule ───────────────────────────────────────────────────────
-
-export interface RefreshCadence {
-  /** Minutes between rebuilds on a match day. */
-  matchDayMinutes: number;
-  /** Hours between rebuilds on other days. */
-  otherDayHours: number;
-}
-
-/**
- * How often the deployed site is rebuilt, read from the workflow's schedules
- * (SCHEDULES in src/lib/fpl/schedule.ts), so the page's wording follows them:
- * the match-day cron's minute list ("5,35" is every 30 minutes) and the
- * other-day cron's hour step ("*\/2" is every 2 hours).
- */
-export function refreshCadence(schedules: Record<string, string> = SCHEDULES): RefreshCadence {
-  const cronFor = (role: string) => Object.entries(schedules).find(([, r]) => r === role)?.[0];
-  const matchDay = cronFor("match-day")?.split(" ") ?? [];
-  const otherDay = cronFor("two-hourly")?.split(" ") ?? [];
-  const runsPerHour = matchDay[0]?.split(",").length ?? 0;
-  const hourStep = /^\*\/(\d+)$/.exec(otherDay[1] ?? "")?.[1];
-  return {
-    matchDayMinutes: runsPerHour > 0 && matchDay[1] === "*" ? Math.round(60 / runsPerHour) : 60,
-    otherDayHours: hourStep ? Number(hourStep) : 24,
-  };
-}
-
 // ─── The page ───────────────────────────────────────────────────────────────
 
 export interface LiveTeam {
@@ -166,6 +132,7 @@ export interface LiveTeam {
 
 export interface LiveMatchPlayer {
   id: number;
+  code: number;
   name: string;
   side: Side;
   value: number;
@@ -201,8 +168,23 @@ export interface LiveDay {
   matches: LiveMatch[];
 }
 
+/** A player's figures in one match of the gameweek: the table's figures, for that match alone. */
+export interface LiveMatchFigures {
+  points: number;
+  provisionalBonus: number;
+  /** FPL's bonus or the provisional one. */
+  bonus: number;
+  minutes: number;
+  goals: number;
+  assists: number;
+  /** Null when FPL's breakdown doesn't say which match it was in: it lists only what gave points, and a forward's gives none. */
+  cleanSheets: number | null;
+  bps: number;
+}
+
 export interface LivePlayerRow {
   id: number;
+  code: number;
   name: string;
   fullName: string;
   team: string;
@@ -223,9 +205,16 @@ export interface LivePlayerRow {
   bps: number;
   /** Ids of the matches the player played in. */
   matches: number[];
+  /**
+   * With more than one match, the figures for each, in the order of `matches`. Undefined with one, and
+   * when the breakdown doesn't add up to his points: then only the totals are known.
+   */
+  perMatch?: LiveMatchFigures[];
 }
 
 export interface LivePage {
+  /** "2026-27" */
+  season: string;
   gameweek: number;
   days: LiveDay[];
   /** Every match of the gameweek, in kickoff order. */
@@ -258,34 +247,141 @@ export function formatDayKey(date: string): string {
   return dayFormat.format(new Date(`${date}T12:00:00Z`));
 }
 
-type LiveSnapshot = Pick<Snapshot, "bootstrap" | "fixtures" | "live">;
+/** A fixture as the live pages use it: everything but its difficulty. */
+export type LiveFixture = Omit<Fixture, "team_h_difficulty" | "team_a_difficulty">;
 
-/** Per player, the bonus from matches where FPL hasn't added it yet. */
-export function pendingBonus(fixtures: readonly Fixture[]): Map<number, number> {
-  const pending = new Map<number, number>();
-  for (const fixture of fixtures) {
-    if (!fixture.started || bonusAdded(fixture)) continue;
-    for (const award of provisionalBonus(fixture)) {
-      pending.set(award.element, (pending.get(award.element) ?? 0) + award.bonus);
+/** The live stats the pages show. */
+export type LiveStat = "total_points" | "minutes" | "bonus" | "goals_scored" | "assists" | "clean_sheets" | "bps";
+
+/** A gameweek's live points: the snapshot's `live`, or the same from the API's feed. */
+export interface LivePoints {
+  gameweek: number;
+  elements: readonly {
+    id: number;
+    stats: Pick<SnapshotLiveStats, LiveStat>;
+    /** The points breakdown by match. A match's points are its lines', or `points` from the feed, which leaves lines out. */
+    explain: readonly { fixture: number; points?: number; stats: readonly { identifier: string; value: number; points?: number }[] }[];
+  }[];
+  status: { status: readonly EventStatusDay[] };
+}
+
+/** Names, clubs and positions: the snapshot's `bootstrap`, or the browser's small directory. */
+export interface LiveNames {
+  elements: readonly Pick<Bootstrap["elements"][number], "id" | "code" | "web_name" | "first_name" | "second_name" | "team" | "element_type">[];
+  teams: readonly Pick<Bootstrap["teams"][number], "id" | "code" | "name" | "short_name">[];
+  element_types: readonly Pick<Bootstrap["element_types"][number], "id" | "singular_name_short">[];
+}
+
+export interface LiveSource {
+  /** "2026-27". The build leaves it out: its matches' dates say. */
+  season?: string;
+  bootstrap: LiveNames;
+  fixtures: readonly LiveFixture[];
+  live: LivePoints | null;
+}
+
+/** The matches whose bonus is already in the players' live totals: someone's points breakdown lists it. */
+function bonusInPoints(live: Pick<LivePoints, "elements">): Set<number> {
+  const counted = new Set<number>();
+  for (const player of live.elements) {
+    for (const match of player.explain) {
+      if (match.stats.some((s) => s.identifier === "bonus" && s.value !== 0)) counted.add(match.fixture);
     }
+  }
+  return counted;
+}
+
+/**
+ * Per player, the bonus his live total doesn't have yet.
+ *
+ * The fixtures and the points are two FPL answers, and one can be newer than
+ * the other just as FPL adds a match's bonus. So with `live` given, the points
+ * breakdown decides whether a match's bonus is still to be added, and it is
+ * never counted twice. Without it the fixture's own `bonus` stat decides.
+ */
+export function pendingBonus(
+  fixtures: readonly Pick<Fixture, "id" | "stats" | "started" | "finished">[],
+  live?: Pick<LivePoints, "elements">,
+): Map<number, number> {
+  const pending = new Map<number, number>();
+  for (const awards of pendingAwards(fixtures, live).values()) {
+    for (const award of awards) pending.set(award.element, (pending.get(award.element) ?? 0) + award.bonus);
+  }
+  return pending;
+}
+
+/** The awards behind `pendingBonus`, by match. */
+function pendingAwards(
+  fixtures: readonly Pick<Fixture, "id" | "stats" | "started" | "finished">[],
+  live?: Pick<LivePoints, "elements">,
+): Map<number, BonusAward[]> {
+  const pending = new Map<number, BonusAward[]>();
+  const counted = live && bonusInPoints(live);
+  for (const fixture of fixtures) {
+    if (!fixture.started || fixture.finished) continue;
+    if (counted ? counted.has(fixture.id) : bonusAdded(fixture)) continue;
+    pending.set(fixture.id, matchBonus(fixture).awards);
   }
   return pending;
 }
 
 /** The ids of the fixtures a live player was on the pitch in, from their points breakdown. */
-function matchesPlayed(explain: readonly LiveExplain[]): number[] {
+function matchesPlayed(explain: LivePoints["elements"][number]["explain"]): number[] {
   return explain
     .filter((entry) => entry.stats.some((s) => s.identifier === "minutes" && s.value > 0))
     .map((entry) => entry.fixture);
+}
+
+/** One match's points in a player's breakdown; undefined when it doesn't say. */
+function pointsIn(entry: LivePoints["elements"][number]["explain"][number]): number | undefined {
+  if (entry.points !== undefined) return entry.points;
+  return entry.stats.every((s) => s.points !== undefined) ? entry.stats.reduce((n, s) => n + s.points!, 0) : undefined;
+}
+
+/** A player's figures match by match, when he has played in more than one and they add up to his totals. */
+function figuresByMatch(
+  player: LivePoints["elements"][number],
+  matches: readonly number[],
+  fixtures: ReadonlyMap<number, Pick<Fixture, "stats">>,
+  pending: ReadonlyMap<number, readonly BonusAward[]>,
+): LiveMatchFigures[] | undefined {
+  if (matches.length < 2) return undefined;
+  const line = (entry: (typeof player.explain)[number], identifier: string) => entry.stats.find((s) => s.identifier === identifier)?.value ?? 0;
+  const figures = matches.map((id): (Omit<LiveMatchFigures, "points" | "cleanSheets"> & { points?: number; cleanSheets: number }) => {
+    const entry = player.explain.find((x) => x.fixture === id)!;
+    const fixture = fixtures.get(id);
+    const stat = (identifier: Parameters<typeof matchStatRows>[1]) => (fixture ? matchStatRows(fixture, identifier) : []).find((r) => r.element === player.id)?.value ?? 0;
+    const provisionalBonus = pending.get(id)?.find((a) => a.element === player.id)?.bonus ?? 0;
+    return {
+      points: pointsIn(entry),
+      provisionalBonus,
+      bonus: line(entry, "bonus") + provisionalBonus,
+      minutes: line(entry, "minutes"),
+      goals: stat("goals_scored"),
+      assists: stat("assists"),
+      cleanSheets: line(entry, "clean_sheets"),
+      bps: stat("bps"),
+    };
+  });
+  if (figures.reduce((n, f) => n + (f.points ?? NaN), 0) !== player.stats.total_points) return undefined;
+  const listed = figures.reduce((n, f) => n + f.cleanSheets, 0) === player.stats.clean_sheets;
+  return figures.map((f) => ({ ...f, points: f.points!, cleanSheets: listed ? f.cleanSheets : null }));
+}
+
+/** What each player has: FPL's live points plus the bonus still to be added. */
+export function projectedPoints({ fixtures, live }: { fixtures: LiveSource["fixtures"]; live: LivePoints }): Map<number, number> {
+  const pending = pendingBonus(fixtures.filter((f) => f.event === live.gameweek), live);
+  return new Map(live.elements.map((p) => [p.id, p.stats.total_points + (pending.get(p.id) ?? 0)]));
 }
 
 /**
  * The live page's data, or null when there's no current gameweek
  * (pre-season, or between seasons).
  */
-export function buildLivePage(snapshot: LiveSnapshot): LivePage | null {
-  const live = liveGameweek(snapshot);
+export function buildLivePage(snapshot: LiveSource): LivePage | null {
+  const { live } = snapshot;
   if (!live) return null;
+  const statusDays = live.status.status.filter((d) => d.event === live.gameweek);
 
   const { elements, teams, element_types } = snapshot.bootstrap;
   const players = new Map(elements.map((e) => [e.id, e]));
@@ -295,6 +391,7 @@ export function buildLivePage(snapshot: LiveSnapshot): LivePage | null {
     const e = players.get(id);
     return e ? e.web_name.trim() || `${e.first_name} ${e.second_name}`.trim() : `Player ${id}`;
   };
+  const codeOf = (id: number) => players.get(id)?.code ?? 0;
   const clubPath = new Map(buildClubs(teams).map((c) => [c.id, c.path]));
   const team = (id: number, score: number | null): LiveTeam => ({
     id,
@@ -306,17 +403,18 @@ export function buildLivePage(snapshot: LiveSnapshot): LivePage | null {
   });
 
   const fixtures = fixturesInGameweek(snapshot, live.gameweek);
+  const season = snapshot.season ?? seasonOfKickoffs(fixtures) ?? "";
   const matches: LiveMatch[] = fixtures.map((f) => {
     const state = matchState(f);
     const home = team(f.team_h, f.started ? f.team_h_score : null);
     const away = team(f.team_a, f.started ? f.team_a_score : null);
     const { source, awards } = matchBonus(f);
     const named = (rows: { element: number; side: Side; value: number }[]) =>
-      rows.map((r) => ({ id: r.element, name: nameOf(r.element), side: r.side, value: r.value }));
+      rows.map((r) => ({ id: r.element, code: codeOf(r.element), name: nameOf(r.element), side: r.side, value: r.value }));
     const scored = home.score !== null && away.score !== null;
     return {
       id: f.id,
-      path: hasMatchPage(f) ? matchPath(f.id) : null,
+      path: season && hasMatchPage(f) ? matchPath(season, f.id) : null,
       kickoff: f.kickoff_time,
       kickoffLabel: f.kickoff_time ? kickoffFormat.format(new Date(f.kickoff_time)) : null,
       state,
@@ -325,7 +423,7 @@ export function buildLivePage(snapshot: LiveSnapshot): LivePage | null {
       away,
       label: scored ? `${home.short} ${home.score}–${away.score} ${away.short}` : `${home.short} v ${away.short}`,
       bonusSource: source,
-      bonus: awards.map((a) => ({ id: a.element, name: nameOf(a.element), side: a.side, value: a.bonus, bps: a.bps })),
+      bonus: awards.map((a) => ({ id: a.element, code: codeOf(a.element), name: nameOf(a.element), side: a.side, value: a.bonus, bps: a.bps })),
       goals: named(matchStatRows(f, "goals_scored")),
       assists: named(matchStatRows(f, "assists")),
     };
@@ -337,7 +435,7 @@ export function buildLivePage(snapshot: LiveSnapshot): LivePage | null {
     const date = match.kickoff ? ukDateKey(new Date(match.kickoff)) : null;
     let day = days.find((d) => d.date === date);
     if (!day) {
-      const status = date ? live.days.find((d) => d.date === date) : undefined;
+      const status = date ? statusDays.find((d) => d.date === date) : undefined;
       day = {
         date,
         label: date ? formatDayKey(date) : "Date to be confirmed",
@@ -349,14 +447,19 @@ export function buildLivePage(snapshot: LiveSnapshot): LivePage | null {
     day.matches.push(match);
   }
 
-  const pending = pendingBonus(fixtures);
+  const pending = pendingBonus(fixtures, live);
+  const pendingByMatch = pendingAwards(fixtures, live);
+  const fixtureById = new Map(fixtures.map((f) => [f.id, f]));
   const rows: LivePlayerRow[] = [];
-  for (const p of live.players.values()) {
+  for (const p of live.elements) {
     if (p.stats.minutes <= 0) continue;
     const e = players.get(p.id);
     const provisional = pending.get(p.id) ?? 0;
+    const played = matchesPlayed(p.explain);
+    const perMatch = figuresByMatch(p, played, fixtureById, pendingByMatch);
     rows.push({
       id: p.id,
+      code: codeOf(p.id),
       name: nameOf(p.id),
       fullName: e ? `${e.first_name} ${e.second_name}`.trim() : nameOf(p.id),
       team: e ? (teamById.get(e.team)?.short_name ?? "—") : "—",
@@ -371,7 +474,8 @@ export function buildLivePage(snapshot: LiveSnapshot): LivePage | null {
       assists: p.stats.assists,
       cleanSheets: p.stats.clean_sheets,
       bps: p.stats.bps,
-      matches: matchesPlayed(p.explain),
+      matches: played,
+      ...(perMatch ? { perMatch } : {}),
     });
   }
   rows.sort((a, b) => b.projected - a.projected || b.bps - a.bps || a.id - b.id);
@@ -380,6 +484,7 @@ export function buildLivePage(snapshot: LiveSnapshot): LivePage | null {
   for (const m of matches) counts[m.state]++;
 
   return {
+    season,
     gameweek: live.gameweek,
     days,
     matches,

@@ -4,22 +4,23 @@
 // player table, a client component only to keep the page small: the players
 // come in as short tuples and their links are drawn here.
 
-import { INNER_LINKS_CLASS } from "@/components/common/styles";
+import { Shirt } from "@/components/common/shirt";
 import { playerPath } from "@/lib/site";
+import { md } from "./md";
 
-/** [player id, name, count when it's more than one] */
-export type StatPlayer = [id: number, name: string, count?: number];
+/** [player code, name, count when it's more than one] */
+export type StatPlayer = [code: number, name: string, count?: number];
 /** [label, the home side's players, the away side's] */
 export type StatRow = [label: string, home: StatPlayer[], away: StatPlayer[]];
 
 /** "Saka, Havertz (2)": a count only when it's more than one. */
 function Players({ players, empty = "—" }: Readonly<{ players: StatPlayer[]; empty?: string }>) {
-  if (players.length === 0) return <span className="text-gray-400">{empty}</span>;
+  if (players.length === 0) return <span className="none">{empty}</span>;
   return (
     <ul>
-      {players.map(([id, name, count]) => (
-        <li key={id}>
-          <a href={playerPath(id)}>{name}</a>
+      {players.map(([code, name, count]) => (
+        <li key={`${code} ${name}`}>
+          <a href={playerPath({ code })}>{name}</a>
           {count && ` (${count})`}
         </li>
       ))}
@@ -34,29 +35,33 @@ export default function MatchStatsTable({
   bonusSource,
 }: Readonly<{ rows: StatRow[]; clubs: [string, string]; bonusRow: number; bonusSource: string }>) {
   return (
-    <table
-      className={`w-full table-fixed text-sm text-gray-900 dark:text-white [&_td]:py-2 [&_td]:align-top [&_td:first-child]:pr-2 [&_td:first-child]:text-right [&_td:last-child]:pl-2 ${INNER_LINKS_CLASS}`}
-    >
+    <table className={md.sides}>
       <caption className="sr-only">Players with each stat, by side. A number in brackets is a count above one.</caption>
       <colgroup>
         <col />
-        <col className="w-28 sm:w-40" />
+        <col className="w-[7.5rem] sm:w-40" />
         <col />
       </colgroup>
       <thead>
-        <tr className="border-b border-gray-200 dark:border-gray-700">
-          <th scope="col" className="py-2 pr-2 text-right">
-            {clubs[0]}
+        <tr>
+          <th scope="col">
+            <span>
+              {clubs[0]}
+              <Shirt club={clubs[0]} size={26} />
+            </span>
           </th>
           <th scope="col">
             <span className="sr-only">Stat</span>
           </th>
-          <th scope="col" className="py-2 pl-2 text-left">
-            {clubs[1]}
+          <th scope="col">
+            <span>
+              <Shirt club={clubs[1]} size={26} />
+              {clubs[1]}
+            </span>
           </th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-gray-100 dark:divide-gray-700 [&_th]:px-1 [&_th]:py-2 [&_th]:text-center [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-500 dark:[&_th]:text-gray-400">
+      <tbody>
         {rows.map(([label, home, away], i) => (
           <tr key={label}>
             <td>
@@ -64,9 +69,7 @@ export default function MatchStatsTable({
             </td>
             <th scope="row">
               {label}
-              {i === bonusRow && bonusSource === "provisional" && (
-                <span className="block font-normal text-amber-700 dark:text-amber-300">provisional</span>
-              )}
+              {i === bonusRow && bonusSource === "provisional" && <small>provisional</small>}
             </th>
             <td>
               <Players players={away} empty={i === bonusRow && bonusSource === "none" ? "Not added yet" : "—"} />

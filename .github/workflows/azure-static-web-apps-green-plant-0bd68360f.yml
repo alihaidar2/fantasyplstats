@@ -19,7 +19,9 @@ on:
   # 110 minutes otherwise; GMT/BST for the price-change slots), not from which
   # cron fired, so a delayed or dropped run is caught up by the next one that
   # arrives. test/schedule.test.ts keeps these in sync with SCHEDULES in
-  # src/lib/fpl/schedule.ts. Schedules only run on master.
+  # src/lib/fpl/schedule.ts. Schedules only run on master. They arrive hours
+  # late, so clock.yml also starts this workflow when a build is due
+  # (docs/clock.md); these are the fallback.
   schedule:
     - cron: "5,35 * * * *" # every 30 minutes: builds if the data is stale for the day
     - cron: "20 */2 * * *" # every 2 hours: same rule
@@ -31,6 +33,10 @@ on:
         description: Refetch every player's element-summary and every team of the week instead of reusing the previous snapshot
         type: boolean
         default: false
+      only_if_older_than:
+        description: Build only if the data is older than this - "limit" (today's own age limit) or a UTC time. Empty builds always. The clock uses it
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -87,6 +93,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
+          ONLY_IF_OLDER_THAN: ${{ inputs.only_if_older_than }}
 
       - name: 🔍 Lint
         if: steps.plan.outputs.run == 'true'
@@ -132,6 +139,22 @@ jobs:
         continue-on-error: true
         run: npm run fetch:managers
 
+      # The deadline archive (docs/deadline-archive.md): what the site's
+      # projections said before each deadline, which /projections/ grades
+      # against what happened (docs/projections.md). Only the newest commit of
+      # the data branch is fetched. Optional: without it the page says nothing
+      # has been graded yet, so a failure here never stops a deploy.
+      - name: 🗄️ Fetch the deadline archive
+        if: steps.plan.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          if git fetch -q --no-tags --depth=1 origin "+refs/heads/data:refs/remotes/origin/data"; then
+            git worktree add -q --detach .data/deadline-archive origin/data
+            ls .data/deadline-archive/deadlines/*/ 2> /dev/null | tail -n 5
+          else
+            echo "No data branch to read: the build has no graded record."
+          fi
+
       - name: 🛠️ Build static site
         if: steps.plan.outputs.run == 'true'
         run: npm run build
@@ -140,6 +163,11 @@ jobs:
           # Production only: PR previews build without it so their traffic
           # stays out of the numbers. Unset secret = no beacon.
           NEXT_PUBLIC_CF_ANALYTICS_TOKEN: ${{ github.event_name != 'pull_request' && secrets.CF_ANALYTICS_TOKEN || '' }}
+
+      # The rival analysis API (api/), bundled with the parts of src/lib/ it uses.
+      - name: 🧩 Build API
+        if: steps.plan.outputs.run == 'true'
+        run: npm run build:api
 
       - name: 💾 Save FPL snapshot
         if: steps.plan.outputs.run == 'true'
@@ -164,7 +192,9 @@ jobs:
           action: "upload"
           # Deploy the prebuilt static export as-is.
           app_location: "out"
-          api_location: ""
+          # Plain JavaScript already: the action only installs its one
+          # dependency. Set back to "" to deploy the site without the API.
+          api_location: "api/dist"
           output_location: ""
           skip_app_build: true
 
@@ -201,7 +231,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          for workflow in azure-static-web-apps-green-plant-0bd68360f.yml freshness.yml; do
+          for workflow in azure-static-web-apps-green-plant-0bd68360f.yml freshness.yml deadline-archive.yml price-record.yml data-jobs.yml top-managers.yml; do
             gh api -X PUT "repos/$REPO/actions/workflows/$workflow/enable"
             echo "Enabled $workflow"
           done
+          # Disabling the clock by hand is how it is switched off: leave that alone.
+          if [ "$(gh api "repos/$REPO/actions/workflows/clock.yml" --jq .state)" != "disabled_manually" ]; then
+            gh api -X PUT "repos/$REPO/actions/workflows/clock.yml/enable"
+            echo "Enabled clock.yml"
+          fi

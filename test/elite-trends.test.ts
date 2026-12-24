@@ -66,7 +66,7 @@ const teamsOf = (gameweek: number, managers: Manager[], season = "2026-27"): Man
 
 const EVENTS = [{ id: 19, deadline_time: "2027-01-01T18:30:00Z" }];
 const BOOTSTRAP = {
-  bootstrap: { elements: [{ id: 7, web_name: "Seven", team: 1 }], teams: [{ id: 1, short_name: "ARS" }], events: EVENTS },
+  bootstrap: { elements: [{ id: 7, code: 499169, web_name: "Seven", team: 1 }], teams: [{ id: 1, short_name: "ARS" }], events: EVENTS },
 } as unknown as Parameters<typeof buildOwnershipTrends>[0];
 
 describe("scales", () => {
@@ -129,7 +129,7 @@ describe("ownership trends", () => {
     expect(trends).toMatchObject({ from: 1, to: 3, managers: 2 });
     const seven = trends.groups[0].charts[0];
     expect(trends.groups[0].title).toBe("Biggest risers since GW1");
-    expect(seven).toMatchObject({ name: "Seven", club: "ARS", path: "/players/7/", start: 0, end: 2 });
+    expect(seven).toMatchObject({ name: "Seven", club: "ARS", path: "/players/499169/", start: 0, end: 2 });
     expect(seven.line).toBe(`M4 52L80 28 ${SPARK.width - 4} 4`);
     expect(seven.dot).toEqual([156, 4]);
     expect(seven.label).toContain("GW1 0, GW2 1, GW3 2.");

@@ -81,7 +81,7 @@ describe("buildFixtureMatrix", () => {
     expect(lee.weeks[5]).toEqual([{ opponent: "ARS", home: false, difficulty: 5 }]);
   });
 
-  it("keeps both fixtures of a double gameweek and averages over every fixture", () => {
+  it("keeps both fixtures of a double gameweek and averages over every fixture, a blank as the hardest", () => {
     const fixtures = loadFixtures();
     // Move ARS v LEE (GW6, difficulty 3) into GW5, where ARS already play away (difficulty 4).
     fixtures.find((f) => f.id === 51)!.event = 5;
@@ -92,18 +92,19 @@ describe("buildFixtureMatrix", () => {
       ["LEE", 3],
     ]);
     expect(ars.weeks[5]).toEqual([]);
-    // GW5 has two fixtures (4 and 3), GW6 is blank: (4 + 3) / 2, not 3 or 7.
-    expect(averageDifficulty(ars, 5, 6)).toBe(3.5);
+    // GW5 has two fixtures (4 and 3), GW6 is blank and counts as 5: (4 + 3 + 5) / 3.
+    expect(averageDifficulty(ars, 5, 6)).toBe(4);
     // GW4 (3) + both GW5 fixtures: (3 + 4 + 3) / 3.
     expect(averageDifficulty(ars, 4, 5)).toBeCloseTo(10 / 3);
   });
 
-  it("leaves a blank gameweek empty and out of the average", () => {
+  it("leaves a blank gameweek empty and counts it as the hardest rating", () => {
     const fixtures = loadFixtures().filter((f) => f.id !== 51);
     const ars = buildFixtureMatrix(loadBootstrap(), fixtures).rows.find((r) => r.team === "ARS")!;
     expect(ars.weeks[5]).toEqual([]);
+    // Nothing to rate in a range with no match at all.
     expect(averageDifficulty(ars, 6, 6)).toBeUndefined();
-    expect(averageDifficulty(ars, 5, 6)).toBe(4);
+    expect(averageDifficulty(ars, 5, 6)).toBe(4.5);
   });
 
   it("skips postponed fixtures that have no gameweek", () => {
@@ -143,7 +144,7 @@ describe("player view models", () => {
     expect(typeof raya.form).toBe("number");
     expect(Object.keys(raya).sort()).toEqual(
       [
-        "id", "name", "fullName", "team", "position", "positionId", "availability",
+        "id", "code", "name", "fullName", "team", "position", "positionId", "availability",
         // Overview
         "price", "totalPoints", "pointsPerGame", "form", "selectedByPercent", "goals", "assists", "cleanSheets",
         // Attack

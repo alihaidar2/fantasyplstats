@@ -113,7 +113,7 @@ describe("gameweek dashboard", () => {
       highestScore: 161,
       transfersMade: 11562127,
       topScorer: { id: 426, points: 23 },
-      mostCaptained: { id: 411, path: "/players/411/" },
+      mostCaptained: { id: 411, path: "/players/223094/" },
       mostViceCaptained: { id: 1 },
       mostSelected: { id: 165 },
       mostTransferredIn: { id: 115 },
@@ -183,7 +183,7 @@ describe("gameweek page", () => {
   it("lists results in kickoff order, linking those that have kicked off", () => {
     const results = buildMatchList(snapshot, 1);
     expect(results).toHaveLength(10);
-    expect(results[0]).toMatchObject({ id: 1, homeScore: 3, awayScore: 0, state: "finished", path: "/matches/1/" });
+    expect(results[0]).toMatchObject({ id: 1, homeScore: 3, awayScore: 0, state: "finished", path: "/matches/2026-27/1/" });
     expect(results[0].home.short).toBe("ARS");
     const upcoming = buildMatchList(beforeGameweek(4), 4);
     expect(upcoming.every((m) => m.path === null && m.state === "upcoming" && m.homeScore === null)).toBe(true);
@@ -235,7 +235,7 @@ describe("match page", () => {
     expect(match.home.goals.map((g) => g.id).sort((a, b) => a - b)).toEqual([12, 15, 26]);
     expect(match.away.goals).toEqual([]);
     expect(match.home.bonus.map((b) => [b.id, b.value])).toEqual([[15, 3], [10, 2], [12, 1]]);
-    expect(match.away.saves).toEqual([{ id: 110, name: expect.any(String), value: 2 }]);
+    expect(match.away.saves).toEqual([{ id: 110, code: expect.any(Number), name: expect.any(String), value: 2 }]);
   });
 
   it("counts an own goal for the other side, and still lists it under the scorer's side", () => {
@@ -340,21 +340,20 @@ describe("double and blank planner", () => {
 
 describe("metadata", () => {
   it("titles and describes a match page, flagging one that isn't final", () => {
-    const season = seasonLabel(snapshot);
-    expect(season).toBe("2026/27");
+    expect(seasonLabel(snapshot)).toBe("2026/27");
     const match = buildMatchPage(snapshot, 1)!;
-    const meta = matchMetadata(match, season);
+    const meta = matchMetadata(match, "2026-27");
     expect(meta.title).toBe("Arsenal 3–0 Coventry City (GW1, 2026/27): FPL match stats");
-    expect(meta.alternates?.canonical).toBe("/matches/1/");
+    expect(meta.alternates?.canonical).toBe("/matches/2026-27/1/");
     expect(String(meta.description).length).toBeLessThanOrEqual(160);
     const live = buildMatch(snapshot, { ...fixture(1), finished: false, finished_provisional: false });
-    expect(matchMetadata(live, season).title).toBe("Arsenal 3–0 Coventry City (GW1, 2026/27, in progress): FPL match stats");
+    expect(matchMetadata(live, "2026-27").title).toBe("Arsenal 3–0 Coventry City (GW1, 2026/27, in progress): FPL match stats");
   });
 
   it("describes a gameweek from its numbers", () => {
-    const meta = gameweekMetadata(buildGameweekPage(snapshot, 2)!.summary, "2026/27");
+    const meta = gameweekMetadata(buildGameweekPage(snapshot, 2)!.summary, "2026-27");
     expect(meta.title).toBe("FPL Gameweek 2 stats, results and team of the week");
-    expect(meta.alternates?.canonical).toBe("/gameweeks/2/");
+    expect(meta.alternates?.canonical).toBe("/gameweeks/2026-27/2/");
     expect(String(meta.description)).toMatch(/^FPL 2026\/27 Gameweek 2 stats: average 81, highest 161/);
     expect(String(meta.description).length).toBeLessThanOrEqual(160);
   });

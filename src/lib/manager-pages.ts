@@ -3,7 +3,7 @@
 // creators among them did what they said. Pure; relative imports, not `@/`,
 // so the Vitest tests can import it.
 
-import { signed, type PageCount, type PagePlayer } from "./creator-pages";
+import { playerKits, signed, type PageCount, type PagePlayer } from "./creator-pages";
 import type { CreatorCallsFile } from "./creators/calls";
 import { MANAGERS } from "./creators/managers";
 import { firstMovers, ownershipHistory, ownershipMovers, RANK_TREND_WEEKS, saidAndDid, seasonStats, teamStats, type OwnershipMover, type TransferCount } from "./creators/team-stats";
@@ -197,9 +197,10 @@ export function buildTeamsPage(
   const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
   const clubs = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
   const names = new Map(MANAGERS.map((m) => [m.id, m.name]));
+  const kit = playerKits(snapshot);
   const player = (id: number): PagePlayer => {
     const e = elements.get(id);
-    return e ? { name: e.web_name, path: playerPath(id) } : { name: `Player ${id}`, path: null };
+    return e ? { name: e.web_name, path: playerPath(e), ...kit(id) } : { name: `Player ${id}`, path: null };
   };
   const share = (count: number, base: number) => (base > 0 ? Math.round((count / base) * 100) : 0);
 
@@ -515,11 +516,13 @@ export function buildManagerPage(
   const clubs = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
   const owned = new Map(page.ownership.owned.map(([element, count]) => [element, count]));
   const picks = [...team.picks].sort((a, b) => a.position - b.position);
+  const kit = playerKits(snapshot);
   const toPlayer = (pick: (typeof picks)[number]): SquadPlayer => {
     const e = elements.get(pick.element);
     return {
       name: e?.web_name ?? `Player ${pick.element}`,
-      path: e ? playerPath(pick.element) : null,
+      path: e ? playerPath(e) : null,
+      ...kit(pick.element),
       club: e ? (clubs.get(e.team) ?? "") : "",
       captain: pick.captain,
       vice: pick.vice,

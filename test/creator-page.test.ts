@@ -31,7 +31,7 @@ describe("creator pages", () => {
     const page = buildCreatorPage(snapshot, files, ["fpl-harry"], "fpl-harry")!;
     expect(page).toMatchObject({
       name: "FPL Harry",
-      show: { name: "Fantasy Football Scout", feedUrl: expect.stringContaining("https://") },
+      show: { name: "FPL Harry", feedUrl: expect.stringContaining("https://") },
       team: { path: "/creators/teams/fpl-harry/" },
       record: { gameweeks: 1, captainAverage: { text: "11" } },
     });
@@ -72,7 +72,7 @@ describe("creator pages", () => {
     expect(dated("fpl-harry")).toBe(files[0].updatedAt);
     // zophar's only file is older than Gameweek 2 settling, which graded its calls: the page changed then.
     const zophar = files.find((f) => f.calls.some((c) => c.creatorId === "zophar"))!.updatedAt;
-    const gw2 = entries.find((e) => e.url.endsWith("/gameweeks/2/"))!.lastModified as string;
+    const gw2 = entries.find((e) => e.url.endsWith("/gameweeks/2026-27/2/"))!.lastModified as string;
     expect(Date.parse(zophar)).toBeLessThan(Date.parse(gw2));
     expect(dated("zophar")).toBe(gw2);
     expect(buildSitemap(snapshot).some((e) => /\/creators\/[^/]+\/$/.test(e.url))).toBe(false);

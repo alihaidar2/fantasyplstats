@@ -2,7 +2,7 @@
 // (teams.ts). Pure: player ids only, no names.
 
 import type { CreatorCall } from "./calls";
-import type { ManagerGameweek, ManagerTeams } from "./teams";
+import type { ManagerGameweek, ManagerPick, ManagerTeams } from "./teams";
 
 export interface OwnershipRow {
   element: number;
@@ -107,8 +107,13 @@ function tally(lists: readonly (readonly number[])[]): TransferCount[] {
   return [...counts].map(([element, count]) => ({ element, count })).sort(byCount((r) => r.count));
 }
 
+/** What counting a team needs: who was picked, and with what multiplier. */
+export interface FieldedTeam {
+  picks: readonly Pick<ManagerPick, "element" | "multiplier">[];
+}
+
 /** Adds one fielded team to the counts. */
-function countTeam(rows: Map<number, OwnershipRow>, team: ManagerGameweek): void {
+function countTeam(rows: Map<number, OwnershipRow>, team: FieldedTeam): void {
   for (const pick of team.picks) {
     const row = rows.get(pick.element) ?? { element: pick.element, owned: 0, started: 0, captained: 0 };
     row.owned += 1;
@@ -121,6 +126,13 @@ function countTeam(rows: Map<number, OwnershipRow>, team: ManagerGameweek): void
 
 const byOwnership = (a: OwnershipRow, b: OwnershipRow) =>
   b.owned - a.owned || b.started - a.started || b.captained - a.captained || a.element - b.element;
+
+/** Ownership across any set of teams (a mini-league's, say), most owned first. */
+export function countOwnership(teams: readonly FieldedTeam[]): OwnershipRow[] {
+  const rows = new Map<number, OwnershipRow>();
+  for (const team of teams) countTeam(rows, team);
+  return [...rows.values()].sort(byOwnership);
+}
 
 export function teamStats(teams: ManagerTeams): TeamStats {
   const { gameweek } = teams;

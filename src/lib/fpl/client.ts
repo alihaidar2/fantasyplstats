@@ -2,7 +2,19 @@
 // Server-side only: the FPL API must never be called from the browser.
 
 import type { z } from "zod";
-import { entryHistorySchema, entryPicksSchema, type EntryHistory, type EntryPicks } from "./entry";
+import {
+  entryHistorySchema,
+  entryPicksSchema,
+  entrySchema,
+  leagueStandingsSchema,
+  type Entry,
+  type EntryHistory,
+  type EntryPicks,
+  type LeagueStandings,
+} from "./entry";
+import { archiveBootstrapSchema, type ArchiveBootstrap } from "./deadline-archive";
+import { newsBootstrapSchema, type NewsBootstrap } from "./news";
+import { priceBootstrapSchema, type PriceBootstrap } from "./price-record";
 import {
   dreamTeamSchema,
   eventLiveSchema,
@@ -62,6 +74,32 @@ export interface FplEntryClient {
   getEntryPicks(entryId: number, gameweek: number): Promise<EntryPicks>;
   /** Every gameweek of the season so far, earlier seasons' finishes, and chips played. */
   getEntryHistory(entryId: number): Promise<EntryHistory>;
+}
+
+/** A manager's leagues and a league's table, for the rival analysis API (api/). */
+export interface FplLeagueClient {
+  /** The manager's team name, their name and the leagues they're in. 404 for an unknown id. */
+  getEntry(entryId: number): Promise<Entry>;
+  /** One page (50 teams) of a classic league's table. */
+  getLeagueStandings(leagueId: number, page?: number): Promise<LeagueStandings>;
+}
+
+/** For the deadline archive (deadline-archive.ts). */
+export interface FplArchiveClient {
+  /** `bootstrap-static/` again, keeping the forward-looking fields the site's own schema drops. */
+  getArchiveBootstrap(): Promise<ArchiveBootstrap>;
+}
+
+/** For the daily price record (price-record.ts). */
+export interface FplPriceClient {
+  /** `bootstrap-static/` again, with every price-change field. */
+  getPriceBootstrap(): Promise<PriceBootstrap>;
+}
+
+/** For the news API (api/src/news.ts). */
+export interface FplNewsClient {
+  /** `bootstrap-static/` cut down to flags, news and prices. */
+  getNewsBootstrap(): Promise<NewsBootstrap>;
 }
 
 export class FplRequestError extends Error {
@@ -146,7 +184,7 @@ function checkGameweek(gameweek: number): void {
   }
 }
 
-export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient & FplEntryClient {
+export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient & FplEntryClient & FplLeagueClient & FplArchiveClient & FplPriceClient & FplNewsClient {
   const {
     baseUrl = DEFAULT_FPL_BASE_URL,
     concurrency = 5,
@@ -223,6 +261,9 @@ export function createFplClient(options: FplClientOptions = {}): FplClient & Fpl
 
   return {
     getBootstrap: () => getJson("bootstrap-static/", bootstrapSchema),
+    getArchiveBootstrap: () => getJson("bootstrap-static/", archiveBootstrapSchema),
+    getPriceBootstrap: () => getJson("bootstrap-static/", priceBootstrapSchema),
+    getNewsBootstrap: () => getJson("bootstrap-static/", newsBootstrapSchema),
     getFixtures: () => getJson("fixtures/", fixturesSchema),
     getElementSummary: (id) => {
       if (!Number.isInteger(id) || id < 1) {
@@ -251,6 +292,15 @@ export function createFplClient(options: FplClientOptions = {}): FplClient & Fpl
     getEntryHistory: async (entryId) => {
       if (!Number.isInteger(entryId) || entryId < 1) throw new Error(`Invalid entry id: ${entryId}`);
       return getJson(`entry/${entryId}/history/`, entryHistorySchema);
+    },
+    getEntry: async (entryId) => {
+      if (!Number.isInteger(entryId) || entryId < 1) throw new Error(`Invalid entry id: ${entryId}`);
+      return getJson(`entry/${entryId}/`, entrySchema);
+    },
+    getLeagueStandings: async (leagueId, page = 1) => {
+      if (!Number.isInteger(leagueId) || leagueId < 1) throw new Error(`Invalid league id: ${leagueId}`);
+      if (!Number.isInteger(page) || page < 1) throw new Error(`Invalid standings page: ${page}`);
+      return getJson(`leagues-classic/${leagueId}/standings/?page_standings=${page}`, leagueStandingsSchema);
     },
   };
 }

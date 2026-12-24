@@ -2,7 +2,7 @@
 // same wherever it's built. Its own module so src/lib/stats/ can use it
 // without importing the home page's view model.
 
-import { UK_TIME_ZONE } from "./fpl";
+import { UK_TIME_ZONE } from "./fpl/schedule";
 
 const deadlineFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: UK_TIME_ZONE,

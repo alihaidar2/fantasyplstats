@@ -1,4 +1,7 @@
 {
+  "platform": {
+    "apiRuntime": "node:22"
+  },
   "routes": [
     {
       "route": "/_next/static/*",
@@ -11,6 +14,10 @@
       "headers": {
         "Cache-Control": "no-cache"
       }
+    },
+    {
+      "route": "/api/*",
+      "allowedRoles": ["anonymous"]
     },
     {
       "route": "/*",
@@ -26,7 +33,8 @@
     }
   },
   "mimeTypes": {
-    ".xml": "application/xml"
+    ".xml": "application/xml",
+    ".ics": "text/calendar"
   },
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",

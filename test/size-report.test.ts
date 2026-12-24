@@ -6,7 +6,7 @@ import { formatReport, pageAssets, pageType, sizeReport } from "../scripts/size-
 
 describe("size report", () => {
   it("sorts pages into kinds", () => {
-    expect(["/", "/players/12/", "/players/", "/players/value/", "/matches/3/", "/gameweeks/4/", "/teams/arsenal/", "/teams/"].map(pageType)).toEqual([
+    expect(["/", "/players/12/", "/players/", "/players/value/", "/matches/2026-27/3/", "/gameweeks/2026-27/4/", "/teams/arsenal/", "/teams/"].map(pageType)).toEqual([
       "home", "player", "players table and hub", "players table and hub", "match", "gameweek", "club", "other",
     ]);
   });

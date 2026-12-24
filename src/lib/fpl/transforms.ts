@@ -21,6 +21,11 @@ export function defaultGameweek(events: readonly FplEvent[]): number {
   return Math.max(...events.map((e) => e.id));
 }
 
+/** A gameweek is settled, and its points final, once it is `finished` and `data_checked`. */
+export function isSettled(event: Pick<FplEvent, "finished" | "data_checked">): boolean {
+  return event.finished && event.data_checked;
+}
+
 export function currentGameweek(events: readonly FplEvent[]): number | null {
   return events.find((e) => e.is_current)?.id ?? null;
 }
@@ -50,6 +55,8 @@ export interface MatrixRow {
 export interface FixtureMatrix {
   gameweeks: number;
   defaultRange: [number, number];
+  /** The gameweek of the next deadline; null once the season's last one has passed, when no run is left to plan for. */
+  next: number | null;
   rows: MatrixRow[];
 }
 
@@ -87,24 +94,79 @@ export function buildFixtureMatrix(
   return {
     gameweeks,
     defaultRange: [from, Math.min(from + DEFAULT_RANGE_LENGTH - 1, gameweeks)],
+    next: bootstrap.events.find((e) => e.is_next)?.id ?? null,
     rows,
   };
 }
 
-/** Mean difficulty over every fixture in gameweeks [from, to], so a double counts twice. */
-export function averageDifficulty(row: MatrixRow, from: number, to: number): number | undefined {
-  let sum = 0;
-  let count = 0;
-  for (let gw = from; gw <= to; gw++) {
-    for (const f of row.weeks[gw - 1] ?? []) {
-      sum += f.difficulty;
-      count++;
-    }
-  }
-  return count ? sum / count : undefined;
+// How a run of fixtures is averaged, everywhere a visitor sees an average or a
+// list ranked by one: every match counts, so both matches of a double, and a
+// blank counts as one match of BLANK_DIFFICULTY. A player with no match can't
+// score, so leaving blanks out would make a run with one look easier than it is.
+// (Transfer ideas rank by their own tested rule, in stats/transfer-ideas.ts.)
+
+/** What a blank gameweek counts as in an average: FPL's hardest rating. */
+export const BLANK_DIFFICULTY = 5;
+
+/** The rule in words, for the pages that show an average. */
+export const AVERAGE_RULE = `Averages count both matches of a double, and a blank as ${BLANK_DIFFICULTY}, the hardest`;
+
+type DifficultyWeeks = readonly (readonly Pick<MatrixFixture, "difficulty">[])[];
+
+/** The difficulties a stretch of gameweeks counts: every match, and BLANK_DIFFICULTY for each blank. */
+export const runDifficulties = (weeks: DifficultyWeeks): number[] =>
+  weeks.flatMap((w) => (w.length ? w.map((f) => f.difficulty) : [BLANK_DIFFICULTY]));
+
+/** Mean of `runDifficulties`; undefined when there is no match in any of the gameweeks, so nothing to rate. */
+export function runAverage(weeks: DifficultyWeeks): number | undefined {
+  if (weeks.every((w) => w.length === 0)) return undefined;
+  const all = runDifficulties(weeks);
+  return all.reduce((sum, d) => sum + d, 0) / all.length;
 }
 
-/** Sort key for one gameweek cell: mean difficulty, with a blank ranked hardest. */
+/** A club's average difficulty over gameweeks [from, to]. */
+export const averageDifficulty = (row: Pick<MatrixRow, "weeks">, from: number, to: number): number | undefined =>
+  runAverage(row.weeks.slice(from - 1, to));
+
+export interface RankedRun {
+  team: string;
+  average: number;
+  weeks: MatrixFixture[][];
+  matches: number;
+  blanks: number;
+  doubles: number;
+}
+
+/**
+ * Clubs by average difficulty over gameweeks [from, to], easiest first. Equal
+ * averages go to the club with more matches (a double is two chances to
+ * score), then by name. A club with no match in the range is left out.
+ */
+export function rankRuns(rows: readonly MatrixRow[], from: number, to: number): RankedRun[] {
+  return rows
+    .flatMap((row): RankedRun[] => {
+      const weeks = row.weeks.slice(from - 1, to);
+      const average = runAverage(weeks);
+      if (average === undefined) return [];
+      return [
+        {
+          team: row.team,
+          average,
+          weeks,
+          matches: weeks.reduce((n, w) => n + w.length, 0),
+          blanks: weeks.filter((w) => w.length === 0).length,
+          doubles: weeks.filter((w) => w.length > 1).length,
+        },
+      ];
+    })
+    .sort((a, b) => a.average - b.average || b.matches - a.matches || a.team.localeCompare(b.team));
+}
+
+/**
+ * Orders the clubs within one gameweek: its matches' mean difficulty, with a
+ * blank after everything (6, past a match rated 5). An order, not an average:
+ * averages use `runAverage`. Transfer ideas' tested rules rest on the 6 too.
+ */
 export function weekSortValue(week: readonly MatrixFixture[]): number {
   if (week.length === 0) return 6;
   return week.reduce((sum, f) => sum + f.difficulty, 0) / week.length;
@@ -188,6 +250,8 @@ export function setPieceDuties(
 /** One row of the players table. Each group of fields feeds one table view. */
 export interface PlayerRow {
   id: number;
+  /** FPL's number for the player in every season: his page's address (playerPath). */
+  code: number;
   /** FPL's short display name ("Raya", "B.Fernandes"), as the table shows it. */
   name: string;
   /** First and second name, for the name's tooltip and for search. */
@@ -300,6 +364,7 @@ export function buildPlayerRows(
     const xg = Number(e.expected_goals);
     return {
       id: e.id,
+      code: e.code,
       name: shortName(e),
       fullName: fullName(e),
       team: teams.get(e.team)?.short_name ?? "—",
@@ -441,6 +506,7 @@ export function buildPlayerGameweeks(summary: ElementSummary | undefined): Playe
 
 export interface PlayerDetail {
   id: number;
+  code: number;
   name: string;
   teamName: string;
   teamCode: number;
@@ -497,6 +563,7 @@ export function buildPlayerDetail(
 
   return {
     id: element.id,
+    code: element.code,
     name: fullName(element),
     teamName: teams.get(element.team)?.name ?? "—",
     teamCode: element.team_code,

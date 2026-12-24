@@ -1,56 +1,31 @@
-import type { LiveMatch, LiveMatchPlayer, MatchState } from "@/lib/stats/live";
-import { cardClass, PlayerLink, TeamBadge } from "./shared";
+import { Club, md } from "@/components/features/matches/md";
+import type { LiveMatch, LiveMatchPlayer } from "@/lib/stats/live";
+import { matchStageLabel } from "@/lib/stats/words";
+import { PlayerLink } from "./shared";
 
-const STATE_STYLES: Record<MatchState, string> = {
-  upcoming: "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200",
-  live: "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200",
-  finished: "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200",
-  confirmed: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
-};
+/** The live pages' match states as stages (words.ts). */
+const STAGE = { upcoming: "upcoming", live: "live", finished: "full-time", confirmed: "confirmed" } as const;
 
-/** A match's state in words, for its badge. */
-export function stateLabel(match: Pick<LiveMatch, "state" | "minutes" | "kickoffLabel">): string {
-  switch (match.state) {
-    case "upcoming":
-      return match.kickoffLabel ? `Kick-off ${match.kickoffLabel}` : "Not started";
-    case "live":
-      return match.minutes > 0 ? `Live · ${match.minutes}′` : "Live";
-    case "finished":
-      return "Full time · provisional";
-    case "confirmed":
-      return "Confirmed";
-  }
-}
-
-function StateBadge({ match }: { match: LiveMatch }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold ${STATE_STYLES[match.state]}`}>
-      {match.state === "live" && <span className="h-1.5 w-1.5 rounded-full bg-red-600 dark:bg-red-300" aria-hidden />}
-      {stateLabel(match)}
-    </span>
-  );
-}
-
-function Contributors({ label, players }: { label: string; players: LiveMatchPlayer[] }) {
+function Contributors({ label, players }: Readonly<{ label: string; players: LiveMatchPlayer[] }>) {
   if (players.length === 0) return null;
   return (
-    <p className="text-sm text-gray-700 dark:text-gray-300">
-      <span className="font-medium text-gray-500 dark:text-gray-400">{label}: </span>
+    <p className="text-[15px] leading-normal">
+      <span className="text-subtle">{label}: </span>
       {players.map((p, i) => (
         <span key={p.id}>
           {i > 0 && ", "}
-          <PlayerLink id={p.id} name={p.name} className="hover:underline" />
-          {p.value > 1 && <span className="tabular-nums"> ×{p.value}</span>}
+          <PlayerLink code={p.code} name={p.name} className="font-[650] hover:underline" />
+          {p.value > 1 && <span> ×{p.value}</span>}
         </span>
       ))}
     </p>
   );
 }
 
-function BonusList({ match }: { match: LiveMatch }) {
+function BonusList({ match }: Readonly<{ match: LiveMatch }>) {
   if (match.bonusSource === "none") {
     return (
-      <p className="text-sm text-gray-500 dark:text-gray-400">
+      <p className={md.note}>
         {match.state === "upcoming" ? "Bonus is worked out once the match starts." : "No bonus points yet."}
       </p>
     );
@@ -58,10 +33,8 @@ function BonusList({ match }: { match: LiveMatch }) {
   const provisional = match.bonusSource === "provisional";
   return (
     <div>
-      <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-        {provisional ? "Provisional bonus (from BPS so far)" : "Bonus awarded by FPL"}
-      </h4>
-      <table className="w-full text-sm">
+      <h5 className="kicker mb-1">{provisional ? "Provisional bonus (from BPS so far)" : "Bonus awarded by FPL"}</h5>
+      <table className={`w-full ${md.bonus}`} data-provisional={provisional || undefined}>
         <thead className="sr-only">
           <tr>
             <th scope="col">Bonus</th>
@@ -72,24 +45,14 @@ function BonusList({ match }: { match: LiveMatch }) {
         <tbody>
           {match.bonus.map((b) => (
             <tr key={b.id}>
-              <td className="w-8 py-0.5">
-                <span
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                    provisional
-                      ? "border border-dashed border-amber-500 text-amber-800 dark:text-amber-200"
-                      : "bg-emerald-600 text-white dark:bg-emerald-500"
-                  }`}
-                >
-                  {b.value}
-                </span>
+              <td>
+                <b>{b.value}</b>
               </td>
-              <td className="py-0.5">
-                <PlayerLink id={b.id} name={b.name} />
-                <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">
-                  {b.side === "home" ? match.home.short : match.away.short}
-                </span>
+              <td>
+                <PlayerLink code={b.code} name={b.name} />
+                <small>{b.side === "home" ? match.home.short : match.away.short}</small>
               </td>
-              <td className="py-0.5 text-right tabular-nums text-gray-600 dark:text-gray-400">{b.bps} BPS</td>
+              <td>{b.bps} BPS</td>
             </tr>
           ))}
         </tbody>
@@ -98,59 +61,41 @@ function BonusList({ match }: { match: LiveMatch }) {
   );
 }
 
-/** A club's short name linking to its page, with the full name on hover and for screen readers. */
-function ClubName({ team }: { team: LiveMatch["home"] }) {
-  const name = (
-    <abbr title={team.name} className="no-underline">
-      {team.short}
-    </abbr>
-  );
-  return team.path ? (
-    <a href={team.path} className="truncate font-semibold hover:underline">
-      {name}
-    </a>
-  ) : (
-    <span className="truncate font-semibold">{name}</span>
-  );
-}
-
 /** One match of the gameweek: score, state, scorers and assisters, and bonus (provisional or FPL's). */
-export function MatchCard({ match }: { match: LiveMatch }) {
+export function MatchCard({ match }: Readonly<{ match: LiveMatch }>) {
   const titleId = `match-${match.id}`;
+  const { home, away } = match;
   return (
-    <article aria-labelledby={titleId} className={`${cardClass} flex flex-col gap-3 p-4`}>
+    <article aria-labelledby={titleId} className={`panel ${md.card} flex flex-col gap-3.5`}>
       <div className="flex items-center justify-between gap-2">
-        <StateBadge match={match} />
+        <span className="pill">
+          {match.state === "live" && <span className="size-2 rounded-full bg-danger" aria-hidden />}
+          {matchStageLabel(STAGE[match.state], "card", { minutes: match.minutes, kickoff: match.kickoffLabel })}
+        </span>
         {match.path && (
-          <a href={match.path} className="text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300">
-            Match stats<span className="sr-only">: {match.home.name} v {match.away.name}</span>
+          <a href={match.path} className="more inline-flex min-h-6 items-center">
+            Match stats<span className="sr-only">: {home.name} v {away.name}</span>
           </a>
         )}
       </div>
-      <h3 id={titleId} className="flex items-center justify-between gap-2 text-gray-900 dark:text-white">
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <TeamBadge code={match.home.code} name={match.home.name} />
-          <ClubName team={match.home} />
-        </span>
-        <span className="shrink-0 text-xl font-bold tabular-nums">
-          {match.home.score !== null && match.away.score !== null ? (
+      <h4 id={titleId} className="well grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-2.5 text-base">
+        <Club code={home.short} name={home.name} short={home.short} href={home.path || undefined} size={32} codeOnly />
+        <span className="text-[26px] font-[850] tracking-[-0.03em] whitespace-nowrap">
+          {home.score !== null && away.score !== null ? (
             <>
-              {match.home.score}
-              <span className="mx-1 text-gray-400" aria-hidden>
-                –
-              </span>
+              {home.score}
+              <span aria-hidden>–</span>
               <span className="sr-only"> to </span>
-              {match.away.score}
+              {away.score}
             </>
           ) : (
-            <span className="text-base font-medium text-gray-500 dark:text-gray-400">v</span>
+            <span className="text-base font-medium tracking-normal text-subtle">v</span>
           )}
         </span>
-        <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
-          <ClubName team={match.away} />
-          <TeamBadge code={match.away.code} name={match.away.name} />
+        <span className="flex min-w-0 justify-end">
+          <Club code={away.short} name={away.name} short={away.short} href={away.path || undefined} size={32} reverse codeOnly />
         </span>
-      </h3>
+      </h4>
       {(match.goals.length > 0 || match.assists.length > 0) && (
         <div className="space-y-1">
           <Contributors label="Goals" players={match.goals} />
