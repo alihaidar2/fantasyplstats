@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 17,
   "deadline": "2026-12-26T11:00:00.000Z",
-  "updatedAt": "2026-12-23T20:00:22.084Z",
+  "updatedAt": "2026-12-24T14:29:37.541Z",
   "model": "claude-sonnet-5-5",
   "calls": [
     {
@@ -187,28 +187,15 @@
       "creatorId": "ltfpl-andy",
       "status": "final",
       "episode": {
-        "title": "2 Transfers LOCKED IN 🔒 My FPL Team for GW17 🔥",
-        "url": "https://traffic.megaphone.fm/COMG4331625272.mp3",
-        "published": "2026-12-23T08:30:00.000Z"
+        "title": "Will João Pedro START 🤔 Team News 🚨 FPL GW17 Final Thoughts 🔥",
+        "url": "https://traffic.megaphone.fm/COMG4818390527.mp3",
+        "published": "2026-12-24T10:04:00.000Z"
       },
-      "transfersOut": [
-        {
-          "id": 166,
-          "name": "N.Jackson"
-        },
-        {
-          "id": 31,
-          "name": "Konsa"
-        }
-      ],
+      "transfersOut": [],
       "transfersIn": [
         {
           "id": 106,
           "name": "Thiago"
-        },
-        {
-          "id": 304,
-          "name": "O'Shea"
         }
       ],
       "captain": {
@@ -217,23 +204,15 @@
       },
       "viceCaptain": null,
       "chip": "none",
-      "notes": "Transfers already made (two, using 2 of 4 free transfers in total). Captain is probably Haaland, with a temptation for Thiago or Palmer; he will talk more tomorrow. Considered Joao Pedro instead of Thiago. No more moves planned unless bad press conference news.",
+      "notes": "Andy says team selection was done before the video. He had four free transfers, used two to buy Thiago, and chose him over João Pedro. He doesn't say who he sold. He benches Calvert-Lewin and starts Semenyo-type pick \"Subo Sly\" (Szoboszlai). Chip is not named; he talks about free-hitting GW18 only as advice to viewers.",
       "evidence": [
         {
-          "at": "20:49",
-          "text": "So I did Jackson's who Tiago last night before the price changes."
+          "at": "44:25",
+          "text": "I decided to get Tiago."
         },
         {
-          "at": "20:56",
-          "text": "And that move was funded by Conza to O'Shea."
-        },
-        {
-          "at": "20:46",
-          "text": "And then up front, I now own Igor Tiago."
-        },
-        {
-          "at": "31:01",
-          "text": "I'm probably going to stick to boring old Harland,"
+          "at": "61:25",
+          "text": "and I'm on captain Harlan as well"
         }
       ]
     },
