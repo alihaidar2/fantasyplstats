@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PLAN_OPTIONS, needsLongSearch, planBlock, planGameweeks, planInput, publishedPoints } from "../src/lib/stats/best-plan";
+import { readFileSync } from "node:fs";
+import { DEFAULT_PLAN_OPTIONS, LONG_EVIDENCE, LONG_PLAN_SHOWN, needsLongSearch, planBlock, planGameweeks, planInput, publishedPoints, WILDCARD_PLAN_SHOWN } from "../src/lib/stats/best-plan";
 import { decodeToolsData, EMPTY_STATE, type PlannerState, type PositionId, type ToolsData } from "../src/lib/stats/tools";
 import { applyViews } from "../src/lib/stats/your-view";
 import { inputProblem, type SolverPlayer, type TransferPlan } from "../src/lib/stats/transfer-plan";
@@ -446,5 +447,37 @@ describe("a longer plan in the planner", () => {
     expect(after.byId.get(311)!.xpFurther).toEqual([8, 8, 8]);
     expect(applyViews(data, new Map([[code, { points: 8, all: false }]])).byId.get(311)!.xpFurther).toEqual([4, 4, 4]);
     expect(publishedPoints(after)!.get(311)).toEqual([8, 8, 8, 8, 8, 8]);
+  });
+});
+
+// ─── What the page says, and the test it rests on ───────────────────────────
+
+describe("the six-gameweek test's figures on the page", () => {
+  interface Cell { value: number; low: number; high: number }
+  const summary = JSON.parse(readFileSync("evals/long-plan/summary.json", "utf8")) as {
+    starts: number[];
+    squadWindows: number;
+    table: { label: string; weeks: Record<string, Cell> }[];
+  };
+  const six = (label: string) => summary.table.find((row) => row.label === label)!.weeks["6"];
+  const rounded = ({ value, low, high }: Cell) => ({ value: Math.round(value * 10) / 10, low: Math.round(low * 10) / 10, high: Math.round(high * 10) / 10 });
+
+  it("are the recorded run's", () => {
+    expect(summary.starts).toEqual([5, 6, 7, 8, 9, 10, 11]);
+    expect([LONG_EVIDENCE.from, LONG_EVIDENCE.to, LONG_EVIDENCE.squadWindows]).toEqual([5, 11, summary.squadWindows]);
+    expect(LONG_EVIDENCE.sixMinusThree).toEqual(rounded(six("Six minus Three")));
+    expect(LONG_EVIDENCE.sixMinusNone).toEqual(rounded(six("Six minus None")));
+    expect(LONG_EVIDENCE.threeMinusNone).toEqual(rounded(six("Three minus None")));
+    expect(LONG_EVIDENCE.oneMinusThree).toEqual(rounded(six("One minus Three")));
+    expect(LONG_EVIDENCE.sixMinusManager).toEqual(rounded(six("Six minus the manager")));
+    expect(LONG_EVIDENCE.wildcardMinusSix).toEqual(rounded(six("Six with a Wildcard minus Six")));
+  });
+
+  it("decide what ships by the rule written before the run", () => {
+    const t = LONG_EVIDENCE.sixMinusThree;
+    // Rule 1: clearly worse (the whole interval below zero) means off the page. Rule 3: at least level means the default.
+    expect(LONG_PLAN_SHOWN).toBe(!(t.high < 0));
+    expect(DEFAULT_PLAN_OPTIONS.horizon).toBe(t.value >= 0 ? 6 : 3);
+    expect(WILDCARD_PLAN_SHOWN).toBe(!(LONG_EVIDENCE.wildcardMinusSix.high < 0));
   });
 });
