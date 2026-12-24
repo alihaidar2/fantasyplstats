@@ -154,8 +154,7 @@ export function ChipContext({ records, managers }: Readonly<{ records: readonly 
         <div className="flex max-w-prose flex-col gap-3 text-base leading-normal text-fg2">
           <p>
             Bench Boost and Triple Captain are sums of the site&apos;s published expected points for your own players. Free Hit and Wildcard are exact
-            searches over every squad FPL&apos;s rules and your budget allow, run in your browser with the squad planner&apos;s solver: nothing is
-            sampled. Exact means the best squad for the estimates, and the estimates are the weak part.
+            searches over every squad FPL&apos;s rules and your budget allow, run in your browser: nothing is sampled. Exact means the best squad for the estimates, and the estimates are the weak part.
           </p>
           <p>
             Each figure was tested on the tracked managers&apos; real squads before Gameweeks {test.from} to {test.to} of {test.season}, using only what
