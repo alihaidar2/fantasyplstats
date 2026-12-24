@@ -141,7 +141,7 @@ test("the live page adds up a saved squad and can show only its players", async 
   await expect(table.getByRole("row")).toHaveCount(26);
 });
 
-test("rival analysis adds up this gameweek's points", async ({ page }) => {
+test("the mini-league hub adds up this gameweek's points", async ({ page }) => {
   await serveLive(page);
   const { fixtures, live } = unpackLiveFeed(feedAt(Date.now()));
   const points = projectedPoints({ fixtures, live });
@@ -159,6 +159,7 @@ test("rival analysis adds up this gameweek's points", async ({ page }) => {
   const league = { id: 5, name: "Sample league", size: 2, rank: 1 };
   await page.route("**/api/entry/1", (route) => route.fulfill({ json: { id: 1, team: "Team 1", manager: "Sam Sample", leagues: [league], publicLeagues: 0 } }));
   await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek: GW, league, you, rivals: [team(2, 15, 0)], missing: 0 } }));
+  await page.route("**/api/league-history?*", (route) => route.fulfill({ json: { gameweek: GW, from: 1, teams: [], missing: 2 } }));
   await page.goto(PATHS.rivals);
   await page.getByLabel("FPL team id").fill("1");
   await page.getByRole("button", { name: /find my leagues/i }).click();

@@ -4,6 +4,7 @@
 
 import { errorCodeOf, isEntryAnswer, isRivalsAnswer, type ApiErrorCode, type EntryAnswer, type RivalsAnswer } from "@/lib/stats/rivals";
 
+import { isLeagueHistoryAnswer, type LeagueHistoryAnswer } from "@/lib/stats/league-history";
 import { isTeamAnswer, type TeamAnswer } from "@/lib/stats/team-import";
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: ApiErrorCode };
@@ -25,6 +26,10 @@ export const fetchEntry = (id: number): Promise<Result<EntryAnswer>> => call(`/a
 
 export const fetchRivals = (entry: number, league: number): Promise<Result<RivalsAnswer>> =>
   call(`/api/rivals?entry=${entry}&league=${league}`, isRivalsAnswer);
+
+/** Every gameweek of the same teams' seasons, for the parts of the hub that load after the comparison. */
+export const fetchLeagueHistory = (entry: number, league: number): Promise<Result<LeagueHistoryAnswer>> =>
+  call(`/api/league-history?entry=${entry}&league=${league}`, isLeagueHistoryAnswer);
 
 /** A team for the squad planner's import. */
 export const fetchTeam = (id: number): Promise<Result<TeamAnswer>> => call(`/api/team/${id}`, isTeamAnswer);

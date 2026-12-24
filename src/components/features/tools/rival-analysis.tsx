@@ -1,16 +1,19 @@
 "use client";
 
-// /tools/rivals/: a team id, then one of its mini-leagues, then the
-// comparison (rival-results.tsx). Each step asks the site's API only when the
-// visitor presses a button.
+// /tools/rivals/, the Mini-league hub: a team id, then one of its
+// mini-leagues, then the league itself (league-hub.tsx). The team, league and
+// rival are remembered in the browser, so the next visit opens on them.
 
 import * as React from "react";
 import { Band } from "@/components/layout/band";
-import { API_ERRORS, parseTeamInput, type ApiErrorCode, type EntryAnswer, type RivalsAnswer } from "@/lib/stats/rivals";
+import type { LeagueHistoryAnswer } from "@/lib/stats/league-history";
+import { API_ERRORS, MAX_TEAMS, parseTeamInput, type ApiErrorCode, type EntryAnswer, type RivalsAnswer } from "@/lib/stats/rivals";
 import type { RivalExample } from "@/lib/rival-example";
-import { RivalExamplePanel, RivalResults } from "./rival-results";
-import { fetchEntry, fetchRivals, type Result } from "./rivals-api";
-import { readTeamId, saveTeamId } from "./rivals-storage";
+import { LeagueHub, type HistoryState } from "./league-hub";
+import { number, type LeagueData } from "./league-ui";
+import { fetchEntry, fetchLeagueHistory, fetchRivals, type Result } from "./rivals-api";
+import { readLeague, readTeamId, saveLeague, saveTeamId } from "./rivals-storage";
+import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
 type Step<T> = { status: "idle" } | { status: "loading" } | { status: "error"; error: ApiErrorCode } | { status: "ready"; data: T };
 
@@ -49,33 +52,78 @@ const Loading = ({ children }: Readonly<{ children: React.ReactNode }>) => (
 export default function RivalAnalysis({
   version,
   season,
+  settled,
   example,
-}: Readonly<{ version: string; season: string; example: RivalExample | null }>) {
+}: Readonly<{
+  version: string;
+  season: string;
+  /** The newest gameweek whose points were final when the page was built; 0 before the first. */
+  settled: number;
+  example: RivalExample | null;
+}>) {
   const input = React.useRef<HTMLInputElement>(null);
+  const results = React.useRef<HTMLDivElement>(null);
   // Counts requests, so an answer that arrives after a newer question is dropped.
   const latest = React.useRef(0);
   const [entry, setEntry] = React.useState<Step<EntryAnswer>>(IDLE);
   const [league, setLeague] = React.useState<number | null>(null);
   const [rivals, setRivals] = React.useState<Step<RivalsAnswer>>(IDLE);
+  const [history, setHistory] = React.useState<HistoryState>(LOADING);
+  const [rival, setRival] = React.useState<number | null>(null);
+  // Whether the visitor asked to change the team, or the league.
+  const [changing, setChanging] = React.useState<"team" | "league" | null>(null);
 
-  // The page is static, so the saved id is filled in once it runs in the browser.
+  /** The teams' seasons come after the comparison: twenty more FPL answers that the first screen doesn't need. */
+  const loadHistory = React.useCallback(async (entryId: number, leagueId: number) => {
+    const request = latest.current;
+    setHistory(LOADING);
+    const result: Result<LeagueHistoryAnswer> = await fetchLeagueHistory(entryId, leagueId);
+    if (request === latest.current) setHistory(result.ok ? { status: "ready", data: result.data } : { status: "error", error: result.error });
+  }, []);
+
+  const compare = React.useCallback(
+    async (entryId: number, leagueId: number, savedRival: number | null = null) => {
+      const request = ++latest.current;
+      setLeague(leagueId);
+      setRival(savedRival);
+      setChanging(null);
+      setRivals(LOADING);
+      const result = await fetchRivals(entryId, leagueId);
+      if (request !== latest.current) return;
+      setRivals(toStep(result));
+      if (!result.ok) return;
+      saveLeague({ entry: entryId, league: leagueId, rival: savedRival }, season);
+      void loadHistory(entryId, leagueId);
+    },
+    [season, loadHistory],
+  );
+
+  // The page is static, so what was saved is read once it runs in the browser: the id fills the box, and a saved league opens.
+  const started = React.useRef(false);
   React.useEffect(() => {
-    if (input.current && !input.current.value) input.current.value = readTeamId(season);
-  }, [season]);
-
-  const compare = async (entryId: number, leagueId: number) => {
-    const request = ++latest.current;
-    setLeague(leagueId);
-    setRivals(LOADING);
-    const result = await fetchRivals(entryId, leagueId);
-    if (request === latest.current) setRivals(toStep(result));
-  };
+    if (started.current) return;
+    started.current = true;
+    const id = readTeamId(season);
+    if (input.current && !input.current.value) input.current.value = id;
+    const saved = readLeague(season);
+    if (!saved || String(saved.entry) !== id) return;
+    const reopen = async () => {
+      // Both at once: the comparison doesn't wait for the list of leagues.
+      const team = fetchEntry(saved.entry);
+      void compare(saved.entry, saved.league, saved.rival);
+      const request = latest.current;
+      setEntry(LOADING);
+      const result = await team;
+      if (request === latest.current) setEntry(toStep(result));
+    };
+    void reopen();
+  }, [season, compare]);
 
   const findTeam = async () => {
+    const id = parseTeamInput(input.current?.value ?? "");
     const request = ++latest.current;
     setLeague(null);
     setRivals(IDLE);
-    const id = parseTeamInput(input.current?.value ?? "");
     if (id === null) {
       setEntry({ status: "error", error: "bad_request" });
       return;
@@ -83,71 +131,179 @@ export default function RivalAnalysis({
     setEntry(LOADING);
     const result = await fetchEntry(id);
     if (request !== latest.current) return;
-    if (result.ok) saveTeamId(id, season);
+    if (result.ok) {
+      saveTeamId(id, season);
+      setChanging(null);
+      results.current?.focus({ preventScroll: true });
+    }
     setEntry(toStep(result));
   };
 
+  const pickRival = (id: number) => {
+    setRival(id);
+    if (entryId !== null && league !== null) saveLeague({ entry: entryId, league, rival: id }, season);
+  };
+
+  // The comparison can arrive before the team's own answer, or without it.
+  const entryId = rivals.status === "ready" ? rivals.data.you.entry : entry.status === "ready" ? entry.data.id : null;
+  const teamName = rivals.status === "ready" ? rivals.data.you.team : entry.status === "ready" ? entry.data.team : null;
   const badId = entry.status === "error" && (entry.error === "bad_request" || entry.error === "not_found");
+  const opening = entry.status === "loading" && league !== null;
+  const showForm = changing === "team" || (teamName === null && !opening);
+  const choosing = entry.status === "ready" && (league === null || changing === "league" || rivals.status === "error");
+
+  const askForTeam = () => {
+    setChanging("team");
+    // Once the form is there.
+    requestAnimationFrame(() => input.current?.focus());
+  };
 
   return (
     <>
       <Band
-        title="Rival analysis"
-        lead="See who your mini-league rivals own that you don't, where you've gone your own way, and who had the armband. Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
+        title="Mini-league hub"
+        lead={
+          showForm
+            ? "Your league in one place: the title race, who your rivals own that you don't, a head to head with any of them, and the chips everyone has left. Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
+            : "Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
+        }
         aside={
-          // The page's one main thing, straight on the grass: a solid field and the white button.
-          <section aria-labelledby="your-team">
-            <h2 id="your-team" className="text-[19px] leading-tight font-[750] tracking-[-0.02em]">
-              Your team
-            </h2>
-            <form
-              className="mt-3 flex flex-wrap items-end gap-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void findTeam();
-              }}
-            >
-              <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5 text-[15px] font-[650]">
-                FPL team id
-                <input
-                  ref={input}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="1234567"
-                  aria-describedby="team-id-help"
-                  aria-invalid={badId || undefined}
-                  className="h-[60px] w-full min-w-0 rounded-[20px] bg-field px-5 text-lg font-semibold text-fg placeholder:font-normal placeholder:text-subtle"
-                />
-              </label>
-              <button type="submit" disabled={entry.status === "loading"} className="btn btn-brand min-h-[60px] disabled:opacity-70 max-sm:flex-1">
-                {entry.status === "loading" ? "Finding…" : "Find my leagues"}
-              </button>
-            </form>
-            <p id="team-id-help" className="mt-3.5 max-w-[60ch] text-sm leading-normal text-white/90">
-              To find your id, sign in on the FPL website, open the Points page and look at the address: it is the
-              number after <span className="font-[650] text-white">/entry/</span>. You can paste the whole address here.
-              No password is needed. This site uses the id to read the team and its leagues from FPL, and remembers it
-              only in this browser.
-            </p>
-          </section>
+          showForm ? (
+            // The page's one main thing, straight on the grass: a solid field and the white button.
+            <section aria-labelledby="your-team">
+              <h2 id="your-team" className="text-[19px] leading-tight font-[750] tracking-[-0.02em]">
+                Your team
+              </h2>
+              <form
+                className="mt-3 flex flex-wrap items-end gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void findTeam();
+                }}
+              >
+                <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5 text-[15px] font-[650]">
+                  FPL team id
+                  <input
+                    ref={input}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="1234567"
+                    defaultValue={changing === "team" ? readTeamId(season) : undefined}
+                    aria-describedby="team-id-help"
+                    aria-invalid={badId || undefined}
+                    className="h-[60px] w-full min-w-0 rounded-[20px] bg-field px-5 text-lg font-semibold text-fg placeholder:font-normal placeholder:text-subtle"
+                  />
+                </label>
+                <button type="submit" disabled={entry.status === "loading"} className="btn btn-brand min-h-[60px] disabled:opacity-70 max-sm:flex-1">
+                  {entry.status === "loading" ? "Finding…" : "Find my leagues"}
+                </button>
+                {teamName !== null && (
+                  <button type="button" onClick={() => setChanging(null)} className="btn min-h-[60px]!">
+                    Cancel
+                  </button>
+                )}
+              </form>
+              <p id="team-id-help" className="mt-3.5 max-w-[60ch] text-sm leading-normal text-white/90">
+                To find your id, sign in on the FPL website, open the Points page and look at the address: it is the
+                number after <span className="font-[650] text-white">/entry/</span>. You can paste the whole address here.
+                No password is needed. This site uses the id to read the team and its leagues from FPL, and remembers it,
+                with the league and rival you choose, only in this browser.
+              </p>
+            </section>
+          ) : (
+            <section aria-labelledby="your-team">
+              <h2 id="your-team" className="text-[15px] font-[650] text-white/90">
+                Your team
+              </h2>
+              <p className="mt-0.5 text-[22px] leading-tight font-[800] tracking-[-0.03em] wrap-anywhere">{teamName ?? "Opening…"}</p>
+              <div className="mt-3.5 flex flex-wrap gap-2.5">
+                {league !== null && entry.status === "ready" && entry.data.leagues.length > 1 && (
+                  <button type="button" className="btn" aria-expanded={choosing} onClick={() => setChanging(changing === "league" ? null : "league")}>
+                    Change league
+                  </button>
+                )}
+                <button type="button" className="btn" onClick={askForTeam}>
+                  Change team
+                </button>
+              </div>
+            </section>
+          )
         }
       />
-      <div className="flex flex-col gap-3 md:gap-[18px]">
-      {entry.status === "idle" && example && <RivalExamplePanel example={example} />}
-      {entry.status === "loading" && <Loading>Looking up the team…</Loading>}
-      {entry.status === "error" && <ErrorPanel error={entry.error} onRetry={() => void findTeam()} />}
-      {entry.status === "ready" && (
-        <LeaguePicker answer={entry.data} selected={league} onPick={(id) => void compare(entry.data.id, id)} />
-      )}
+      <div ref={results} tabIndex={-1} className="flex flex-col gap-3 outline-none md:gap-[18px]">
+        {entry.status === "idle" && example && <Example example={example} season={season} />}
+        {entry.status === "loading" && league === null && <Loading>Looking up the team…</Loading>}
+        {entry.status === "error" && league === null && <ErrorPanel error={entry.error} onRetry={() => void findTeam()} />}
+        {choosing && (
+          <LeaguePicker
+            answer={entry.data}
+            selected={league}
+            onPick={(id) => {
+              results.current?.focus({ preventScroll: true });
+              void compare(entry.data.id, id);
+            }}
+          />
+        )}
 
-      {rivals.status === "loading" && <Loading>Reading your rivals&apos; teams…</Loading>}
-      {rivals.status === "error" && entry.status === "ready" && league !== null && (
-        <ErrorPanel error={rivals.error} onRetry={() => void compare(entry.data.id, league)} />
-      )}
-      {rivals.status === "ready" && <RivalResults answer={rivals.data} version={version} />}
+        {rivals.status === "loading" && <Loading>Reading your rivals&apos; teams…</Loading>}
+        {rivals.status === "error" && league !== null && (
+          <ErrorPanel
+            error={rivals.error}
+            onRetry={() => {
+              const id = entryId ?? parseTeamInput(readTeamId(season));
+              if (id !== null) void compare(id, league, rival);
+            }}
+          />
+        )}
+        {rivals.status === "ready" && (
+          <Results
+            answer={rivals.data}
+            history={history}
+            version={version}
+            settled={settled}
+            rival={rival}
+            onRival={pickRival}
+            onRetryHistory={() => league !== null && void loadHistory(rivals.data.you.entry, league)}
+          />
+        )}
       </div>
     </>
+  );
+}
+
+/** The hub with real teams: it waits for the players' names, which the tools share. */
+function Results({ version, ...hub }: Readonly<{ version: string } & Omit<React.ComponentProps<typeof LeagueHub>, "data" | "example">>) {
+  const state = useToolsData(version);
+  const tools = state.status === "ready" ? state.data : null;
+  const data = React.useMemo((): LeagueData | null => tools && { byId: tools.byId, next: tools.projections?.gameweek ?? null, elite: tools.elite, season: tools.season }, [tools]);
+  return data ? <LeagueHub {...hub} data={data} /> : <ToolsDataStatus state={state} />;
+}
+
+/**
+ * Before a team id is entered: the hub itself with a made-up league, which it
+ * says plainly. The players are real, so the shirts and names are the ones
+ * people own now.
+ */
+function Example({ example, season }: Readonly<{ example: RivalExample; season: string }>) {
+  const [rival, setRival] = React.useState<number | null>(null);
+  const { answer, history, players, next } = example;
+  const data = React.useMemo((): LeagueData => ({ byId: new Map(players.map((p) => [p.id, p])), next, elite: null, season }), [players, next, season]);
+  const state = React.useMemo((): HistoryState => ({ status: "ready", data: history }), [history]);
+  return (
+    <section aria-labelledby="example" className="flex flex-col gap-3 md:gap-[18px]">
+      <div>
+        <h2 id="example" className="sec-title">
+          What you&apos;ll get
+        </h2>
+        <p className="mt-1.5 max-w-prose text-[15.5px] leading-normal text-fg2">
+          <span className="pill mr-2">Example</span>
+          Real players, but a made-up league of {number(answer.rivals.length)} rivals with made-up points. Have a look around, then enter your id above to see
+          your own: up to {MAX_TEAMS} teams from any of your mini-leagues, with their points as each gameweek is played.
+        </p>
+      </div>
+      <LeagueHub answer={answer} history={state} data={data} settled={answer.gameweek} rival={rival} onRival={setRival} example />
+    </section>
   );
 }
 
