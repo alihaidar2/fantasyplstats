@@ -80,6 +80,10 @@ jobs:
           test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
           test -s out/fixtures/swings/index.html || { echo "::error::Missing or empty out/fixtures/swings/index.html"; exit 1; }
           grep -q 'Best runs coming up' out/fixtures/swings/index.html || { echo "::error::The Fixture swings page lists no runs"; exit 1; }
+          grep -q 'Your watchlist</h1>' out/players/watchlist/index.html || { echo "::error::The watchlist page has no title"; exit 1; }
+          grep -q '<meta name="robots" content="noindex"' out/players/watchlist/index.html || { echo "::error::The watchlist page isn't noindex"; exit 1; }
+          if grep -q '/players/watchlist/' out/sitemap.xml; then echo "::error::The sitemap lists the watchlist"; exit 1; fi
+          grep -q '<span>Watch</span>' out/players/154561/index.html || { echo "::error::Player 1's page has no Watch button"; exit 1; }
           python3 -c 'import json, sys; f = json.load(open("out/live/names.json")); sys.exit(not (len(f["players"]) > 400 and len(f["teams"]) == 20 and len(f["positions"]) == 4))' || { echo "::error::out/live/names.json doesn't have the players' names"; exit 1; }
           grep -q 'scores</h2>' out/index.html || { echo "::error::The home page has no scores for a gameweek in progress"; exit 1; }
           test -s out/matches/31/index.html || { echo "::error::A match about to start has no page to follow it on"; exit 1; }

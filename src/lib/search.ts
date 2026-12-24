@@ -168,6 +168,7 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   [PATHS.template]: "ownership most owned popular",
   [PATHS.projections]: "xp projections model start chance minutes",
   [PATHS.opinions]: "sources compare",
+  [PATHS.watchlist]: "starred favourites saved my players",
   [PATHS.teams]: "teams league standings",
   [PATHS.live]: "scores bonus bps today",
   [PATHS.gameweeks]: "results matches scores",
