@@ -42,6 +42,7 @@ const FIXED_PAGES: readonly [path: string, priority: number, changeFrequency: Ch
   [PATHS.setPieces, 0.7, "daily"],
   [PATHS.compare, 0.7, "daily"],
   [PATHS.rivals, 0.7, "weekly"],
+  [PATHS.chips, 0.7, "daily"],
   [PATHS.tools, 0.6, "weekly"],
   [PATHS.points, 0.5, "weekly"],
 ];

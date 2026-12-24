@@ -228,7 +228,9 @@ export function createHandlers(options: HandlerOptions) {
   /**
    * A team for the squad planner. Two FPL requests (the team, then its newest
    * gameweek's picks), sharing rival analysis's cache; a third only when that
-   * gameweek was a Free Hit, whose squad FPL has since undone.
+   * gameweek was a Free Hit, whose squad FPL has since undone. One more for
+   * the chips the team has played (its history), which the chip planner
+   * reads: if that one fails the team is still answered, without them.
    */
   async function team(idText: string | null | undefined): Promise<TeamAnswer> {
     const id = parseId(idText);
@@ -243,11 +245,23 @@ export function createHandlers(options: HandlerOptions) {
         throw isNotFound(error) ? new ApiError("no_team_yet") : error;
       }
     };
+    // The same cached request as the league's history (leagueHistory), so a team asked for by both is read once.
+    const getChips = async (): Promise<Pick<TeamAnswer, "chips">> => {
+      try {
+        const history = await cache.get(cacheKeys.history(id, gameweek), HISTORY_TTL_MS, async () => toHistory(id, await client.getEntryHistory(id)));
+        return { chips: history.chips };
+      } catch (error) {
+        log(`chips left out: ${errorCode(error)}`);
+        return {};
+      }
+    };
+    // Asked for beside the picks, so the answer takes no longer. It never rejects.
+    const chips = getChips();
     const latest = await getPicks(gameweek);
-    if (!isFreeHit(latest)) return teamAnswer(found, gameweek, latest);
+    if (!isFreeHit(latest)) return { ...teamAnswer(found, gameweek, latest), ...(await chips) };
     // A Free Hit in the team's first gameweek has no squad before it to go back to.
     if (gameweek <= 1) throw new ApiError("no_team_yet");
-    return teamAnswer(found, gameweek, latest, await getPicks(gameweek - 1));
+    return { ...teamAnswer(found, gameweek, latest, await getPicks(gameweek - 1)), ...(await chips) };
   }
 
   /** Runs one endpoint behind the rate limit and the time limit, and turns a failure into an answer. */

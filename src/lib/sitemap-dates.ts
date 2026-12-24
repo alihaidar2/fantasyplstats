@@ -35,7 +35,7 @@ const GAMEWEEK_SETTLED_AFTER_MS = 48 * HOUR_MS;
  * when you change what it says or does; restyling alone doesn't count.
  */
 export const EVERGREEN_PAGE_DATES: Readonly<Record<string, string>> = {
-  [PATHS.tools]: "2026-12-23",
+  [PATHS.tools]: "2026-12-24",
   [PATHS.planner]: "2026-12-23",
   [PATHS.compare]: "2026-12-23",
 };

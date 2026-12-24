@@ -39,6 +39,7 @@ export const PATHS = {
   planner: "/tools/planner/",
   compare: "/tools/compare/",
   rivals: "/tools/rivals/",
+  chips: "/tools/chips/",
   recaps: "/recap/",
   creators: "/creators/",
   creatorTeams: "/creators/teams/",

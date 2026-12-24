@@ -11,7 +11,7 @@ import styles from "./tools-index.module.css";
 export const metadata: Metadata = pageMetadata({
   title: "FPL tools",
   description:
-    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, and a mini-league hub.",
+    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, a mini-league hub and a chip planner.",
   path: TOOLS_PATHS.hub,
 });
 
@@ -108,6 +108,26 @@ function RivalsPicture({ players }: { players: Pick[] }) {
   );
 }
 
+/** The four chips, each with the kind of figure the planner gives it. */
+function ChipsPicture() {
+  const chips = [
+    ["Bench Boost", "the bench"],
+    ["Triple Captain", "the captain again"],
+    ["Free Hit", "a squad for a week"],
+    ["Wildcard", "a squad to keep"],
+  ];
+  return (
+    <div className={`${PICTURE} flex flex-col justify-center gap-1.5 bg-sunk px-3`}>
+      {chips.map(([name, what]) => (
+        <span key={name} className="flex items-baseline justify-between gap-2 rounded-xl bg-panel px-3 py-1.5 shadow-card">
+          <span className="text-[15px] font-extrabold tracking-[-0.02em] whitespace-nowrap">{name}</span>
+          <span className="truncate text-[13px] text-subtle">{what}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 interface Tool {
   href: string;
   kicker: string;
@@ -144,6 +164,14 @@ export default function ToolsPage() {
       body: "Enter your team id and pick a mini-league: the title race, a head to head with any rival, the chips everyone has left, and who your rivals own that you don't.",
       picture: <RivalsPicture players={owned} />,
     },
+    {
+      href: TOOLS_PATHS.chips,
+      kicker: "Chips",
+      open: "Plan my chips",
+      title: "Chip planner",
+      body: "What your Wildcard, Free Hit, Bench Boost and Triple Captain are worth to your own squad over the next three gameweeks, which you have left, and the doubles and blanks FPL has announced.",
+      picture: <ChipsPicture />,
+    },
   ];
 
   return (
@@ -152,7 +180,7 @@ export default function ToolsPage() {
         title="FPL tools"
         lead="Interactive tools on the same FPL data as the rest of the site. They check the rules and do the sums; the decisions are yours."
       />
-      <ul className="grid gap-3 md:grid-cols-2 md:gap-[18px] lg:grid-cols-3">
+      <ul className="grid gap-3 md:grid-cols-2 md:gap-[18px] xl:grid-cols-4">
         {tools.map((tool) => (
           // The card's one link covers the whole card (its ::after), so the card is one tab stop and one big target.
           <li key={tool.href} className="panel group relative flex flex-col p-3 md:p-3.5">

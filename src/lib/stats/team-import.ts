@@ -38,6 +38,11 @@ export interface TeamAnswer {
   /** Transfers made for `squadGameweek`, and the points they cost. */
   transfers: number;
   cost: number;
+  /**
+   * Every chip the team has played this season, `[chip as FPL names it, gameweek]`, from its history.
+   * Left out when that request failed, and by an older API: the chip planner then asks the visitor.
+   */
+  chips?: [name: string, gameweek: number][];
 }
 
 const FREE_HIT = "freehit";
@@ -116,7 +121,8 @@ export const isTeamAnswer = (v: unknown): v is TeamAnswer =>
   isInt(v.bank) &&
   isInt(v.value) &&
   isInt(v.transfers) &&
-  isInt(v.cost);
+  isInt(v.cost) &&
+  (v.chips === undefined || (Array.isArray(v.chips) && v.chips.every((c) => Array.isArray(c) && typeof c[0] === "string" && isInt(c[1]))));
 
 // ─── Into the planner ───────────────────────────────────────────────────────
 
