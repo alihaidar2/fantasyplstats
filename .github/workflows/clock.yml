@@ -1,0 +1,91 @@
+name: Clock
+
+# Starts the other workflows on time (npm run clock, docs/clock.md).
+#
+# GitHub starts this repository's schedules hours late: a daily 01:40 ran
+# between five and twenty-two hours after its time in December 2026. So from
+# three hours before a deadline, or an hour before a day's first match, until
+# its last match is over, one run of this workflow stays up, asks every few minutes what is due (src/lib/fpl/clock.ts) and
+# starts it with workflow_dispatch. A run that comes
+# up to two hours early waits for those hours. At any other time it starts what
+# happens to be due and ends at once: it never waits for them, and
+# is off overnight and on days without a match. It never builds, deploys or writes anything itself.
+#
+# TO STOP IT: Actions → Clock → ⋯ → Disable workflow. A run under way ends at
+# its next look, within ten minutes. Or set the repository variable CLOCK to
+# "off" (Settings → Secrets and variables → Actions → Variables): no run starts
+# from then on; cancel the one under way by hand. Every other workflow keeps
+# its own schedule either way.
+#
+# What keeps it in bounds (scripts/clock-runner.ts, RUNNER_LIMITS):
+# - One at a time. A run that starts while another is up waits behind it, and a
+#   later one takes its place in the queue and shows as cancelled: expected.
+# - A run ends after five hours and starts its successor, only if more is due
+#   in the same hours and only if it was working. A run that fails starts nothing.
+# - 40 requested runs in 24 hours, whoever asked, and it stops.
+# - A deploy it asks for still checks the data's age itself (plan-run.ts).
+#
+# Forks and Dependabot: no pull request can start it, and it does nothing in a
+# fork. From any branch but the default one it is a short dry run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Say what it would start, start nothing, and end after three minutes
+        type: boolean
+        default: false
+  # Only gets the clock going again; the data jobs check does too. UTC.
+  schedule:
+    - cron: "52 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  # A dry run never holds up the real one.
+  group: clock${{ (inputs.dry_run == true || github.ref != format('refs/heads/{0}', github.event.repository.default_branch)) && '-dry-run' || '' }}
+  cancel-in-progress: false
+
+jobs:
+  clock:
+    if: ${{ vars.CLOCK != 'off' && !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    name: Start what is due
+    # The script ends by itself after five hours.
+    timeout-minutes: 330
+    permissions:
+      contents: read
+      # List runs, start the other workflows and the clock's next run.
+      actions: write
+    env:
+      DRY_RUN: ${{ inputs.dry_run == true || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v7
+
+      - name: 🟢 Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: 📦 Install dependencies
+        run: npm ci
+
+      # The fixtures to go by when FPL is updating the game.
+      - name: ♻️ Restore the last snapshot
+        uses: actions/cache/restore@v6
+        with:
+          path: .data/snapshot.json
+          key: fpl-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fpl-snapshot-
+
+      - name: 🕰️ Start what is due
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          args=()
+          [ "$DRY_RUN" = "true" ] && args+=(--dry-run --max-minutes 3)
+          npm run -s clock -- "${args[@]}"

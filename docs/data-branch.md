@@ -105,9 +105,12 @@ It runs hourly, and after every run of the jobs it watches, the deploy and the f
 | Deadline archive needs attention | **Before a deadline:** no capture at all with 48 hours left; none from the last day with 18 hours left; no run under way in the last 3½ hours; the record lacks projections or tools data in the last 24 hours. **After it:** no record, the last capture more than 90 minutes early, or the record incomplete. | Before: the capture is there. After: 48 hours on or when the next gameweek's first capture is due, whichever is later. No reminders, since nothing can be done. |
 | Daily price record is missing | Today isn't recorded by 15:00 UK. | A day is recorded, or the season ends. |
 | Creator calls are missing before a deadline | 24 hours left, no file on master and no open pull request. | Either appears, or the deadline passes. |
+| The clock has stopped | [The clock](clock.md) failed three times in six hours, or reached its daily limit. | It runs again, isn't needed, or is switched off. |
 | Gameweek recap is overdue | The latest settled gameweek has no recap and no open pull request 48 hours after its last kickoff (they have taken 19 to 36). | Either appears, or two weeks after the season. |
 
 Every limit is in `DATA_JOB_LIMITS` in `scripts/data-jobs.ts`. When FPL is down nothing can be judged and no issue changes; the freshness check covers a long outage.
+
+The check also starts the clock when it should be running and isn't. That opens no issue.
 
 **The status page** is the run's summary: Actions → Data jobs, the newest run shows each job, its last successful run, what it last kept and what is due next.
 

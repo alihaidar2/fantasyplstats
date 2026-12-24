@@ -40,6 +40,7 @@
     "fetch:top-managers": "tsx scripts/fetch-top-managers.ts",
     "top-managers:eval": "tsx scripts/eval-top-managers.ts",
     "record:prices": "tsx scripts/record-prices.ts",
+    "clock": "tsx scripts/clock.ts",
     "check:data-jobs": "tsx scripts/check-data-jobs.ts",
     "projections:eval": "tsx scripts/eval-projections.ts",
     "projections:grade": "tsx scripts/grade-projections.ts",
