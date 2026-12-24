@@ -36,8 +36,6 @@ on:
   # Only gets the clock going again; the data jobs check does too. UTC.
   schedule:
     - cron: "52 * * * *"
-  push: # TEMPORARY: a dry run from this branch, removed in the next commit
-    branches: [on-time-updates]
 
 permissions:
   contents: read
