@@ -121,6 +121,7 @@ jobs:
           grep -q 'No gameweek has been counted yet' out/creators/teams/top-managers/index.html || { echo "::error::The Top managers page doesn't say that nothing is counted yet"; exit 1; }
           if grep -q '/creators/teams/top-managers/' out/sitemap.xml out/index.html; then echo "::error::The build with no group counts links to the Top managers page"; exit 1; fi
           if grep -q 'id="by-night"' out/players/prices/index.html; then echo "::error::The Prices page lists nights with no price record"; exit 1; fi
+          python3 -c 'import gzip, json, sys; raw = open("out/search.json", "rb").read(); f = json.loads(raw); sys.exit(not (len(f["clubs"]) == 20 and len(f["players"]["code"]) > 400 and not f["managers"] and not f["creators"] and len(gzip.compress(raw)) < 15 * 1024))' || { echo "::error::out/search.json isn't the players and clubs, or is over 15 KB gzipped"; exit 1; }
           echo "Build output looks complete."
 
       # There are hundreds of player pages, so growth there is what fills the
@@ -214,6 +215,7 @@ jobs:
           done
           if grep -q 'never shown on the site' out/players/opinions/index.html; then echo "::error::Second opinions shows transcript quotes"; exit 1; fi
           grep -q 'href="/players/opinions/"' out/players/154561/index.html || { echo "::error::Player 1's page doesn't link to Second opinions"; exit 1; }
+          python3 -c 'import json, os, sys; f = json.load(open("out/search.json")); sys.exit(not (f["managers"] and f["creators"] and all(os.path.exists(f"out/creators/teams/{i}/index.html") for i, _ in f["managers"]) and all(os.path.exists(f"out/creators/{i}/index.html") for i, _ in f["creators"])))' || { echo "::error::out/search.json lacks the managers or creators, or lists one with no page"; exit 1; }
           echo "Recap and creator pages built."
 
       # The browser smoke tests (smoke/) open the fixtures build above. The
