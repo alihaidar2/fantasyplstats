@@ -867,6 +867,125 @@ test("Elite teams compares the squad saved by the planner", async ({ page }) => 
   await (await menuLink(page, "Creators", "Elite teams")).click();
   await section.getByRole("button", { name: "Compare my squad" }).click();
   await expect(section).toContainText("of your 2 players are in most of these teams");
+  await expect(section).toContainText("It has 2 of 15 players");
+});
+
+// ─── The saved squad on other pages ─────────────────────────────────────────
+
+/** What the API answers for a team made of `state`'s players. */
+function teamAnswer(state: PlannerState, extra: object = {}) {
+  const picks = [...state.starters, ...state.squad.filter((id) => !state.starters.includes(id))];
+  return { id: 42, team: "Sample United", season: tools.season, gameweek, squadGameweek: gameweek, freeHit: false, chip: null, picks, captain: picks[3], vice: picks[4], bank: 17, value: 1000, transfers: 0, cost: 0, ...extra };
+}
+const keepSquad = (page: Page, saved: object) => page.addInitScript((text) => localStorage.setItem("fplstats-planner", text), JSON.stringify(saved));
+
+test("the home page has one line for a visitor with no squad, and fetches nothing for it", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  await page.goto(PATHS.home);
+  const main = page.getByRole("main");
+  await expect(main.getByText("Import your team and this page will show")).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Your squad" })).toBeHidden();
+  await page.waitForLoadState("networkidle");
+  expect(asked).not.toContain("/tools/data.json");
+});
+
+for (const width of [390, 800, 1440]) {
+  test(`the home page shows a saved squad at ${width} px, and nothing moves when it arrives`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = { ...dearest.state, captain: dearest.state.starters[4] };
+    await keepSquad(page, {
+      season: tools.season,
+      search: encodePlannerState(state, tools.season),
+      at: "2026-08-01T10:00:00Z",
+      prices: state.squad.map((id) => [id, tools.byId.get(id)!.price - 1]),
+    });
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/tools/data.json*", async (route) => {
+      await held;
+      return route.fallback();
+    });
+    await page.goto(PATHS.home);
+    const card = page.getByRole("region", { name: "Your squad", exact: true });
+    const next = page.getByRole("region", { name: /scores$/ });
+    await expect(card.getByText("Loading your squad")).toBeVisible();
+    await expect(page.getByText("Import your team and this page")).toBeHidden();
+    const top = async () => (await next.boundingBox())!.y;
+    const before = await top();
+    answer();
+    await expect(card.getByRole("definition").first()).toHaveText(expectedTotal(state, tools.byId)!.points.toFixed(1));
+    await expect(card.getByText("Price changes")).toBeVisible();
+    await expect(card).toContainText("+£1.5m");
+    await expect(card).toContainText(/Saved on 1 Aug, before the Gameweek \d+ deadline/);
+    expect(await top()).toBe(before);
+    await expect(card.getByRole("link")).toHaveCount(1);
+    await expect(card.getByRole("link", { name: "Open the planner" })).toHaveAttribute("href", PATHS.planner);
+  });
+}
+
+test("the home page explains a saved squad it can't use", async ({ page }) => {
+  const search = encodePlannerState(dearest.state, tools.season);
+  const save = (saved: object) => page.evaluate((text) => localStorage.setItem("fplstats-planner", text), JSON.stringify(saved));
+  await page.goto(PATHS.home);
+  await save({ season: "2025-26", search });
+  await page.reload();
+  await expect(page.getByText("The squad saved here is from another season.")).toBeVisible();
+  await save({ season: tools.season, search: encodePlannerState(addPlayer(EMPTY_STATE, dearest.players[0].id, tools.byId), tools.season) });
+  await page.reload();
+  await expect(page.getByText("Your saved squad isn't full yet.")).toBeVisible();
+  // One of the fifteen isn't in this season's data.
+  await save({ season: tools.season, search: search.replace(String(dearest.players[14].id), "999999") });
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText("1 player in the squad saved here isn't in this season's data any more");
+});
+
+test("Elite teams imports a squad on the page, and gives the old one back", async ({ page }) => {
+  await page.route("**/api/team/42", (route) => route.fulfill({ json: teamAnswer(cheapest.state) }));
+  await page.goto(PATHS.creatorTeams);
+  const section = page.getByRole("region", { name: /your squad against/i });
+  await section.getByRole("button", { name: "Compare my squad" }).click();
+  await section.getByLabel("FPL team id or team link").fill("42");
+  await section.getByRole("button", { name: "Load my team" }).click();
+  await expect(section.getByRole("heading", { name: "Sample United is loaded" })).toBeFocused();
+  await expect(section).toContainText("of your 15 players are in most of these teams");
+  await expect(section.getByRole("button", { name: "Undo" })).toHaveCount(0);
+
+  // The planner has it, with the team as FPL showed it.
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("fplstats-planner")!));
+  expect(saved.team).toMatchObject({ gameweek, cost: 0 });
+  await page.goto(PATHS.planner);
+  await expect(inSquad(page, cheapest.players[0])).toBeVisible();
+
+  // Another import can be taken back.
+  await page.route("**/api/team/43", (route) => route.fulfill({ json: teamAnswer(dearest.state, { id: 43, team: "Other Rovers" }) }));
+  await page.goto(PATHS.creatorTeams);
+  await section.getByRole("button", { name: "Compare my squad" }).click();
+  await section.getByRole("button", { name: "Enter your team id" }).click();
+  await section.getByLabel("FPL team id or team link").fill("43");
+  await section.getByRole("button", { name: "Load my team" }).click();
+  await expect(section).toContainText("Other Rovers took the place of the squad you had saved");
+  await section.getByRole("button", { name: "Undo" }).click();
+  await expect(section.getByRole("heading", { name: "Other Rovers is loaded" })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("fplstats-planner")!).search)).toBe(saved.search);
+});
+
+test("Top managers compares a squad with both groups, even when the browser keeps nothing", async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.getItem = Storage.prototype.setItem = () => {
+      throw new Error("blocked");
+    };
+  });
+  await page.route("**/api/team/42", (route) => route.fulfill({ json: teamAnswer(dearest.state) }));
+  await page.goto(PATHS.topManagers);
+  const section = page.getByRole("region", { name: "Your squad against theirs" });
+  await section.getByRole("button", { name: "Compare my squad" }).click();
+  await section.getByLabel("FPL team id or team link").fill("42");
+  await section.getByRole("button", { name: "Load my team" }).click();
+  await expect(section).toContainText("of your 15 players are in most of the proven managers' teams");
+  await expect(section).toContainText("your squad is forgotten when you leave the page");
+  await section.getByRole("button", { name: "The top 1,000" }).click();
+  await expect(section).toContainText("of your 15 players are in most of the top 1,000's teams");
 });
 
 // ─── Seasons ────────────────────────────────────────────────────────────────

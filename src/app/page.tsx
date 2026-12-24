@@ -14,6 +14,9 @@ import {
   TransfersPanel,
 } from "@/components/features/home/home-dashboard";
 import { ScoresPanel } from "@/components/features/home/scores-panel";
+import { HomeSquad } from "@/components/features/squad/home-squad";
+import { SquadLine } from "@/components/features/squad/squad-line";
+import { squadScript } from "@/components/features/tools/planner-storage";
 import { JsonLd } from "@/components/common/json-ld";
 import { getCreatorCalls, getManagerTeams, getRecaps, getSnapshot } from "@/lib/data";
 import { buildHomePage, playerKits } from "@/lib/home";
@@ -24,6 +27,7 @@ import { websiteJsonLd } from "@/lib/structured-data";
 import { seasonOf } from "@/lib/recap/context";
 import { openKickoffs } from "@/lib/stats/live-feed";
 import { builtMatchIds } from "@/lib/stats/matches";
+import { nearDeadlines } from "@/lib/stats/saved-squad";
 import { scoresGameweek, scoreTiles } from "@/lib/stats/score-tiles";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +59,14 @@ export default function Home() {
       <JsonLd data={websiteJsonLd()} />
       <HomeHeader gameweek={gameweek} deadline={deadline} />
       {gameweek && <KpiTiles gameweek={gameweek} />}
+      {deadline && (
+        <>
+          {/* A saved squad's card holds its room before the first paint; it is about the next gameweek, so there is none after the last. */}
+          <script dangerouslySetInnerHTML={{ __html: squadScript(seasonOf(snapshot)) }} />
+          <HomeSquad season={seasonOf(snapshot)} version={generatedAt} deadlines={nearDeadlines(bootstrap.events)} className="mt-6 md:mt-8" />
+          <SquadLine gives="how your players are placed for the next deadline" className="mt-5 md:mt-6" />
+        </>
+      )}
       {scores !== null && (
         <ScoresPanel
           season={seasonOf(snapshot)}

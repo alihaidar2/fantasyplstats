@@ -5,12 +5,15 @@ import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { Sec } from "@/components/features/creators/creators-ui";
 import { GapList } from "@/components/features/creators/elite-teams";
 import { JumpList } from "@/components/features/creators/elite-trends";
+import SquadVsElite from "@/components/features/creators/squad-vs-elite";
 import { EffectiveCard, GroupChips, GroupTable, GroupWeek } from "@/components/features/creators/top-managers";
 import { Band } from "@/components/layout/band";
 import { PROVEN_MIN_FINISHES } from "@/lib/creators/top-managers";
-import { getManagerTeams, getTopManagersPage } from "@/lib/data";
+import { getManagerTeams, getSnapshot, getTopManagersPage } from "@/lib/data";
 import { topManagersMetadata } from "@/lib/metadata";
+import { seasonOf } from "@/lib/recap/context";
 import { PATHS } from "@/lib/site";
+import { nearDeadlines } from "@/lib/stats/saved-squad";
 
 export function generateMetadata(): Metadata {
   return topManagersMetadata(getTopManagersPage() !== null);
@@ -89,6 +92,7 @@ export default function TopManagersPage() {
         <JumpList
           links={[
             { id: "this-week", label: "This week" },
+            { id: "your-squad", label: "Your squad" },
             { id: "crowd", label: "Against the crowd" },
             { id: "chips", label: "Chips" },
             { id: "ownership", label: "Who they own" },
@@ -101,6 +105,14 @@ export default function TopManagersPage() {
             <GroupWeek key={g.id} group={g} />
           ))}
         </Sec>
+
+        <SquadVsElite
+          season={seasonOf(getSnapshot())}
+          version={getSnapshot().generatedAt}
+          deadlines={nearDeadlines(getSnapshot().bootstrap.events)}
+          title="Your squad against theirs"
+          groups={groups.map((g) => ({ id: g.id, name: g.title, whose: g.id === "proven" ? "the proven managers' teams" : "the top 1,000's teams", ownership: g.ownership }))}
+        />
 
         <Sec id="crowd" title="Where they differ from the crowd" note="Share of each group who own a player, beside everyone in the game.">
           <div className="cr-two">

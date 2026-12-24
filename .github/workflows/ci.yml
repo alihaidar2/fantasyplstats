@@ -87,6 +87,10 @@ jobs:
           grep -q '<span>Watch</span>' out/players/154561/index.html || { echo "::error::Player 1's page has no Watch button"; exit 1; }
           python3 -c 'import json, sys; f = json.load(open("out/live/names.json")); sys.exit(not (len(f["players"]) > 400 and len(f["teams"]) == 20 and len(f["positions"]) == 4))' || { echo "::error::out/live/names.json doesn't have the players' names"; exit 1; }
           grep -q 'scores</h2>' out/index.html || { echo "::error::The home page has no scores for a gameweek in progress"; exit 1; }
+          for page in out/index.html out/live/index.html; do
+            grep -q 'dataset.squad=' "$page" || { echo "::error::$page doesn't hold the room for a saved squad"; exit 1; }
+          done
+          python3 -c 'import json, sys; f = json.load(open("out/tools/data.json")); sys.exit(not isinstance(f.get("oneBooking"), list))' || { echo "::error::out/tools/data.json doesn't say who is near a ban"; exit 1; }
           test -s out/matches/31/index.html || { echo "::error::A match about to start has no page to follow it on"; exit 1; }
           if grep -q '/matches/31/' out/sitemap.xml; then echo "::error::The sitemap lists a match that hasn't started"; exit 1; fi
           test -s out/players/suspensions/index.html || { echo "::error::Missing or empty out/players/suspensions/index.html"; exit 1; }
