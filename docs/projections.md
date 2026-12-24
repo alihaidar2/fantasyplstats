@@ -28,7 +28,7 @@ Everything is read from the snapshot the build already has (`bootstrap-static`, 
 | 2. Team strength | `team-model.ts` | An attack and a defence rating per club and one home advantage, fitted to this season's matches. Gives expected goals for and against in any fixture, and the clean-sheet chance. |
 | 3. Rates | `rates.ts` | The player's share of his team's expected goals and assists while on the pitch, and his rates of bonus, yellow cards, saves and defensive-contribution points, each pulled towards the average for his position and price. |
 | 4. Scoring | `scoring.ts` | FPL's rules applied to those expectations, by position. |
-| All of it | `engine.ts` | Runs the steps for every player and each fixture of the next three gameweeks. |
+| All of it | `engine.ts` | Runs the steps for every player and each fixture of the next three gameweeks, and of the three after for the planner. |
 
 ### 1. Minutes
 
@@ -101,7 +101,31 @@ A double gameweek is the sum of its two matches, each scored as above. A blank i
 
 ### Three gameweeks
 
-`points3` = this gameweek + 0.85 × the next + 0.8 × the one after. The later gameweeks use the same match rows and rates with their own fixtures. The weights are how much less a projection is worth when made earlier: when they were set, under `rules-1`, the same projection ranked players at 0.47 one gameweek out, 0.41 two out and 0.37 three out (ratios 0.87 and 0.79). Under `rules-2` the figures are 0.49, 0.42 and 0.37 (0.85 and 0.76); the weights were left as they were. The site doesn't project beyond three.
+`points3` = this gameweek + 0.85 × the next + 0.8 × the one after. The later gameweeks use the same match rows and rates with their own fixtures. The weights are how much less a projection is worth when made earlier: when they were set, under `rules-1`, the same projection ranked players at 0.47 one gameweek out, 0.41 two out and 0.37 three out (ratios 0.87 and 0.79). Under `rules-2` the figures are 0.49, 0.42 and 0.37 (0.85 and 0.76); the weights were left as they were. No published figure goes beyond three.
+
+### Six gameweeks, for the planner only
+
+The model also runs for the fourth, fifth and sixth gameweeks (`LONG_HORIZON`; `further` on a projection), the same way from the same match rows, each with its own fixtures and minutes forecast. They exist for the squad planner's Best plan ([transfer-solver.md](transfer-solver.md)) and are in `/tools/data.json` only. `points3`, `/projections.json`, the deadline archive's four columns and the graded record are unchanged and stop at three.
+
+How fast accuracy falls was measured before the weights were set, walk-forward: at each deadline one projection, read against what happened one to six gameweeks later, over relevant players with a match. The ratio is to the next gameweek's figure at the same deadlines; brackets are 95% intervals from resampling deadlines.
+
+| Gameweeks ahead | 2026/27, GW 5 to 16: deadlines | Rank correlation | Ratio | Points per point expected, ratio | 2023/24 to 2025/26: deadlines | Rank correlation | Ratio | Points per point expected, ratio |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 12 | 0.488 | 1 | 1 | 102 | 0.548 | 1 | 1 |
+| 2 | 11 | 0.415 | 0.86 (0.75 to 0.96) | 0.86 (0.74 to 0.98) | 99 | 0.480 | 0.87 (0.85 to 0.90) | 0.91 (0.87 to 0.95) |
+| 3 | 10 | 0.373 | 0.77 (0.67 to 0.88) | 0.79 (0.66 to 0.95) | 96 | 0.434 | 0.79 (0.76 to 0.82) | 0.83 (0.78 to 0.87) |
+| 4 | 9 | 0.348 | 0.70 (0.59 to 0.80) | 0.75 (0.63 to 0.87) | 93 | 0.395 | 0.72 (0.69 to 0.75) | 0.77 (0.73 to 0.81) |
+| 5 | 8 | 0.361 | 0.71 (0.60 to 0.82) | 0.74 (0.60 to 0.89) | 90 | 0.371 | 0.68 (0.65 to 0.71) | 0.72 (0.68 to 0.77) |
+| 6 | 7 | 0.346 | 0.68 (0.57 to 0.79) | 0.69 (0.58 to 0.81) | 87 | 0.345 | 0.63 (0.61 to 0.66) | 0.69 (0.65 to 0.73) |
+
+"Points per point expected" is the slope of points on expected points within a gameweek: what a difference of one expected point between two players turned out to be worth. It is 1.00 for the next gameweek, so the figures are neither too spread out nor too bunched there, and falls as the rank correlation does.
+
+`LONG_HORIZON_WEIGHTS` is 1, 0.85, 0.8, **0.7, 0.7, 0.65**: the first three as they were, the rest by the rule that set those (the rank correlation's ratio, rounded to 0.05), where the two sets of seasons agree after rounding on the fourth and fifth and differ by 0.05 on the sixth (0.65 from 87 deadlines against 0.70 from 7).
+
+- The 2026/27 column is `npm run projections:eval` (it prints this table). No injury flags, as in the rest of that test.
+- The earlier seasons are the same TypeScript model run on the public vaastav archive, turned into the snapshot's shape by a script that isn't in the repository (nor is the archive). The minutes trees were fitted on those seasons, so their forecasts there are not out of sample; with the linear minutes model, whose 14 numbers can't memorise much, 2023/24 gave the same ratios (0.88, 0.79, 0.73, 0.68, 0.64). The priors and FPL's scoring are 2026/27's (defensive contributions didn't score before 2025/26). Both affect every gameweek ahead alike, which is why only ratios are taken from them.
+- A projection six gameweeks early still ranks players about two thirds as well as one for the next gameweek. Most of what it knows doesn't age fast: who plays, what they are paid to do, how strong the clubs are. What it can't know grows: injuries, rotation, a change of manager.
+
 
 ## Where each constant comes from
 
@@ -120,6 +144,7 @@ All in `constants.ts`, each with a comment. "The backtest" is the study describe
 | `BAND_PRIORS`, `POSITION_PRIORS` | 28 + 4 rows | Average rates by position and price band over every player-match of 2022/23 to 2025/26 (defensive contributions: 2025/26 only). |
 | Scoring tables, `DEFENSIVE_CONTRIBUTION_THRESHOLD` | | FPL's rules for 2026/27. |
 | `HORIZON_WEIGHTS` | 1, 0.85, 0.8 | `npm run projections:eval`, this season (above). |
+| `LONG_HORIZON_WEIGHTS` | those, then 0.7, 0.7, 0.65 | The same rule on four seasons ("Six gameweeks, for the planner only"). |
 
 Two of these differ from the backtest by design. Its priors and its two ratios were recomputed before every gameweek from everything earlier; the site uses the values as they stood before 2026/27, so the build needs no data from earlier seasons.
 

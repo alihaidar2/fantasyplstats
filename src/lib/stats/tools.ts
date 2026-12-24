@@ -191,7 +191,13 @@ export interface ToolsProjectionsFile {
   gameweeks: number[];
   /** How much each of them counts in the weighted figure. */
   weights?: number[];
-  players: [id: number, start: number | null, points: number, points3: number, second?: number, third?: number][];
+  /**
+   * The gameweeks after those (the fourth to the sixth from the deadline) and how much each counts in a
+   * plan that looks that far: each row then ends with their unweighted expected points. They are in no
+   * published figure. Missing in older files and near the season's end.
+   */
+  further?: { gameweeks: number[]; weights: number[] };
+  players: [id: number, start: number | null, points: number, points3: number, second?: number, third?: number, ...further: number[]][];
 }
 
 /** [difficulty, team-matches finished at that difficulty, goals the team scored, matches it conceded none]. */
@@ -265,6 +271,8 @@ export interface ToolPlayer {
   startChance?: number | null;
   /** His expected points in each of `ToolsProjections.gameweeks`, unweighted; undefined when the file doesn't have them by gameweek. */
   xpWeeks?: readonly number[];
+  /** His expected points in each of `ToolsProjections.further.gameweeks`, unweighted; undefined when the file doesn't look that far. */
+  xpFurther?: readonly number[];
   /**
    * Set only in the squad planner, for a player whose figures above are the visitor's (your-view.ts):
    * what the site's are, and which of them the visitor gave.
@@ -295,6 +303,8 @@ export interface ToolsProjections {
   gameweeks: number[];
   /** How much each gameweek counts in `xp3`; undefined in a file without the figures by gameweek (`xpWeeks`). */
   weights?: readonly number[];
+  /** The gameweeks after those that `xpFurther` covers, and how much each counts in a plan that looks that far; undefined when the file has none. */
+  further?: { gameweeks: readonly number[]; weights: readonly number[] };
 }
 
 export interface ToolsData {
@@ -341,7 +351,7 @@ function decodeFixtureRecord(record: FixtureRecordTuple[] | undefined): FixtureR
     .sort((a, b) => a.difficulty - b.difficulty);
 }
 
-type ProjectedFigures = Pick<ToolPlayer, "xp" | "xp3" | "startChance" | "xpWeeks">;
+type ProjectedFigures = Pick<ToolPlayer, "xp" | "xp3" | "startChance" | "xpWeeks" | "xpFurther">;
 
 /** The optional expected points. Anything unusable reads as absent: the tools work without them. */
 function decodeProjections(
@@ -357,12 +367,39 @@ function decodeProjections(
       : null;
   const weeksOf = (row: ToolsProjectionsFile["players"][number]) => [row[2], row[4], row[5]].slice(0, gameweeks.length);
   const byWeek = weights !== null && file.players.every((row) => Array.isArray(row) && weeksOf(row).every(isNumber));
+  // The gameweeks after those, only when every row has them: they follow the third gameweek's figure.
+  const more = file.further;
+  const FIRST_FURTHER = 6;
+  const furtherOf = (row: ToolsProjectionsFile["players"][number]) => row.slice(FIRST_FURTHER, FIRST_FURTHER + (more?.gameweeks.length ?? 0));
+  const further =
+    byWeek &&
+    !!more &&
+    Array.isArray(more.gameweeks) &&
+    Array.isArray(more.weights) &&
+    more.gameweeks.length > 0 &&
+    more.gameweeks.length === more.weights.length &&
+    [...more.gameweeks, ...more.weights].every(isNumber) &&
+    file.players.every((row) => furtherOf(row).length === more.gameweeks.length && furtherOf(row).every(isNumber))
+      ? more
+      : null;
   for (const row of file.players) {
     if (!Array.isArray(row) || !isNumber(row[0]) || !isNumber(row[2])) return null;
-    byId.set(row[0], { startChance: isNumber(row[1]) ? row[1] : null, xp: row[2], xp3: isNumber(row[3]) ? row[3] : row[2], ...(byWeek ? { xpWeeks: weeksOf(row) as number[] } : {}) });
+    byId.set(row[0], {
+      startChance: isNumber(row[1]) ? row[1] : null,
+      xp: row[2],
+      xp3: isNumber(row[3]) ? row[3] : row[2],
+      ...(byWeek ? { xpWeeks: weeksOf(row) as number[] } : {}),
+      ...(further ? { xpFurther: furtherOf(row) as number[] } : {}),
+    });
   }
   return {
-    info: { model: typeof file.model === "string" ? file.model : "", gameweek: file.gameweek, gameweeks: gameweeks.length ? gameweeks : [file.gameweek], ...(byWeek && weights ? { weights } : {}) },
+    info: {
+      model: typeof file.model === "string" ? file.model : "",
+      gameweek: file.gameweek,
+      gameweeks: gameweeks.length ? gameweeks : [file.gameweek],
+      ...(byWeek && weights ? { weights } : {}),
+      ...(further ? { further: { gameweeks: further.gameweeks, weights: further.weights } } : {}),
+    },
     byId,
   };
 }
@@ -406,7 +443,9 @@ export function decodeToolsData(raw: unknown): ToolsData {
   const hasTransfers = Array.isArray(file.fields) && file.fields.includes("transfersIn");
   const numberOr0 = (n: unknown) => (isNumber(n) ? n : 0);
   const projections = decodeProjections(file.projections);
-  const noProjection = projections?.info.weights ? { ...NO_PROJECTION, xpWeeks: projections.info.gameweeks.map(() => 0) } : NO_PROJECTION;
+  const noProjection = projections?.info.weights
+    ? { ...NO_PROJECTION, xpWeeks: projections.info.gameweeks.map(() => 0), ...(projections.info.further ? { xpFurther: projections.info.further.gameweeks.map(() => 0) } : {}) }
+    : NO_PROJECTION;
 
   const players: ToolPlayer[] = [];
   for (const [i, t] of file.players.entries()) {

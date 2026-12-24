@@ -5,7 +5,7 @@
 import type { Snapshot } from "../fpl/snapshot-schema";
 import { buildFixtureMatrix, foldForSearch } from "../fpl/transforms";
 import { seasonOf } from "../recap/context";
-import { HORIZON_WEIGHTS, PROJECTION_MODEL } from "./projections/constants";
+import { HORIZON_WEIGHTS, LONG_HORIZON_WEIGHTS, PROJECTION_MODEL } from "./projections/constants";
 import { buildSuspensionWatch } from "./players-hub/suspensions";
 import type { Projections } from "./projections/engine";
 import { publish } from "./projections/file";
@@ -118,19 +118,22 @@ export function fixtureRecord(fixtures: Fixtures): FixtureRecordTuple[] {
 
 /**
  * The model's published figures for the players the tools list, with the later gameweeks one by one for
- * the transfer solver (about 6 KB more, 2 KB gzipped). A player with nothing expected in any
- * of the gameweeks is left out (he reads as 0), which keeps the file about 6 KB smaller.
+ * the transfer solver (about 6 KB more, 2 KB gzipped), and the fourth to sixth after them for its longer
+ * look (`further`; about 8 KB more, 3 KB gzipped). A player with nothing expected in any of the gameweeks
+ * is left out (he reads as 0), which keeps the file about 6 KB smaller.
  */
 export function toolsProjections(projections: Projections, ids: ReadonlySet<number>): ToolsProjectionsFile {
+  const further = projections.further ?? [];
   return {
     model: PROJECTION_MODEL,
     gameweek: projections.gameweek,
     gameweeks: projections.gameweeks,
     weights: HORIZON_WEIGHTS.slice(0, projections.gameweeks.length),
+    ...(further.length > 0 ? { further: { gameweeks: further, weights: LONG_HORIZON_WEIGHTS.slice(projections.gameweeks.length, projections.gameweeks.length + further.length) } } : {}),
     players: projections.players
       .filter((p) => ids.has(p.id))
-      .map((p) => ({ ...publish(p), later: p.gameweeks.slice(1).map((week) => round2(week.points)) }))
-      .filter((p) => p.points > 0 || p.points3 > 0)
+      .map((p) => ({ ...publish(p), later: [...p.gameweeks.slice(1), ...(further.length > 0 ? p.further : [])].map((week) => round2(week.points)) }))
+      .filter((p) => p.points > 0 || p.points3 > 0 || p.later.some((x) => x > 0))
       .map((p) => [p.id, p.startChance, p.points, p.points3, ...p.later] as ToolsProjectionsFile["players"][number]),
   };
 }

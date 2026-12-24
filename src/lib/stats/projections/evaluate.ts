@@ -7,7 +7,7 @@
 // projections come from the deadline archive instead.
 
 import { bestXi, type XiCandidate } from "./best-xi";
-import { HORIZON } from "./constants";
+import { HORIZON, LONG_HORIZON } from "./constants";
 import { project, type ProjectionOptions } from "./engine";
 import { asOfInput, type Outcome, type ProjectionSnapshot } from "./from-snapshot";
 import { bootstrap, brier, mean, spearman, topFifteenHits, type Interval } from "./metrics";
@@ -157,7 +157,37 @@ export interface WalkForward {
   formVsTemplateXi: Interval;
   /** Rank correlation of the model's projections 1, 2 and 3 gameweeks ahead, over relevant players. */
   horizons: Interval[];
+  /** The same, as far as six gameweeks ahead, with what a point expected that early turned out to be worth. */
+  decay: HorizonDecay[];
   starts: StartCalibration;
+}
+
+/** How one projection held up when read `ahead` gameweeks early (1 = the next gameweek), over relevant players with a match. */
+export interface HorizonDecay {
+  ahead: number;
+  /** Deadlines whose projection reached a played gameweek this far on. */
+  deadlines: number;
+  /** Rank correlation with points. */
+  spearman: Interval;
+  /** That, over the next gameweek's rank correlation at the same deadlines: the rule HORIZON_WEIGHTS was set by. */
+  spearmanRatio: Interval;
+  /** Slope of points on expected points (least squares within a gameweek): the points a point expected this early was worth. */
+  slope: Interval;
+  /** That slope over the next gameweek's, at the same deadlines. */
+  slopeRatio: Interval;
+}
+
+/** Least-squares slope of y on x. */
+function slopeOf(x: readonly number[], y: readonly number[]): number {
+  const mx = mean(x);
+  const my = mean(y);
+  let sxy = 0;
+  let sxx = 0;
+  for (let i = 0; i < x.length; i++) {
+    sxy += (x[i] - mx) * (y[i] - my);
+    sxx += (x[i] - mx) ** 2;
+  }
+  return sxx > 0 ? sxy / sxx : 0;
 }
 
 const isRelevant = (o: Outcome) => o.ownership >= 1 || o.startedRecently;
@@ -170,6 +200,8 @@ const isRelevant = (o: Outcome) => o.ownership >= 1 || o.startedRecently;
 export function walkForward(snapshot: ProjectionSnapshot, gameweeks: readonly number[], options: ProjectionOptions = {}): WalkForward {
   const scores: GameweekScore[] = [];
   const horizonRho: number[][] = Array.from({ length: HORIZON }, () => []);
+  // One entry a deadline: the rank correlation and slope at each gameweek ahead it reached.
+  const reach: { rho: number; slope: number }[][] = [];
   const startChances: number[] = [];
   const startShares: number[] = [];
   const started: number[] = [];
@@ -220,7 +252,39 @@ export function walkForward(snapshot: ProjectionSnapshot, gameweeks: readonly nu
       }
       if (expected.length > 1) horizonRho[ahead].push(spearman(expected, actual));
     });
+    const reached: { rho: number; slope: number }[] = [];
+    for (const [ahead, gw] of [...projections.gameweeks, ...projections.further].entries()) {
+      const later = outcomes(gw);
+      const expected: number[] = [];
+      const actual: number[] = [];
+      for (const projection of projections.players) {
+        const outcome = later.get(projection.id);
+        const week = ahead < HORIZON ? projection.gameweeks[ahead] : projection.further[ahead - HORIZON];
+        if (!outcome || !relevantNow.has(projection.id) || !week.fixtures) continue;
+        expected.push(week.points);
+        actual.push(outcome.points);
+      }
+      // Stop at the first gameweek not played yet, so every deadline's list has no gaps.
+      if (expected.length < 2) break;
+      reached.push({ rho: spearman(expected, actual), slope: slopeOf(expected, actual) });
+    }
+    if (reached.length > 0) reach.push(reached);
   }
+
+  const decay = Array.from({ length: LONG_HORIZON }, (_, ahead): HorizonDecay | null => {
+    const paired = reach.filter((r) => r.length > ahead);
+    if (paired.length === 0) return null;
+    const ratio = (pick: (r: { rho: number; slope: number }) => number) => (rows: readonly (typeof paired)[number][]) =>
+      mean(rows.map((r) => pick(r[ahead]))) / mean(rows.map((r) => pick(r[0])));
+    return {
+      ahead: ahead + 1,
+      deadlines: paired.length,
+      spearman: bootstrap(paired, (rows) => mean(rows.map((r) => r[ahead].rho))),
+      spearmanRatio: bootstrap(paired, ratio((r) => r.rho)),
+      slope: bootstrap(paired, (rows) => mean(rows.map((r) => r[ahead].slope))),
+      slopeRatio: bootstrap(paired, ratio((r) => r.slope)),
+    };
+  }).filter((d): d is HorizonDecay => d !== null);
 
   const baseRate = mean(started);
   return {
@@ -232,6 +296,7 @@ export function walkForward(snapshot: ProjectionSnapshot, gameweeks: readonly nu
     modelVsTemplateXi: compareWithTemplate(scores, MODEL),
     formVsTemplateXi: compareWithTemplate(scores, FORM),
     horizons: horizonRho.map((values) => bootstrap(values, mean)),
+    decay,
     starts: {
       rows: started.length,
       model: brier(startChances, started),
