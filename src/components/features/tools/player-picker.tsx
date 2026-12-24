@@ -19,7 +19,9 @@ import {
   type ToolPlayer,
   type ToolsData,
 } from "@/lib/stats/tools";
+import { watchable } from "@/lib/stats/watchlist";
 import { cn } from "@/lib/utils";
+import { WatchButton } from "@/components/features/watchlist/watch-button";
 import { FixtureRun } from "./fixture-run";
 
 const PAGE = 25;
@@ -248,6 +250,7 @@ export function PlayerPicker({
                   )}
                 </div>
               </div>
+              {p.code && <WatchButton player={watchable({ ...p, code: p.code })} season={data.season} className="-mr-2" />}
               <FixtureRun gameweeks={data.gameweeks} fixtures={data.teams.get(p.teamId)?.fixtures ?? []} />
               <div className="ml-auto shrink-0">{action(p)}</div>
             </li>

@@ -290,6 +290,15 @@
   font-weight: 650;
   text-overflow: ellipsis;
 }
+/* The star sits over the link that covers the cell, with the gap to the shirt inside its own target. */
+.wrap :global(.watch) {
+  z-index: 1;
+  height: 100%;
+  margin: 0 -10px 0 -8px;
+}
+.wrap :global(.watch):focus-visible {
+  outline-offset: -3px;
+}
 /* The whole player cell is the link's target. */
 .wrap :global(.pn) a::after {
   position: absolute;
@@ -584,6 +593,22 @@
   .wrap :global(.pn) a {
     grid-column: 2;
     align-self: end;
+  }
+  /* No room for a column of stars: the star is a badge on the shirt, and the shirt is its target. */
+  .wrap :global(.watch) {
+    position: absolute;
+    left: -4px;
+    width: 46px;
+    margin: 0;
+    place-items: end;
+    padding: 0 3px 8px 0;
+  }
+  .wrap :global(.star) {
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    background: var(--panel);
+    padding: 2px;
   }
   .wrap :global(.flag) {
     grid-column: 3;

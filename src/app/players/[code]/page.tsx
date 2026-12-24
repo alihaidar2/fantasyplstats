@@ -12,6 +12,7 @@ import {
   formatNumber,
   formatPrice,
 } from "@/components/features/players/player-format";
+import { WatchPlayerButton } from "@/components/features/watchlist/watch-button";
 import { getEliteStandings, getOpinions, getProvenOwnership, getSnapshot } from "@/lib/data";
 import { AVAILABILITY_LABELS, buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
 import { seasonOf } from "@/lib/recap/context";
@@ -148,6 +149,12 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
             <Link href={`${PATHS.compare}?${encodeCompareIds([player.id], season)}`} prefetch={false} className="btn">
               Compare
             </Link>
+            {season && (
+              <WatchPlayerButton
+                p={availability ? [player.code, player.name, Math.round(player.price * 10), availability.status, availability.chance] : [player.code, player.name, Math.round(player.price * 10)]}
+                season={season}
+              />
+            )}
           </>
         }
         aside={(fixtures.length > 0 || xp) && <PlayerFixtures fixtures={fixtures} xp={xp} opinions={getOpinions()?.lines.get(player.id)} />}
