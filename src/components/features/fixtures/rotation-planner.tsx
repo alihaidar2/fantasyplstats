@@ -145,9 +145,13 @@ function Against({ rotation, data, by }: Readonly<{ rotation: Rotation; data: Ro
         <tr>
           <td />
           {data.cleanSheets && <th scope="col">Clean sheets</th>}
-          <th scope="col">{by === "cs" ? "Good matches" : "Easy matches"}</th>
+          <th scope="col">
+            {by === "cs" ? "Good" : "Easy"} <span className={css.wide}>matches</span>
+          </th>
           <th scope="col">Hard weeks</th>
-          <th scope="col">Avg difficulty</th>
+          <th scope="col">
+            Avg <span className={css.wide}>difficulty</span>
+          </th>
           <th scope="col">Home–away</th>
         </tr>
       </thead>
@@ -211,7 +215,9 @@ function Players({ rotation, view, data, state }: Readonly<{ rotation: Rotation;
             {data.projected.map((gw) => (
               <th key={gw} scope="col">
                 <span className="sr-only">Expected points, gameweek </span>
-                <span aria-hidden>GW</span>
+                <span aria-hidden className="max-md:hidden">
+                  GW
+                </span>
                 {gw}
               </th>
             ))}
