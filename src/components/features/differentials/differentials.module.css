@@ -328,12 +328,12 @@
   font-size: 13px;
   font-weight: 700;
 }
-.rivals :global(.up) {
+.rivals .gain {
   background: var(--brand);
   box-shadow: none;
   color: var(--panel);
 }
-.rivals :global(.dn) {
+.rivals .loss {
   background: var(--danger);
   box-shadow: none;
   color: var(--panel);

@@ -72,7 +72,7 @@ function Case({ title, points, children }: Readonly<{ title: string; points: num
       {/* A picture of the sentence under it. */}
       <div className={css.rivals} aria-hidden>
         {Array.from({ length: 10 }, (_, i) => (
-          <span key={i} className={i === 9 ? undefined : points > 0 ? "up" : "dn"}>
+          <span key={i} className={i === 9 ? undefined : points > 0 ? css.gain : css.loss}>
             {i === 9 ? "0" : signed(points, 0)}
           </span>
         ))}
@@ -120,7 +120,8 @@ export default function DifferentialsPage() {
           description={
             <>
               Everyone owned by 15% or fewer with at least {MIN_POINTS} expected points in the gameweek, or {MIN_POINTS3} over the next three.
-              {counted !== null && ` Proven managers and the top 1,000 are as counted at the Gameweek ${counted} deadline.`}
+              {counted !== null &&
+                ` Proven managers and the top 1,000 are as counted at the Gameweek ${counted} deadline: a player few own overall can be in most of their teams.`}
             </>
           }
         >
@@ -199,7 +200,7 @@ export default function DifferentialsPage() {
           </li>
           <li>
             The model rates them too high beside popular players. It had expected them to score more, by {inText(TEST.expectedDifference)} points a gameweek; the popular players
-            made that up and more. So a higher figure here than a popular player&apos;s isn&apos;t evidence that he will score more.
+            made that up. So a higher figure here than a popular player&apos;s isn&apos;t evidence that he will score more.
           </li>
           <li>
             Expected points did pick better among low-owned players than form did: {TEST.byExpectedPoints[0].toFixed(1)} points a gameweek against {TEST.byForm[0].toFixed(1)}, a
