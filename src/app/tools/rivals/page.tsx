@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import RivalAnalysis from "@/components/features/tools/rival-analysis";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
+import { settledGameweeks } from "@/lib/fpl";
+import { playerExpected } from "@/lib/projection-pages";
 import { seasonOf } from "@/lib/recap/context";
 import { buildRivalExample } from "@/lib/rival-example";
 import { TOOLS_PATHS } from "@/lib/stats/tools";
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL mini-league rival analysis",
+  title: "FPL mini-league hub: rivals, title race and chips",
   description:
-    "Enter your FPL team id and pick a mini-league: who your rivals own that you don't, your differentials, ownership in the league and the captain split.",
+    "Your FPL mini-league in one place: the title race, a head to head with any rival, chips left, points on the bench, and who your rivals own that you don't.",
   path: TOOLS_PATHS.rivals,
 });
 
@@ -18,5 +20,12 @@ export default function RivalsPage() {
   const snapshot = getSnapshot();
 
   // The band, with the team id form in it, is the client component's: the form drives everything under it.
-  return <RivalAnalysis version={snapshot.generatedAt} season={seasonOf(snapshot)} example={buildRivalExample(snapshot.bootstrap)} />;
+  return (
+    <RivalAnalysis
+      version={snapshot.generatedAt}
+      season={seasonOf(snapshot)}
+      settled={settledGameweeks(snapshot.bootstrap.events).at(-1) ?? 0}
+      example={buildRivalExample(snapshot.bootstrap, playerExpected(snapshot))}
+    />
+  );
 }
