@@ -62,7 +62,8 @@ function Evidence() {
           <p>
             <b>Choosing by fixture gained a little: about a point every five to seven gameweeks.</b> On its own that
             didn&apos;t cover the money a second playing goalkeeper or defender ties up. What made the pair worth having
-            was cover: the second player&apos;s points when the first one didn&apos;t play.
+            was cover: the second player&apos;s points when the first one didn&apos;t play. The test overstates that part,
+            because it couldn&apos;t see which players were already known to be injured.
           </p>
           <p>
             We tried it on every pair of regular goalkeepers at £5.0m or less, and defenders at £4.5m or less, in 40

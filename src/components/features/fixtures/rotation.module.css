@@ -131,6 +131,7 @@
   font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
+  hyphens: none;
   text-align: right;
   vertical-align: bottom;
 }
@@ -148,10 +149,22 @@
 .figures tbody th {
   font-weight: 650;
 }
-.players {
+.players,
+.figures {
   table-layout: fixed;
 }
-.players thead th:first-child {
+/* Read out in full, but there is no room for it on a phone. */
+.wide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.figures thead tr > :first-child {
+  width: 25%;
+}
+.players thead tr > :first-child {
   width: 34%;
 }
 .players tbody th > span {
@@ -172,6 +185,15 @@
 }
 
 @media (min-width: 48rem) {
+  .own {
+    width: 220px;
+  }
+  .wide {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
   .controls {
     display: flex;
     flex-wrap: wrap;

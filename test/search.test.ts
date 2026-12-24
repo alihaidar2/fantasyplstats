@@ -115,6 +115,7 @@ describe("what is typed", () => {
   });
 
   it.each([
+    ["rotation planner", "/fixtures/rotation/"],
     ["planner", PATHS.planner],
     ["wildcard", PATHS.planner],
     ["injured", PATHS.availability],

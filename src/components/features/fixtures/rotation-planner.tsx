@@ -148,7 +148,7 @@ function Against({ rotation, data, by }: Readonly<{ rotation: Rotation; data: Ro
           <th scope="col">{by === "cs" ? "Good matches" : "Easy matches"}</th>
           <th scope="col">Hard weeks</th>
           <th scope="col">Avg difficulty</th>
-          <th scope="col">Home, away</th>
+          <th scope="col">Home–away</th>
         </tr>
       </thead>
       <tbody>
@@ -160,7 +160,11 @@ function Against({ rotation, data, by }: Readonly<{ rotation: Rotation; data: Ro
             <td>{f.hardWeeks}</td>
             <td>{average(f)}</td>
             <td>
-              {f.home}, {f.away}
+              {f.home}
+              <span className="sr-only"> home, </span>
+              <span aria-hidden>–</span>
+              {f.away}
+              <span className="sr-only"> away</span>
             </td>
           </tr>
         ))}
@@ -203,7 +207,7 @@ function Players({ rotation, view, data, state }: Readonly<{ rotation: Rotation;
           <tr>
             <th scope="col">Player</th>
             <th scope="col">Price</th>
-            {data.projected.length > 0 && <th scope="col">Start chance</th>}
+            {data.projected.length > 0 && <th scope="col">Start <span className={css.wide}>chance</span></th>}
             {data.projected.map((gw) => (
               <th key={gw} scope="col">
                 <span className="sr-only">Expected points, gameweek </span>
@@ -327,7 +331,7 @@ function Range({ data, state, onChange }: Readonly<{ data: RotationData; state: 
 function OwnSelect({ data, state, onChange }: Readonly<{ data: RotationData; state: RotationState; onChange: (own: RotationState["own"]) => void }>) {
   const value = state.own === null ? "" : `${state.own.club}:${state.own.code ?? ""}`;
   return (
-    <label className={css.control}>
+    <label className={`${css.control} ${css.own}`}>
       I already have
       <select
         className="field"
@@ -496,7 +500,7 @@ export default function RotationPlanner({ data, lead, children }: Readonly<{ dat
         <div className="mt-4 grid gap-1.5">
           <FxKey>
             <span>colours are FPL&apos;s difficulty</span>
-            <span>grey is the one left out</span>
+            <span>no fill: not started</span>
             <span>— no match</span>
           </FxKey>
           {data.unscheduled.length > 0 && (
