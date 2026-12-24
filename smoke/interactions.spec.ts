@@ -328,14 +328,15 @@ test("your season shows a labelled example, then a team's own season from the AP
     missing: 1,
   };
   let asked = 0;
-  await page.route("**/api/season/1", (route) => route.fulfill(asked++ === 0 ? { status: 502, json: { error: "fpl_unavailable" } } : { json: answer }));
+  await page.route("**/api/season/1", (route) => route.fulfill({ json: asked++ === 0 ? { error: "fpl_unavailable" } : answer }));
   await page.getByLabel("FPL team id").fill("not a number");
   await page.getByRole("button", { name: "Review my season" }).click();
-  await expect(page.getByRole("alert")).toContainText("That isn't a team id");
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("That isn't a team id");
   await page.getByLabel("FPL team id").fill("1");
   await page.getByLabel("FPL team id").press("Enter");
   // The first answer fails: the page says so and offers another go, and the example stays.
-  await expect(page.getByRole("alert")).toContainText("FPL didn't answer in time");
+  await expect(alert).toContainText("FPL didn't answer in time");
   await page.getByRole("button", { name: "Try again" }).click();
   const review = page.getByRole("region", { name: "Sample Team", exact: true });
   await expect(review).toContainText("2 gameweeks are counted, up to Gameweek 2.");
