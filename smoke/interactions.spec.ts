@@ -300,7 +300,7 @@ test("the mini-league hub shows a labelled example until a team is looked up", a
   await expect(example).toContainText("Real players, but a made-up league");
   await expect(example.getByRole("region", { name: "The table" })).toBeVisible();
   // Every part works on the example, with no API.
-  for (const [tab, region] of [["Season", "The title race"], ["Season", "Where points were gained and lost"], ["Chips", /set of chips/i], ["Players", "They have, you don't"]] as const) {
+  for (const [tab, region] of [["Season", "The title race"], ["Season", "Where points were gained and lost"], ["Recap", /Gameweek \d+ recap/], ["Chips", /set of chips/i], ["Players", "They have, you don't"]] as const) {
     await example.getByRole("tab", { name: tab }).click();
     await expect(example.getByRole("region", { name: region })).toBeVisible();
   }
@@ -353,6 +353,12 @@ test("the mini-league hub follows a league: the table, a rival, the season and t
   await race.getByRole("button", { name: "Position" }).click();
   await race.getByText("Show as a table").click();
   await expect(race.getByRole("row", { name: /Team 3/ })).toContainText("–");
+
+  // The build's newest final gameweek is the one before: it is recapped, and the page says when the next comes.
+  await page.getByRole("tab", { name: "Recap" }).click();
+  const recap = page.getByRole("region", { name: `Gameweek ${GW - 1} recap` });
+  await expect(recap).toContainText(`Gameweek ${GW}'s recap comes when FPL has confirmed its points`);
+  await expect(recap.getByRole("checkbox", { name: "Top score Team 2, 60 points" })).toBeChecked();
 
   await page.getByRole("tab", { name: "Chips" }).click();
   await expect(page.getByRole("region", { name: /set of chips/i }).getByRole("row", { name: /^You/ })).toContainText("GW2");

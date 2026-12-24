@@ -164,7 +164,7 @@ export default function RivalAnalysis({
         title="Mini-league hub"
         lead={
           showForm
-            ? "Your league in one place: the title race, who your rivals own that you don't, a head to head with any of them, and the chips everyone has left. Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
+            ? "Your league in one place: the title race, who your rivals own that you don't, a head to head with any of them, a weekly recap for the group chat, and the chips everyone has left. Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
             : "Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
         }
         aside={
@@ -287,8 +287,8 @@ function Results({ version, ...hub }: Readonly<{ version: string } & Omit<React.
  */
 function Example({ example, season }: Readonly<{ example: RivalExample; season: string }>) {
   const [rival, setRival] = React.useState<number | null>(null);
-  const { answer, history, players, next } = example;
-  const data = React.useMemo((): LeagueData => ({ byId: new Map(players.map((p) => [p.id, p])), next, elite: null, season }), [players, next, season]);
+  const { answer, history, players, next, points } = example;
+  const data = React.useMemo((): LeagueData => ({ byId: new Map(players.map((p) => [p.id, p])), next, elite: null, season, points: points && new Map(points) }), [players, next, season, points]);
   const state = React.useMemo((): HistoryState => ({ status: "ready", data: history }), [history]);
   return (
     <section aria-labelledby="example" className="flex flex-col gap-3 md:gap-[18px]">
