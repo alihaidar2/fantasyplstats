@@ -131,7 +131,7 @@ test("the live page adds up a saved squad and can show only its players", async 
   const total = [...state.starters, state.captain!].reduce((sum, id) => sum + (points.get(id) ?? 0), 0);
   await expect(card.getByRole("definition").first()).toHaveText(String(total));
   await expect(card).toContainText("counted twice");
-  await expect(card).toContainText("Automatic substitutions and the vice-captain aren't counted");
+  await expect(card).toContainText("Automatic substitutions and the vice-captain don't count");
 
   const table = page.getByRole("table", { name: "Players this gameweek" });
   const mine = state.squad.filter((id) => played.has(id)).length;

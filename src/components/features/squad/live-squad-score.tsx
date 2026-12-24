@@ -29,8 +29,8 @@ function lookupOf(names: SeasonNames): PlayerLookup {
 /** Which squad the total is for, in a sentence or two. */
 function basisLine(basis: SquadBasis, saved: SavedPlan, gameweek: number, deadlines: readonly GameweekDeadline[], now: number): string {
   if (basis === "imported") return `Your team as FPL showed it at the Gameweek ${gameweek} deadline.${saved.at ? ` Saved on ${savedDay(saved.at)}.` : ""}`;
-  if (basis === "later") return `The squad you saved on ${savedDay(saved.at!)}, after the Gameweek ${gameweek} deadline. Transfers and chips planned since don't count here. Import your team to get the one that played.`;
-  return `The squad as you saved it. ${savedLine(saved.at, deadlines, now)}`;
+  if (basis === "later") return `The squad you saved on ${savedDay(saved.at!)}, after the Gameweek ${gameweek} deadline, without transfers or chips planned since.`;
+  return savedLine(saved.at, deadlines, now);
 }
 
 export function LiveSquadScore({
@@ -120,7 +120,7 @@ export function LiveSquadScore({
           ? { label: "On the bench", value: "–", note: "Bench Boost: they count too", none: true }
           : { label: "On the bench", value: score.bench, note: "Not in the total", none: score.bench === 0 },
       ]}
-      note={`${basisLine(basis, saved, gameweek, deadlines, now)} Automatic substitutions and the vice-captain aren't counted.`}
+      note={`${basisLine(basis, saved, gameweek, deadlines, now)} Automatic substitutions and the vice-captain don't count.`}
     />
   );
 }

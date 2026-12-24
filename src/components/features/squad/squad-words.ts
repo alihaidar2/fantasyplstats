@@ -9,14 +9,13 @@ export const savedDay = (iso: string) => DAY.format(new Date(iso));
 
 /**
  * How old the squad is, and what to do about it. A squad saved before the last
- * deadline may be missing the transfers made for it. `how` finishes "To be
- * sure, ..." on a page that can't import one itself.
+ * deadline may be missing the transfers made for it.
  */
 export function savedLine(at: string | undefined, deadlines: readonly GameweekDeadline[], now: number): string {
   if (at === undefined) return "From the squad saved in this browser.";
   const missed = deadlineSince(at, deadlines, now);
   return missed
-    ? `Saved on ${savedDay(at)}, before the Gameweek ${missed.gameweek} deadline. If you have made transfers since, import your team again.`
+    ? `Saved on ${savedDay(at)}, before the Gameweek ${missed.gameweek} deadline: import your team again if it has changed.`
     : `Saved on ${savedDay(at)}.`;
 }
 

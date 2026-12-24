@@ -3,17 +3,17 @@
 // The shell of a "Your squad" card: its title, the one link into the planner,
 // and the room its figures take. It is in the static HTML, hidden unless a full
 // squad is saved in this browser; only then is the rest (and the player data)
-// fetched. Kept small: it is on the home page.
+// fetched. Kept small: it is on the home page (no `cn`, whose class merging
+// alone is 9 KB gzipped).
 
 import * as React from "react";
 import { IntentLink } from "@/components/common/intent-link";
 import { PATHS } from "@/lib/site";
-import { cn } from "@/lib/utils";
 import styles from "./your-squad.module.css";
 
-export function SquadCard({ title, cells, className, children }: Readonly<{ title: string; cells: 4 | 6; className?: string; children: React.ReactNode }>) {
+export function SquadCard({ title, cells, className = "", children }: Readonly<{ title: string; cells: 4 | 6; className?: string; children: React.ReactNode }>) {
   return (
-    <section aria-labelledby="your-squad" className={cn(styles.card, cells === 6 ? styles.six : styles.four, className)}>
+    <section aria-labelledby="your-squad" className={`${styles.card} ${cells === 6 ? styles.six : styles.four} ${className}`}>
       <div className="panel min-w-0 px-4 py-[18px] md:px-6 md:py-[22px]">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id="your-squad" className="kicker">
@@ -43,7 +43,7 @@ export function SquadWait({ children, retry }: Readonly<{ children: React.ReactN
           </button>
         )}
       </div>
-      <p className={cn(styles.note, "mt-3")} />
+      <p className={`${styles.note} mt-3`} />
     </>
   );
 }
@@ -72,7 +72,7 @@ export function SquadCells({ cells, note }: Readonly<{ cells: readonly Cell[]; n
           </div>
         ))}
       </dl>
-      <p className={cn(styles.note, "mt-3")}>{note}</p>
+      <p className={`${styles.note} mt-3`}>{note}</p>
     </>
   );
 }

@@ -4,20 +4,19 @@
 
 import { IntentLink } from "@/components/common/intent-link";
 import { PATHS } from "@/lib/site";
-import { cn } from "@/lib/utils";
 import styles from "./your-squad.module.css";
 
 const LINK = "font-[650] text-fg underline underline-offset-[3px] hover:decoration-2";
 
 /** `gives` ends the sentence: "and this page will show ...". */
-export function SquadLine({ gives, className }: Readonly<{ gives: string; className?: string }>) {
+export function SquadLine({ gives, className = "" }: Readonly<{ gives: string; className?: string }>) {
   const link = (text: string) => (
     <IntentLink href={PATHS.planner} className={LINK}>
       {text}
     </IntentLink>
   );
   return (
-    <div className={cn(styles.line, "text-[15px] text-subtle", className)}>
+    <div className={`${styles.line} text-[15px] text-subtle ${className}`}>
       <p>
         Play FPL? {link("Import your team")} and this page will show {gives}.
       </p>

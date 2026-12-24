@@ -150,7 +150,7 @@ describe("how old a squad is", () => {
 
   it("says when it was saved and what to do", () => {
     expect(savedLine(NOW, deadlines, Date.parse(LATER))).toBe(
-      "Saved on 20 Sept, before the Gameweek 3 deadline. If you have made transfers since, import your team again.",
+      "Saved on 20 Sept, before the Gameweek 3 deadline: import your team again if it has changed.",
     );
     expect(savedLine(LATER, deadlines, Date.parse(LATER))).toBe("Saved on 22 Sept.");
     expect(savedLine(undefined, deadlines, Date.parse(LATER))).toBe("From the squad saved in this browser.");
