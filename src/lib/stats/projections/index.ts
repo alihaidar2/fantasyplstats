@@ -12,6 +12,7 @@ export * from "./from-snapshot";
 export * from "./grade";
 export * from "./metrics";
 export * from "./minutes";
+export * from "./minutes-trees";
 export * from "./rates";
 export * from "./scoring";
 export * from "./team-model";

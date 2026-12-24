@@ -43,25 +43,34 @@ interface Prepared {
   teamXg: Map<string, number>;
   saves: Map<string, number>;
   yellows: Map<string, number>;
+  /** Managers in the game in each gameweek (managersIn). */
+  managers: Map<number, number>;
 }
 
 function prepare(snapshot: ProjectionSnapshot): Prepared {
   const fixtures = new Map(snapshot.fixtures.map((f) => [f.id, f]));
   const teamXg = new Map<string, number>();
+  const selected = new Map<number, number>();
   for (const summary of Object.values(snapshot.summaries)) {
+    const rounds = new Set<number>();
     for (const row of summary.history) {
+      // Every squad has 15 players: one row per player per gameweek, as in managersIn.
+      if (!rounds.has(row.round)) selected.set(row.round, (selected.get(row.round) ?? 0) + row.selected);
+      rounds.add(row.round);
       const club = clubOf(row, fixtures);
       if (club === null) continue;
       const key = `${row.fixture}:${club}`;
       teamXg.set(key, (teamXg.get(key) ?? 0) + Number(row.expected_goals));
     }
   }
-  return { fixtures, teamXg, saves: fixtureStats(snapshot.fixtures, "saves"), yellows: fixtureStats(snapshot.fixtures, "yellow_cards") };
+  const managers = new Map([...selected].map(([round, owners]) => [round, owners / 15]));
+  return { fixtures, teamXg, saves: fixtureStats(snapshot.fixtures, "saves"), yellows: fixtureStats(snapshot.fixtures, "yellow_cards"), managers };
 }
 
 function toMatchRow(id: number, row: HistoryEntry, prepared: Prepared): MatchRow {
   const club = clubOf(row, prepared.fixtures);
   const key = `${row.fixture}:${id}`;
+  const managers = prepared.managers.get(row.round) ?? 0;
   return {
     minutes: row.minutes,
     started: row.minutes >= START_MINUTES,
@@ -75,6 +84,7 @@ function toMatchRow(id: number, row: HistoryEntry, prepared: Prepared): MatchRow
     xa: Number(row.expected_assists),
     teamXg: club === null ? null : (prepared.teamXg.get(`${row.fixture}:${club}`) ?? null),
     price: row.value,
+    netTransfers: managers > 0 ? (100 * row.transfers_balance) / managers : 0,
   };
 }
 
