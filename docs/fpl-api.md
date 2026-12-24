@@ -203,7 +203,7 @@ Used by `npm run fetch:managers` (`src/lib/fpl/entry.ts`, `getEntryPicks`) for t
 
 - `league`: `id`, `name`, `created`, `closed`, `max_entries`, `league_type`, `scoring`, `admin_entry`, `start_event`, `code_privacy`, `has_cup`, `cup_league`, `rank`.
 - `standings`: `{ has_next, page, results: [{ id, entry, entry_name, player_name, rank, last_rank, rank_sort, total, event_total }] }`, 50 per page.
-- `league.start_event` is the first gameweek whose points the table counts. The hub takes a team's earlier points off its total; checked only against made-up data, because every recorded league starts in Gameweek 1.
+- `league.start_event` is the first gameweek whose points the table counts. The hub takes a team's earlier points off its total (*unverified* against a real league that starts later).
 - `new_entries`: same paging, for managers who joined before the league's first scoring gameweek.
 - `last_updated_data`: when FPL last updated the table.
 
