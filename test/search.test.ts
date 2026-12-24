@@ -6,6 +6,7 @@ import { buildNav, TOP_LINKS } from "../src/lib/nav";
 import {
   addRecent,
   decodeRecent,
+  detailFor,
   encodeRecent,
   indexEntries,
   matchScore,
@@ -161,8 +162,24 @@ describe("the order", () => {
     expect(players("new")).toEqual(["Bruno G."]);
     expect(matchScore(entries.find((e) => e.label === "Haaland")!, "man")).toBe(20);
     // Nor someone with it in the middle of a name (Guimarães), unless that is all there is.
-    expect(players("mar")).toEqual(["Ødegaard", "Martinelli"]);
+    expect(players("mar")).toEqual(["Martinelli", "Ødegaard"]);
     expect(players("marae")).toEqual(["Bruno G."]);
+  });
+
+  it("doesn't take the start of a club's initials for a name", () => {
+    expect(best("safc")).toBeUndefined();
+    expect(best("nffc")).toBe("Nott'm Forest");
+    expect(players("nf")).toEqual([]);
+    expect(found("mufc")).toEqual(["Man Utd"]);
+    expect(found("muf")).toEqual([]);
+  });
+
+  it("says who a player is when the label doesn't show what was typed", () => {
+    const by = (label: string) => entries.find((e) => e.label === label)!;
+    expect(detailFor(by("Ødegaard"), "martin")).toBe("Martin Ødegaard, Arsenal, £5.5m");
+    expect(detailFor(by("Ødegaard"), "ode")).toBe("Arsenal, £5.5m");
+    expect(detailFor(by("Ødegaard"), "ars ode")).toBe("Arsenal, £5.5m");
+    expect(detailFor(by("Ødegaard"), "")).toBe("Arsenal, £5.5m");
   });
 
   it("says how many matched when it can't show them all", () => {

@@ -104,8 +104,12 @@ export interface SearchEntry {
   club?: string;
   /** Players: 1 to 4. */
   pos?: number;
-  /** Forms that count as the whole name ("odegaard", "salah" for "M.Salah", "spurs"). */
+  /** Players: the full name, when it says more than the label. */
+  full?: string;
+  /** Forms that count as the whole name ("odegaard", "salah" for "M.Salah", "spurs"). The label's own come first. */
   forms: string[];
+  /** How many of `forms` are the label's. */
+  own: number;
   /** Every word of its names. */
   words: string[];
   /** What it belongs to: a player's club and position, a page's section. */
@@ -114,7 +118,10 @@ export interface SearchEntry {
   initials: string;
 }
 
-/** What supporters call the clubs, beyond the name, the short name and the slug. By FPL short name; a club that isn't here still has those. */
+/**
+ * What supporters call the clubs, beyond the name, the short name and the slug.
+ * The ones that are initials ("safc") must be typed whole: half the clubs start
+ * with an "a", an "s" or a "c" that way. By FPL short name; a club that isn't here still has those. */
 const CLUB_NICKNAMES: Readonly<Record<string, string>> = {
   ARS: "gunners afc",
   AVL: "avfc villans",
@@ -183,6 +190,9 @@ export function searchForm(text: string): string {
     .trim();
 }
 
+/** A club's nicknames that may be typed in part: "gunn", but not "saf". */
+const spoken = (nicknames: string) => nicknames.replace(/\b\w{0,3}fc[ab]?\b/g, "");
+
 const wordsOf = (...texts: string[]) => [...new Set(texts.flatMap((t) => searchForm(t).split(" ")).filter(Boolean))];
 
 /** "£10.4m" */
@@ -203,6 +213,7 @@ export function pageEntries(sections: readonly NavSection[], top: readonly { lab
     detail: section && section !== label ? section : "Page",
     path: href,
     forms: [searchForm(label)],
+    own: 1,
     words: wordsOf(label, PAGE_WORDS[href] ?? "", href.includes("#team-of-the-week") ? "totw" : ""),
     about: wordsOf(section),
     initials: "",
@@ -211,7 +222,7 @@ export function pageEntries(sections: readonly NavSection[], top: readonly { lab
 
 /** Everything in the index file as entries, players in its order (most owned first). */
 export function indexEntries({ clubs, players, managers, creators }: SearchIndex): SearchEntry[] {
-  const clubWords = clubs.map(([short, name, slug]) => wordsOf(short, name, slug, CLUB_NICKNAMES[short] ?? ""));
+  const clubWords = clubs.map(([short, name, slug]) => wordsOf(short, name, slug, spoken(CLUB_NICKNAMES[short] ?? "")));
   return [
     ...clubs.map(([short, name, slug], i): SearchEntry => ({
       key: `c:${slug}`,
@@ -221,6 +232,7 @@ export function indexEntries({ clubs, players, managers, creators }: SearchIndex
       path: teamPath(slug),
       club: short,
       forms: [searchForm(name), searchForm(slug), ...wordsOf(short, CLUB_NICKNAMES[short] ?? "")],
+      own: 2,
       words: clubWords[i],
       about: [],
       initials: "",
@@ -237,8 +249,10 @@ export function indexEntries({ clubs, players, managers, creators }: SearchIndex
         path: playerPath({ code: players.code[i] }),
         club,
         pos: players.pos[i],
+        ...(full !== name && { full }),
         // "M.Salah" is also "Salah".
-        forms: [...new Set([form, form.replace(/^(?:\p{L} )+/u, ""), searchForm(full)])],
+        forms: [form, form.replace(/^(?:\p{L} )+/u, ""), searchForm(full)],
+        own: 2,
         words: wordsOf(name, full),
         about: [...clubWords[players.club[i]], ...wordsOf(POSITION_WORDS[players.pos[i]] ?? "")],
         initials: initialsOf(full),
@@ -255,6 +269,7 @@ export function indexEntries({ clubs, players, managers, creators }: SearchIndex
         detail,
         path: path(id),
         forms: [searchForm(name), searchForm(name).replace(/^fpl /, "")],
+        own: 2,
         words: wordsOf(name),
         about: [],
         initials: "",
@@ -286,7 +301,18 @@ export function matchScore(entry: SearchEntry, query: string): number {
   }
   // Only what it belongs to ("arsenal", "def"): a list to browse, below anything with that name.
   if (own === 0) return 20;
-  return score < 80 && entry.forms.some((f) => f.startsWith(q)) ? Math.max(score, 70) : score;
+  const start = entry.forms.findIndex((f) => f.startsWith(q));
+  if (score === 80 || start < 0) return score;
+  // What is on the row before a first name that isn't: "sa" is Saka, then Sandro Tonali.
+  return start < entry.own ? 75 : 70;
+}
+
+/** The line under a result: with the full name when what was typed isn't in the label ("sandro" finds Tonali). */
+export function detailFor(entry: SearchEntry, query: string): string {
+  if (!entry.full) return entry.detail;
+  const label = entry.forms[0];
+  const seen = searchForm(query).split(" ").every((token) => label.includes(token) || !entry.words.some((w) => w.includes(token)));
+  return seen ? entry.detail : `${entry.full}, ${entry.detail}`;
 }
 
 /** Letters to add, drop, change or swap to make `query` the start of `word`; more than `max` is only "too many". */

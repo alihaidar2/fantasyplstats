@@ -9,6 +9,7 @@ import { TOP_LINKS, type NavSection } from "@/lib/nav";
 import {
   addRecent,
   decodeRecent,
+  detailFor,
   encodeRecent,
   GROUP_LABELS,
   indexEntries,
@@ -175,7 +176,7 @@ export function SearchDialog({ sections, standIn, opener, onClose }: Readonly<Se
     : [
         { id: "recent", label: "Recent", entries: recent.flatMap((key) => entries.find((e) => e.key === key) ?? []) },
         { id: "owned", label: "Most owned players", entries: mostOwned(entries) },
-        { id: "pages", label: "Popular pages", entries: suggestedPages(entries) },
+        { id: "pages", label: "Pages and tools", entries: suggestedPages(entries) },
       ].filter((g) => g.entries.length > 0);
   const options = groups.flatMap((g) => g.entries);
   const at = marked !== null && marked < options.length ? marked : typed && options.length > 0 ? 0 : null;
@@ -313,7 +314,7 @@ export function SearchDialog({ sections, standIn, opener, onClose }: Readonly<Se
                       <Picture entry={entry} />
                       <span className={styles.name}>
                         <b>{entry.label}</b>
-                        <small>{entry.detail}</small>
+                        <small>{detailFor(entry, query)}</small>
                       </span>
                       {entry.pos && <span className="pos">{POSITIONS[entry.pos]}</span>}
                     </Link>

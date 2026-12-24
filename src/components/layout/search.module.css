@@ -163,6 +163,10 @@
   font-size: 14px;
   color: var(--subtle);
 }
+/* Always there, so a screen reader hears it change; empty, it takes no room. */
+.foot p:empty {
+  margin-right: -10px;
+}
 @media (width >= 48rem) {
   .dialog::backdrop {
     background: rgb(0 0 0 / 0.5);
