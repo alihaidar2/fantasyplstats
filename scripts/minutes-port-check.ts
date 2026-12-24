@@ -49,7 +49,9 @@ function main() {
       price,
       netTransfers,
     }));
-    for (const [earlier, gameweek, fixtures, position, ownership, netTransfers, price, inputs, outputs] of player.targets) {
+    for (const [index, [earlier, gameweek, fixtures, position, ownership, netTransfers, price, inputs, outputs]] of player.targets.entries()) {
+      // The gameweek not played yet: the Python's season totals for it are one match behind, and nothing was fitted or tested on it.
+      if (player.rows[index][0] === null) continue;
       const mine = treeInputs(
         history.slice(0, earlier),
         { ownership, netTransfers, priceChange: 0 },
