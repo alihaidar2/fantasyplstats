@@ -19,7 +19,9 @@ on:
   # 110 minutes otherwise; GMT/BST for the price-change slots), not from which
   # cron fired, so a delayed or dropped run is caught up by the next one that
   # arrives. test/schedule.test.ts keeps these in sync with SCHEDULES in
-  # src/lib/fpl/schedule.ts. Schedules only run on master.
+  # src/lib/fpl/schedule.ts. Schedules only run on master. They arrive hours
+  # late, so clock.yml also starts this workflow when a build is due
+  # (docs/clock.md); these are the fallback.
   schedule:
     - cron: "5,35 * * * *" # every 30 minutes: builds if the data is stale for the day
     - cron: "20 */2 * * *" # every 2 hours: same rule
@@ -31,6 +33,10 @@ on:
         description: Refetch every player's element-summary and every team of the week instead of reusing the previous snapshot
         type: boolean
         default: false
+      only_if_older_than:
+        description: Build only if the data is older than this - "limit" (today's own age limit) or a UTC time. Empty builds always. The clock uses it
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -87,6 +93,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
+          ONLY_IF_OLDER_THAN: ${{ inputs.only_if_older_than }}
 
       - name: 🔍 Lint
         if: steps.plan.outputs.run == 'true'
@@ -228,3 +235,8 @@ jobs:
             gh api -X PUT "repos/$REPO/actions/workflows/$workflow/enable"
             echo "Enabled $workflow"
           done
+          # Disabling the clock by hand is how it is switched off: leave that alone.
+          if [ "$(gh api "repos/$REPO/actions/workflows/clock.yml" --jq .state)" != "disabled_manually" ]; then
+            gh api -X PUT "repos/$REPO/actions/workflows/clock.yml/enable"
+            echo "Enabled clock.yml"
+          fi
