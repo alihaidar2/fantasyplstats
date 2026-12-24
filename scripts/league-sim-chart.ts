@@ -17,7 +17,7 @@ const GRID = "#e6e6e6";
 export function calibrationChart(report: EvalReport): string {
   const size = 300;
   const left = 56;
-  const top = 78;
+  const top = 96;
   const gap = 84;
   const width = left + size * 2 + gap + 28;
   const height = top + size + 62;
@@ -45,7 +45,7 @@ export function calibrationChart(report: EvalReport): string {
     const x0 = left + p * (size + gap);
     const x = (v: number) => x0 + v * size;
     const y = (v: number) => top + (1 - v) * size;
-    out.push(`<text x="${x0}" y="${top - 10}" font-size="13" font-weight="600" fill="${INK}">${panel.title}</text>`);
+    out.push(`<text x="${x0}" y="${top - 12}" font-size="13" font-weight="600" fill="${INK}">${panel.title}</text>`);
     for (let tick = 0; tick <= 4; tick++) {
       const v = tick / 4;
       out.push(

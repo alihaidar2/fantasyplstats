@@ -7,6 +7,7 @@
 //   --chart <file> write the calibration chart (SVG)
 //   --parts        also score the model with each part switched off (not part of the test)
 //   --data <file>  another recorded file (default evals/league-sim/recorded.json)
+//   --report <file> print a saved report (and draw its chart) instead of running the test
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,7 +21,10 @@ const value = (name: string) => (args.includes(name) ? args[args.indexOf(name) +
 
 const recorded = JSON.parse(readFileSync(value("--data") ?? join("evals", "league-sim", "recorded.json"), "utf8")) as Recorded;
 const started = Date.now();
-const report = evaluate(recorded, flag("--quick") ? { ...DEFAULT_OPTIONS, repeats: 3, resamples: 100, runs: 1000 } : DEFAULT_OPTIONS);
+const saved = value("--report");
+const report = saved
+  ? (JSON.parse(readFileSync(saved, "utf8")) as EvalReport)
+  : evaluate(recorded, flag("--quick") ? { ...DEFAULT_OPTIONS, repeats: 3, resamples: 100, runs: 1000 } : DEFAULT_OPTIONS);
 
 const f = (v: number, places = 4) => v.toFixed(places);
 const pct = (v: number) => `${(100 * v).toFixed(1)}%`;
@@ -79,8 +83,10 @@ if (chart) {
   mkdirSync(dirname(chart), { recursive: true });
   writeFileSync(chart, calibrationChart(report));
 }
-const out = join("evals", "results", "league-sim");
-mkdirSync(out, { recursive: true });
-writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 1));
-writeFileSync(join(out, "report.txt"), text(report));
-console.error(`Took ${Math.round((Date.now() - started) / 1000)} s. Report in ${out}/.`);
+if (!saved) {
+  const out = join("evals", "results", "league-sim");
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 1));
+  writeFileSync(join(out, "report.txt"), text(report));
+  console.error(`Took ${Math.round((Date.now() - started) / 1000)} s. Report in ${out}/.`);
+}

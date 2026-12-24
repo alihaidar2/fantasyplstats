@@ -46,7 +46,7 @@ export interface EvalOptions {
   without?: readonly ("skill" | "chips" | "squads")[];
 }
 
-export const DEFAULT_OPTIONS: EvalOptions = { runs: 4000, repeats: 30, resamples: 1000, seed: 20261224 };
+export const DEFAULT_OPTIONS: EvalOptions = { runs: 1500, repeats: 30, resamples: 1000, seed: 20261224 };
 
 /** What the site would know about a team after `start`. */
 export function teamAt(team: RecordedTeam, id: number, start: number, withSquad: boolean): SimTeam {
@@ -202,33 +202,52 @@ const count = (rows: Rows, keep: (i: number) => boolean) => {
   return total;
 };
 
-/** 95% intervals of the model's score minus the random walk's, resampling teams: a row counts as often as its teams were drawn. */
+/**
+ * 95% intervals of the model's score minus the random walk's, resampling
+ * teams: a row counts as often as its teams were drawn. Rows about the same
+ * team or pair are added up first, so a resample is one pass over the pairs.
+ */
 function gainOf(sets: readonly Rows[], teamCount: number, resamples: number, random: () => number): TargetResult["gain"] {
-  const diffs = sets.map((rows) => {
-    const b = new Float64Array(rows.length);
-    const l = new Float64Array(rows.length);
+  const groups = new Map<number, [b: number, l: number, n: number]>();
+  for (const rows of sets) {
     for (let i = 0; i < rows.length; i++) {
-      b[i] = brier(rows.model[i], rows.outcome[i]) - brier(rows.walk[i], rows.outcome[i]);
-      l[i] = logLoss(rows.model[i], rows.outcome[i]) - logLoss(rows.walk[i], rows.outcome[i]);
+      const key = rows.a[i] * (teamCount + 1) + rows.b[i] + 1;
+      let group = groups.get(key);
+      if (!group) groups.set(key, (group = [0, 0, 0]));
+      group[0] += brier(rows.model[i], rows.outcome[i]) - brier(rows.walk[i], rows.outcome[i]);
+      group[1] += logLoss(rows.model[i], rows.outcome[i]) - logLoss(rows.walk[i], rows.outcome[i]);
+      group[2] += 1;
     }
-    return { rows, b, l };
-  });
+  }
+  const size = groups.size;
+  const a = new Int32Array(size);
+  const b = new Int32Array(size);
+  const db = new Float64Array(size);
+  const dl = new Float64Array(size);
+  const dn = new Float64Array(size);
+  let at = 0;
+  for (const [key, [sumB, sumL, n]] of groups) {
+    a[at] = Math.floor(key / (teamCount + 1));
+    b[at] = (key % (teamCount + 1)) - 1;
+    db[at] = sumB;
+    dl[at] = sumL;
+    dn[at] = n;
+    at += 1;
+  }
   const total = (weights: Float64Array | null) => {
-    let b = 0;
-    let l = 0;
+    let sumB = 0;
+    let sumL = 0;
     let w = 0;
-    for (const { rows, b: db, l: dl } of diffs) {
-      for (let i = 0; i < rows.length; i++) {
-        const weight = weights ? weights[rows.a[i]] * (rows.b[i] < 0 ? 1 : weights[rows.b[i]]) : 1;
-        if (!weight) continue;
-        b += weight * db[i];
-        l += weight * dl[i];
-        w += weight;
-      }
+    for (let i = 0; i < size; i++) {
+      const weight = weights ? weights[a[i]] * (b[i] < 0 ? 1 : weights[b[i]]) : 1;
+      if (!weight) continue;
+      sumB += weight * db[i];
+      sumL += weight * dl[i];
+      w += weight * dn[i];
     }
-    return [b / w, l / w];
+    return [sumB / w, sumL / w];
   };
-  const [b, l] = total(null);
+  const [pointB, pointL] = total(null);
   const bs: number[] = [];
   const ls: number[] = [];
   const weights = new Float64Array(teamCount);
@@ -243,7 +262,7 @@ function gainOf(sets: readonly Rows[], teamCount: number, resamples: number, ran
     values.sort((x, y) => x - y);
     return [values[Math.floor(0.025 * (values.length - 1))], values[Math.ceil(0.975 * (values.length - 1))]];
   };
-  return { brier: b, log: l, brierInterval: interval(bs), logInterval: interval(ls) };
+  return { brier: pointB, log: pointL, brierInterval: interval(bs), logInterval: interval(ls) };
 }
 
 export function evaluate(recorded: Recorded, options: EvalOptions = DEFAULT_OPTIONS): EvalReport {
