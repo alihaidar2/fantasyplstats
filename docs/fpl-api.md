@@ -62,7 +62,7 @@ Anything marked *unverified* comes from client libraries or older guides and has
 | `entry/{team_id}/` | A manager's team: name, overall points and rank, team value, bank, and every league they're in |
 | `entry/{team_id}/history/` | Per-gameweek record this season (`current`), past seasons (`past`), and chips played (`chips`) |
 | `entry/{team_id}/event/{gw}/picks/` | The 15 picks for a gameweek, captain, chip and automatic subs |
-| `entry/{team_id}/transfers/` | Every transfer the manager has made (*unverified* fields) |
+| `entry/{team_id}/transfers/` | Every transfer the manager has made (*unverified* fields). Not used: see [Your season](#your-season-get-apiseasonid) |
 | `leagues-classic/{league_id}/standings/` | A classic league table, 50 rows a page. `?page_standings=N` for more. Also `new_entries` (managers who joined before the league started scoring). |
 | `leagues-h2h/{league_id}/standings/` | A head-to-head league table (*unverified*) |
 | `leagues-h2h-matches/league/{league_id}/?event=N` | Head-to-head results for a gameweek (*unverified*) |
@@ -199,6 +199,26 @@ Picks for a gameweek aren't public until its deadline has passed, and a gameweek
 
 Used by `npm run fetch:managers` (`src/lib/fpl/entry.ts`, `getEntryPicks`) for the tracked managers on `/creators/teams/`. It keeps every gameweek of the season in `.data/managers.json`: the first run costs about one request per manager per gameweek, plus one each for `history/`; later runs reuse the settled gameweeks and fetch only the newest one and `history/`. Extra fields seen in December 2026 and dropped: `element_type` on each pick, and `rank`, `rank_sort`, `percentile_rank`, `overall_rank_percentage` and `points_on_bench` in `entry_history`.
 
+### Your season: GET /api/season/{id}
+
+The season review (`/tools/season/`, `season` in `api/src/handlers.ts`, the answer's format in `src/lib/stats/season-review.ts`) reads one team's whole season when a visitor enters their id:
+
+| Request | How many | Kept for |
+| --- | --- | --- |
+| `entry/{id}/` | 1 | 10 minutes (shared with the Mini-league hub and the team import) |
+| `entry/{id}/history/` | 1 | 1 hour (shared with the hub) |
+| `entry/{id}/event/{gw}/picks/` | one for each gameweek the team has played | a week for a gameweek before the team's newest (`SEASON_TTL_MS`), 10 minutes for the newest |
+
+So a first look costs FPL 2 requests and one a gameweek: 19 at Gameweek 17 and 40 at Gameweek 38. A second look within the hour costs none, and within the week 3 at most. Requests go through the API's one client, 4 at once. The endpoint has its own, smaller share of the rate limit (`SEASON_LIMITS`: 6 a minute for a caller, 30 for everyone), ids are checked before it, and gameweeks FPL hasn't answered for after 80% of the 25-second limit are left out and counted in `missing` (their requests go on, so trying again finds them cached).
+
+How it reads FPL, and what isn't confirmed:
+
+- **Which gameweeks to ask for** comes from the history's `current` rows, so a team that started late isn't asked for gameweeks it has no team in. When the history fails, it asks for every gameweek from `started_event` (listed among `entry/`'s fields by the community guide; *unverified* against a 2026/27 answer, optional in the schema, and 1 without it) and builds the season's record from each team's `entry_history`.
+- **`points_on_bench` in `entry_history`** was in the answers of December 2026 (`test/fixtures/entry-picks.json`). It is optional in the schema; without it, and without the history, the page has no bench figure and says so.
+- **A finished gameweek's team never changes** once the next deadline has passed. That is how `fetch:managers` already treats settled gameweeks; "before the team's newest gameweek" is the API's stand-in for "settled", since it doesn't read `bootstrap-static/`. A late points correction doesn't matter here: points come from the build's own file (`/tools/season/data.json`), never from this answer.
+- **Transfers don't use `entry/{id}/transfers/`.** A gameweek's moves are the difference between its squad and the squad of the deadline before (the one before a Free Hit), exactly as `movesOf` does for the tracked managers. That costs no request, uses only confirmed fields and is all that grading needs: the points of everyone bought minus everyone sold. What it can't see is a player bought and sold again inside one week, or which player was swapped for which. `transfers/` would add those, with each side's price and the time; its fields are still *unverified*.
+- The answer carries the team's name and nothing about the person: FPL's `player_first_name` and `player_last_name` are dropped.
+
 ### leagues-classic/{league_id}/standings/
 
 - `league`: `id`, `name`, `created`, `closed`, `max_entries`, `league_type`, `scoring`, `admin_entry`, `start_event`, `code_privacy`, `has_cup`, `cup_league`, `rank`.
@@ -218,4 +238,5 @@ Used by `npm run fetch:managers` (`src/lib/fpl/entry.ts`, `getEntryPicks`) for t
 | 5a: more stats | `bootstrap-static/`, `element-summary/` (already fetched; just keep more fields) | None |
 | 5b: site-wide gameweek recap | `event/{gw}/live/` (every player's gameweek), `event-status/` (are points final?), `dream-team/{gw}/`, plus `events[]` in `bootstrap-static/` (`most_captained`, `chip_plays`, `top_element_info`, `transfers_made`) | 2–3, once per gameweek |
 | 6a: toolkit data layer | `fixtures/` match stats (already fetched), `dream-team/{gw}/` once per settled gameweek, `event/{current}/live/` and `event-status/` | 2 per build, plus one per newly settled gameweek |
+| Your season (`/tools/season/`) | `entry/{id}/`, `entry/{id}/history/`, `entry/{id}/event/{gw}/picks/` for every gameweek played | None per build; per visitor 2 + one a gameweek the first time, see above |
 | 5c: mini-league page | `leagues-classic/{id}/standings/`, then `entry/{id}/event/{gw}/picks/` for each manager (and `entry/{id}/history/` for chips and transfer costs) | 1 + one or two per manager, per league per gameweek, so it needs caching and a size cap |

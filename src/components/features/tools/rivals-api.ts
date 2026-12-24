@@ -12,7 +12,7 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: ApiErrorCode
 /** Longer than the API's own limit (25 seconds), so its explanation arrives first. */
 const TIMEOUT_MS = 40_000;
 
-async function call<T>(url: string, isAnswer: (body: unknown) => body is T): Promise<Result<T>> {
+export async function call<T>(url: string, isAnswer: (body: unknown) => body is T): Promise<Result<T>> {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     const body: unknown = await response.json();

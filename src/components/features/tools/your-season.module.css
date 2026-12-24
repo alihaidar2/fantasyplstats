@@ -1,0 +1,88 @@
+/* Pieces of "Your season" (your-season.tsx) the shared classes don't cover. Colours are the tokens in globals.css. */
+
+/* A gain and a loss: the sign is in the text too, so colour is never the only cue. */
+.up {
+  color: var(--brand);
+}
+.down {
+  color: var(--danger);
+}
+
+/* The wide tables: the name columns share the room and shorten a long name. */
+.wide {
+  table-layout: fixed;
+}
+.wide :is(th, td) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wide .gw {
+  width: 3.25rem;
+}
+.wide .fig {
+  width: 5.5rem;
+}
+.wide .small {
+  width: 4.25rem;
+}
+
+/* A phone's rows: the gameweek, what happened, and the figure, with the detail on a second line. */
+.rows > li {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: baseline;
+  padding-block: 10px;
+  border-top: 1px solid var(--row-line);
+}
+.rows > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.rows > li > :nth-child(2) {
+  overflow-wrap: anywhere;
+}
+.rows .detail {
+  grid-column: 2 / -1;
+}
+
+/*
+ * Each gameweek against the game's average: a bar up for over it and down for
+ * under, either side of a line. --h is the bar's share of the half it is in.
+ */
+.chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  height: 120px;
+}
+.chart > span {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  min-width: 0;
+}
+.chart i {
+  display: block;
+  width: 100%;
+  max-width: 28px;
+  margin-inline: auto;
+  height: calc(var(--h) * 1%);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--brand);
+  align-self: end;
+}
+.chart i.under {
+  grid-row: 2;
+  align-self: start;
+  border-radius: 0 0 4px 4px;
+  background: var(--danger);
+}
+.chart > span {
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+}

@@ -28,6 +28,8 @@ export const entryPicksSchema = z.object({
     value: z.number().int(),
     event_transfers: z.number().int(),
     event_transfers_cost: z.number().int(),
+    /** Seen in every answer of December 2026; optional because nothing depended on it before the season review. */
+    points_on_bench: z.number().int().optional(),
   }),
   picks: z.array(entryPickSchema).min(11).max(15),
   /** Swaps FPL made after the matches. `picks` already has them applied, so this is what it takes to see the team as it was picked. */
@@ -74,6 +76,8 @@ export const entrySchema = z.object({
   joined_time: z.string().nullish(),
   /** The newest gameweek the team has played in; null before its first. */
   current_event: z.number().int().nullable(),
+  /** The first gameweek the team played in. */
+  started_event: z.number().int().nullish(),
   leagues: z.object({ classic: z.array(entryLeagueSchema) }),
 });
 
