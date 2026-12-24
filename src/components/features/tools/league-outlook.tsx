@@ -3,9 +3,13 @@
 // The league outlook: a manager's chance of winning their mini-league and of
 // finishing above each rival, and their likely final points. It takes plain
 // data (OutlookInput in src/lib/stats/league-sim/view.ts) and simulates in a
-// worker, so any page with a league's teams can show it. The model and its
-// test are in docs/league-simulator.md: change a figure in METHOD only with a
-// new run of `npm run league-sim:eval`.
+// worker, so any page with a league's teams can show it.
+//
+// NOT ON ANY PAGE YET. The test of 24 December 2026 (docs/league-simulator.md)
+// found the chances calibrated but not reliably better than a random walk from
+// the points gap, and the points range too wide, so the ship rule failed. Put
+// it on a page only after a new test passes that rule, and then change METHOD
+// and the note under the figures to what that test found.
 
 import * as React from "react";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
