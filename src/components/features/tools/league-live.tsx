@@ -56,7 +56,7 @@ export function useHubLive(answer: RivalsAnswer, data: LeagueData, seasons: Leag
   return { status, league: null, cheer: null, facts: null, state, top: false };
 }
 
-const GRID = "grid grid-cols-[30px_minmax(0,1fr)_34px_40px_58px] items-center gap-x-2.5 tabular-nums";
+const GRID = "grid grid-cols-[30px_minmax(0,1fr)_34px_40px_58px] items-center gap-x-2.5 tabular-nums max-[359px]:grid-cols-[20px_minmax(0,1fr)_26px_28px_44px] max-[359px]:gap-x-2";
 
 function Moved({ moved }: Readonly<{ moved: number | null }>) {
   if (moved === null || moved === 0) return null;
@@ -91,8 +91,8 @@ function Row({ row, data, started }: Readonly<{ row: LiveRow; data: LeagueData; 
         <Moved moved={row.moved} />
       </span>
       <span className="min-w-0">
-        <span className="flex items-center gap-2">
-          <span className="truncate font-[650]">{row.team}</span>
+        <span className="flex items-center gap-2 max-[359px]:flex-wrap max-[359px]:gap-y-0.5">
+          <span className="line-clamp-2 min-w-0 font-[650] wrap-anywhere">{row.team}</span>
           {row.yours && <span className="chip chip-plain flex-none bg-panel">You</span>}
         </span>
         <span className="block text-sm leading-snug text-subtle">
@@ -100,14 +100,6 @@ function Row({ row, data, started }: Readonly<{ row: LiveRow; data: LeagueData; 
           {row.chip && `, ${CHIP_LABELS[row.chip] ?? row.chip}`}
           {row.cost > 0 && `, ${row.cost}-point hit`}
         </span>
-        {changes.length > 0 && (
-          <span className="mt-1 block text-sm leading-snug wrap-anywhere text-fg2">
-            {/* A space the line can break at: without it a long name runs into the next column. */}
-            <Projected />
-            <span className="sr-only">: </span>{" "}
-            {changes.join("; ")}
-          </span>
-        )}
       </span>
       <span className="text-right text-subtle">
         {row.left}
@@ -121,6 +113,13 @@ function Row({ row, data, started }: Readonly<{ row: LiveRow; data: LeagueData; 
         {row.total !== null ? number(row.total) : <span className="font-normal text-subtle">–</span>}
         <span className="sr-only">{row.total !== null ? " in total." : " No season total."}</span>
       </span>
+      {/* Under the whole row, not in the team's column: that is about 50 px wide on the smallest phones. */}
+      {changes.length > 0 && (
+        <span className="col-start-2 -col-end-1 mt-1 text-sm leading-snug text-fg2">
+          <Projected />
+          <span className="sr-only">: </span> {changes.join("; ")}
+        </span>
+      )}
     </li>
   );
 }
