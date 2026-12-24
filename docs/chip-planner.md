@@ -66,10 +66,10 @@ Three checks, on 300 random cases from the live data of 24 December 2026: a thir
 | Check | Result |
 | --- | --- |
 | Free Hit: `chip-squad.ts` against the transfer solver's search, every gameweek of all 300 cases | 724 of 724 the same value and the same number of changes |
-| Free Hit, Wildcard and the plan without a chip against an independent model in Python (its own formulation, every player in the game, solved by HiGHS; not kept in the repository), 75 of the cases (the Free Hit answers checked this way are the solver's search's, which `chip-squad.ts` matches on every case) | 185 Free Hits, 75 Wildcards and 75 plans without a chip the same (largest gap under 0.000001 points) |
+| Free Hit, Wildcard and the plan without a chip against an independent model in Python (its own formulation, every player in the game, solved by HiGHS; not kept in the repository), 125 of the cases (the Free Hit answers checked this way are the solver's search's, which `chip-squad.ts` matches on every case) | 303 Free Hits, 125 Wildcards and 125 plans without a chip the same (largest gap under 0.000001 points) |
 | Every squad returned in those cases, through a rules checker written separately | all legal, all values right |
 
-The Python model takes about half a minute a case, which is why it stops at 75. `test/chip-planner.test.ts` adds cases worked out by hand, 105 small random worlds solved by trying every squad, and 30 more on which the two Free Hit searches are compared.
+The Python model takes about half a minute a case, which is why it stops at 125. `test/chip-planner.test.ts` adds cases worked out by hand, 105 small random worlds solved by trying every squad, and 30 more on which the two Free Hit searches are compared.
 
 ## How long it takes
 
