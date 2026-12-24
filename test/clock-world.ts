@@ -3,8 +3,7 @@
 // (one clock at a time and one waiting, the deploy's own age check).
 
 import {
-  dueNow,
-  nextTimed,
+  clockNeeded,
   planDispatchedRun,
   planScheduledRun,
   ukMinutesOfDay,
@@ -25,8 +24,10 @@ export interface World {
   game: ClockGame | ((now: Date) => ClockGame);
   from: Date;
   to: Date;
-  /** When GitHub lets the clock's cron, or any watched workflow's, start. */
+  /** When GitHub lets the clock's own cron start. */
   arrivals?: readonly Date[];
+  /** When the data jobs check runs: it starts the clock only if one is needed. */
+  checks?: readonly Date[];
   /** Cron deploys that arrive, with the age rule they apply. */
   cronDeploys?: readonly Date[];
   dataAt?: Date;
@@ -104,14 +105,33 @@ export async function simulate(world: World): Promise<Outcome> {
   };
   const arrivals = [...(world.arrivals ?? [world.from])].map((d) => d.getTime()).sort((a, b) => a - b);
   let queued: number | null = null;
+  const checks = [...(world.checks ?? [])].map((d) => d.getTime()).sort((a, b) => a - b);
   const clockRuns: { status: string; conclusion: string | null; created_at: string; updated_at: string }[] = [];
+
+  /** The data jobs check, when no clock is up. */
+  const check = () => {
+    const state = { dataAt: dataNow(), runs: listRuns() };
+    const { restart } = checkClock({ now: now(), needed: clockNeeded(gameAt(now()), state, now(), world.options), off: null, runs: clockRuns, dispatches: countDispatches() });
+    if (!restart) return;
+    dispatched.push(time);
+    queued = time + MINUTE;
+  };
 
   while (time < world.to.getTime()) {
     let begin: number;
     if (queued !== null) begin = queued;
     else {
-      const next = arrivals.shift();
-      if (next === undefined || next >= world.to.getTime()) break;
+      const next = Math.min(arrivals[0] ?? Infinity, checks[0] ?? Infinity);
+      if (next >= world.to.getTime()) break;
+      if (next === checks[0]) {
+        checks.shift();
+        // One that came while a clock was up had nothing to do.
+        if (next < time) continue;
+        runCronDeploysUntil(next);
+        check();
+        continue;
+      }
+      arrivals.shift();
       begin = next;
     }
     queued = null;
@@ -186,21 +206,7 @@ export async function simulate(world: World): Promise<Outcome> {
     if (waiting && queued === null) queued = time;
 
     // The data jobs check runs when the clock ends.
-    if (queued === null && world.restarts) {
-      const state = { dataAt: dataNow(), runs: listRuns() };
-      const game = gameAt(now());
-      const check = checkClock({
-        now: now(),
-        needed: dueNow(game, state, now(), world.options).some((d) => d.timed) || nextTimed(game, state, now(), world.options) !== null,
-        off: null,
-        runs: clockRuns,
-        dispatches: countDispatches(),
-      });
-      if (check.restart) {
-        dispatched.push(time);
-        queued = time + MINUTE;
-      }
-    }
+    if (queued === null && world.restarts) check();
     if (time === from.getTime()) time += MINUTE;
   }
   return out;

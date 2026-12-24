@@ -5,8 +5,7 @@
 
 import {
   dueNow,
-  nextTimed,
-  priceSeasonOpen,
+  nextInWindow,
   type ClockGame,
   type ClockJob,
   type ClockOptions,
@@ -32,10 +31,10 @@ export const CLOCK_WORKFLOWS: Record<ClockJob, string> = {
 };
 
 export const RUNNER_LIMITS = {
-  /** A run ends after this long, and hands over to a new one if something timed is still near. GitHub stops a job at 6 hours. */
+  /** A run ends after this long, and hands over to a new one if the window goes on. GitHub stops a job at 6 hours. */
   budgetMinutes: 300,
   /** Requested runs of all the clock's workflows, and of the clock, in any 24 hours. Past it the clock stops. */
-  dispatchesPerDay: 60,
+  dispatchesPerDay: 40,
   /** It looks again at least this often while it waits. */
   maxSleepMinutes: 10,
   minSleepMinutes: 1,
@@ -93,7 +92,7 @@ const hhmm = (date: Date) => `${date.toISOString().slice(11, 16)} UTC`;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * Runs until nothing timed is near, its time is up, it is switched off or the
+ * Runs until nothing more is due in the window, its time is up, it is switched off or the
  * daily limit is reached. Throws when it can't work (GitHub or the site's
  * fixtures unreadable again and again). A run that throws hands over to
  * nobody: only the "time is up" ending does, so failures can't chain.
@@ -156,7 +155,7 @@ export async function runClock(deps: ClockDeps, options: ClockRunOptions = {}): 
         remembered.push({ job: due.job, at });
         started.push({ at, job: due.job, reason: due.reason });
       }
-      next = nextTimed(game, { dataAt: state.dataAt, runs: withRemembered(state.runs) }, now(), options);
+      next = nextInWindow(game, { dataAt: state.dataAt, runs: withRemembered(state.runs) }, now(), options);
       errors = 0;
     } catch (error) {
       errors++;
@@ -166,8 +165,7 @@ export async function runClock(deps: ClockDeps, options: ClockRunOptions = {}): 
     }
 
     if (next === null) {
-      const off = game && !priceSeasonOpen(game.events, now());
-      return finish("nothing due", off ? "the season is over or hasn't started." : "nothing timed is near. The next scheduled run looks again.");
+      return finish("nothing due", "outside a deadline's or matches' hours, or nothing more to do in them.");
     }
     const left = startedAt + budget - now().getTime();
     if (left <= 0) {

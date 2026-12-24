@@ -1,9 +1,9 @@
 // The clock's timetable: which of the repository's jobs are due at a given
-// moment, and whether anything is close enough to be worth waiting for.
+// moment, and the hours the clock is up for.
 //
 // GitHub starts scheduled workflows hours late (docs/clock.md has the
-// measurements), so .github/workflows/clock.yml stays running through the
-// hours when timing matters and starts the other workflows itself. This file
+// measurements), so .github/workflows/clock.yml stays running through
+// deadlines and matches, and only then, and starts the other workflows itself. This file
 // decides; scripts/clock-runner.ts sleeps and dispatches. Everything here is a
 // pure function of the fixtures, the time and what has run already, so asking
 // twice is safe: a job that ran, or is running, is not due again.
@@ -29,24 +29,20 @@ const DAY = 24 * HOUR;
 export const CLOCK_STARTS_DEADLINE_ARCHIVE: boolean = false;
 
 export const CLOCK_LIMITS = {
-  /**
-   * The clock keeps running when something timed is due within this many hours,
-   * and ends otherwise. Four carries it from a late match's last rebuild
-   * (22:30 UK) to the night's price change at 01:40.
-   */
-  waitHours: 4,
-  /** Match window: from this long before the day's first kickoff ... */
-  beforeKickoffHours: 2,
-  /** ... or this long before a deadline on that day, if earlier ... */
+  /** The clock is up from this long before a deadline ... */
   beforeDeadlineHours: 3,
-  /** ... to this long after the day's last kickoff (the match, the bonus points and a margin). */
-  afterKickoffHours: 3,
-  /** The day before a deadline, when clubs give team news: UK hours. */
-  eveFromHour: 12,
-  eveToHour: 22,
-  /** Other rebuilds are only worth making between these UK hours. */
-  dayFromHour: 7,
-  dayToHour: 23,
+  /** ... or, on a match day without one, from this long before the first kickoff ... */
+  beforeKickoffHours: 1,
+  /** ... until this long after the day's last kickoff at most: time for the last build, and one more try. */
+  afterKickoffMinutes: 170,
+  /** The day's last build comes this long after the last kickoff: the match is over and its bonus points are in or near. */
+  lastBuildMinutes: 140,
+  /** No build for the data's age this soon before the last one. */
+  beforeLastBuildMinutes: 30,
+  /** Injuries and prices matter most in these last hours before a deadline. */
+  finalHours: 2,
+  /** The nightly price change is no reason for a build after this UK hour: the crons have had their chance. */
+  priceChangeUntilHour: 7,
   /** At most one deploy is requested in this many minutes, whatever the data's age. */
   deployGapMinutes: 25,
   /** ... and in this many once the last three deploys have all failed (FPL is down, say). */
@@ -58,15 +54,16 @@ export const CLOCK_LIMITS = {
 } as const;
 
 /**
- * The data's age at which the clock asks for a rebuild: a little over the
- * limits the deploy workflow applies itself (scripts/plan-run.ts), so a run
- * the clock starts always finds the data old enough. On match days the fetch
- * comes about two minutes after the request, which makes the cadence 30
- * minutes.
+ * The data's age at which the clock asks for a rebuild. Each is over the limit
+ * the deploy workflow applies itself (scripts/plan-run.ts), so a run the clock
+ * starts always finds the data old enough. The fetch comes about two minutes
+ * after the request, so 28 makes a build every 30 minutes and 58 one an hour.
+ * Scores and points don't wait for a build: the browser gets them from
+ * /api/live.
  */
 export const CLOCK_DATA_AGE_MINUTES = {
-  matchWindow: MAX_DATA_AGE_MINUTES.matchDay + 8,
-  otherwise: MAX_DATA_AGE_MINUTES.otherDay + 5,
+  beforeDeadline: MAX_DATA_AGE_MINUTES.matchDay + 8,
+  matchWindow: 58,
 } as const;
 
 export type ClockJob = "deploy" | "prices" | "topManagers" | "creators" | "recap" | "dataJobs" | "archive";
@@ -102,8 +99,6 @@ export interface DueJob {
    * day's own age limit; a time is that moment (planDispatchedRun).
    */
   olderThan?: string;
-  /** Timed: the clock waits for it. Otherwise it is only started when the clock is running anyway. */
-  timed: boolean;
 }
 
 /** A moment from which a job is due, until a run of it has done the work. */
@@ -112,7 +107,6 @@ interface Slot {
   at: Date;
   until: Date;
   reason: string;
-  timed: boolean;
   /** A run started from here on counts as this slot's. Default: `at`. */
   countsFrom?: Date;
   /** How many failed runs are followed by another try. */
@@ -142,8 +136,17 @@ function deadlinesOf(events: readonly ClockEvent[]): { gameweek: number; at: Dat
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
-/** The hours around `now`'s matches when the site is rebuilt every 30 minutes, or null. */
-export function matchWindowAt({ events, fixtures }: ClockGame, now: Date): { from: Date; to: Date } | null {
+export interface ClockWindow {
+  from: Date;
+  /** When the day's last build is due. */
+  lastBuild: Date;
+  to: Date;
+  /** The day's deadline, if it has one. */
+  deadline: Date | null;
+}
+
+/** The window `now` is in: the only hours the clock stays up. Null outside, and on a day without a match. */
+export function matchWindowAt({ events, fixtures }: ClockGame, now: Date): ClockWindow | null {
   // Only kickoffs near enough to matter, grouped by UK day.
   const days = new Map<string, number[]>();
   for (const f of fixtures) {
@@ -152,30 +155,32 @@ export function matchWindowAt({ events, fixtures }: ClockGame, now: Date): { fro
     const key = ukDateKey(new Date(at));
     days.set(key, [...(days.get(key) ?? []), at]);
   }
-  const deadlines = deadlinesOf(events).filter((d) => Math.abs(d.at.getTime() - now.getTime()) <= 2 * DAY);
   for (const [day, kickoffs] of days) {
-    const deadline = deadlines.find((d) => ukDateKey(d.at) === day);
-    const from = Math.min(
-      Math.min(...kickoffs) - CLOCK_LIMITS.beforeKickoffHours * HOUR,
-      deadline ? deadline.at.getTime() - CLOCK_LIMITS.beforeDeadlineHours * HOUR : Infinity,
-    );
-    const to = Math.max(...kickoffs) + CLOCK_LIMITS.afterKickoffHours * HOUR;
-    if (now.getTime() >= from && now.getTime() < to) return { from: new Date(from), to: new Date(to) };
+    const deadline = deadlinesOf(events).find((d) => ukDateKey(d.at) === day)?.at ?? null;
+    const last = new Date(Math.max(...kickoffs));
+    const from = deadline
+      ? shift(deadline, -CLOCK_LIMITS.beforeDeadlineHours * HOUR)
+      : new Date(Math.min(...kickoffs) - CLOCK_LIMITS.beforeKickoffHours * HOUR);
+    const to = shift(last, CLOCK_LIMITS.afterKickoffMinutes * MINUTE);
+    if (now >= from && now < to) return { from, lastBuild: shift(last, CLOCK_LIMITS.lastBuildMinutes * MINUTE), to, deadline };
   }
   return null;
 }
 
-/** How old the data may get at `now`, or null when no rebuild is wanted for its age alone. */
-function rebuildRule(game: ClockGame, now: Date): { minutes: number; timed: boolean; why: string } | null {
-  if (matchWindowAt(game, now)) return { minutes: CLOCK_DATA_AGE_MINUTES.matchWindow, timed: true, why: "around today's matches" };
-  const tomorrow = ukDateKey(shift(ukTimeOn(now, 12), DAY));
-  const eve = deadlinesOf(game.events).some((d) => ukDateKey(d.at) === tomorrow);
-  const within = (from: number, to: number) => now >= ukTimeOn(now, from) && now < ukTimeOn(now, to);
-  if (eve && within(CLOCK_LIMITS.eveFromHour, CLOCK_LIMITS.eveToHour)) {
-    return { minutes: CLOCK_DATA_AGE_MINUTES.otherwise, timed: true, why: "the day before a deadline" };
+/**
+ * How old the data may get at `now`, or null when no rebuild is wanted for its
+ * age alone. Other days are left to the deploy's crons: without matches a
+ * build asks FPL for every player, about 690 requests.
+ */
+function rebuildRule(game: ClockGame, now: Date): { minutes: number; why: string } | null {
+  const window = matchWindowAt(game, now);
+  if (!window) return null;
+  const { deadline, lastBuild } = window;
+  if (deadline && now < deadline && now >= shift(deadline, -CLOCK_LIMITS.finalHours * HOUR)) {
+    return { minutes: CLOCK_DATA_AGE_MINUTES.beforeDeadline, why: "just before the deadline" };
   }
-  if (within(CLOCK_LIMITS.dayFromHour, CLOCK_LIMITS.dayToHour)) return { minutes: CLOCK_DATA_AGE_MINUTES.otherwise, timed: false, why: "in the daytime" };
-  return null;
+  if (now >= shift(lastBuild, -CLOCK_LIMITS.beforeLastBuildMinutes * MINUTE)) return null;
+  return { minutes: CLOCK_DATA_AGE_MINUTES.matchWindow, why: "around today's matches" };
 }
 
 /** Every slot that is open at `now`, for the jobs that run at set times. */
@@ -198,7 +203,6 @@ function openSlots({ events, fixtures }: ClockGame, now: Date, withArchive: bool
         countsFrom: ukTimeOn(now, PRICE_READ_FROM_UK_HOUR),
         until: startOfUkDay(shift(ukTimeOn(now, 12), DAY)),
         reason: "the night's price changes are in",
-        timed: true,
         retries: 3,
       });
     }
@@ -208,18 +212,18 @@ function openSlots({ events, fixtures }: ClockGame, now: Date, withArchive: bool
       // FPL opens the teams 40 minutes or more after a deadline. The job sees
       // for itself whether that has happened and whether it has them already.
       for (const [from, until] of [[45, 90], [90, 180], [180, 360]]) {
-        add({ job: "topManagers", at: after(from), until: after(until), reason: `Gameweek ${passed.gameweek}'s teams should be open`, timed: true, retries: 0 });
+        add({ job: "topManagers", at: after(from), until: after(until), reason: `Gameweek ${passed.gameweek}'s teams should be open`, retries: 0 });
       }
-      add({ job: "dataJobs", at: after(15), until: after(60), reason: `check Gameweek ${passed.gameweek}'s record`, timed: true, retries: 0 });
+      add({ job: "dataJobs", at: after(15), until: after(60), reason: `check Gameweek ${passed.gameweek}'s record`, retries: 0 });
     }
 
     if (next) {
       const before = (hours: number) => shift(next.at, -hours * HOUR);
       const about = (hours: number) => `${hours} hours before Gameweek ${next.gameweek}'s deadline`;
       // Who the top managers are is noted before the deadline, once the last gameweek has settled.
-      add({ job: "topManagers", at: before(20), until: before(4), reason: about(20), timed: false, retries: 0 });
-      add({ job: "topManagers", at: before(4), countsFrom: before(8), until: before(0), reason: about(4), timed: false, retries: 0 });
-      add({ job: "dataJobs", at: before(3.4), until: before(2), reason: about(3.4), timed: true, retries: 0 });
+      add({ job: "topManagers", at: before(20), until: before(4), reason: about(20), retries: 0 });
+      add({ job: "topManagers", at: before(4), countsFrom: before(8), until: before(0), reason: about(4), retries: 0 });
+      add({ job: "dataJobs", at: before(3.4), until: before(2), reason: about(3.4), retries: 0 });
 
       // The workflow's own times, less the one in the night. A run reads only
       // episodes it hasn't read, but it calls a paid model: no second try
@@ -227,14 +231,14 @@ function openSlots({ events, fixtures }: ClockGame, now: Date, withArchive: bool
       if (now >= before(96) && now < before(1)) {
         for (const [hour, end] of [[8, 14], [14, 20], [20, 23]]) {
           const at = ukTimeOn(now, hour, 23);
-          add({ job: "creators", at, countsFrom: shift(at, -3 * HOUR), until: ukTimeOn(now, end, 23), reason: about(Math.round((next.at.getTime() - now.getTime()) / HOUR)), timed: false, retries: 0 });
+          add({ job: "creators", at, countsFrom: shift(at, -3 * HOUR), until: ukTimeOn(now, end, 23), reason: about(Math.round((next.at.getTime() - now.getTime()) / HOUR)), retries: 0 });
         }
       }
 
       if (withArchive) {
         const marks = [...CAPTURE_SLOTS, HOLD_WINDOW_HOURS].sort((a, b) => b - a);
         marks.forEach((mark, i) =>
-          add({ job: "archive", at: before(mark), until: before(marks[i + 1] ?? 0.2), reason: about(mark), timed: true, retries: 3 }),
+          add({ job: "archive", at: before(mark), until: before(marks[i + 1] ?? 0.2), reason: about(mark), retries: 3 }),
         );
       }
     }
@@ -248,7 +252,7 @@ function openSlots({ events, fixtures }: ClockGame, now: Date, withArchive: bool
     if (kickoffs.length && now.getTime() < Math.max(...kickoffs) + 3 * DAY) {
       for (const [hour, end] of [[7, 13], [13, 19], [19, 23]]) {
         const at = ukTimeOn(now, hour, 37);
-        add({ job: "recap", at, countsFrom: shift(at, -3 * HOUR), until: ukTimeOn(now, end, 37), reason: `Gameweek ${settled.id} has settled`, timed: false, retries: 0 });
+        add({ job: "recap", at, countsFrom: shift(at, -3 * HOUR), until: ukTimeOn(now, end, 37), reason: `Gameweek ${settled.id} has settled`, retries: 0 });
       }
     }
   }
@@ -277,23 +281,21 @@ function deployDue(game: ClockGame, state: ClockState, now: Date): DueJob | null
   if (runs.some((r) => (r.dispatched || r.status === "failure") && now.getTime() - r.createdAt.getTime() < gap)) return null;
 
   const dataAt = state.dataAt?.getTime() ?? -Infinity;
-  const morning = ukTimeOn(now, CLOCK_LIMITS.dayFromHour);
+  const morning = ukTimeOn(now, CLOCK_LIMITS.priceChangeUntilHour);
   const change = priceChangeOn(now);
   if (now >= change && now < morning && dataAt < change.getTime()) {
-    return { job: "deploy", reason: "the nightly price change", olderThan: change.toISOString(), timed: true };
+    return { job: "deploy", reason: "the nightly price change", olderThan: change.toISOString() };
   }
-  // The night's record feeds /players/prices/: one more build once it is kept.
-  const recorded = (state.runs.prices ?? [])
-    .filter((r) => r.status === "success" && r.createdAt >= ukTimeOn(now, PRICE_READ_FROM_UK_HOUR))
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
-  if (recorded && now < morning && recorded.updatedAt <= now && dataAt < recorded.updatedAt.getTime()) {
-    return { job: "deploy", reason: "the night's prices are recorded", olderThan: recorded.updatedAt.toISOString(), timed: true };
+  const lastBuild = matchWindowAt(game, now)?.lastBuild;
+  if (lastBuild && now >= lastBuild) {
+    if (dataAt >= lastBuild.getTime()) return null;
+    return { job: "deploy", reason: "the day's last match is over", olderThan: lastBuild.toISOString() };
   }
 
   const rule = rebuildRule(game, now);
   if (!rule || now.getTime() - dataAt < rule.minutes * MINUTE) return null;
   const age = state.dataAt ? `the data is ${Math.round((now.getTime() - dataAt) / MINUTE)} minutes old` : "the data's age isn't known";
-  return { job: "deploy", reason: `${age}, ${rule.why}`, olderThan: "limit", timed: rule.timed };
+  return { job: "deploy", reason: `${age}, ${rule.why}`, olderThan: "limit" };
 }
 
 export interface ClockOptions {
@@ -308,7 +310,7 @@ export function dueNow(game: ClockGame, state: ClockState, now: Date, options: C
   if (deploy) due.push(deploy);
   for (const slot of openSlots(game, now, options.startsArchive ?? CLOCK_STARTS_DEADLINE_ARCHIVE)) {
     if (due.some((d) => d.job === slot.job)) continue;
-    if (slotIsDue(slot, state.runs[slot.job] ?? [], now)) due.push({ job: slot.job, reason: slot.reason, timed: slot.timed });
+    if (slotIsDue(slot, state.runs[slot.job] ?? [], now)) due.push({ job: slot.job, reason: slot.reason });
   }
   return due;
 }
@@ -316,11 +318,14 @@ export function dueNow(game: ClockGame, state: ClockState, now: Date, options: C
 const STEP = 5 * MINUTE;
 
 /**
- * When something timed is next due if nothing else happens, looking
- * `waitHours` ahead; null when the clock has nothing to wait for. It asks
- * dueNow about each five minutes to come, so the two can't disagree.
+ * When something is next due in the window `now` is in, if nothing else
+ * happens; null outside a window, or when the rest of it holds nothing. The
+ * clock stays up only for this. It asks dueNow about each five minutes to
+ * come, so the two can't disagree.
  */
-export function nextTimed(game: ClockGame, state: ClockState, now: Date, options: ClockOptions = {}): Date | null {
+export function nextInWindow(game: ClockGame, state: ClockState, now: Date, options: ClockOptions = {}): Date | null {
+  const window = matchWindowAt(game, now);
+  if (!window) return null;
   // Anything under way will have ended by then: only its start and result are guessed.
   const runs: ClockState["runs"] = {};
   let dataAt = state.dataAt;
@@ -328,11 +333,14 @@ export function nextTimed(game: ClockGame, state: ClockState, now: Date, options
     runs[job] = list.map((r) => (isRunning(r, now) ? { ...r, status: "success" as const, updatedAt: now } : r));
     if (job === "deploy" && list.some((r) => isRunning(r, now) && r.dispatched)) dataAt = now;
   }
-  const until = now.getTime() + CLOCK_LIMITS.waitHours * HOUR;
-  const first = Math.ceil((now.getTime() + 1) / STEP) * STEP;
-  for (let t = first; t <= until; t += STEP) {
-    const at = new Date(t);
-    if (dueNow(game, { dataAt, runs }, at, options).some((d) => d.timed)) return at;
+  for (let t = Math.ceil((now.getTime() + 1) / STEP) * STEP; t < window.to.getTime(); t += STEP) {
+    if (dueNow(game, { dataAt, runs }, new Date(t), options).length) return new Date(t);
   }
   return null;
+}
+
+/** Whether a clock should be up now: in a window, with something due now or later in it. */
+export function clockNeeded(game: ClockGame, state: ClockState, now: Date, options: ClockOptions = {}): boolean {
+  if (!matchWindowAt(game, now)) return false;
+  return dueNow(game, state, now, options).length > 0 || nextInWindow(game, state, now, options) !== null;
 }

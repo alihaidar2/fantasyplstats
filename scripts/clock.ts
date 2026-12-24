@@ -1,5 +1,5 @@
-// The clock: starts the other workflows when they are due, while something
-// timed is near (.github/workflows/clock.yml, docs/clock.md).
+// The clock: starts the other workflows when they are due, around deadlines
+// and matches (.github/workflows/clock.yml, docs/clock.md).
 //
 //   npm run clock -- --dry-run --max-minutes 3   # say what it would start, start nothing
 //

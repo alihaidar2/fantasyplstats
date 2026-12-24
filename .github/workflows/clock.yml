@@ -3,11 +3,12 @@ name: Clock
 # Starts the other workflows on time (npm run clock, docs/clock.md).
 #
 # GitHub starts this repository's schedules hours late: a daily 01:40 ran
-# between five and twenty-two hours after its time in December 2026. So around
-# matches, deadlines and the nightly price change one run of this workflow
-# stays up, asks every few minutes what is due (src/lib/fpl/clock.ts) and
-# starts it with workflow_dispatch. When nothing timed is due within four
-# hours it ends. It never builds, deploys or writes anything itself.
+# between five and twenty-two hours after its time in December 2026. So from
+# three hours before a deadline, or an hour before a day's first match, until
+# its last match is over, one run of this workflow stays up, asks every few minutes what is due (src/lib/fpl/clock.ts) and
+# starts it with workflow_dispatch. Outside those hours it
+# starts what happens to be due and ends at once: it never waits for them, and
+# is off overnight and on days without a match. It never builds, deploys or writes anything itself.
 #
 # TO STOP IT: Actions → Clock → ⋯ → Disable workflow. A run under way ends at
 # its next look, within ten minutes. Or set the repository variable CLOCK to
@@ -18,9 +19,9 @@ name: Clock
 # What keeps it in bounds (scripts/clock-runner.ts, RUNNER_LIMITS):
 # - One at a time. A run that starts while another is up waits behind it, and a
 #   later one takes its place in the queue and shows as cancelled: expected.
-# - A run ends after five hours and starts its successor, only if something is
-#   due soon and only if it was working. A run that fails starts nothing.
-# - 60 requested runs in 24 hours, whoever asked, and it stops.
+# - A run ends after five hours and starts its successor, only if more is due
+#   in the same hours and only if it was working. A run that fails starts nothing.
+# - 40 requested runs in 24 hours, whoever asked, and it stops.
 # - A deploy it asks for still checks the data's age itself (plan-run.ts).
 #
 # Forks and Dependabot: no pull request can start it, and it does nothing in a

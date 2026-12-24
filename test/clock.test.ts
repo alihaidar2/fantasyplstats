@@ -9,9 +9,10 @@ import {
   CLOCK_DATA_AGE_MINUTES,
   CLOCK_STARTS_DEADLINE_ARCHIVE,
   MAX_DATA_AGE_MINUTES,
+  clockNeeded,
   dueNow,
   matchWindowAt,
-  nextTimed,
+  nextInWindow,
   planDispatchedRun,
   priceDayAt,
   ukTimeOn,
@@ -63,45 +64,45 @@ const due = (now: Date, state: Partial<ClockState> = {}, options = {}) => dueNow
 const minutesOld = (now: Date, minutes: number) => ({ dataAt: plus(now, -minutes * MINUTE) });
 
 describe("deploys", () => {
-  it("come every 30 minutes around matches, whose window follows the fixtures", () => {
+  it("have a window from 3 hours before a deadline, or 1 before the first kickoff, until the last match is over", () => {
+    const window = (iso: string) => matchWindowAt(game(at(iso)), at(iso));
     // Saturday 26 December: deadline 11:00, last kickoff 20:00.
-    expect(matchWindowAt(game(at("2026-12-26T09:00:00Z")), at("2026-12-26T09:00:00Z"))).toEqual({ from: at("2026-12-26T08:00:00Z"), to: at("2026-12-26T23:00:00Z") });
-    // A day of a gameweek under way: from two hours before the first kickoff.
-    expect(matchWindowAt(game(at("2026-12-27T13:00:00Z")), at("2026-12-27T13:00:00Z"))?.from).toEqual(at("2026-12-27T12:00:00Z"));
-    const now = at("2026-12-26T16:00:00Z");
-    expect(due(now, minutesOld(now, 27))).not.toContain("deploy");
-    expect(due(now, minutesOld(now, 28))).toContain("deploy");
+    expect(window("2026-12-26T09:00:00Z")).toEqual({ from: at("2026-12-26T08:00:00Z"), lastBuild: at("2026-12-26T22:20:00Z"), to: at("2026-12-26T22:50:00Z"), deadline: at("2026-12-26T11:00:00Z") });
+    expect(window("2026-12-26T07:59:00Z")).toBeNull();
+    expect(window("2026-12-27T13:00:00Z")).toMatchObject({ from: at("2026-12-27T13:00:00Z"), to: at("2026-12-27T21:50:00Z"), deadline: null });
+    expect(window("2026-12-28T14:00:00Z")).toBeNull();
   });
 
-  it("come every two hours otherwise, waited for only on the day before a deadline", () => {
-    const quiet = at("2027-01-12T14:00:00Z");
-    const eve = at("2027-01-15T14:00:00Z");
-    for (const now of [quiet, eve]) {
-      expect(due(now, minutesOld(now, 114))).not.toContain("deploy");
-      expect(due(now, minutesOld(now, 115))).toContain("deploy");
+  it("come every hour in it, every half hour in the last two before the deadline, and once when the last match is over", () => {
+    const asks = (iso: string, minutes: number) => due(at(iso), minutesOld(at(iso), minutes)).includes("deploy");
+    for (const [iso, limit] of [["2026-12-26T08:30:00Z", 58], ["2026-12-26T09:00:00Z", 28], ["2026-12-26T10:55:00Z", 28], ["2026-12-26T11:00:00Z", 58], ["2026-12-26T16:00:00Z", 58]] as const) {
+      expect(asks(iso, limit - 1)).toBe(false);
+      expect(asks(iso, limit)).toBe(true);
     }
-    const deploy = (now: Date) => dueNow(game(now), { ...minutesOld(now, 200), runs: {} }, now).find((d) => d.job === "deploy")!;
-    expect(deploy(quiet).timed).toBe(false);
-    expect(deploy(eve).timed).toBe(true);
-    // Nobody needs one at 05:00, unless the night's prices aren't in yet.
-    const night = at("2027-01-12T05:00:00Z");
-    expect(due(night, minutesOld(night, 180))).not.toContain("deploy");
-    expect(due(night, minutesOld(night, 240))).toContain("deploy");
+    // Held back for the last one, which any older data is behind.
+    expect(asks("2026-12-26T22:00:00Z", 70)).toBe(false);
+    expect(asks("2026-12-26T22:20:00Z", 5)).toBe(true);
+    expect(asks("2026-12-26T22:40:00Z", 10)).toBe(false);
+  });
+
+  it("are left to the crons on other days", () => {
+    for (const iso of ["2027-01-12T14:00:00Z", "2027-01-15T14:00:00Z", "2026-12-26T23:30:00Z"]) expect(due(at(iso), minutesOld(at(iso), 600))).not.toContain("deploy");
   });
 
   it("are only asked for when the deploy's own age rule would build", () => {
-    expect(CLOCK_DATA_AGE_MINUTES.matchWindow).toBeGreaterThan(MAX_DATA_AGE_MINUTES.matchDay);
-    expect(CLOCK_DATA_AGE_MINUTES.otherwise).toBeGreaterThan(MAX_DATA_AGE_MINUTES.otherDay);
+    expect(CLOCK_DATA_AGE_MINUTES.beforeDeadline).toBeGreaterThan(MAX_DATA_AGE_MINUTES.matchDay);
+    expect(CLOCK_DATA_AGE_MINUTES.matchWindow).toBeGreaterThan(CLOCK_DATA_AGE_MINUTES.beforeDeadline);
   });
 
-  it("are asked for once after the price change, and once when the night's record is kept", () => {
+  it("come once after the price change when a clock is up anyway, which it never waits for", () => {
     const change = at("2027-01-12T01:40:00Z");
-    expect(dueNow(game(change), { dataAt: at("2027-01-12T01:30:00Z"), runs: {} }, change)).toMatchObject([{ job: "deploy", olderThan: "2027-01-12T01:40:00.000Z", timed: true }]);
+    const old = { dataAt: at("2027-01-12T01:30:00Z"), runs: {} };
+    expect(dueNow(game(change), old, change)).toMatchObject([{ job: "deploy", olderThan: "2027-01-12T01:40:00.000Z" }]);
     expect(due(change, { dataAt: change })).toEqual([]);
-    const later = at("2027-01-12T03:10:00Z");
-    const prices = [run(at("2027-01-12T03:02:00Z"))];
-    expect(dueNow(game(later), { dataAt: at("2027-01-12T01:42:00Z"), runs: { prices } }, later)).toMatchObject([{ job: "deploy", olderThan: "2027-01-12T03:06:00.000Z" }]);
-    expect(due(later, { dataAt: at("2027-01-12T03:09:00Z"), runs: { prices } })).toEqual([]);
+    for (const now of [plus(change, -10 * MINUTE), change]) {
+      expect(nextInWindow(game(now), old, now)).toBeNull();
+      expect(clockNeeded(game(now), old, now)).toBe(false);
+    }
   });
 
   it("aren't asked for while one is queued or running, nor soon after one that was asked for", () => {
@@ -195,11 +196,9 @@ describe("the deadline archive", () => {
     expect(due(deadline, {}, on)).not.toContain("archive");
   });
 
-  it("would keep the clock up for the marks", () => {
-    const now = plus(deadline, -74 * HOUR);
-    const state = { dataAt: now, runs: { prices: [run(at("2027-01-13T03:02:00Z"))] } };
-    expect(nextTimed(game(now), state, now, on)).toEqual(plus(deadline, -72 * HOUR));
-    expect(nextTimed(game(now), state, now)).toBeNull();
+  it("wouldn't keep the clock up for the marks before a window", () => {
+    const now = plus(deadline, -73 * HOUR);
+    expect(nextInWindow(game(now), { dataAt: now, runs: {} }, now, on)).toBeNull();
   });
 });
 
@@ -243,48 +242,62 @@ const upHours = (out: Outcome) => out.clocks.reduce((sum, c) => sum + (c.to.getT
 const expectOneAtATime = (out: Outcome) => out.clocks.slice(1).forEach((c, i) => expect(c.from >= out.clocks[i].to).toBe(true));
 
 describe("a simulated clock", () => {
-  it("keeps the site within half an hour through a deadline and match day", async () => {
-    const out = await simulate({ game, from: at("2026-12-26T06:30:00Z"), to: at("2026-12-27T09:00:00Z") });
-    const builds = out.builds.filter((b) => b >= at("2026-12-26T08:00:00Z") && b <= at("2026-12-26T23:00:00Z"));
-    expect(builds.length).toBeGreaterThanOrEqual(27);
-    expect(Math.max(...gaps(builds))).toBeLessThanOrEqual(35);
+  it("covers a deadline and match day, then goes off for the night", async () => {
+    const from = at("2026-12-26T08:00:00Z");
+    const out = await simulate({ game, from, to: at("2026-12-27T12:00:00Z"), dataAt: plus(from, -HOUR), restarts: true });
+    const between = (a: string, b: string) => out.builds.filter((d) => d >= at(a) && d < at(b));
+    expect(Math.max(...gaps(between("2026-12-26T09:00:00Z", "2026-12-26T11:00:00Z")))).toBeLessThanOrEqual(35);
+    expect(Math.max(...gaps(between("2026-12-26T10:00:00Z", "2026-12-26T21:59:00Z")))).toBeLessThanOrEqual(65);
+    expect(between("2026-12-26T22:20:00Z", "2026-12-27T12:00:00Z")).toHaveLength(1);
+    expect(out.builds.length).toBeLessThanOrEqual(18);
     expect(out.skipped).toBe(0);
-    // Up through the evening and the night's prices by handing over, then off.
-    expect(out.handovers).toBeGreaterThanOrEqual(3);
-    expect(out.clocks.at(-1)!.end).toBe("nothing due");
-    expect(out.clocks.at(-1)!.to < at("2026-12-27T05:00:00Z")).toBe(true);
-    expect(of(out, "prices")).toHaveLength(2); // Saturday's, late, and Sunday's
+    expect(out.handovers).toBe(2);
+    expect(out.clocks).toHaveLength(3);
+    expect(out.clocks[2].end).toBe("nothing due");
+    expect(out.clocks[2].to <= at("2026-12-26T22:50:00Z")).toBe(true);
+    expect(of(out, "prices")).toHaveLength(1);
     expect(of(out, "topManagers")[1].toISOString()).toMatch(/^2026-12-26T11:4[5-9]/);
     expectOneAtATime(out);
     expect(perDay(out)).toBeLessThan(RUNNER_LIMITS.dispatchesPerDay);
     expect(of(out, "archive")).toEqual([]);
   });
 
-  it("is up only for the night's prices in a week without matches", async () => {
-    // An arrival every six hours, and so one within four hours of 01:40.
+  it("is never up in a week without matches, but starts what is due when its cron comes by", async () => {
+    // One comes at 05:00 each day, after the night's changes. The site's data is new enough on the first.
     const from = at("2027-01-09T05:00:00Z");
-    const arrivals = Array.from({ length: 20 }, (_, i) => plus(from, i * 6 * HOUR));
-    const out = await simulate({ game, from, to: at("2027-01-14T05:00:00Z"), arrivals });
-    expect(of(out, "prices").map((d) => d.toISOString().slice(0, 13))).toEqual(["2027-01-09T05", "2027-01-10T03", "2027-01-11T03", "2027-01-12T03", "2027-01-13T03", "2027-01-14T03"]);
-    expect(upHours(out) / 5).toBeLessThan(5);
-    expect(out.builds.length / 5).toBeLessThanOrEqual(6);
+    const every6h = Array.from({ length: 20 }, (_, i) => plus(from, i * 6 * HOUR));
+    const out = await simulate({ game, from, to: at("2027-01-14T00:00:00Z"), arrivals: every6h, checks: every6h.map((d) => plus(d, HOUR)), restarts: true });
+    expect(of(out, "prices")).toHaveLength(5);
+    expect(of(out, "deploy")).toHaveLength(4);
+    expect(upHours(out)).toBe(0);
     expect(out.handovers).toBe(0);
   });
 
+  it("is started by the data jobs check in a window only", async () => {
+    const world = { game, from: at("2026-12-27T00:00:00Z"), to: at("2026-12-28T12:00:00Z"), arrivals: [], restarts: true };
+    const night = await simulate({ ...world, checks: [at("2026-12-27T03:00:00Z"), at("2026-12-27T12:30:00Z"), at("2026-12-28T09:00:00Z")] });
+    expect(night.clocks).toEqual([]);
+    // Late is better than not at all.
+    const late = await simulate({ ...world, checks: [at("2026-12-27T12:30:00Z"), at("2026-12-27T15:10:00Z")] });
+    expect(late.clocks[0].from).toEqual(at("2026-12-27T15:11:00Z"));
+    expect(late.builds.at(-1)! >= at("2026-12-27T21:20:00Z")).toBe(true);
+  });
+
   it.each([
-    ["clocks go back", "2026-10-24T21:30:00Z", "2026-10-25T00:40:00Z", "2026-10-25T03:02:00Z"],
-    ["clocks go forward", "2027-03-27T23:00:00Z", "2027-03-28T01:40:00Z", "2027-03-28T02:02:00Z"],
-    ["summer", "2026-10-22T22:00:00Z", "2026-10-23T00:40:00Z", "2026-10-23T02:02:00Z"],
-  ])("gets the night right when the %s", async (_, from, change, record) => {
-    const out = await simulate({ game, from: at(from), to: plus(at(from), 9 * HOUR), dataAt: plus(at(from), -10 * MINUTE) });
-    const build = out.builds.find((b) => b >= at(change))!;
-    expect((build.getTime() - Date.parse(change)) / MINUTE).toBeLessThanOrEqual(8);
-    const [prices, ...more] = of(out, "prices").filter((d) => d >= at(change));
-    expect(more).toEqual([]);
-    expect((prices.getTime() - Date.parse(record)) / MINUTE).toBeLessThanOrEqual(5);
-    expect(priceDayAt(prices)).toBe(record.slice(0, 10));
-    // ... and a build with the record in it.
-    expect(out.builds.some((b) => b > prices && b.getTime() - prices.getTime() <= 15 * MINUTE)).toBe(true);
+    ["clocks have gone back", "2026-10-25T03:00:00Z"],
+    ["clocks have gone forward", "2027-03-28T02:00:00Z"],
+    ["UK is on summer time", "2026-10-23T02:00:00Z"],
+  ])("records the night's prices from 03:00 UK when the %s", async (_, three) => {
+    const arrivals = [-30, 1, 5, 60].map((m) => plus(at(three), m * MINUTE));
+    const out = await simulate({ game, from: plus(at(three), -HOUR), to: plus(at(three), 3 * HOUR), arrivals });
+    expect(of(out, "prices")).toEqual([plus(at(three), 5 * MINUTE)]);
+    expect(priceDayAt(of(out, "prices")[0])).toBe(three.slice(0, 10));
+    expect(upHours(out)).toBe(0);
+  });
+
+  it("has its window by the UK's day when the clocks change", () => {
+    const now = at("2026-10-25T13:30:00Z");
+    expect(matchWindowAt(game(now), now)).toMatchObject({ from: at("2026-10-25T13:00:00Z"), to: at("2026-10-25T16:50:00Z") });
   });
 
   it("does nothing in the summer", async () => {
@@ -299,7 +312,7 @@ describe("a simulated clock", () => {
     const out = await simulate({ game, from: at("2026-12-26T09:00:00Z"), to: at("2026-12-26T20:00:00Z"), fails: (job, t) => job === "deploy" && down(t) });
     expect(of(out, "deploy").filter(down).length).toBeLessThanOrEqual(6);
     expect(out.clocks.every((c) => c.end !== "failed")).toBe(true);
-    expect(out.builds.some((b) => b >= at("2026-12-26T17:00:00Z") && b < at("2026-12-26T19:10:00Z"))).toBe(true);
+    expect(out.builds.some((b) => b >= at("2026-12-26T17:00:00Z") && b < at("2026-12-26T19:30:00Z"))).toBe(true);
   });
 
   it("ends without a successor when it starts and nothing can be read", async () => {
@@ -322,7 +335,7 @@ describe("a simulated clock", () => {
     const once = await simulate({ ...world, crashAt: at("2026-12-26T14:05:00Z") });
     expect(once.clocks[0].end).toBe("crashed");
     expect(once.clocks[1].from.getTime() - once.clocks[0].to.getTime()).toBeLessThanOrEqual(2 * MINUTE);
-    expect(Math.max(...gaps(once.builds))).toBeLessThanOrEqual(35);
+    expect(Math.max(...gaps(once.builds))).toBeLessThanOrEqual(90); // the hourly ones make way for the last
     const always = await simulate({ ...world, githubDown: () => true });
     expect(always.clocks.map((c) => c.end)).toEqual(["failed", "failed", "failed"]);
   });
@@ -333,8 +346,8 @@ describe("a simulated clock", () => {
     expectOneAtATime(out);
     // Whoever waited takes over, so nobody has to be asked.
     expect(out.handovers).toBe(0);
-    expect(out.clocks.length).toBeLessThanOrEqual(8);
-    expect(Math.max(...gaps(out.builds))).toBeLessThanOrEqual(35);
+    expect(out.clocks.length).toBeLessThanOrEqual(10);
+    expect(Math.max(...gaps(out.builds))).toBeLessThanOrEqual(90);
   });
 
   it("leaves room for the cron deploys", async () => {

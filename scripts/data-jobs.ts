@@ -57,7 +57,7 @@ export const DATA_JOB_LIMITS = {
   /** ... in this many hours. Then it is left alone and reported. */
   clockFailureHours: 6,
   /** ... and not this soon after its last run ended by itself. */
-  clockRestMinutes: 30,
+  clockRestMinutes: 10,
 } as const;
 
 /** The first gameweek the archive could have kept, by season; from gameweek 1 in any other. */
@@ -300,7 +300,7 @@ export async function checkRecap({ events, now, published, openPulls, lastKickof
 
 export interface ClockCheckArgs {
   now: Date;
-  /** The clock would have something to wait for now (nextTimed, dueNow). */
+  /** The clock should be up now (clockNeeded). */
   needed: boolean;
   /** Why it is meant to be off, or null: the CLOCK variable, or its workflow is disabled or not on master yet. */
   off: string | null;
@@ -311,7 +311,7 @@ export interface ClockCheckArgs {
 }
 
 /**
- * The clock ends by itself when nothing is near, so not running is no problem
+ * The clock is only up around deadlines and matches, so not running is no problem
  * in itself. When it is needed and isn't running, this check starts it again
  * (`restart`) and says nothing; the issue opens only when that can't help. The
  * site updates without it, just later, so nothing here is urgent.
@@ -335,7 +335,7 @@ export function checkClock({ now, needed, off, runs, dispatches }: ClockCheckArg
       restart: false,
     };
   }
-  if (!needed) return quiet("Nothing timed is near, so the clock needn't run.", latest?.conclusion !== "success");
+  if (!needed) return quiet("It isn't a deadline's or matches' hours, or nothing more is due in them.", latest?.conclusion !== "success");
   if (dispatches >= RUNNER_LIMITS.dispatchesPerDay) {
     return {
       ...problem(

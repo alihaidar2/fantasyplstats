@@ -29,7 +29,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { creatorCallsPath, DEFAULT_CREATOR_CALLS_DIR } from "../src/lib/creators/calls";
-import { DEFAULT_FPL_BASE_URL, createFplClient, dueNow, nextTimed, seasonOfEvents, type Bootstrap, type ClockJob, type ClockState } from "../src/lib/fpl";
+import { DEFAULT_FPL_BASE_URL, clockNeeded, createFplClient, seasonOfEvents, type Bootstrap, type ClockJob, type ClockState } from "../src/lib/fpl";
 import { loadRecaps, recapContentDir } from "../src/lib/recaps";
 import { countDayDispatches, readSiteDataAt } from "./clock-inputs";
 import { CLOCK_WORKFLOW, CLOCK_WORKFLOWS, toClockRuns } from "./clock-runner";
@@ -131,14 +131,14 @@ async function main(): Promise<void> {
   const callsPublished = (gameweek: number) => existsSync(creatorCallsPath(path.resolve(DEFAULT_CREATOR_CALLS_DIR), season, gameweek));
   const recapPublished = (gameweek: number) => recaps.some((r) => r.season === season && r.gameweek === gameweek);
 
-  // The clock: would it have anything to wait for?
+  // The clock: is this a window it should be up for?
   const fixtures = await client.getFixtures().catch(() => null);
   const clockState: ClockState = { dataAt: await readSiteDataAt().catch(() => null), runs: Object.fromEntries(Object.keys(CLOCK_WORKFLOWS).map((job) => [job, toClockRuns(runs[job as ClockJob])])) };
   const game = fixtures && { events, fixtures };
   const workflowState = github ? await github.workflowState(CLOCK_WORKFLOW).catch(() => "missing") : "missing";
   const clock = checkClock({
     now,
-    needed: game !== null && (dueNow(game, clockState, now).some((d) => d.timed) || nextTimed(game, clockState, now) !== null),
+    needed: game !== null && clockNeeded(game, clockState, now),
     off: process.env.CLOCK?.trim().toLowerCase() === "off" ? "the repository variable CLOCK says so" : workflowState !== "active" ? `its workflow is ${workflowState.replace("_", " ")}` : null,
     runs: runs.clock,
     dispatches: github ? await countDayDispatches(github, branch, now) : 0,
@@ -214,7 +214,7 @@ async function main(): Promise<void> {
     row("creators", "Creator calls", calls ? `GW${calls}` : "nothing"),
     row("recap", "Recap", recap ? `GW${recap}` : "nothing"),
     `| Deploy | ${lastSuccess(runs.deploy)} | see [Site freshness](https://fantasyplstats.com/health.json) | within 2 hours |`,
-    `| ${clock.ok ? "✅" : "⚠️"} Clock | ${lastSuccess(runs.clock)} | ${clock.message}${clock.restart ? " Started." : ""} | [when timing matters](https://github.com/${repo ?? ""}/blob/${branch}/docs/clock.md) |`,
+    `| ${clock.ok ? "✅" : "⚠️"} Clock | ${lastSuccess(runs.clock)} | ${clock.message}${clock.restart ? " Started." : ""} | [around deadlines and matches](https://github.com/${repo ?? ""}/blob/${branch}/docs/clock.md) |`,
   ].join("\n");
   const notes = Object.values(checks).filter((c) => !c.ok).map((c) => `- ⚠️ ${c.message} ${c.advice}`);
   const summary = [`Checked ${utc(now)}${dryRun ? " (dry run: no issue was changed)" : ""}.`, table, ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");
