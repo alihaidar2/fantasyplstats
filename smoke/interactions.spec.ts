@@ -159,6 +159,26 @@ test("the search closes on Escape, gives focus back and leaves typing alone", as
   await expect(searchBox(page)).toBeHidden();
 });
 
+test("the marked result stays marked when the names load above it", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/search.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(PATHS.points);
+  // The button's role comes from the script that also listens for "/".
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(searchBox(page)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const marked = page.getByRole("option", { selected: true });
+  const text = await marked.innerText();
+  release();
+  await expect(page.getByRole("group", { name: "Most owned players" }).getByRole("option")).toHaveCount(4);
+  await expect(marked).toHaveCount(1);
+  expect(await marked.innerText()).toBe(text);
+});
+
 test("the search says when nothing is found", async ({ page }) => {
   await page.goto(PATHS.points);
   await page.getByRole("button", { name: "Search", exact: true }).click();
