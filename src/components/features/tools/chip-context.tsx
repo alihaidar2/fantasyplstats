@@ -88,7 +88,7 @@ export function ChipContext({ records, managers }: Readonly<{ records: readonly 
               lasts for weeks, hardly one at all. Brackets are the lowest and highest.
             </p>
           </header>
-          <div className="grid gap-3 sm:grid-cols-2 md:gap-[18px] xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 md:gap-[18px]">
             {CHIP_ORDER.map((chip) => {
               const record = set.chips.find((c) => c.chip === chip);
               return record ? <RecordCard key={chip} record={record} through={set.through} /> : null;
@@ -159,8 +159,14 @@ export function ChipContext({ records, managers }: Readonly<{ records: readonly 
           </p>
           <p>
             Each figure was tested on the tracked managers&apos; real squads before Gameweeks {test.from} to {test.to} of {test.season}, using only what
-            was known at each deadline, and each chip&apos;s card says how it did. The test has one season, no double or blank gameweeks and {test.managers}{" "}
-            squads that are much alike, so it says little about the weeks chips are usually saved for.
+            was known at each deadline, and each chip&apos;s card says how it did. The two sums held up on average: benches expected{" "}
+            {test.chips.bboost.expected.value.toFixed(1)} scored {test.chips.bboost.happened.value.toFixed(1)}, and best starters expected{" "}
+            {test.chips["3xc"].expected.value.toFixed(1)} scored {test.chips["3xc"].happened.value.toFixed(1)}. The two searches did not: the squads they
+            found were expected to beat these managers&apos; own by {test.chips.freehit.expected.value.toFixed(1)} (Free Hit) and{" "}
+            {test.chips.wildcard.expected.value.toFixed(1)} (Wildcard), and came out {signed(test.chips.freehit.happened.value)} and{" "}
+            {signed(test.chips.wildcard.happened.value)}. Read those two figures as the most the estimates can see, not as a gain to count on. The test
+            has one season, no double or blank gameweeks and {test.managers} squads that are much alike and very good, so it says little about the weeks
+            chips are usually saved for, or about a squad with players missing.
           </p>
           <p>
             Nothing on this page predicts a double or blank gameweek, and nothing ranks the gameweeks after the third: FPL&apos;s fixture list and its

@@ -25,11 +25,16 @@ export interface ValueTest {
   /** Eight results in ten were between the figure plus `low` and the figure plus `high`. */
   low: number;
   high: number;
+  /** Free Hit and Wildcard: the share of squad-weeks in which the squad the search found scored less than the one it was set against. */
+  belowZero: number | null;
 }
 
 /**
  * The test of the page's values: `npx tsx scripts/eval-chip-planner.ts`, the tracked managers' real
- * squads before each deadline, valued from what was known then (docs/chip-planner.md).
+ * squads before each deadline, valued from what was known then (docs/chip-planner.md). Run on
+ * 24 December 2026. The Wildcard's needs three gameweeks after its deadline, so it stops two short.
+ * Nearly every squad had the same best starter each gameweek, so Triple Captain's 320 squad-weeks
+ * are 12 results: `CAPTAIN_RESULTS` says so on the page instead of a spread.
  */
 export const CHIP_VALUE_TEST: {
   season: string;
@@ -43,12 +48,15 @@ export const CHIP_VALUE_TEST: {
   to: 16,
   managers: 28,
   chips: {
-    bboost: { n: 0, gameweeks: 0, expected: { value: 0, low: 0, high: 0 }, happened: { value: 0, low: 0, high: 0 }, typicalMiss: 0, low: 0, high: 0 },
-    "3xc": { n: 0, gameweeks: 0, expected: { value: 0, low: 0, high: 0 }, happened: { value: 0, low: 0, high: 0 }, typicalMiss: 0, low: 0, high: 0 },
-    freehit: { n: 0, gameweeks: 0, expected: { value: 0, low: 0, high: 0 }, happened: { value: 0, low: 0, high: 0 }, typicalMiss: 0, low: 0, high: 0 },
-    wildcard: { n: 0, gameweeks: 0, expected: { value: 0, low: 0, high: 0 }, happened: { value: 0, low: 0, high: 0 }, typicalMiss: 0, low: 0, high: 0 },
+    bboost: { n: 320, gameweeks: 12, expected: { value: 10.0, low: 9.5, high: 10.4 }, happened: { value: 11.3, low: 9.5, high: 13.5 }, typicalMiss: 4.1, low: -5.8, high: 10.1, belowZero: null },
+    "3xc": { n: 320, gameweeks: 12, expected: { value: 6.2, low: 6.0, high: 6.5 }, happened: { value: 5.9, low: 4.1, high: 7.8 }, typicalMiss: 2.3, low: -4.1, high: 2.3, belowZero: null },
+    freehit: { n: 320, gameweeks: 12, expected: { value: 5.1, low: 4.4, high: 5.9 }, happened: { value: 0.7, low: -5.9, high: 7.0 }, typicalMiss: 10.5, low: -22.7, high: 15.0, belowZero: 0.45 },
+    wildcard: { n: 265, gameweeks: 10, expected: { value: 6.2, low: 5.1, high: 7.5 }, happened: { value: -8.1, low: -17.8, high: 1.2 }, typicalMiss: 15.7, low: -42.0, high: 10.8, belowZero: 0.61 },
   },
 };
+
+/** The best starter's points in the test's twelve gameweeks, lowest and highest: what Triple Captain's spread really is. */
+export const CAPTAIN_RESULTS = { gameweeks: 12, lowest: 1, highest: 13 } as const;
 
 export interface ChipBenchmark {
   chip: ChipName;

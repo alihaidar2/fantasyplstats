@@ -15,7 +15,7 @@ import { Shirt } from "@/components/common/shirt";
 import { Strip } from "@/components/common/strip";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { planInput, DEFAULT_PLAN_OPTIONS } from "@/lib/stats/best-plan";
-import { CHIP_VALUE_TEST, type ValueTest } from "@/lib/stats/chip-benchmarks";
+import { CAPTAIN_RESULTS, CHIP_VALUE_TEST, type ValueTest } from "@/lib/stats/chip-benchmarks";
 import {
   CHIP_LABELS,
   CHIP_ORDER,
@@ -130,15 +130,34 @@ function Tile({ gameweek, value, note, state }: Readonly<{ gameweek: number; val
   );
 }
 
-function TestLine({ test, unit }: Readonly<{ test: ValueTest; unit: string }>) {
+function TestLine({ test, unit, captain }: Readonly<{ test: ValueTest; unit: string; captain?: boolean }>) {
   if (test.n === 0) return null;
-  const { from, to, season } = CHIP_VALUE_TEST;
+  const { from, to, season, managers } = CHIP_VALUE_TEST;
+  const searched = test.belowZero !== null;
+  const notShown = test.happened.low <= 0;
   return (
-    <p>
-      <b className="font-[650] text-fg">How it has done.</b> On {test.n} squad-weeks of good managers&apos; real squads (Gameweeks {from} to {to},{" "}
-      {season}), {unit} averaged {signed(test.expected.value)} and what happened averaged {signed(test.happened.value)} ({test.happened.low.toFixed(1)} to{" "}
-      {test.happened.high.toFixed(1)}). One gameweek is far less sure than the average: half of the results were within {test.typicalMiss.toFixed(1)}{" "}
-      points of the figure, and eight in ten between {signed(test.low)} and {signed(test.high)} of it.
+    <p className={searched ? styles.tested : undefined}>
+      <b className="font-[650] text-fg">How it has done.</b> Tested on the real squads of {managers} good managers before {test.gameweeks} deadlines (Gameweeks{" "}
+      {from} to {to}, {season}; {test.n} squad-weeks): {unit} averaged {signed(test.expected.value)}, and what happened averaged{" "}
+      {signed(test.happened.value)} ({signed(test.happened.low)} to {signed(test.happened.high)}).{" "}
+      {searched && (
+        <>
+          {notShown ? "So the gain it promised didn't show up: the range includes nothing at all. " : ""}
+          The squad the search found scored less than the one it was set against {Math.round(test.belowZero! * 100)}% of the time. These managers are
+          among the best in the game, and their own squads are hard to beat; a squad further from theirs hasn&apos;t been tested.{" "}
+        </>
+      )}
+      {captain ? (
+        <>
+          Nearly every squad had the same best starter, so that is {CAPTAIN_RESULTS.gameweeks} results, not {test.n}: he scored from{" "}
+          {CAPTAIN_RESULTS.lowest} to {CAPTAIN_RESULTS.highest}.
+        </>
+      ) : (
+        <>
+          One gameweek is far less sure than the average: half of the results were within {test.typicalMiss.toFixed(1)} points of the figure, and eight in
+          ten between {signed(test.low)} and {signed(test.high)} of it.
+        </>
+      )}
     </p>
   );
 }
@@ -269,7 +288,7 @@ function TripleCaptain({ data, gameweeks, played, known, quick }: CardProps & { 
             <b className="font-[650] text-fg">What would change it.</b> A double gameweek for a player you own (two matches, about twice the figure), an
             injury or a rest, and a transfer for someone who expects more.
           </p>
-          <TestLine test={CHIP_VALUE_TEST.chips["3xc"]} unit="the figure" />
+          <TestLine test={CHIP_VALUE_TEST.chips["3xc"]} unit="the figure" captain />
         </>
       }
     >
@@ -331,7 +350,7 @@ function Changes({ data, out, incoming }: Readonly<{ data: ToolsData; out: reado
   return (
     <ul>
       {incoming.map((id, i) => (
-        <PlayerRow key={id} player={data.byId.get(id)} note={`for ${data.byId.get(out[i])?.name ?? "a player"}`} figure={`£${formatTenths(data.byId.get(id)?.price ?? 0)}m`} />
+        <PlayerRow key={id} player={data.byId.get(id)} note={`for ${data.byId.get(out[i])?.name ?? "a player"}`} figure={formatTenths(data.byId.get(id)?.price ?? 0)} />
       ))}
     </ul>
   );
@@ -365,7 +384,7 @@ function FreeHit({ data, gameweeks, played, known, search, stale, onSolve, onCan
         <>
           <p>
             <b className="font-[650] text-fg">What it leaves out.</b> The search picks the players whose figures are highest, and those are the figures most
-            likely to be too high, so expect less than this. Prices are today&apos;s list prices, not your selling prices. Nobody FPL has flagged is bought.
+            likely to be too high, so expect less than this (the test below says how much less). Prices are today&apos;s list prices, not your selling prices. Nobody FPL has flagged is bought.
             The squad&apos;s worth is its XI, the captain again and a tenth of each outfield substitute.
           </p>
           <p>
@@ -733,7 +752,7 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
                   : loaded.source === "link"
                     ? "The squad in this page's link."
                     : "The squad saved in this browser by the squad planner, with the transfers planned there."}{" "}
-                £{formatTenths(input?.bank ?? plan.bank)}m in the bank. Prices are today&apos;s, not your selling prices.
+                {formatTenths(input?.bank ?? plan.bank)} in the bank. Prices are today&apos;s, not your selling prices.
               </p>
               <ul className={styles.squad}>
                 {squad.map((p) => (

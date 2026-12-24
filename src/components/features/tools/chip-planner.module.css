@@ -206,9 +206,11 @@
 .outlook td:nth-child(2) {
   width: 100%;
 }
-.outlook tbody th[scope="row"] {
+.outlook tbody th[scope="row"],
+.bench tbody th[scope="row"] {
   border-top: 1px solid var(--row-line);
   font-size: 15px;
+  color: var(--fg);
 }
 .group {
   border-top: 1px solid var(--row-line);
@@ -256,6 +258,13 @@
   width: 100%;
   min-width: 200px;
 }
-.bench td.num {
+.bench td:global(.num) {
   white-space: nowrap;
+}
+
+/* The test's result for a searched chip, which didn't hold up: set apart, so the figure above is never read without it. */
+.tested {
+  border-radius: 14px;
+  background: var(--sunk);
+  padding: 10px 14px;
 }
