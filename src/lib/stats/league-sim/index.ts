@@ -6,3 +6,4 @@ export * from "./engine";
 export * from "./fit";
 export * from "./params";
 export * from "./random";
+export * from "./view";
