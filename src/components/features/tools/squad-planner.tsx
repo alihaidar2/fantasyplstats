@@ -6,7 +6,12 @@ import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { Band } from "@/components/layout/band";
 import { IntentLink } from "@/components/common/intent-link";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
+import { NewsAgo } from "@/components/features/news/news-bits";
+import { useNews, useNewsAsked } from "@/components/features/news/use-news";
 import { PATHS, playerPath } from "@/lib/site";
+import { fieldedTeam } from "@/lib/stats/team-import";
+import type { NewsState } from "@/lib/stats/news-store";
+import { applyNews, freshWords, squadNews } from "@/lib/stats/planner-news";
 import { TeamImport } from "./team-import";
 import {
   addBlockReason,
@@ -35,6 +40,7 @@ import {
   positionRule,
   removePlayer,
   replacementBudget,
+  resultingSquad,
   setCaptain,
   setVice,
   SQUAD_SIZE,
@@ -69,16 +75,8 @@ import { SquadFixtures } from "./squad-fixtures";
 import { TransferIdeas } from "./transfer-ideas";
 import { readViews, saveViews } from "./view-storage";
 import { YourViewDialog, YourViews } from "./your-view";
-import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, savedPlanFromOtherSeason, type SavedPlan } from "./planner-storage";
+import { readSavedPlan as readSaved, savedPlanFromOtherSeason, savePlan, type SavedTeam } from "./planner-storage";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
-
-function writeSaved(saved: SavedPlan) {
-  try {
-    window.localStorage.setItem(PLANNER_STORAGE_KEY, JSON.stringify(saved));
-  } catch {
-    // Private mode or full storage: the URL still holds the squad.
-  }
-}
 
 const quiet = "btn disabled:cursor-not-allowed disabled:opacity-50";
 const primary = "btn btn-brand disabled:cursor-not-allowed disabled:opacity-50";
@@ -89,6 +87,8 @@ const sell = "bg-sunk! text-danger!";
 
 const TITLE = "Squad and transfer planner";
 const LEAD = "Tap a player to captain, bench, swap or sell him. The planner checks FPL's rules and adds up the money.";
+/** The longest the planner waits for FPL's news before it opens without it. */
+const NEWS_PATIENCE_MS = 800;
 const playerKey = (id: number) => `player-${id}`;
 const openKey = (id: number) => `open-${id}`;
 const one = (position: PositionId) => positionRule(position).plural.toLowerCase().replace(/s$/, "");
@@ -102,19 +102,27 @@ interface Note {
 
 export default function SquadPlanner({ version }: Readonly<{ version: string }>) {
   const state = useToolsData(version);
-  if (state.status !== "ready") {
+  // Asked for beside the data and waited for a moment, so the squad isn't drawn twice.
+  const asked = useNewsAsked(version, NEWS_PATIENCE_MS);
+  if (state.status !== "ready" || !asked) {
     return (
       <>
         <Band title={TITLE} long lead={LEAD} />
-        <ToolsDataStatus state={state} />
+        <ToolsDataStatus state={state.status === "ready" ? { ...state, status: "loading" } : state} />
       </>
     );
   }
-  return <Planner data={state.data} />;
+  return <FreshPlanner data={state.data} />;
+}
+
+/** The planner on FPL's flags and prices as they are now, when they are newer than the build's (docs/news.md). */
+function FreshPlanner({ data }: Readonly<{ data: ToolsData }>) {
+  const news = useNews(data.season, data.generatedAt);
+  return <Planner data={React.useMemo(() => applyNews(data, news?.data ?? null), [data, news])} news={news} />;
 }
 
 /** `site` is the data as published; everything below reads `data`, which has the visitor's own figures in it. */
-function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
+function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsState | null }>) {
   const viewsFor = site.projections?.gameweek;
   const [views, setViews] = React.useState<Views>(() => readViews(site.season, viewsFor));
   const [viewsKept, setViewsKept] = React.useState(true);
@@ -153,6 +161,8 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
   const searchRef = React.useRef<HTMLInputElement>(null);
   const pickerRef = React.useRef<HTMLDivElement>(null);
   const pitch = React.useRef<PitchHandle>(null);
+  /** An imported team as FPL showed it, to be saved with the squad it became. */
+  const imported = React.useRef<SavedTeam | undefined>(undefined);
   /** The slot the keyboard should be on once the next lineup is drawn. */
   const focusNext = React.useRef<string | null>(null);
 
@@ -160,6 +170,7 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
   const summary = React.useMemo(() => transferSummary(plan, data.byId), [plan, data.byId]);
   const layout = React.useMemo(() => pitchLayout(plan, data.byId), [plan, data.byId]);
   const transfers = plan.mode === "transfers";
+  const freshLine = squadNews(check.squad.flatMap((id) => data.byId.get(id) ?? []));
   const nothingToPlan = nothingToPlanNote(data);
   // The lineup's expected points (docs/projections.md); null when the data has none.
   const expected = React.useMemo(() => (data.projections ? expectedTotal(plan, data.byId) : null), [plan, data]);
@@ -172,8 +183,12 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
     const { pathname, hash } = window.location;
     window.history.replaceState(window.history.state, "", `${pathname}${search ? `?${search}` : ""}${hash}`);
     // Nor must opening the page wipe a squad saved last season, until there is a new one.
-    if ((!initial.fromUrl && (initial.savedSeason === null || initial.add?.blocked === null)) || plan !== initial.state) writeSaved({ season: data.season, search });
-  }, [plan, data.season, initial]);
+    if ((!initial.fromUrl && (initial.savedSeason === null || initial.add?.blocked === null)) || plan !== initial.state) {
+      // Without storage (private mode), the URL still holds the squad.
+      savePlan({ season: data.season, search, players: resultingSquad(plan).map((id) => [id, data.byId.get(id)?.price ?? 0]), team: imported.current });
+      imported.current = undefined;
+    }
+  }, [plan, data.season, data.byId, initial]);
 
   // A player who changes line is a new button, so the keyboard is put back on
   // him here. While the sheet is open it waits: the sheet hands focus back.
@@ -573,6 +588,12 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
                 </button>
               )}
             </div>
+            {news && selectedPlayer.fresh && (
+              <p className="basis-full text-sm leading-snug text-fg">
+                <b className="font-[650]">{freshWords(selectedPlayer)}.</b> Updated <NewsAgo state={news} />.
+                {selectedPlayer.fresh.flag && data.projections && " His expected points are from before this news."}
+              </p>
+            )}
             <div className="flex flex-wrap gap-1.5 max-sm:w-full max-sm:*:flex-1 max-sm:*:px-2!">
               {selectedSlot.kind === "open" ? (
                 <>
@@ -675,7 +696,7 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
               ? `${selectedPlayer.name} is selected${[...marks.values()].some((m) => m.swap) ? `: tap a player marked Swap to change places with him.` : "."}`
               : selectedPlayer
                 ? `${selectedPlayer.name}'s place is selected.`
-                : ""}
+                : freshLine}
         </p>
         {note?.undo && (
           <button type="button" className="more" onClick={undoNote}>
@@ -844,7 +865,8 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
               season={data.season}
               players={data.byId}
               plan={plan}
-              onImport={(next, team) => {
+              onImport={(next, team, answer) => {
+                imported.current = fieldedTeam(answer);
                 change(next, { text: `${team} is loaded.`, undo: plan.squad.length > 0 ? plan : undefined });
                 setSelected(null);
               }}
@@ -896,7 +918,7 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
 
       </Band>
 
-      <Summary plan={plan} check={check} summary={summary} expected={expected} site={owned.length > 0 ? expectedTotal(plan, site.byId) : null} gameweek={data.projections?.gameweek} onChange={change} />
+      <Summary plan={plan} check={check} summary={summary} expected={expected} site={owned.length > 0 ? expectedTotal(plan, site.byId) : null} beforeNews={check.starters.some((id) => data.byId.get(id)?.fresh?.flag)} gameweek={data.projections?.gameweek} onChange={change} />
       <YourViews
         data={data}
         kept={viewsKept}
@@ -1025,6 +1047,7 @@ function Summary({
   summary,
   expected,
   site,
+  beforeNews,
   gameweek,
   onChange,
 }: Readonly<{
@@ -1035,6 +1058,8 @@ function Summary({
   expected: ExpectedTotal | null;
   /** The same sum with the site's figures alone, when the visitor has some of their own; else null. */
   site: ExpectedTotal | null;
+  /** FPL has news on a starter that his expected points don't have. */
+  beforeNews: boolean;
   gameweek: number | undefined;
   onChange: (next: PlannerState) => void;
 }>) {
@@ -1050,7 +1075,7 @@ function Summary({
   // The lineup's expected points: the one figure here that is an estimate, so its label and the note under the strip say so.
   const expectedStat = expected && gameweek !== undefined && (
     <Stat label="Expected points" value={expected.points.toFixed(1)} wide={plan.mode === "transfers"}>
-      <span className={small}>GW{gameweek}{site && site.points.toFixed(2) !== expected.points.toFixed(2) && ", your view"}</span>
+      <span className={small}>GW{gameweek}{site && site.points.toFixed(2) !== expected.points.toFixed(2) && ", your view"}{beforeNews && ", before the news"}</span>
     </Stat>
   );
   const expectedNote = expectedStat && (

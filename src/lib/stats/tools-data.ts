@@ -6,6 +6,7 @@ import type { Snapshot } from "../fpl/snapshot-schema";
 import { buildFixtureMatrix, foldForSearch } from "../fpl/transforms";
 import { seasonOf } from "../recap/context";
 import { HORIZON_WEIGHTS, PROJECTION_MODEL } from "./projections/constants";
+import { buildSuspensionWatch } from "./players-hub/suspensions";
 import type { Projections } from "./projections/engine";
 import { publish } from "./projections/file";
 import {
@@ -227,6 +228,7 @@ export function buildToolsData(
     ...(elite ? { elite } : {}),
     ...(recent ? { recentMatches: RECENT_MATCHES } : {}),
     ...(record.length > 0 ? { fixtureRecord: record } : {}),
+    oneBooking: buildSuspensionWatch(bootstrap, fixtures).oneAway.map((p) => p.id),
     // Only for the gameweek the fixtures start at: a run for another gameweek would be read against the wrong fixtures.
     ...(projections && projections.gameweek === gameweeks[0]
       ? { projections: toolsProjections(projections, new Set(players.map((t) => t[0]))) }

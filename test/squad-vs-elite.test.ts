@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareWithElite, MISSING_LENGTH, type EliteOwnership } from "../src/lib/stats/squad-vs-elite";
+import { compareWithElite, MISSING_LENGTH, rarelyOwned, type EliteOwnership } from "../src/lib/stats/squad-vs-elite";
 
 // Ten managers. [id, owned, captained]
 const elite: EliteOwnership = {
@@ -47,5 +47,13 @@ describe("a squad against the elite", () => {
     const many: EliteOwnership = { gameweek: 1, managers: 2, owned: Array.from({ length: 20 }, (_, i) => [i + 1, 2, 0] as const) };
     expect(compareWithElite([], null, many).missing).toHaveLength(MISSING_LENGTH);
     expect(compareWithElite([1], 1, { gameweek: 1, managers: 0, owned: [] })).toMatchObject({ missing: [], shared: [], alone: [{ id: 1, owned: 0, share: 0 }] });
+  });
+});
+
+describe("a bigger group", () => {
+  it("calls a player rarely owned up to 3% of them", () => {
+    expect([10, 28, 148, 1000].map(rarelyOwned)).toEqual([1, 1, 4, 30]);
+    const top: EliteOwnership = { gameweek: 16, managers: 1000, owned: [[1, 900, 500], [2, 31, 0], [3, 30, 0]] };
+    expect(compareWithElite([1, 2, 3, 4], 1, top).alone.map((p) => p.id)).toEqual([4, 3]);
   });
 });

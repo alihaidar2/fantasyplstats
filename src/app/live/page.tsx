@@ -4,6 +4,7 @@ import { LiveBoard } from "@/components/features/live/live-board";
 import { packLiveRows } from "@/components/features/live/live-table-data";
 import { LIVE_PATHS } from "@/components/features/live/shared";
 import { Card, Message, md } from "@/components/features/matches/md";
+import { squadScript } from "@/components/features/tools/planner-storage";
 import { getSnapshot } from "@/lib/data";
 import { nextDeadline } from "@/lib/home";
 import { pageMetadata } from "@/lib/metadata";
@@ -11,6 +12,7 @@ import { PATHS } from "@/lib/site";
 import { bonusCheck, buildLivePage } from "@/lib/stats/live";
 import { seasonOf } from "@/lib/recap/context";
 import { openKickoffs } from "@/lib/stats/live-feed";
+import { nearDeadlines } from "@/lib/stats/saved-squad";
 import { builtMatchIds, startedGameweeks } from "@/lib/stats/matches";
 
 export function generateMetadata(): Metadata {
@@ -59,6 +61,8 @@ export default function LivePointsPage() {
 
   return (
     <div className={md.stack}>
+      {/* A saved squad's card holds its room before the first paint. */}
+      <script dangerouslySetInnerHTML={{ __html: squadScript(seasonOf(snapshot)) }} />
       <LiveBoard
         season={seasonOf(snapshot)}
         initial={page && { ...page, players: packLiveRows(page.players) }}
@@ -67,6 +71,7 @@ export default function LivePointsPage() {
         kickoffs={openKickoffs(fixtures, [page?.gameweek ?? 0, next ?? 0])}
         matchPages={builtMatchIds(snapshot, [page?.gameweek ?? 0, next ?? 0])}
         gameweekPages={startedGameweeks(bootstrap.events, fixtures).filter((gw) => gw === page?.gameweek)}
+        deadlines={nearDeadlines(bootstrap.events)}
         noGameweek={<NoGameweek />}
       />
 

@@ -11,7 +11,7 @@ import type { ManagerTeams } from "@/lib/creators/teams";
 import { eliteStandings } from "@/lib/manager-pages";
 import { buildOpinionsPage, type OpinionsPage } from "@/lib/opinion-pages";
 import { loadManagerTeams, managerTeamsFile } from "@/lib/manager-teams";
-import { buildTopManagersPage, loadTopManagersFiles, provenOwnership, type TopManagersPage } from "@/lib/top-managers";
+import { buildTopManagersPage, groupOwnership, loadTopManagersFiles, provenOwnership, type GroupOwnership, type TopManagersPage } from "@/lib/top-managers";
 import type { TopManagersFile } from "@/lib/creators/top-managers";
 import { loadDeadlineRecord, projectionArchiveDir } from "@/lib/projection-pages";
 import { seasonOf } from "@/lib/recap/context";
@@ -98,6 +98,12 @@ export function getTopManagersPage(): TopManagersPage | null {
 export function getProvenOwnership(): ReturnType<typeof provenOwnership> {
   if (cachedProven === undefined) cachedProven = provenOwnership(getSnapshot(), getTopManagersFiles());
   return cachedProven;
+}
+
+/** What share of the proven managers and of the top 1,000 own each player, and the gameweek they were counted for; no groups without a file. */
+export function getGroupOwnership(): { gameweek: number | null; groups: GroupOwnership[] } {
+  const files = getTopManagersFiles();
+  return { gameweek: files.at(-1)?.gameweek ?? null, groups: groupOwnership(getSnapshot(), files) };
 }
 
 let cachedOpinions: OpinionsPage | null | undefined;

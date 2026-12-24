@@ -37,7 +37,7 @@ A page asks nothing if every match was confirmed when it was built, or while its
 
 ## Requests to FPL
 
-Per running instance of the API: 3 a minute during a match (the gameweek's fixtures, everyone's points, the day's status) and the season's fixture list twice an hour, so about 182 an hour. With nothing on, at most 20 an hour, and none without visitors. After a failure it waits 1, 2, 4 and then 5 minutes. A cap of 8 a minute sits behind all of this. The live feed makes one request at a time and rival analysis at most four, so an instance makes at most five at once.
+Per running instance of the API: 3 a minute during a match (the gameweek's fixtures, everyone's points, the day's status) and the season's fixture list twice an hour, so about 182 an hour. With nothing on, at most 20 an hour, and none without visitors. After a failure it waits 1, 2, 4 and then 5 minutes. A cap of 8 a minute sits behind all of this. The live feed makes one request at a time and rival analysis at most four, so an instance makes at most five at once. `/api/news` ([news.md](news.md)) shares the live feed's one.
 
 The number of visitors doesn't change this. The number of instances does, and Azure decides that: 5 instances would be 15 a minute.
 

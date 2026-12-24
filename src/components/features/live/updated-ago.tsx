@@ -12,6 +12,9 @@ function subscribe(onChange: () => void) {
 /** The current minute, so the snapshot stays the same between ticks. */
 const currentMinute = () => Math.floor(Date.now() / MINUTE);
 
+/** Minutes since 1970, moving on by itself. Null in the static HTML. */
+export const useMinute = () => React.useSyncExternalStore(subscribe, currentMinute, () => null);
+
 /** "12 minutes ago" for a timestamp. */
 export function formatAgo(iso: string, nowMinute: number): string {
   const minutes = Math.max(0, nowMinute - Math.floor(new Date(iso).getTime() / MINUTE));
@@ -29,7 +32,7 @@ export function formatAgo(iso: string, nowMinute: number): string {
  * page is read.
  */
 export function UpdatedAgo({ iso, className }: { iso: string; className?: string }) {
-  const minute = React.useSyncExternalStore(subscribe, currentMinute, () => null);
+  const minute = useMinute();
   if (minute === null) return null;
   return <span className={className}>({formatAgo(iso, minute)})</span>;
 }

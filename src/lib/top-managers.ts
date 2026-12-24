@@ -24,6 +24,7 @@ import type { Snapshot } from "./fpl";
 import { AVOIDED_MIN_OVERALL, type OwnedPlayer } from "./manager-pages";
 import { projectionArchiveDir } from "./projection-pages";
 import { seasonOf } from "./recap/context";
+import type { EliteOwnership } from "./stats/squad-vs-elite";
 import { playerPath } from "./site";
 
 /**
@@ -81,6 +82,8 @@ export interface GroupView {
   movers: number;
   backed: OwnedPlayer[];
   avoided: OwnedPlayer[];
+  /** For the browser's "your squad" comparison: everyone at least one in 200 of them owns. */
+  ownership: EliteOwnership;
 }
 
 export interface TopTableRow extends PagePlayer {
@@ -181,6 +184,14 @@ export function buildTopManagersPage(snapshot: Pick<Snapshot, "bootstrap" | "gen
         .filter((p) => p.overall >= AVOIDED_MIN_OVERALL && gapOf(p) <= -1)
         .sort((a, b) => gapOf(a) - gapOf(b))
         .slice(0, TOP_LIST_LENGTH),
+      ownership: {
+        gameweek: file.gameweek,
+        managers: group.teams,
+        owned: [...rows.values()]
+          .filter((r) => share(r.owned, group.teams) >= 0.5)
+          .sort((a, b) => b.owned - a.owned || a.id - b.id)
+          .map((r) => [r.id, r.owned, r.captained] as const),
+      },
     };
   });
 
@@ -230,4 +241,25 @@ export function provenOwnership(snapshot: Pick<Snapshot, "bootstrap" | "generate
   const group = file?.season === seasonOf(snapshot) ? file.groups.find((g) => g.id === "proven") : undefined;
   if (!group || group.teams === 0) return null;
   return { teams: group.teams, percent: new Map(group.players.map((r) => [r[0], Math.round(share(topPlayerRow(r).owned, group.teams))])) };
+}
+
+/** How a group of managers owns the players: for pages that list players, not managers. */
+export interface GroupOwnership {
+  id: TopGroupId;
+  /** "Proven managers", "Top 1,000". */
+  short: string;
+  teams: number;
+  /** Percent of the group who own each player, by id; a player nobody has is absent. */
+  percent: Map<number, number>;
+}
+
+const GROUP_HEADINGS: Record<TopGroupId, string> = { proven: "Proven managers", top1000: "Top 1,000" };
+
+/** Both groups' ownership from the newest file, the proven managers first; empty without one for this season. */
+export function groupOwnership(snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">, files: readonly TopManagersFile[]): GroupOwnership[] {
+  const file = files.at(-1);
+  if (!file || file.season !== seasonOf(snapshot)) return [];
+  return inOrder(file)
+    .filter((g) => g.teams > 0)
+    .map((g) => ({ id: g.id, short: GROUP_HEADINGS[g.id], teams: g.teams, percent: new Map(g.players.map((r) => [r[0], share(topPlayerRow(r).owned, g.teams)])) }));
 }

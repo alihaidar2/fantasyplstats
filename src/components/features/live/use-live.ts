@@ -61,6 +61,9 @@ const names = createVersionedRequest<SeasonNames>((version) =>
     .then(unpackLiveNames),
 );
 
+/** The same names for a part of the page that needs them with nothing on: one request, shared. */
+export const loadLiveNames = (version: string) => names.load(version);
+
 /** Every player's name and club, fetched once a feed needs them; null while there are none for `season`. A failure is tried again with the next feed. */
 export function useLiveNames(version: string, season: string, fetchedAt: number | undefined): SeasonNames | null {
   const [loaded, setLoaded] = React.useState<SeasonNames | null>(null);

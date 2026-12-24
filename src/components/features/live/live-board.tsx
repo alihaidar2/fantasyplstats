@@ -9,9 +9,12 @@ import Link from "next/link";
 import { POS_CLASS } from "@/components/common/pos";
 import { Shirt } from "@/components/common/shirt";
 import { Card, Group, Message, Strip, md, type Figure } from "@/components/features/matches/md";
+import { LiveSquad, SquadFilter } from "@/components/features/squad/live-squad";
+import { SquadLine } from "@/components/features/squad/squad-line";
 import { Band } from "@/components/layout/band";
 import { gameweekPath } from "@/lib/site";
 import { buildLivePage, dayPointsLabel, type LiveDay, type LivePage } from "@/lib/stats/live";
+import type { GameweekDeadline } from "@/lib/stats/saved-squad";
 import { LiveFreshness } from "./live-age";
 import { LivePlayersTable } from "./live-players-table";
 import { packLiveRows, unpackLiveRows, type LiveTableRow, type PackedLiveRow } from "./live-table-data";
@@ -82,6 +85,7 @@ export function LiveBoard({
   kickoffs,
   matchPages,
   gameweekPages,
+  deadlines,
   noGameweek,
 }: Readonly<{
   /** The snapshot's: "2026-27". */
@@ -94,6 +98,8 @@ export function LiveBoard({
   /** Matches and gameweeks this build has a page for: the feed can name one it doesn't. */
   matchPages: number[];
   gameweekPages: number[];
+  /** The current gameweek's and the next one's, to tell which gameweek a saved squad was for. */
+  deadlines: GameweekDeadline[];
   /** What to show without a gameweek. */
   noGameweek: React.ReactNode;
 }>) {
@@ -107,6 +113,11 @@ export function LiveBoard({
   }, [data, names, initial]);
   const page = fromFeed ?? initial;
   const players = React.useMemo(() => unpackLiveRows(page?.players ?? []), [page]);
+
+  // The visitor's saved squad: its 15 players once they are known, and whether the table shows only them.
+  const [squad, setSquad] = React.useState<ReadonlySet<number> | null>(null);
+  const [onlySquad, setOnlySquad] = React.useState(false);
+  const rows = React.useMemo(() => (page && squad && onlySquad ? page.players.filter(([id]) => squad.has(id)) : page?.players), [page, squad, onlySquad]);
 
   const started = page ? page.matches.length - page.counts.upcoming : 0;
   const hasProvisional = players.some((p) => p.provisionalBonus > 0);
@@ -145,6 +156,9 @@ export function LiveBoard({
         <>
           <Strip label={`Gameweek ${page.gameweek} so far`} figures={summary(page)} />
 
+          <LiveSquad season={season} version={builtAt} gameweek={page.gameweek} deadlines={deadlines} players={players} onSquad={setSquad} />
+          <SquadLine gives="your squad's points as they come in" />
+
           {started === 0 && (
             <Message title={`Gameweek ${page.gameweek} hasn't kicked off yet.`}>
               {firstDay && page.matches[0]?.kickoff && (
@@ -161,8 +175,9 @@ export function LiveBoard({
             <div className="grid gap-3.5 md:gap-[18px] lg:grid-cols-[23rem_minmax(0,1fr)] lg:items-start">
               <TopScorers players={players} />
               <Card id="all-players" title="Every player who has played">
+                <SquadFilter squad={squad} players={players} on={onlySquad} onChange={setOnlySquad} />
                 <LivePlayersTable
-                  rows={page.players}
+                  rows={rows ?? page.players}
                   matches={page.matches.filter((m) => m.state !== "upcoming").map((m) => ({ id: m.id, label: m.label }))}
                   hasProvisional={hasProvisional}
                 />

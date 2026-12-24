@@ -58,3 +58,5 @@ unset FPL_BASE_URL; cp /tmp/this-season.json .data/snapshot.json   # put this se
 `--state playing` is the same with the first match of Gameweek 1 on. `--state updating` answers with FPL's "being updated" page, and `--state over --out .data/snapshot.json` writes the day after the last match. `test/new-season.ts` makes the data, and `test/new-season.test.ts` checks the pages' figures on it in every test run.
 
 When you add a page or a tool, ask: does it hold an FPL id anywhere that outlives the season (an address, a link, the browser's storage, a committed file)? If so, keep the season beside it, or use `code`.
+
+- Optional: add promoted clubs' nicknames to `CLUB_NICKNAMES` in `src/lib/search.ts`; their names and codes work without them.

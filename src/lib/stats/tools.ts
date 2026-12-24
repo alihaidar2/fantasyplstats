@@ -24,6 +24,7 @@ export const TOOLS_PATHS = {
   planner: PATHS.planner,
   compare: PATHS.compare,
   rivals: PATHS.rivals,
+  chips: PATHS.chips,
 } as const;
 
 /** Where the build writes the compact data file the tools fetch. */
@@ -171,6 +172,8 @@ export interface ToolsDataFile {
   fixtureRecord?: FixtureRecordTuple[];
   /** The site's expected points (docs/projections.md); left out when no gameweek is next, and in older files. */
   projections?: ToolsProjectionsFile;
+  /** Regulars one yellow card from a ban (suspensions.ts). Optional: older files don't have it. */
+  oneBooking?: number[];
 }
 
 /**
@@ -267,6 +270,11 @@ export interface ToolPlayer {
    * what the site's are, and which of them the visitor gave.
    */
   own?: OwnFigures;
+  /**
+   * Set only in the squad planner, for a player FPL has news on since the build (planner-news.ts): his
+   * flag above is newer than his expected points, or his price was `oldPrice`.
+   */
+  fresh?: { flag: boolean; oldPrice: number | null };
 }
 
 export interface OwnFigures {
@@ -306,6 +314,8 @@ export interface ToolsData {
   fixtureRecord: FixtureRecord[];
   /** What the players' expected points are for; null when the file has none. Optional so data built before the figures existed still fits. */
   projections?: ToolsProjections | null;
+  /** Players one yellow card from a ban; undefined when the file doesn't say. */
+  oneBooking?: ReadonlySet<number>;
 }
 
 export interface ToolsElite {
@@ -450,6 +460,7 @@ export function decodeToolsData(raw: unknown): ToolsData {
     recentMatches,
     fixtureRecord: decodeFixtureRecord(file.fixtureRecord),
     projections: projections?.info ?? null,
+    ...(Array.isArray(file.oneBooking) ? { oneBooking: new Set(file.oneBooking.filter(isNumber)) } : {}),
   };
 }
 

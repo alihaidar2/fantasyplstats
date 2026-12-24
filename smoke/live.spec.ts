@@ -8,7 +8,8 @@ import { PATHS, matchPath } from "../src/lib/site";
 import { projectedPoints } from "../src/lib/stats/live";
 import { packLiveFeed, unpackLiveFeed, type LiveFeed } from "../src/lib/stats/live-feed";
 import { sampleGameweek } from "../test/live-sample";
-import { gameweek, season } from "./site";
+import { addBlockReason, addPlayer, EMPTY_STATE, encodePlannerState } from "../src/lib/stats/tools";
+import { gameweek, loadTools, season } from "./site";
 import { expect, test } from "./test";
 
 const MINUTE = 60_000;
@@ -110,6 +111,34 @@ test("the pages keep their own figures, and say so, when the live service is dow
   await expect(page.getByRole("table", { name: "Players this gameweek" }).getByRole("row").nth(1)).toBeVisible();
   await page.goto(PATHS.home);
   await expect(page.getByRole("region", { name: `Gameweek ${gameweek} scores` })).toContainText("Live updates aren't getting through");
+});
+
+test("the live page adds up a saved squad and can show only its players", async ({ page }) => {
+  await serveLive(page);
+  const { fixtures, live } = unpackLiveFeed(feedAt(Date.now()));
+  const points = projectedPoints({ fixtures, live });
+  const tools = loadTools();
+  // Players who have played, first, so the total is of something.
+  const played = new Set(live.elements.filter((e) => e.stats.minutes > 0).map((e) => e.id));
+  let state = EMPTY_STATE;
+  for (const p of [...tools.players].sort((a, b) => Number(played.has(b.id)) - Number(played.has(a.id)))) {
+    if (addBlockReason(state, p.id, tools.byId) === null) state = addPlayer(state, p.id, tools.byId);
+  }
+  state = { ...state, captain: state.starters.find((id) => played.has(id))! };
+  await page.addInitScript((text) => localStorage.setItem("fplstats-planner", text), JSON.stringify({ season, search: encodePlannerState(state, season) }));
+  await page.goto(PATHS.live);
+  const card = page.getByRole("region", { name: `Your squad in Gameweek ${GW}` });
+  const total = [...state.starters, state.captain!].reduce((sum, id) => sum + (points.get(id) ?? 0), 0);
+  await expect(card.getByRole("definition").first()).toHaveText(String(total));
+  await expect(card).toContainText("counted twice");
+  await expect(card).toContainText("Automatic substitutions and the vice-captain don't count");
+
+  const table = page.getByRole("table", { name: "Players this gameweek" });
+  const mine = state.squad.filter((id) => played.has(id)).length;
+  await page.getByRole("button", { name: `Your squad only (${mine} played)` }).click();
+  await expect(table.getByRole("row")).toHaveCount(mine + 1);
+  await page.getByRole("button", { name: /^Your squad only/ }).click();
+  await expect(table.getByRole("row")).toHaveCount(26);
 });
 
 test("the mini-league hub adds up this gameweek's points", async ({ page }) => {

@@ -10,6 +10,7 @@
 
 import type { Entry, EntryPicks } from "../fpl/entry";
 import { API_ERRORS, type ApiErrorCode } from "./rivals";
+import type { FieldedTeam } from "./saved-squad";
 import { POSITION_RULES, SQUAD_SIZE, positionCounts, type PlannerState, type PlayerLookup } from "./tools";
 
 /** GET /api/team/{id} */
@@ -37,6 +38,11 @@ export interface TeamAnswer {
   /** Transfers made for `squadGameweek`, and the points they cost. */
   transfers: number;
   cost: number;
+  /**
+   * Every chip the team has played this season, `[chip as FPL names it, gameweek]`, from its history.
+   * Left out when that request failed, and by an older API: the chip planner then asks the visitor.
+   */
+  chips?: [name: string, gameweek: number][];
 }
 
 const FREE_HIT = "freehit";
@@ -115,7 +121,8 @@ export const isTeamAnswer = (v: unknown): v is TeamAnswer =>
   isInt(v.bank) &&
   isInt(v.value) &&
   isInt(v.transfers) &&
-  isInt(v.cost);
+  isInt(v.cost) &&
+  (v.chips === undefined || (Array.isArray(v.chips) && v.chips.every((c) => Array.isArray(c) && typeof c[0] === "string" && isInt(c[1]))));
 
 // ─── Into the planner ───────────────────────────────────────────────────────
 
@@ -170,6 +177,16 @@ export function planFromTeam(answer: TeamAnswer, players: PlayerLookup, season: 
     },
   };
 }
+
+/** The team as FPL showed it, for the browser to keep with the squad: the live page counts its points from this (saved-squad.ts). */
+export const fieldedTeam = (answer: TeamAnswer): FieldedTeam & { picks: number[] } => ({
+  gameweek: answer.gameweek,
+  freeHit: answer.freeHit,
+  chip: answer.chip,
+  cost: answer.cost,
+  picks: [...answer.picks],
+  captain: answer.captain,
+});
 
 // ─── What the page says ─────────────────────────────────────────────────────
 

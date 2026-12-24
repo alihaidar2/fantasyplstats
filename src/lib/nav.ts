@@ -63,6 +63,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
       href: PATHS.players,
       links: [
         { label: "All players", href: PATHS.players },
+        { label: "Season leaders", href: PATHS.leaders },
         { label: "Watchlist", href: PATHS.watchlist },
         { label: "Injuries", href: PATHS.availability },
         { label: "Suspension watch", href: PATHS.suspensions },
@@ -70,6 +71,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
         { label: "Value", href: PATHS.value },
         { label: "Set pieces", href: PATHS.setPieces },
         { label: "Template team", href: PATHS.template },
+        { label: "Differentials", href: PATHS.differentials },
         { label: "Expected points", href: PATHS.projections },
         ...(opinions ? [{ label: "Second opinions", href: PATHS.opinions }] : []),
       ],
@@ -97,6 +99,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
         { label: "Squad planner", href: PATHS.planner },
         { label: "Compare players", href: PATHS.compare },
         { label: "Mini-league hub", href: PATHS.rivals },
+        { label: "Chip planner", href: PATHS.chips },
         { label: "All tools", href: PATHS.tools },
       ],
     },

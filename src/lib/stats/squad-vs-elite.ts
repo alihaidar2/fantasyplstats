@@ -3,7 +3,7 @@
 // build ships; nothing here calls FPL. Framework-free like the rest of
 // src/lib/stats.
 
-/** The tracked managers' ownership, as the page hands it to the browser: one tuple per player any of them owns. */
+/** A group of managers' ownership, as the page hands it to the browser: one tuple per player any of them owns. */
 export interface EliteOwnership {
   gameweek: number;
   managers: number;
@@ -25,7 +25,7 @@ export interface SquadComparison {
   missing: ComparedPlayer[];
   /** Squad players most of the managers own. */
   shared: ComparedPlayer[];
-  /** Squad players at most one of the managers owns: where the squad goes its own way. */
+  /** Squad players at most `rarelyOwned` of the managers own: where the squad goes its own way. */
   alone: ComparedPlayer[];
   /** The squad's captain, and how many of the managers captained him; null with no captain. */
   captain: (ComparedPlayer & { captained: number }) | null;
@@ -35,6 +35,10 @@ export interface SquadComparison {
 
 /** A player counts as widely owned from this share of the managers. */
 export const MOST_SHARE = 50;
+/** A player counts as rarely owned up to this share of the managers, and always up to one of them. */
+export const RARE_SHARE = 3;
+/** The most managers of a group who can own a player and still leave him yours alone. */
+export const rarelyOwned = (managers: number) => Math.max(1, Math.floor((managers * RARE_SHARE) / 100));
 /** How many missing players are listed. */
 export const MISSING_LENGTH = 8;
 
@@ -61,7 +65,7 @@ export function compareWithElite(squadIds: readonly number[], captain: number | 
       .sort(byOwned)
       .slice(0, MISSING_LENGTH),
     shared: mine.filter(most).sort(byOwned),
-    alone: mine.filter((p) => p.owned <= 1).sort((a, b) => a.owned - b.owned || a.id - b.id),
+    alone: mine.filter((p) => p.owned <= rarelyOwned(elite.managers)).sort((a, b) => a.owned - b.owned || a.id - b.id),
     captain: captain !== null && squad.has(captain) ? withArmband(captain) : null,
     theirCaptain: top && top[2] > 0 && top[0] !== captain ? withArmband(top[0]) : null,
   };

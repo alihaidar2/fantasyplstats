@@ -12,7 +12,9 @@ import { buildEliteTrends } from "@/lib/elite-trends";
 import { buildTeamsPage } from "@/lib/manager-pages";
 import { playerKits } from "@/lib/creator-pages";
 import { creatorTeamsMetadata } from "@/lib/metadata";
+import { seasonOf } from "@/lib/recap/context";
 import { PATHS, playerPath } from "@/lib/site";
+import { nearDeadlines } from "@/lib/stats/saved-squad";
 import { Band } from "@/components/layout/band";
 import { EmptyCard } from "@/components/common/empty-card";
 import { IntentLink } from "@/components/common/intent-link";
@@ -188,7 +190,13 @@ export default function EliteTeamsPage() {
           </div>
         </Sec>
 
-        <SquadVsElite version={getSnapshot().generatedAt} elite={teams.ownership} />
+        <SquadVsElite
+          season={seasonOf(getSnapshot())}
+          version={getSnapshot().generatedAt}
+          deadlines={nearDeadlines(getSnapshot().bootstrap.events)}
+          title={`Your squad against these ${teams.managers}`}
+          groups={[{ id: "elite", name: "These managers", whose: "these teams", ownership: teams.ownership }]}
+        />
 
         <Sec id="backed" title="Where they differ from the crowd" note="Share of these managers who own a player, beside everyone in the game.">
           <div className="cr-two">
