@@ -1,0 +1,144 @@
+/*
+ * The season leaders (leaders-board.tsx) in the Matchday design: a card per
+ * list, five short rows each. Rows carry no classes of their own beyond the
+ * position's; they are styled from the list. Phones are under 48rem.
+ */
+
+.root {
+  min-width: 0;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.positions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.status {
+  margin-top: 12px;
+  color: var(--subtle);
+  font-size: 14px;
+}
+.group {
+  margin-top: 28px;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+.grid {
+  display: grid;
+  gap: 12px;
+}
+.note {
+  color: var(--subtle);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.list {
+  margin-top: 6px;
+}
+.list li {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid var(--row-line);
+  font-size: 15px;
+}
+.list li:first-child {
+  border-top: 0;
+}
+.list :global(.pl) {
+  width: 27px;
+  flex: none;
+  color: var(--subtle);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.list :global(.shirt-tile) {
+  --shirt: 20px;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 9px;
+}
+.list a {
+  overflow: hidden;
+  min-width: 0;
+  font-weight: 650;
+  line-height: 32px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.list small {
+  color: var(--subtle);
+  font-size: 13px;
+}
+.list b {
+  margin-left: auto;
+  font-size: 17px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.more {
+  border-top: 1px solid var(--row-line);
+  padding-top: 8px;
+  color: var(--subtle);
+  font-size: 14px;
+}
+
+@media (width >= 48rem) {
+  .group {
+    margin-top: 36px;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+@media (width >= 64rem) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* Four lists go four across, rather than three and one. */
+  .grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .grid:has(> :nth-child(4):last-child) > * {
+    padding-inline: 16px;
+  }
+}
+@media (width < 48rem) {
+  .positions {
+    /* One line that scrolls to the window's edges. */
+    margin: 0 -16px;
+    max-width: calc(100% + 32px);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px 16px;
+    scrollbar-width: none;
+  }
+  .positions > * {
+    flex: none;
+  }
+  .filters > :global(.seg) > * {
+    padding-inline: 14px;
+  }
+  .list li {
+    min-height: 40px;
+  }
+}

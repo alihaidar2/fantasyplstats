@@ -87,6 +87,11 @@ jobs:
           test -s out/matches/31/index.html || { echo "::error::A match about to start has no page to follow it on"; exit 1; }
           if grep -q '/matches/31/' out/sitemap.xml; then echo "::error::The sitemap lists a match that hasn't started"; exit 1; fi
           test -s out/players/suspensions/index.html || { echo "::error::Missing or empty out/players/suspensions/index.html"; exit 1; }
+          for stat in points goals assists xg over under cleanSheets defensive saves bonus value minutes; do
+            grep -q "id=\"l-$stat\"" out/players/leaders/index.html || { echo "::error::The Season leaders page has no $stat list"; exit 1; }
+          done
+          if grep -q 'aria-label="Over"' out/players/leaders/index.html; then echo "::error::Season leaders offers the last 5 gameweeks after 3"; exit 1; fi
+          grep -q '/players/leaders/' out/sitemap.xml || { echo "::error::The sitemap doesn't list Season leaders"; exit 1; }
           test -s out/briefing/index.html || { echo "::error::Missing or empty out/briefing/index.html"; exit 1; }
           grep -q 'No creator calls for Gameweek 4 yet' out/briefing/index.html || { echo "::error::The briefing doesn't say it has no creator calls"; exit 1; }
           if grep -q 'What the elite did' out/briefing/index.html; then echo "::error::The briefing shows elite moves with no manager teams"; exit 1; fi

@@ -62,6 +62,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
       href: PATHS.players,
       links: [
         { label: "All players", href: PATHS.players },
+        { label: "Season leaders", href: PATHS.leaders },
         { label: "Watchlist", href: PATHS.watchlist },
         { label: "Injuries", href: PATHS.availability },
         { label: "Suspension watch", href: PATHS.suspensions },
