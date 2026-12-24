@@ -26,6 +26,7 @@ export const PATHS = {
   setPieces: "/players/set-pieces/",
   template: "/players/template/",
   opinions: "/players/opinions/",
+  watchlist: "/players/watchlist/",
   projections: "/projections/",
   teams: "/teams/",
   gameweeks: "/gameweeks/",
