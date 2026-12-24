@@ -43,7 +43,9 @@ createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://localhost");
   const entry = /^\/api\/entry\/([^/]+)$/.exec(url.pathname);
   const team = /^\/api\/team\/([^/]+)$/.exec(url.pathname);
-  if (team) void service.team("local", team[1]).then((a) => sendAnswer(res, a));
+  const season = /^\/api\/season\/([^/]+)$/.exec(url.pathname);
+  if (season) void service.season("local", season[1]).then((a) => sendAnswer(res, a));
+  else if (team) void service.team("local", team[1]).then((a) => sendAnswer(res, a));
   else if (entry) void service.entry("local", entry[1]).then((a) => sendAnswer(res, a));
   else if (url.pathname === "/api/live") void service.live().then((a) => sendAnswer(res, a));
   else if (url.pathname === "/api/news") void service.news().then((a) => sendAnswer(res, a));
