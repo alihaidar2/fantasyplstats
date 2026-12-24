@@ -273,12 +273,31 @@ describe("a simulated clock", () => {
     expect(out.handovers).toBe(0);
   });
 
-  it("is started by the data jobs check in a window only", async () => {
+  it("waits up to two hours for a window, and starts nothing for it before", async () => {
+    const window = at("2026-12-27T13:00:00Z");
+    const world = { game, from: at("2026-12-27T08:00:00Z"), to: at("2026-12-28T12:00:00Z"), dataAt: at("2026-12-27T08:00:00Z"), arrivals: [] };
+    // The cron and the data jobs check can both bring the early run.
+    const early = plus(window, -119 * MINUTE);
+    for (const out of [await simulate({ ...world, arrivals: [early] }), await simulate({ ...world, checks: [early] })]) {
+      expect(out.clocks[0].from.getTime() - early.getTime()).toBeLessThanOrEqual(MINUTE);
+      expect(of(out, "deploy")[0]).toEqual(window);
+      expect(out.clocks.at(-1)!.to <= at("2026-12-27T21:50:00Z")).toBe(true);
+    }
+    const tooEarly = plus(window, -121 * MINUTE);
+    expect(upHours(await simulate({ ...world, arrivals: [tooEarly] }))).toBe(0);
+    expect((await simulate({ ...world, checks: [tooEarly] })).clocks).toEqual([]);
+    // Two chances are one clock.
+    const both = await simulate({ ...world, arrivals: [early, plus(window, -30 * MINUTE)], checks: [plus(window, -60 * MINUTE)] });
+    expectOneAtATime(both);
+    expect(of(both, "deploy")[0]).toEqual(window);
+  });
+
+  it("is started by the data jobs check near a window only", async () => {
     const world = { game, from: at("2026-12-27T00:00:00Z"), to: at("2026-12-28T12:00:00Z"), arrivals: [], restarts: true };
-    const night = await simulate({ ...world, checks: [at("2026-12-27T03:00:00Z"), at("2026-12-27T12:30:00Z"), at("2026-12-28T09:00:00Z")] });
+    const night = await simulate({ ...world, checks: [at("2026-12-27T03:00:00Z"), at("2026-12-27T10:30:00Z"), at("2026-12-28T09:00:00Z")] });
     expect(night.clocks).toEqual([]);
     // Late is better than not at all.
-    const late = await simulate({ ...world, checks: [at("2026-12-27T12:30:00Z"), at("2026-12-27T15:10:00Z")] });
+    const late = await simulate({ ...world, checks: [at("2026-12-27T10:30:00Z"), at("2026-12-27T15:10:00Z")] });
     expect(late.clocks[0].from).toEqual(at("2026-12-27T15:11:00Z"));
     expect(late.builds.at(-1)! >= at("2026-12-27T21:20:00Z")).toBe(true);
   });

@@ -29,7 +29,13 @@ const DAY = 24 * HOUR;
 export const CLOCK_STARTS_DEADLINE_ARCHIVE: boolean = false;
 
 export const CLOCK_LIMITS = {
-  /** The clock is up from this long before a deadline ... */
+  /**
+   * A run that starts at most this long before a window waits for it. GitHub's
+   * schedule can't be told when to come, so this gives each window more than
+   * one chance to begin on time. Shorter than any window.
+   */
+  waitHours: 2,
+  /** The window opens this long before a deadline ... */
   beforeDeadlineHours: 3,
   /** ... or, on a match day without one, from this long before the first kickoff ... */
   beforeKickoffHours: 1,
@@ -145,7 +151,7 @@ export interface ClockWindow {
   deadline: Date | null;
 }
 
-/** The window `now` is in: the only hours the clock stays up. Null outside, and on a day without a match. */
+/** The window `now` is in: the hours the clock is for. Null outside, and on a day without a match. */
 export function matchWindowAt({ events, fixtures }: ClockGame, now: Date): ClockWindow | null {
   // Only kickoffs near enough to matter, grouped by UK day.
   const days = new Map<string, number[]>();
@@ -181,6 +187,11 @@ function rebuildRule(game: ClockGame, now: Date): { minutes: number; why: string
   }
   if (now >= shift(lastBuild, -CLOCK_LIMITS.beforeLastBuildMinutes * MINUTE)) return null;
   return { minutes: CLOCK_DATA_AGE_MINUTES.matchWindow, why: "around today's matches" };
+}
+
+/** The window `now` is in, or the one that opens soon enough to wait for: the only hours a clock stays up. */
+function windowToServe(game: ClockGame, now: Date): ClockWindow | null {
+  return matchWindowAt(game, now) ?? matchWindowAt(game, shift(now, CLOCK_LIMITS.waitHours * HOUR));
 }
 
 /** Every slot that is open at `now`, for the jobs that run at set times. */
@@ -318,13 +329,13 @@ export function dueNow(game: ClockGame, state: ClockState, now: Date, options: C
 const STEP = 5 * MINUTE;
 
 /**
- * When something is next due in the window `now` is in, if nothing else
- * happens; null outside a window, or when the rest of it holds nothing. The
- * clock stays up only for this. It asks dueNow about each five minutes to
+ * When something is next due in the window `now` is in or just before, if
+ * nothing else happens; null away from a window, or when the rest of it holds
+ * nothing. The clock stays up only for this. It asks dueNow about each five minutes to
  * come, so the two can't disagree.
  */
 export function nextInWindow(game: ClockGame, state: ClockState, now: Date, options: ClockOptions = {}): Date | null {
-  const window = matchWindowAt(game, now);
+  const window = windowToServe(game, now);
   if (!window) return null;
   // Anything under way will have ended by then: only its start and result are guessed.
   const runs: ClockState["runs"] = {};
@@ -339,8 +350,8 @@ export function nextInWindow(game: ClockGame, state: ClockState, now: Date, opti
   return null;
 }
 
-/** Whether a clock should be up now: in a window, with something due now or later in it. */
+/** Whether a clock should be up now: in a window or just before one, with something due now or later in it. */
 export function clockNeeded(game: ClockGame, state: ClockState, now: Date, options: ClockOptions = {}): boolean {
-  if (!matchWindowAt(game, now)) return false;
+  if (!windowToServe(game, now)) return false;
   return dueNow(game, state, now, options).length > 0 || nextInWindow(game, state, now, options) !== null;
 }

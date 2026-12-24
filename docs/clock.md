@@ -22,7 +22,7 @@ flowchart TD
   D["Data jobs check<br>after every other workflow"] -->|"in those hours, and not running"| K
   K["Clock: one run"] --> Q{"What is due?<br>src/lib/fpl/clock.ts"}
   Q -->|"something"| S["Start it<br>(workflow_dispatch)"] --> W
-  Q -->|"nothing yet"| W{"In a deadline's or matches'<br>hours, with more to come?"}
+  Q -->|"nothing yet"| W{"In a deadline's or matches'<br>hours, or up to 2 before,<br>with more to come?"}
   W -->|"yes: sleep, 10 minutes at most"| Q
   W -->|"no"| E["End"]
   W -->|"5 hours are up"| H["Start the next run, end"] --> K
@@ -30,7 +30,7 @@ flowchart TD
 
 The timetable is one pure function, `dueNow(game, state, now)`: the fixtures and deadlines, when the site's data was fetched (`/health.json`), and the workflows' recent runs. A run made by a cron or by hand counts just as much, so nothing is done twice. All times are UK times.
 
-**When it is up.** From 3 hours before a deadline until that day's last match is over. On other match days, from 1 hour before the first kickoff. It goes off after the day's last build, at most 2 hours 50 minutes after the last kickoff. It is never up overnight, on a day without a match, or to bridge the time to the next window. Over the 2026/27 fixtures as they stand that is 19 hours in the middle week, and 37 in the busiest, with two rounds of matches.
+**When it is up.** From 3 hours before a deadline until that day's last match is over. On other match days, from 1 hour before the first kickoff. It goes off after the day's last build, at most 2 hours 50 minutes after the last kickoff. A run that arrives up to 2 hours before those hours waits for them, so that more than one of GitHub's late runs can be the one that starts it on time. It is never up overnight, on a day without a match, or to bridge the time to the next window. Over the 2026/27 fixtures as they stand the windows come to 19 hours in the middle week, and 37 in the busiest, with two rounds of matches. Waiting adds up to 2 hours for each match day.
 
 **What it starts then:**
 
@@ -60,9 +60,9 @@ Creator calls and recaps call a paid model, so a failed one isn't tried again be
 ## What keeps it in bounds
 
 - **One at a time.** The workflow's concurrency group lets one run and one wait. Later arrivals replace the one waiting and show as cancelled. That is expected.
-- **40 requested runs in any 24 hours**, of all these workflows and the clock itself, whoever asked. Then it stops. The busiest 24 hours in the replay below had 27, and a simulated 26 December, up from its first minute, 27.
+- **40 requested runs in any 24 hours**, of all these workflows and the clock itself, whoever asked. Then it stops. The busiest 24 hours in the replay below had 28, and a simulated 26 December, up from its first minute, 27.
 - **It hands over only when its time was up and its last look worked.** A run that fails starts nothing.
-- **The data jobs check starts it again** in those hours when it isn't running, but not after three failures in six hours, not within 10 minutes of a normal end, and not after someone cancelled it. It opens one issue, "The clock has stopped", only when the clock keeps failing or has reached its daily limit. A clock that is off, or has nothing to do, is not a problem.
+- **The data jobs check starts it again** in those hours, or just before them, when it isn't running, but not after three failures in six hours, not within 10 minutes of a normal end, and not after someone cancelled it. It opens one issue, "The clock has stopped", only when the clock keeps failing or has reached its daily limit. A clock that is off, or has nothing to do, is not a problem.
 - No pull request, push or fork can start it, and from another branch it is a three-minute dry run. It uses the run's own `GITHUB_TOKEN` and no secret.
 
 The limits are `CLOCK_LIMITS` (when) and `RUNNER_LIMITS` (how much).
@@ -79,21 +79,20 @@ A replay of 24 November to 22 December, with the fixtures of those weeks and the
 
 | | As it was | With the clock |
 | --- | --- | --- |
-| Age of the data in the window | 149 min, 377 min | 34 min, 188 min |
-| ... in the last 2 hours before a deadline | 169 min, 14 h | 28 min, 197 min |
-| First build after the day's last match | median about 1½ h after it was due, longest 18 h | within 7 min of it on 13 of 14 days, once 3 h |
-| Clock hours a week | | 16, 26, 15 and 16 |
-| Builds a week | 36 | 57 |
-| Requests to FPL by the builds a week (estimate) | 14,200 | 17,600 |
+| Age of the data in the window | 149 min, 377 min | 28 min, 58 min |
+| ... in the last 2 hours before a deadline | 169 min, 14 h | 13 min, 28 min |
+| First build after the day's last match | median about 1½ h after it was due, longest 18 h | within 7 min of it on all 14 days |
+| Clock hours a week | | 25, 36, 20 and 23 |
+| Builds a week | 36 | 63 |
+| Requests to FPL by the builds a week (estimate) | 14,200 | 17,900 |
 
-**It still starts late, and that is the weak point.** Nothing starts a clock on the minute: it takes one of GitHub's late runs, the clock's own cron or any workflow the data jobs check follows, to arrive inside the window. In the replay's 14 windows:
+**It can still start late.** Nothing starts a clock on the minute: it takes one of GitHub's late runs, the clock's own cron or any workflow the data jobs check follows, to arrive in the window or in the 2 hours before. In the replay's 14 windows:
 
-- one was missed altogether (an evening with one match);
-- the other 13 began between 6 and 262 minutes in; 6 of the 14 were under way within the first hour;
-- of the 5 deadlines, 2 had passed before the clock came, and only one had it for the whole of its last 2 hours. A deadline's window opens 3 hours before to give those 2 hours a first chance;
-- with the clock's cron alone, and no data jobs check, 3 would have been missed.
+- 10 had a clock from their first minute, and the other four after 18, 42, 64 and 66 minutes. None was missed;
+- of the 5 deadlines, 4 had it for the whole of their last 2 hours, and the fifth for all but the first 6 minutes;
+- with the clock's cron alone, and no data jobs check, 5 would have had it from the start and 3 would have been missed.
 
-So the data around matches is much newer on a typical day and still hours old on a bad one. Letting an early arrival wait for up to 2 hours before a window would have had 10 of the 14 begin on time and none missed, for about 8 more hours a week. It was left out to keep the clock modest.
+**The wait is what does it.** The same weeks without it, a clock only ever starting inside its window: 6 of 14 under way within the first hour, one missed, 2 of 5 deadlines gone before the clock came, 9 in 10 under 188 minutes, for 18 hours a week instead of 26.
 
 It is a replay, not a measurement: it assumes the crons go on arriving as they did, and has no slow or failed runs. Pushes and runs by hand would bring the check more often than it had here.
 

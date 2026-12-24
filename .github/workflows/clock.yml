@@ -6,8 +6,9 @@ name: Clock
 # between five and twenty-two hours after its time in December 2026. So from
 # three hours before a deadline, or an hour before a day's first match, until
 # its last match is over, one run of this workflow stays up, asks every few minutes what is due (src/lib/fpl/clock.ts) and
-# starts it with workflow_dispatch. Outside those hours it
-# starts what happens to be due and ends at once: it never waits for them, and
+# starts it with workflow_dispatch. A run that comes
+# up to two hours early waits for those hours. At any other time it starts what
+# happens to be due and ends at once: it never waits for them, and
 # is off overnight and on days without a match. It never builds, deploys or writes anything itself.
 #
 # TO STOP IT: Actions → Clock → ⋯ → Disable workflow. A run under way ends at
