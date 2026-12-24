@@ -207,7 +207,7 @@ describe("the issues", () => {
   });
 
   it("have a title each", () => {
-    expect(new Set(Object.values(DATA_JOB_TITLES)).size).toBe(4);
+    expect(new Set(Object.values(DATA_JOB_TITLES)).size).toBe(5);
   });
 });
 
@@ -235,7 +235,7 @@ describe("the workflows", () => {
 
   it("are watched by their real names", () => {
     const watched = /workflows:\n([\s\S]*?)\n {4}types/.exec(read("data-jobs.yml"))![1].split("\n").map((l) => l.replace(/^\s*- /, ""));
-    const names = ["deadline-archive.yml", "price-record.yml", "creator-calls.yml", "recap.yml", "freshness.yml", "azure-static-web-apps-green-plant-0bd68360f.yml"].map((f) => /^name: (.+)$/m.exec(read(f))![1]);
+    const names = ["deadline-archive.yml", "price-record.yml", "creator-calls.yml", "recap.yml", "freshness.yml", "top-managers.yml", "clock.yml", "azure-static-web-apps-green-plant-0bd68360f.yml"].map((f) => /^name: (.+)$/m.exec(read(f))![1]);
     expect(watched.sort()).toEqual(names.sort());
   });
 });
