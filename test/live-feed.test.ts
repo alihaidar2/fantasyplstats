@@ -158,6 +158,19 @@ describe("bonus while FPL is adding it", () => {
     expect(projectedPoints({ fixtures: before.fixtures, live: live(after) })).toEqual(final);
     expect(projectedPoints({ fixtures: listed, live: live(after) })).toEqual(final);
   });
+
+  it("still counts provisional bonus when FPL fills the gameweek's bonus figure before the points", () => {
+    const early = sample();
+    const { fixture, stats } = { fixture: early.fixtures[0].id, stats: new Map(sampleGameweek(3, []).live.elements.map((e) => [e.id, e.stats.bonus])) };
+    const elements = early.live.elements.map((e) =>
+      e.explain.some((x) => x.fixture === fixture) ? { ...e, stats: { ...e.stats, bonus: stats.get(e.id) ?? 0 } } : e,
+    );
+    const filled = { ...early, live: { ...early.live, elements } } as Sample;
+    const built = projectedPoints({ fixtures: filled.fixtures, live: { gameweek: 3, elements, status: filled.status } });
+    expect(total(built)).toBeGreaterThan(elements.reduce((n, e) => n + e.stats.total_points, 0));
+    const page = projectedPoints(unpackLiveFeed(feedOf(filled)));
+    for (const [id, points] of page) expect(points, `player ${id}`).toBe(built.get(id));
+  });
 });
 
 describe("what is on", () => {
@@ -174,7 +187,9 @@ describe("what is on", () => {
     expect(livePhase([match({ started: true })], kickoff + HOUR)).toBe("live");
     const fullTime = { started: true, finished_provisional: true };
     expect(livePhase([match(fullTime)], kickoff + 2 * HOUR)).toBe("bonus");
-    expect(livePhase([match({ ...fullTime, stats: bonus })], kickoff + 3 * HOUR)).toBe("idle");
+    expect(livePhase([match({ ...fullTime, stats: bonus })], kickoff + 3 * HOUR)).toBe("checking");
+    expect(livePhase([match({ ...fullTime, stats: bonus })], kickoff + 12 * HOUR)).toBe("idle");
+    expect(livePhase([match({ ...fullTime, stats: bonus, finished: true })], kickoff + 3 * HOUR)).toBe("idle");
     expect(livePhase([match({ ...fullTime, finished: true })], kickoff + 3 * HOUR)).toBe("idle");
   });
 

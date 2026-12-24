@@ -5,18 +5,24 @@ import { isLiveFeed } from "@/lib/stats/live-feed";
 import { LIVE_NAMES_PATH, unpackLiveNames, type LiveNamesFile, type SeasonNames } from "@/lib/stats/live-names";
 import { createLivePoller, OFF, stateFor, type LivePoller, type LiveState, type WatchOptions } from "@/lib/stats/live-poller";
 import { createVersionedRequest } from "@/lib/stats/versioned-request";
+import { withTimeout } from "@/lib/with-timeout";
 
 const TIMEOUT_MS = 30_000;
 
 /** GET /api/live: the site's own API. FPL is never called from the browser. */
 async function load(signal: AbortSignal) {
-  // Past the browser's cache, so the answer's age is what it says.
-  const response = await fetch("/api/live", { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
-  const body: unknown = await response.json();
-  if (!response.ok || !isLiveFeed(body)) throw new Error(`No live feed (HTTP ${response.status})`);
-  // A shared cache says how long it has held the answer.
-  const held = Number(response.headers.get("age") ?? 0);
-  return held > 0 ? { ...body, sentAt: body.sentAt + held * 1000 } : body;
+  const limit = withTimeout(signal, TIMEOUT_MS);
+  try {
+    // Past the browser's cache, so the answer's age is what it says.
+    const response = await fetch("/api/live", { cache: "no-store", signal: limit.signal });
+    const body: unknown = await response.json();
+    if (!response.ok || !isLiveFeed(body)) throw new Error(`No live feed (HTTP ${response.status})`);
+    // A shared cache says how long it has held the answer.
+    const held = Number(response.headers.get("age") ?? 0);
+    return held > 0 ? { ...body, sentAt: body.sentAt + held * 1000 } : body;
+  } finally {
+    limit.done();
+  }
 }
 
 let shared: LivePoller | undefined;

@@ -154,7 +154,9 @@ export function squadInGameweek(
     // A player planned in stands where the player he replaces stood.
     const outFor = new Map(plan.transfers.flatMap((t) => (t.in === null ? [] : [[t.in, t.out] as const])));
     const starters = new Set(plan.starters.map((id) => outFor.get(id) ?? id));
-    return { basis: "later", team: teamOf(plan.squad, starters, plan.captain, null, 0) };
+    // The armband too: given to a player planned in, it was on the one he replaces.
+    const captain = plan.captain === null ? null : (outFor.get(plan.captain) ?? plan.captain);
+    return { basis: "later", team: teamOf(plan.squad, starters, captain, null, 0) };
   }
   return {
     basis: saved.at === undefined ? "undated" : "planned",
