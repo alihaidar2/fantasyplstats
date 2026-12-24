@@ -190,10 +190,13 @@ test.describe("the search on a phone", () => {
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the search button is a link to the players table", async ({ page }) => {
+  test("the search button is a link to the players table", async ({ page, problems }) => {
     await page.goto(PATHS.home);
     await page.getByRole("link", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(PATHS.players);
+    // With scripts off, Chrome reports the ones it doesn't load as blocked ("csp"). Anything else is still a failure.
+    await page.waitForLoadState("networkidle");
+    expect(problems.take().filter((problem) => !/\.js \(csp\)$/.test(problem))).toEqual([]);
   });
 });
 
