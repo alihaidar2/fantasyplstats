@@ -167,7 +167,8 @@ test("the marked result stays marked when the names load above it", async ({ pag
     await route.continue();
   });
   await page.goto(PATHS.points);
-  await page.keyboard.press("/");
+  // The button's role comes from the script that also listens for "/".
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(searchBox(page)).toBeFocused();
   await page.keyboard.press("ArrowDown");
   const marked = page.getByRole("option", { selected: true });
