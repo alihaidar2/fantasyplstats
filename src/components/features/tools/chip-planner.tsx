@@ -123,7 +123,11 @@ function PlayerRow({ player, figure, note }: Readonly<{ player: ToolPlayer | und
 function Tile({ gameweek, value, note, state }: Readonly<{ gameweek: number; value?: string; note?: React.ReactNode; state?: "played" | "waiting" | "none" }>) {
   return (
     <li className={styles.tile} data-state={state}>
-      <span className="text-sm font-[650] text-subtle">Gameweek {gameweek}</span>
+      <span className="text-sm font-[650] text-subtle">
+        <abbr title={`Gameweek ${gameweek}`} className="no-underline">
+          GW{gameweek}
+        </abbr>
+      </span>
       <span className={styles.figure}>{value ?? (state === "played" ? "Played" : "—")}</span>
       {note && <span className="text-sm leading-snug text-fg2">{note}</span>}
     </li>
@@ -474,10 +478,10 @@ function Wildcard({ data, gameweeks, played, known, search, stale, onSolve, onCa
           gameweek={first}
           state={state ?? (found ? undefined : search.status === "searching" ? "waiting" : "none")}
           value={state ? undefined : found ? signed(found.value) : search.status === "searching" ? "…" : undefined}
-          note={state ? "This set's is gone" : found ? `${plural(found.with.weeks[0].in.length, "change")}, over ${span.toLowerCase()}` : "not worked out yet"}
+          note={state ? "This set's is gone" : found ? `${plural(found.with.weeks[0].in.length, "change")}, held to GW${gameweeks[gameweeks.length - 1]}` : "not worked out yet"}
         />
         {gameweeks.slice(1).map((gw) => (
-          <Tile key={gw} gameweek={gw} state={tileState("wildcard", gw, played, known) ?? "none"} note={tileState("wildcard", gw, played, known) ? "This set's is gone" : "no figure: too few gameweeks to count"} />
+          <Tile key={gw} gameweek={gw} state={tileState("wildcard", gw, played, known) ?? "none"} note={tileState("wildcard", gw, played, known) ? "This set's is gone" : "no figure"} />
         ))}
       </ul>
       <SearchControl search={search} stale={stale} onSolve={onSolve} onCancel={onCancel} blocked={blocked} />
@@ -831,7 +835,7 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
               <Strip
                 label="Your line-up's expected points without a chip"
                 figures={quick.map((q) => ({
-                  label: `Gameweek ${gameweeks[q.week]}, no chip`,
+                  label: `GW${gameweeks[q.week]}, no chip`,
                   value: q.lineupPoints.toFixed(1),
                   note: deadlines[String(gameweeks[q.week])]?.replace(" UK time", "") ?? "expected points",
                 }))}

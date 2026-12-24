@@ -27,9 +27,15 @@
 // Both use the solver's proof for who is worth buying, with the most transfers
 // a plan can make set to what the chip allows, and its tie-break: of equal
 // squads, the one with the fewest changes.
+//
+// The Wildcard is found by the transfer solver's search. The Free Hit has a
+// search of its own (chip-squad.ts), because one gameweek with every transfer
+// free is the case the solver's search is slowest at; if that one ever gives
+// up, the solver's search answers instead. Both are exact.
 
 import { MAX_PER_CLUB, POSITION_RULES, SQUAD_SIZE, VALID_FORMATIONS, MAX_FREE_TRANSFERS } from "./tools";
 import { BENCH_WEIGHT, inputProblem, type PlanWeek, type SolveInput, type TransferPlan } from "./transfer-plan";
+import { bestSquad } from "./chip-squad";
 import { planFrom, solvePlans, worthBuying } from "./transfer-solver";
 import { searchPlans, type SearchProblem } from "./transfer-search";
 
@@ -108,15 +114,35 @@ const oneWeek = (input: SolveInput, week: number): SolveInput => ({
   freeTransfers: SQUAD_SIZE,
 });
 
-/** The Free Hit's value in one gameweek of the input. Throws on an input `inputProblem` rejects. */
-export function solveFreeHit(input: SolveInput, week: number): FreeHitValue {
+/** The best squad for the one gameweek of `one`, by the transfer solver's search: exact too, and much slower on some squads. */
+function searchedSquad(one: SolveInput, floor: number): number[] | null {
+  const { problem: search, ids } = freeFirstWeek(one, [[]]);
+  const [found] = searchPlans(search, 1, floor);
+  return found ? found.squads[0].map((k) => ids[k]) : null;
+}
+
+/**
+ * The Free Hit's value in one gameweek of the input. Throws on an input `inputProblem` rejects.
+ * `method` is for the tests: the answer is the same either way.
+ */
+export function solveFreeHit(input: SolveInput, week: number, method: "squad" | "search" = "squad"): FreeHitValue {
   const one = oneWeek(input, week);
   const problem = inputProblem({ ...one, freeTransfers: 0 });
   if (problem) throw new Error(problem);
   const stay = planFrom(one, [one.squad]);
-  const { problem: search, ids } = freeFirstWeek(one, [[]]);
-  const [found] = searchPlans(search, 1, 100 * stay.value - 0.01);
-  const best = found ? planFrom(one, [found.squads[0].map((k) => ids[k])]) : stay;
+  const byId = new Map(one.players.map((p) => [p.id, p]));
+  const mine = new Set(one.squad);
+  const pool = [...one.squad.map((id) => byId.get(id)!), ...worthBuying(one, SQUAD_SIZE)];
+  const budget = one.bank + one.squad.reduce((sum, id) => sum + byId.get(id)!.price, 0);
+  const quick =
+    method === "squad"
+      ? bestSquad(
+          pool.map((p) => ({ id: p.id, position: p.position, teamId: p.teamId, price: p.price, points: p.points[0], own: mine.has(p.id) })),
+          budget,
+        )
+      : null;
+  const squad = quick ?? searchedSquad(one, 100 * stay.value - 0.01);
+  const best = squad ? planFrom(one, [squad]) : stay;
   return { week, value: Math.round((best.value - stay.value) * 100_000) / 100_000, stay: stay.value, best: best.value, squad: best.weeks[0] };
 }
 

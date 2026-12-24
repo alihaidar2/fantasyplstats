@@ -25,6 +25,7 @@ import {
   type ChipCalendar,
 } from "../src/lib/stats/chip-planner";
 import { solveChips, solveFreeHit, solveWildcard, WILDCARD_LATER_TRANSFERS } from "../src/lib/stats/chip-search";
+import { bestSquad } from "../src/lib/stats/chip-squad";
 import { isTeamAnswer, type TeamAnswer } from "../src/lib/stats/team-import";
 import { decodeToolsData, EMPTY_STATE, type PlannerState, type PositionId, type ToolsData } from "../src/lib/stats/tools";
 import { buildToolsData } from "../src/lib/stats/tools-data";
@@ -263,6 +264,27 @@ describe("the Free Hit's value", () => {
       checked++;
     }
     expect(checked).toBe(80);
+  });
+
+  it("has two searches that agree: its own, and the transfer solver's as a fallback", () => {
+    for (let seed = 201; seed <= 230; seed++) {
+      const world = randomWorld(seed, [1]);
+      const own = solveFreeHit(world, 0);
+      const fallback = solveFreeHit(world, 0, "search");
+      expect(own.best).toBeCloseTo(fallback.best, 9);
+      expect(own.squad.in.length).toBe(fallback.squad.in.length);
+    }
+  });
+
+  it("keeps to three a club when a whole club is better, whichever way the money falls", () => {
+    // Six players of club 15 are far better than anyone: only three can come, the dearest three if the bank allows.
+    const club = [211, 212, 311, 312, 411, 412].map((id, i) => market(id, [20 + i, 0, 0], { price: 50 + 10 * i }));
+    const rich = solveFreeHit(input(club, { bank: 200 }), 0);
+    expect(rich.squad.in.sort()).toEqual([312, 411, 412]);
+    const poor = solveFreeHit(input(club, { bank: 30 }), 0);
+    expect(poor.squad.in).toHaveLength(3);
+    expect(poor.best).toBeCloseTo(bruteForce({ ...input(club, { bank: 30 }), players: [...own(), ...club].map((p) => ({ ...p, points: [p.points[0]] })), weights: [1] }), 6);
+    expect(bestSquad([], 1000)).toBeNull();
   });
 
   it("refuses a squad that isn't one", () => {

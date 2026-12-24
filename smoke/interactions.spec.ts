@@ -709,9 +709,9 @@ test("the chip planner values a squad's chips, remembers the ones played and sea
 
   await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText("The squad in this page's link");
   const boost = page.getByRole("region", { name: "Bench Boost", exact: true });
-  const tiles = boost.getByRole("listitem").filter({ hasText: /^Gameweek \d+/ });
+  const tiles = boost.getByRole("listitem").filter({ hasText: /^GW\d+/ });
   // The page's sums are the test's own: the bench's expected points, gameweek by gameweek.
-  for (const q of quick) await expect(tiles.nth(q.week)).toContainText(`Gameweek ${gameweeks[q.week]}+${q.bench.toFixed(1)}`);
+  for (const q of quick) await expect(tiles.nth(q.week)).toContainText(`GW${gameweeks[q.week]}+${q.bench.toFixed(1)}`);
   const triple = page.getByRole("region", { name: "Triple Captain", exact: true });
   await expect(triple).toContainText(`+${quick[0].captain.toFixed(1)}${tools.byId.get(quick[0].lineup.captain)!.name}`);
 
@@ -733,12 +733,12 @@ test("the chip planner values a squad's chips, remembers the ones played and sea
   const worker = page.waitForEvent("worker");
   await hit.getByRole("button", { name: "Work out Free Hit and Wildcard" }).click();
   await worker;
-  await expect(hit.getByRole("listitem").filter({ hasText: /^Gameweek \d+/ }).first()).toContainText(
+  await expect(hit.getByRole("listitem").filter({ hasText: /^GW\d+/ }).first()).toContainText(
     `+${found.value.toFixed(1)}${found.squad.in.length} change${found.squad.in.length === 1 ? "" : "s"}`,
   );
   const wildcard = page.getByRole("region", { name: "Wildcard", exact: true });
-  await expect(wildcard.getByRole("listitem").filter({ hasText: /^Gameweek \d+/ }).first()).toContainText(/changes?, over gameweeks/);
-  await expect(wildcard).toContainText("no figure: too few gameweeks to count");
+  await expect(wildcard.getByRole("listitem").filter({ hasText: /^GW\d+/ }).first()).toContainText(/changes?, held to GW/);
+  await expect(wildcard).toContainText("no figure");
 
   // Later gameweeks are compared on what FPL's list says, and a gameweek with nothing announced says so.
   const ahead = page.getByRole("group", { name: "Every gameweek still to come for your squad" });
@@ -755,7 +755,7 @@ test("the chip planner shows a labelled example without a squad, and takes a tea
   await page.goto(PATHS.chips);
   await expect(page.getByRole("region", { name: "No squad yet." })).toContainText("Everything below is worked out for the 15 most-owned players");
   await expect(page.getByRole("heading", { name: /in expected points/ })).toContainText("Example squad");
-  await expect(page.getByRole("region", { name: "Bench Boost", exact: true }).getByRole("listitem").filter({ hasText: /^Gameweek \d+/ }).first()).toContainText(/\+\d+\.\d/);
+  await expect(page.getByRole("region", { name: "Bench Boost", exact: true }).getByRole("listitem").filter({ hasText: /^GW\d+/ }).first()).toContainText(/\+\d+\.\d/);
 
   const box = page.getByRole("region", { name: "Import your team" });
   await box.getByLabel("FPL team id or team link").fill("42");
