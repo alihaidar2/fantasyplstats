@@ -20,7 +20,7 @@
 // See docs/chip-planner.md.
 
 import { CHIP_NAMES, CHIP_RULES_SEASON, CHIP_SETS, type ChipName } from "../creators/chips";
-import { POSITION_RULES, XI_SIZE, type FixtureTuple, type PositionId } from "./tools";
+import { LOW_START_CHANCE, POSITION_RULES, XI_SIZE, type FixtureTuple, type PositionId, type ToolPlayer } from "./tools";
 import { BENCH_WEIGHT, type SolveInput, type SolverPlayer } from "./transfer-plan";
 
 export { CHIP_NAMES, CHIP_RULES_SEASON, CHIP_SETS, type ChipName };
@@ -258,4 +258,33 @@ export function chipOutlook(squad: readonly Pick<SolverPlayer, "id" | "teamId">[
   const count = (club: number) => squad.filter((p) => p.teamId === club).length;
   const mine = calendar.unscheduled.map(([home, away]): [number, number, number] => [home, away, count(home) + count(away)]).filter(([, , n]) => n > 0);
   return { weeks, unscheduled: mine, unscheduledTotal: calendar.unscheduled.length };
+}
+
+// ─── What is known for the two chips without a figure ───────────────────────
+//
+// Free Hit and Wildcard get no value in points: the one the site can work out
+// (chip-search.ts) didn't hold up when tested (docs/chip-planner.md). Their
+// cards show what is known instead: who in the squad may not play, and how
+// the fixtures ahead are rated.
+
+export interface SquadConcerns {
+  /** Players FPL has news on (injured, suspended, a doubt), in the squad's order. */
+  flagged: number[];
+  /** Players with no flag whose chance of starting the next gameweek the site puts under LOW_START_CHANCE. A blank (no chance at all) isn't one: the fixtures say that. */
+  unlikely: number[];
+}
+
+/** Who in the squad may not play the next gameweek, from FPL's flags and the site's start chances as they stand. Both are about the next gameweek only. */
+export function squadConcerns(squad: readonly Pick<ToolPlayer, "id" | "availability" | "startChance">[]): SquadConcerns {
+  return {
+    flagged: squad.filter((p) => p.availability !== null).map((p) => p.id),
+    unlikely: squad.filter((p) => p.availability === null && p.startChance !== null && p.startChance !== undefined && p.startChance < LOW_START_CHANCE).map((p) => p.id),
+  };
+}
+
+/** The mean difficulty of every match the squad has in the first `count` gameweeks of the outlook, so a double counts twice; null with no match. */
+export function runDifficulty(weeks: readonly Pick<OutlookWeek, "matches" | "difficulty">[], count: number): number | null {
+  const run = weeks.slice(0, count).filter((w) => w.difficulty !== null);
+  const matches = run.reduce((sum, w) => sum + w.matches, 0);
+  return matches ? Math.round((run.reduce((sum, w) => sum + w.difficulty! * w.matches, 0) / matches) * 100) / 100 : null;
 }

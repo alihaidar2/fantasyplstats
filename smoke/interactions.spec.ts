@@ -17,7 +17,7 @@ import {
 } from "../src/lib/stats/tools";
 import { DEFAULT_PLAN_OPTIONS, planInput } from "../src/lib/stats/best-plan";
 import { quickValues } from "../src/lib/stats/chip-planner";
-import { solveFreeHit } from "../src/lib/stats/chip-search";
+import { CHIP_SEARCH_SHOWN } from "../src/lib/stats/chip-benchmarks";
 import { solvePlans } from "../src/lib/stats/transfer-solver";
 import { applyViews, canHaveView } from "../src/lib/stats/your-view";
 import { club, gameweek, loadTools, matchId, player, season } from "./site";
@@ -786,7 +786,7 @@ test("a squad or link from another season is explained, not loaded", async ({ pa
   await expect(page.getByLabel("FPL team id")).toHaveValue("");
 });
 
-test("the chip planner values a squad's chips, remembers the ones played and searches only when asked", async ({ page }) => {
+test("the chip planner values a squad's chips, remembers the ones played and shows what is known for the rest", async ({ page }) => {
   const start: PlannerState = { ...startTransfers(cheapest.state, tools.byId), bank: 100, freeTransfers: 1 };
   const state = decodePlannerState(encodePlannerState(start, tools.season), tools.byId).state;
   const input = planInput({ ...state, chip: "none" }, tools)!;
@@ -813,21 +813,17 @@ test("the chip planner values a squad's chips, remembers the ones played and sea
   await expect(left.getByRole("checkbox", { name: /^Bench Boost/ })).toBeChecked();
   await expect(left.getByRole("checkbox", { name: /^Free Hit/ })).not.toBeChecked();
 
-  // The search is only loaded when it is asked for, and it runs in a worker. Its answer is the test's own.
+  // Free Hit and Wildcard have no figure in points (the search didn't hold up when tested), and its worker is never loaded.
   await page.waitForLoadState("networkidle");
   expect(loaded.filter((url) => /worker/.test(url))).toEqual([]);
+  expect(CHIP_SEARCH_SHOWN).toBe(false);
   const hit = page.getByRole("region", { name: "Free Hit", exact: true });
-  await expect(hit).toContainText("not worked out yet");
-  const found = solveFreeHit(input, 0);
-  const worker = page.waitForEvent("worker");
-  await hit.getByRole("button", { name: "Work out Free Hit and Wildcard" }).click();
-  await worker;
-  await expect(hit.getByRole("listitem").filter({ hasText: /^GW\d+/ }).first()).toContainText(
-    `+${found.value.toFixed(1)}${found.squad.in.length} change${found.squad.in.length === 1 ? "" : "s"}`,
-  );
+  await expect(hit).toContainText("No figure in points");
+  await expect(hit.getByRole("listitem").filter({ hasText: /^GW\d+/ }).first()).toContainText(/^GW\d+\d+with no match/);
+  await expect(page.getByRole("button", { name: /Work out/ })).toHaveCount(0);
   const wildcard = page.getByRole("region", { name: "Wildcard", exact: true });
-  await expect(wildcard.getByRole("listitem").filter({ hasText: /^GW\d+/ }).first()).toContainText(/changes?, held to GW/);
-  await expect(wildcard).toContainText("no figure");
+  await expect(wildcard).toContainText("Flagged now");
+  await expect(wildcard.getByRole("link", { name: "How it was tested" })).toHaveAttribute("href", "#chips-method");
 
   // Later gameweeks are compared on what FPL's list says, and a gameweek with nothing announced says so.
   const ahead = page.getByRole("group", { name: "Every gameweek still to come for your squad" });
@@ -843,14 +839,14 @@ test("the chip planner shows a labelled example without a squad, and takes a tea
 
   await page.goto(PATHS.chips);
   await expect(page.getByRole("region", { name: "No squad yet." })).toContainText("Everything below is worked out for the 15 most-owned players");
-  await expect(page.getByRole("heading", { name: /in expected points/ })).toContainText("Example squad");
+  await expect(page.getByRole("heading", { name: /chip by chip/ })).toContainText("Example squad");
   await expect(page.getByRole("region", { name: "Bench Boost", exact: true }).getByRole("listitem").filter({ hasText: /^GW\d+/ }).first()).toContainText(/\+\d+\.\d/);
 
   const box = page.getByRole("region", { name: "Import your team" });
   await box.getByLabel("FPL team id or team link").fill("42");
   await box.getByRole("button", { name: "Load my team" }).click();
   await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText("Sample United, as it was at the last deadline");
-  await expect(page.getByRole("heading", { name: /in expected points/ })).not.toContainText("Example squad");
+  await expect(page.getByRole("heading", { name: /chip by chip/ })).not.toContainText("Example squad");
   const left = page.getByRole("region", { name: "Chips you have left" });
   await expect(left.getByRole("checkbox", { name: /^Bench Boost/ })).toBeChecked();
   await expect(left.getByRole("checkbox", { name: /^Wildcard/ })).toBeChecked();

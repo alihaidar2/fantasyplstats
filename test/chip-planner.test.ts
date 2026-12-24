@@ -8,7 +8,7 @@ import { CHIP_RULES_SEASON, CHIP_SETS } from "../src/lib/creators/chips";
 import { managerTeamsSchema } from "../src/lib/creators/teams";
 import { nextProjections } from "../src/lib/projection-pages";
 import { planInput } from "../src/lib/stats/best-plan";
-import { CHIP_BENCHMARKS, CHIP_VALUE_TEST } from "../src/lib/stats/chip-benchmarks";
+import { CHIP_BENCHMARKS, CHIP_SEARCH_SHOWN, CHIP_VALUE_TEST } from "../src/lib/stats/chip-benchmarks";
 import {
   CHIP_ORDER,
   chipOpen,
@@ -21,7 +21,9 @@ import {
   quickValues,
   readChipsPlayed,
   rulesKnown,
+  runDifficulty,
   setPlayed,
+  squadConcerns,
   type ChipCalendar,
 } from "../src/lib/stats/chip-planner";
 import { solveChips, solveFreeHit, solveWildcard, WILDCARD_LATER_TRANSFERS } from "../src/lib/stats/chip-search";
@@ -602,6 +604,52 @@ describe("what the tracked managers got from their chips", () => {
     const snapshot = await buildScenario("double-gameweek");
     expect(buildChipRecords(snapshot, null)).toEqual([]);
     expect(buildChipRecords(snapshot, teams)[0].chips).toHaveLength(4);
+  });
+});
+
+// ─── The two chips without a figure ─────────────────────────────────────────
+
+describe("what is known for Free Hit and Wildcard", () => {
+  it("doesn't show the searched figures: they didn't hold up, and the constant says so", () => {
+    expect(CHIP_SEARCH_SHOWN).toBe(false);
+    // The reason, from the test's own numbers: what happened was far under what was promised.
+    for (const chip of ["freehit", "wildcard"] as const) {
+      const test = CHIP_VALUE_TEST.chips[chip];
+      expect(test.happened.low).toBeLessThanOrEqual(0);
+      expect(test.happened.value).toBeLessThan(test.expected.low);
+    }
+    // The page's component must not reach the search or its worker unless the constant is on.
+    const page = readFileSync(path.join(__dirname, "../src/components/features/tools/chip-planner.tsx"), "utf8");
+    expect(page).not.toMatch(/from "\.\/use-chip-search"|from "\.\/chip-search-cards"|chips\.worker|lib\/stats\/chip-search"/);
+    expect(page).toContain('CHIP_SEARCH_SHOWN ? React.lazy(() => import("./chip-search-cards")) : null');
+  });
+
+  it("lists who may not play the next gameweek: flagged by FPL, or unlikely to start", () => {
+    const flag = { status: "doubtful" as const, chance: 50, news: "Knock" };
+    const squad = [
+      { id: 1, availability: null, startChance: 0.9 },
+      { id: 2, availability: flag, startChance: 0.3 },
+      { id: 3, availability: null, startChance: 0.59 },
+      { id: 4, availability: null, startChance: 0.6 },
+      // No match: the fixtures say so, and no start chance is given.
+      { id: 5, availability: null, startChance: null },
+      { id: 6, availability: null },
+    ];
+    expect(squadConcerns(squad)).toEqual({ flagged: [2], unlikely: [3] });
+  });
+
+  it("averages the fixture difficulty over the squad's matches, a double counting twice and a blank not at all", () => {
+    const weeks = [
+      { matches: 15, difficulty: 2 },
+      { matches: 30, difficulty: 3.5 },
+      { matches: 0, difficulty: null },
+      { matches: 15, difficulty: 5 },
+    ];
+    expect(runDifficulty(weeks, 1)).toBe(2);
+    expect(runDifficulty(weeks, 2)).toBe(3);
+    expect(runDifficulty(weeks, 3)).toBe(3);
+    expect(runDifficulty(weeks, 6)).toBe(3.5);
+    expect(runDifficulty([{ matches: 0, difficulty: null }], 3)).toBeNull();
   });
 });
 

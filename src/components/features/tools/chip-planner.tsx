@@ -11,29 +11,28 @@
 import * as React from "react";
 import Link from "next/link";
 import { POS_CLASS } from "@/components/common/pos";
-import { Shirt } from "@/components/common/shirt";
 import { Strip } from "@/components/common/strip";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { planInput, DEFAULT_PLAN_OPTIONS } from "@/lib/stats/best-plan";
-import { CAPTAIN_RESULTS, CHIP_VALUE_TEST, type ValueTest } from "@/lib/stats/chip-benchmarks";
+import { CHIP_BENCHMARKS, CHIP_SEARCH_SHOWN, CHIP_VALUE_TEST } from "@/lib/stats/chip-benchmarks";
 import {
   CHIP_LABELS,
   CHIP_ORDER,
   CHIP_SETS,
-  chipOpen,
   chipOutlook,
   chipStatus,
   playedFromHistory,
   quickValues,
   rulesKnown,
+  runDifficulty,
   setPlayed,
+  squadConcerns,
   type ChipCalendar,
   type ChipName,
   type ChipsPlayed,
   type OutlookWeek,
   type QuickValue,
 } from "@/lib/stats/chip-planner";
-import type { FreeHitValue, WildcardValue } from "@/lib/stats/chip-search";
 import { PATHS } from "@/lib/site";
 import type { TeamAnswer } from "@/lib/stats/team-import";
 import {
@@ -53,7 +52,7 @@ import { inputProblem, type SolveInput } from "@/lib/stats/transfer-plan";
 import { readSavedChips, saveChips } from "./chips-storage";
 import { PLANNER_STORAGE_KEY, readSavedPlan, savedPlanFromOtherSeason } from "./planner-storage";
 import { TeamImport } from "./team-import";
-import { useChipSearch, type ChipSearchState } from "./use-chip-search";
+import { ChipCard, PlayerRow, TestLine, Tile, list, plural, signed, statusOf, tileState, type CardProps } from "./chip-cards";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 import styles from "./chip-planner.module.css";
 
@@ -76,10 +75,6 @@ interface Loaded {
   team?: string;
 }
 
-const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}`;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const list = (names: readonly string[]) =>
-  names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 const isWhole = (plan: PlannerState) => resultingSquad(plan).length === SQUAD_SIZE && plan.transfers.every((t) => t.in !== null);
 
@@ -101,114 +96,7 @@ function examplePlan(example: readonly number[], data: ToolsData): PlannerState 
   return plan;
 }
 
-// ─── Small pieces ───────────────────────────────────────────────────────────
-
-function PlayerRow({ player, figure, note }: Readonly<{ player: ToolPlayer | undefined; figure?: React.ReactNode; note?: React.ReactNode }>) {
-  if (!player) return null;
-  return (
-    <li className={`${POS_CLASS[player.position]} ${styles.player}`}>
-      <span className="shirt-tile shirt-tile-sm">
-        <Shirt club={player.team} />
-      </span>
-      <span className="min-w-0 truncate">
-        <span className="font-[650]">{player.name}</span> <small className="text-subtle">{player.team}</small>
-        {note && <small className="block truncate text-subtle">{note}</small>}
-      </span>
-      {figure !== undefined && <span className="text-right font-[750] tabular-nums">{figure}</span>}
-    </li>
-  );
-}
-
-/** One gameweek's figure in a chip's card. */
-function Tile({ gameweek, value, note, state }: Readonly<{ gameweek: number; value?: string; note?: React.ReactNode; state?: "played" | "waiting" | "none" }>) {
-  return (
-    <li className={styles.tile} data-state={state}>
-      <span className="text-sm font-[650] text-subtle">
-        <abbr title={`Gameweek ${gameweek}`} className="no-underline">
-          GW{gameweek}
-        </abbr>
-      </span>
-      <span className={styles.figure}>{value ?? (state === "played" ? "Played" : "—")}</span>
-      {note && <span className="text-sm leading-snug text-fg2">{note}</span>}
-    </li>
-  );
-}
-
-function TestLine({ test, unit, captain }: Readonly<{ test: ValueTest; unit: string; captain?: boolean }>) {
-  if (test.n === 0) return null;
-  const { from, to, season, managers } = CHIP_VALUE_TEST;
-  const searched = test.belowZero !== null;
-  const notShown = test.happened.low <= 0;
-  return (
-    <p className={searched ? styles.tested : undefined}>
-      <b className="font-[650] text-fg">How it has done.</b> Tested on the real squads of {managers} good managers before {test.gameweeks} deadlines (Gameweeks{" "}
-      {from} to {to}, {season}; {test.n} squad-weeks): {unit} averaged {signed(test.expected.value)}, and what happened averaged{" "}
-      {signed(test.happened.value)} ({signed(test.happened.low)} to {signed(test.happened.high)}).{" "}
-      {searched && (
-        <>
-          {notShown ? "So the gain it promised didn't show up: the range includes nothing at all. " : ""}
-          The squad the search found scored less than the one it was set against {Math.round(test.belowZero! * 100)}% of the time. These managers are
-          among the best in the game, and their own squads are hard to beat; a squad further from theirs hasn&apos;t been tested.{" "}
-        </>
-      )}
-      {captain ? (
-        <>
-          Nearly every squad had the same best starter, so that is {CAPTAIN_RESULTS.gameweeks} results, not {test.n}: he scored from{" "}
-          {CAPTAIN_RESULTS.lowest} to {CAPTAIN_RESULTS.highest}.
-        </>
-      ) : (
-        <>
-          One gameweek is far less sure than the average: half of the results were within {test.typicalMiss.toFixed(1)} points of the figure, and eight in
-          ten between {signed(test.low)} and {signed(test.high)} of it.
-        </>
-      )}
-    </p>
-  );
-}
-
 // ─── The four chips ─────────────────────────────────────────────────────────
-
-interface CardProps {
-  data: ToolsData;
-  gameweeks: readonly number[];
-  played: ChipsPlayed;
-  known: boolean;
-}
-
-function ChipCard({
-  chip,
-  what,
-  children,
-  detail,
-  notes,
-  status,
-}: Readonly<{ chip: ChipName; what: string; children: React.ReactNode; detail?: React.ReactNode; notes: React.ReactNode; status: string | null }>) {
-  const id = React.useId();
-  return (
-    <section aria-labelledby={id} className={`panel ${styles.card}`}>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 id={id} className="kicker">
-          {CHIP_LABELS[chip]}
-        </h3>
-        {status && <span className="pill">{status}</span>}
-      </header>
-      <p className="text-[15px] leading-normal text-fg2">{what}</p>
-      {children}
-      {detail}
-      <div className={styles.notes}>{notes}</div>
-    </section>
-  );
-}
-
-/** "Left · play by GW19" for a chip of the set in use, null when the rules aren't this season's. */
-function statusOf(chip: ChipName, gameweeks: readonly number[], played: ChipsPlayed, known: boolean): string | null {
-  if (!known || gameweeks.length === 0) return null;
-  const status = chipStatus(gameweeks[0], played).find((s) => s.chip === chip);
-  if (!status) return null;
-  return status.played ? "Played" : `Left · last chance Gameweek ${status.lastGameweek}`;
-}
-
-const tileState = (chip: ChipName, gameweek: number, played: ChipsPlayed, known: boolean) => (known && !chipOpen(chip, gameweek, played) ? ("played" as const) : undefined);
 
 function BenchBoost({ data, gameweeks, played, known, quick }: CardProps & { quick: readonly QuickValue[] }) {
   return (
@@ -306,188 +194,190 @@ function TripleCaptain({ data, gameweeks, played, known, quick }: CardProps & { 
   );
 }
 
-/** The button, the wait and the failure the two searched chips share. */
-function SearchControl({ search, stale, onSolve, onCancel, blocked }: Readonly<{ search: ChipSearchState; stale: boolean; onSolve: () => void; onCancel: () => void; blocked: string | null }>) {
-  if (blocked) return <p className="rounded-[14px] bg-sunk px-3.5 py-3 text-[15px] text-fg2">{blocked}</p>;
-  if (search.status === "searching") {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <p role="status" className="text-[15px] text-fg2">
-          Searching every squad you could afford…
-        </p>
-        <button type="button" className="btn" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    );
-  }
+/** Why these two chips have no figure, in two sentences, with the way to the method. */
+function NoFigure({ chip }: Readonly<{ chip: "freehit" | "wildcard" }>) {
+  const test = CHIP_VALUE_TEST.chips[chip];
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <button type="button" className="btn btn-brand" onClick={onSolve}>
-        {search.status === "idle" ? "Work out Free Hit and Wildcard" : "Work them out again"}
-      </button>
-      {search.status === "failed" && (
-        <p role="alert" className="text-[15px] font-[650] text-danger">
-          The search didn&apos;t finish. Try again.
-        </p>
-      )}
-      {search.status === "done" && stale && (
-        <p role="status" className="text-[15px] text-fg2">
-          Your squad or settings have changed since these were worked out.
-        </p>
-      )}
-      {search.status === "idle" && <p className="text-sm text-subtle">An exact search, run in your browser: about a second, sometimes several on a phone.</p>}
-    </div>
+    <p className={styles.tested}>
+      <b className="font-[650] text-fg">No figure in points.</b> The site tested working out one (the best squad its estimates can find): on{" "}
+      {test.gameweeks} past gameweeks it promised {signed(test.expected.value)} and what happened was {signed(test.happened.value)}, so it isn&apos;t
+      shown.{" "}
+      <a href="#chips-method" className={PROSE_LINK_CLASS}>
+        How it was tested
+      </a>
+      .
+    </p>
   );
 }
 
-interface SearchedProps extends CardProps {
-  search: ChipSearchState;
-  stale: boolean;
-  onSolve: () => void;
-  onCancel: () => void;
-  blocked: string | null;
+/** What the chip brought the managers in the recorded histories, with its interval. */
+function Yardstick({ chip }: Readonly<{ chip: ChipName }>) {
+  const row = CHIP_BENCHMARKS.rows.find((r) => r.chip === chip);
+  if (!row) return null;
+  return (
+    <p>
+      <b className="font-[650] text-fg">How it has done for others.</b> {row.group}, {row.n.toLocaleString("en-GB")} plays in Gameweeks {CHIP_BENCHMARKS.from}{" "}
+      to {CHIP_BENCHMARKS.to}: {signed(row.result.value)} on average ({signed(row.result.low)} to {signed(row.result.high)}) by a rough measure, {" "}
+      <a href="#chips-usual" className={PROSE_LINK_CLASS}>
+        explained below
+      </a>
+      . The range includes nothing at all.
+    </p>
+  );
 }
 
-function Changes({ data, out, incoming }: Readonly<{ data: ToolsData; out: readonly number[]; incoming: readonly number[] }>) {
-  if (incoming.length === 0) return <p className="text-[15px] text-fg2">No change: the search found nothing better than the squad you have.</p>;
+interface KnownProps extends CardProps {
+  squad: readonly ToolPlayer[];
+  /** The outlook's gameweeks, the next one first. */
+  weeks: readonly OutlookWeek[];
+}
+
+const names = (ids: readonly number[], data: ToolsData) => list(ids.map((id) => data.byId.get(id)?.name ?? "a player"));
+
+/** The squad's players who may not play the next gameweek, each with why. */
+function Concerns({ data, squad }: Readonly<{ data: ToolsData; squad: readonly ToolPlayer[] }>) {
+  const { flagged, unlikely } = squadConcerns(squad);
+  if (flagged.length + unlikely.length === 0) return <p className="text-[15px] text-fg2">Nobody is flagged by FPL, and nobody&apos;s start chance is under 60%.</p>;
   return (
     <ul>
-      {incoming.map((id, i) => (
-        <PlayerRow key={id} player={data.byId.get(id)} note={`for ${data.byId.get(out[i])?.name ?? "a player"}`} figure={formatTenths(data.byId.get(id)?.price ?? 0)} />
-      ))}
+      {flagged.map((id) => {
+        const p = data.byId.get(id);
+        return <PlayerRow key={id} player={p} note={p?.availability?.news || "Flagged by FPL"} figure={p?.availability?.chance != null ? `${p.availability.chance}%` : undefined} />;
+      })}
+      {unlikely.map((id) => {
+        const p = data.byId.get(id);
+        return <PlayerRow key={id} player={p} note="start chance, the site's estimate" figure={`${Math.round((p?.startChance ?? 0) * 100)}%`} />;
+      })}
     </ul>
   );
 }
 
-function FreeHit({ data, gameweeks, played, known, search, stale, onSolve, onCancel, blocked }: SearchedProps) {
-  const found = (week: number): FreeHitValue | undefined => search.freeHit.find((f) => f.week === week);
+function FreeHitKnown({ data, gameweeks, played, known, squad, weeks }: KnownProps) {
+  const { flagged, unlikely } = squadConcerns(squad);
+  const shown = weeks.filter((w) => gameweeks.includes(w.gameweek));
   return (
     <ChipCard
       chip="freehit"
       status={statusOf("freehit", gameweeks, played, known)}
-      what="Any squad you can afford for one gameweek, then yours comes back. The figure is the best such squad's expected points minus your own squad's, for that gameweek alone."
+      what="Any squad you can afford for one gameweek, then yours comes back. What it can replace is players of yours who won't play, so each gameweek shows how many of your 15 have no match."
       detail={
-        search.freeHit.length > 0 ? (
-          <details className={styles.more}>
-            <summary>The squads the search found</summary>
-            <div className={styles.weeks}>
-              {search.freeHit.map((f) => (
-                <div key={f.week}>
-                  <h4>
-                    Gameweek {gameweeks[f.week]}: {plural(f.squad.in.length, "change")}
-                  </h4>
-                  <Changes data={data} out={f.squad.out} incoming={f.squad.in} />
-                </div>
-              ))}
+        <details className={styles.more}>
+          <summary>Who may not play</summary>
+          <div className={styles.weeks}>
+            {shown.map((w) => (
+              <div key={w.gameweek}>
+                <h4>Gameweek {w.gameweek}</h4>
+                <p className="text-[15px] text-fg2">
+                  {w.blanks.length > 0 ? `No match: ${names(w.blanks, data)}.` : "Everyone has a match."}
+                  {w.doubles.length > 0 ? ` Two matches: ${names(w.doubles, data)}.` : ""}
+                </p>
+              </div>
+            ))}
+            <div>
+              <h4>Flagged or unlikely to start, as things stand</h4>
+              <Concerns data={data} squad={squad} />
             </div>
-          </details>
-        ) : undefined
+          </div>
+        </details>
       }
       notes={
         <>
+          <NoFigure chip="freehit" />
           <p>
-            <b className="font-[650] text-fg">What it leaves out.</b> The search picks the players whose figures are highest, and those are the figures most
-            likely to be too high, so expect less than this (the test below says how much less). Prices are today&apos;s list prices, not your selling prices. Nobody FPL has flagged is bought.
-            The squad&apos;s worth is its XI, the captain again and a tenth of each outfield substitute.
+            <b className="font-[650] text-fg">What is and isn&apos;t known.</b> Matches are FPL&apos;s fixture list today. Flags and start chances are about
+            the next gameweek only; nothing is known yet about who will be fit for the ones after.
           </p>
           <p>
-            <b className="font-[650] text-fg">What would change it.</b> Blanks in your own squad raise it most: a Free Hit replaces players with no match.
-            Transfers you make before then lower it, because your own squad gets closer to the best one.
+            <b className="font-[650] text-fg">What would change it.</b> A blank or double announced for a club you own, an injury, and your own transfers
+            before then.
           </p>
-          <TestLine test={CHIP_VALUE_TEST.chips.freehit} unit="the figure" />
+          <Yardstick chip="freehit" />
         </>
       }
     >
       <ul className={styles.tiles}>
-        {gameweeks.map((gw, week) => {
-          const state = tileState("freehit", gw, played, known);
-          const value = found(week);
+        {shown.map((w, i) => {
+          const state = tileState("freehit", w.gameweek, played, known);
+          const doubts = flagged.length + unlikely.length;
           return (
             <Tile
-              key={gw}
-              gameweek={gw}
-              state={state ?? (value ? undefined : search.status === "searching" ? "waiting" : "none")}
-              value={state ? undefined : value ? signed(value.value) : search.status === "searching" ? "…" : undefined}
-              note={state ? "This set's is gone" : value ? plural(value.squad.in.length, "change") : "not worked out yet"}
+              key={w.gameweek}
+              gameweek={w.gameweek}
+              state={state}
+              value={state ? undefined : String(w.blanks.length)}
+              note={
+                state
+                  ? "This set's is gone"
+                  : `with no match${w.doubles.length > 0 ? `, ${w.doubles.length} with two` : ""}${i === 0 && w.gameweek === gameweeks[0] ? `; ${doubts} flagged or unlikely to start` : ""}`
+              }
             />
           );
         })}
       </ul>
-      <SearchControl search={search} stale={stale} onSolve={onSolve} onCancel={onCancel} blocked={blocked} />
     </ChipCard>
   );
 }
 
-function Wildcard({ data, gameweeks, played, known, search, stale, onSolve, onCancel, blocked, freeTransfers }: SearchedProps & { freeTransfers: number }) {
-  const found: WildcardValue | null = search.wildcard;
-  const first = gameweeks[0];
-  const state = tileState("wildcard", first, played, known);
-  const span = gameweeks.length > 1 ? `Gameweeks ${first} to ${gameweeks[gameweeks.length - 1]}` : `Gameweek ${first}`;
-  const without = found?.without.transfers ?? 0;
+function WildcardKnown({ data, gameweeks, played, known, squad, weeks }: KnownProps) {
+  const { flagged, unlikely } = squadConcerns(squad);
+  const state = tileState("wildcard", gameweeks[0], played, known);
+  const near = runDifficulty(weeks, 3);
+  const far = runDifficulty(weeks, 6);
+  const span = Math.min(6, weeks.length);
+  const set = known ? weeks.filter((w) => w.set === weeks[0]?.set) : weeks;
+  const doubles = set.filter((w) => w.doubles.length > 0).map((w) => w.gameweek);
+  const blanks = set.filter((w) => w.blanks.length > 0).map((w) => w.gameweek);
+  const gws = (ids: readonly number[]) => list(ids.map((gw) => `Gameweek ${gw}`));
   return (
     <ChipCard
       chip="wildcard"
       status={statusOf("wildcard", gameweeks, played, known)}
-      what={`Unlimited free transfers at one deadline, and the squad stays. The figure is for playing it at the next deadline: the best squad you can afford, held for ${span}, minus the best plan with your ${plural(freeTransfers, "free transfer")} and no chip.`}
+      what="Unlimited free transfers at one deadline, and the squad stays. What it can fix is a squad with players missing or a hard run ahead, so this shows both for your 15 as they stand."
       detail={
-        found ? (
-          <details className={styles.more}>
-            <summary>The squad the search found</summary>
-            <div className={styles.weeks}>
-              <div>
-                <h4>
-                  With the Wildcard: {plural(found.with.weeks[0].in.length, "change")}
-                </h4>
-                <Changes data={data} out={found.with.weeks[0].out} incoming={found.with.weeks[0].in} />
-              </div>
-              <div>
-                <h4>Without it: {plural(without, "transfer")}</h4>
-                {found.without.weeks.map((week, w) =>
-                  week.in.length > 0 ? (
-                    <div key={w}>
-                      <p className="mt-1 text-sm text-subtle">Gameweek {gameweeks[w]}</p>
-                      <Changes data={data} out={week.out} incoming={week.in} />
-                    </div>
-                  ) : null,
-                )}
-                {without === 0 && <p className="text-[15px] text-fg2">The best plan without the chip keeps your squad as it is.</p>}
-              </div>
+        <details className={styles.more}>
+          <summary>Who is flagged or unlikely to start</summary>
+          <div className={styles.weeks}>
+            <div>
+              <Concerns data={data} squad={squad} />
             </div>
-          </details>
-        ) : undefined
+          </div>
+        </details>
       }
       notes={
         <>
+          <NoFigure chip="wildcard" />
           <p>
-            <b className="font-[650] text-fg">What it leaves out.</b> Most of a Wildcard&apos;s worth: the squad lasts for months, and only {span.toLowerCase()}{" "}
-            can be counted, the later ones for less (×0.85, then ×0.8, as in the planner&apos;s Best plan). That is why only the next deadline has a figure: a
-            Wildcard played later would be judged on fewer gameweeks and look worse for no real reason. Transfers after the Wildcard aren&apos;t planned, the
-            search favours figures that are too high, and prices are list prices.
+            <b className="font-[650] text-fg">What is and isn&apos;t known.</b> Difficulty is FPL&apos;s own rating of each match (1 easiest, 5 hardest), averaged
+            over your 15 players&apos; matches; 3.0 is the middle. For your players, FPL&apos;s list has{" "}
+            {doubles.length > 0 ? `a double in ${gws(doubles)}` : "no double"} and {blanks.length > 0 ? `a blank in ${gws(blanks)}` : "no blank"}
+            {known ? " before this set of chips runs out" : ""}; more can be announced.
           </p>
           <p>
-            <b className="font-[650] text-fg">What would change it.</b> More free transfers saved up lower it (the plan without the chip can do more), and so
-            does a squad already close to the best one.
+            <b className="font-[650] text-fg">What would change it.</b> Injuries and returns, your own transfers (each one does part of a Wildcard&apos;s
+            job), and fixtures being moved.
           </p>
-          <TestLine test={CHIP_VALUE_TEST.chips.wildcard} unit="the figure" />
+          <Yardstick chip="wildcard" />
         </>
       }
     >
       <ul className={styles.tiles}>
-        <Tile
-          gameweek={first}
-          state={state ?? (found ? undefined : search.status === "searching" ? "waiting" : "none")}
-          value={state ? undefined : found ? signed(found.value) : search.status === "searching" ? "…" : undefined}
-          note={state ? "This set's is gone" : found ? `${plural(found.with.weeks[0].in.length, "change")}, held to GW${gameweeks[gameweeks.length - 1]}` : "not worked out yet"}
-        />
-        {gameweeks.slice(1).map((gw) => (
-          <Tile key={gw} gameweek={gw} state={tileState("wildcard", gw, played, known) ?? "none"} note={tileState("wildcard", gw, played, known) ? "This set's is gone" : "no figure"} />
-        ))}
+        {state ? (
+          <Tile gameweek={gameweeks[0]} state={state} note="This set's is gone" />
+        ) : (
+          <>
+            <Tile label="Flagged now" value={String(flagged.length)} note={`of your 15, by FPL${unlikely.length > 0 ? `; ${unlikely.length} more unlikely to start` : ""}`} />
+            <Tile label="Difficulty, next 3" value={near === null ? undefined : near.toFixed(1)} state={near === null ? "none" : undefined} note={`Gameweeks ${gameweeks[0]} to ${weeks[Math.min(2, weeks.length - 1)]?.gameweek}`} />
+            <Tile label={`Difficulty, next ${span}`} value={far === null ? undefined : far.toFixed(1)} state={far === null ? "none" : undefined} note={`to Gameweek ${weeks[span - 1]?.gameweek}`} />
+          </>
+        )}
       </ul>
-      <SearchControl search={search} stale={stale} onSolve={onSolve} onCancel={onCancel} blocked={blocked} />
     </ChipCard>
   );
 }
+
+/** The two cards with a searched figure: only loaded, with the search's worker, when CHIP_SEARCH_SHOWN is on. */
+const SearchedCards = CHIP_SEARCH_SHOWN ? React.lazy(() => import("./chip-search-cards")) : null;
+
 
 // ─── Which chips are left ───────────────────────────────────────────────────
 
@@ -683,7 +573,6 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
   const [free, setFree] = React.useState<number | null>(null);
   const [played, setPlayedState] = React.useState<ChipsPlayed>(() => readSavedChips(data.season));
   const [fromFpl, setFromFpl] = React.useState<string | null>(null);
-  const { search, solve, cancel } = useChipSearch();
   const values = React.useRef<HTMLHeadingElement>(null);
 
   const own = isWhole(loaded.plan);
@@ -701,8 +590,6 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
   const gameweeks = input ? (data.projections?.gameweeks ?? []).slice(0, input.weights.length) : [];
   const quick = React.useMemo(() => (input && !problem ? quickValues(input) : []), [input, problem]);
   const key = input ? JSON.stringify([data.generatedAt, input.squad, input.bank, input.freeTransfers]) : "";
-  const stale = search.status !== "idle" && search.key !== key;
-  const shown: ChipSearchState = stale && search.status !== "done" ? { ...search, freeHit: [], wildcard: null } : search;
 
   const changePlayed = (next: ChipsPlayed) => {
     setPlayedState(next);
@@ -710,7 +597,6 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
     saveChips(next);
   };
   const onImport = (next: PlannerState, team: string, answer: TeamAnswer) => {
-    cancel();
     setLoaded({ plan: next, source: "import", team });
     setFree(null);
     // The planner's own squad is only filled in when it has none: an import here never replaces one.
@@ -730,7 +616,7 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
     values.current?.focus();
   };
 
-  const squad = plan ? resultingSquad(plan).flatMap((id) => data.byId.get(id) ?? []) : [];
+  const squad = React.useMemo(() => (plan ? resultingSquad(plan).flatMap((id) => data.byId.get(id) ?? []) : []), [plan, data]);
   const next = calendar.gameweeks[0]?.[0] ?? null;
   const otherSeason = !own ? savedPlanFromOtherSeason(data.season) : null;
   const noFigures = !data.projections
@@ -739,7 +625,10 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
       ? "This copy of the data has no expected points by gameweek. Reload the page to get the newest."
       : null;
   const cards: CardProps = { data, gameweeks, played, known };
-  const searched = { search: shown, stale: stale && search.status === "done", onSolve: () => input && solve(input, key), onCancel: cancel, blocked: null };
+  const weeks = React.useMemo(() => chipOutlook(squad, calendar, played).weeks, [squad, calendar, played]);
+  // Without expected points the two chips that are shown from the fixture list still have their gameweeks.
+  const factWeeks = gameweeks.length > 0 ? gameweeks : weeks.slice(0, 3).map((w) => w.gameweek);
+  const facts = { ...cards, gameweeks: factWeeks, squad, weeks };
 
   return (
     <div className={styles.page}>
@@ -766,7 +655,8 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
                 ))}
               </ul>
               <div className="flex flex-wrap items-end gap-3">
-                <label className="flex flex-col gap-1.5 text-[15px] font-[650]">
+{CHIP_SEARCH_SHOWN && (
+                                  <label className="flex flex-col gap-1.5 text-[15px] font-[650]">
                   Free transfers
                   <select className="field w-28" value={freeTransfers} onChange={(event) => setFree(Number(event.target.value))}>
                     {Array.from({ length: MAX_FREE_TRANSFERS + 1 }, (_, n) => (
@@ -776,6 +666,7 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
                     ))}
                   </select>
                 </label>
+                )}
                 <Link href={`${TOOLS_PATHS.planner}?${encodePlannerState(plan, data.season)}`} className="btn min-h-12" prefetch={false}>
                   Open it in the squad planner
                 </Link>
@@ -816,38 +707,49 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
         <section aria-labelledby="chips-values" className="flex flex-col gap-4">
           <header className="flex flex-col gap-2">
             <h2 id="chips-values" ref={values} tabIndex={-1} className="sec-title">
-              {gameweeks.length > 1 ? `Gameweeks ${gameweeks[0]} to ${gameweeks[gameweeks.length - 1]}, in expected points` : gameweeks.length === 1 ? `Gameweek ${gameweeks[0]}, in expected points` : "What each chip is worth"}
+              {factWeeks.length > 1 ? `Gameweeks ${factWeeks[0]} to ${factWeeks[factWeeks.length - 1]}, chip by chip` : factWeeks.length === 1 ? `Gameweek ${factWeeks[0]}, chip by chip` : "Chip by chip"}
               {source === "example" && <span className={styles.tag}>Example squad</span>}
             </h2>
             <p className="max-w-prose text-base leading-normal text-fg2">
-              What each chip would add for {source === "example" ? "the example squad" : "your squad as it stands"}, from the site&apos;s{" "}
+              For {source === "example" ? "the example squad" : "your squad as it stands"}. Bench Boost and Triple Captain have a figure in the site&apos;s{" "}
               <Link href={PATHS.projections} className={PROSE_LINK_CLASS}>
                 expected points
               </Link>
-              . They are estimates, often wrong for one player in one gameweek, and they reach three gameweeks ahead and no further. The figures show how
-              the gameweeks compare; they don&apos;t say what to do.
+              : estimates, often wrong for one player in one gameweek, that reach three gameweeks ahead and no further. Free Hit and Wildcard have no
+              figure, only what is known. Everything here shows how the gameweeks compare; none of it says what to do.
             </p>
           </header>
-          {noFigures || problem ? (
-            <p className="panel max-w-prose px-4 py-3.5 text-[15px] leading-normal text-fg2 md:px-5">{noFigures ?? problem}</p>
-          ) : (
-            <>
-              <Strip
-                label="Your line-up's expected points without a chip"
-                figures={quick.map((q) => ({
-                  label: `GW${gameweeks[q.week]}, no chip`,
-                  value: q.lineupPoints.toFixed(1),
-                  note: deadlines[String(gameweeks[q.week])]?.replace(" UK time", "") ?? "expected points",
-                }))}
-              />
-              <div className="grid gap-3 md:gap-[18px] lg:grid-cols-2">
+          {(noFigures || problem) && <p className="panel max-w-prose px-4 py-3.5 text-[15px] leading-normal text-fg2 md:px-5">{noFigures ?? problem}</p>}
+          {!noFigures && !problem && (
+            <Strip
+              label="Your line-up's expected points without a chip"
+              figures={quick.map((q) => ({
+                label: `GW${gameweeks[q.week]}, no chip`,
+                value: q.lineupPoints.toFixed(1),
+                note: deadlines[String(gameweeks[q.week])]?.replace(" UK time", "") ?? "expected points",
+              }))}
+            />
+          )}
+          <div className="grid gap-3 md:gap-[18px] lg:grid-cols-2">
+            {!noFigures && !problem && (
+              <>
                 <BenchBoost {...cards} quick={quick} />
                 <TripleCaptain {...cards} quick={quick} />
-                <FreeHit {...cards} {...searched} />
-                <Wildcard {...cards} {...searched} freeTransfers={freeTransfers} />
-              </div>
-            </>
-          )}
+              </>
+            )}
+            {SearchedCards && input && !noFigures && !problem ? (
+              <React.Suspense fallback={null}>
+                <SearchedCards {...cards} input={input} searchKey={key} freeTransfers={freeTransfers} />
+              </React.Suspense>
+            ) : (
+              weeks.length > 0 && (
+                <>
+                  <FreeHitKnown {...facts} />
+                  <WildcardKnown {...facts} />
+                </>
+              )
+            )}
+          </div>
         </section>
       )}
 

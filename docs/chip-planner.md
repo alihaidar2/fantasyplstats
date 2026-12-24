@@ -1,6 +1,6 @@
 # The chip planner
 
-`/tools/chips/` shows what each chip (Bench Boost, Triple Captain, Free Hit, Wildcard) is worth to a visitor's own squad, and what is known about the gameweeks ahead. It gives figures, what they leave out and how they have done. It never says when to play a chip.
+`/tools/chips/` shows what is known about each chip (Bench Boost, Triple Captain, Free Hit, Wildcard) for a visitor's own squad, and about the gameweeks ahead. Bench Boost and Triple Captain have a value in expected points. **Free Hit and Wildcard have none on the page**: the site can work one out, but it didn't hold up when tested ("Do the figures hold up?"), and a figure goes on the site only if it did. Their cards show what is known instead. The page never says when to play a chip.
 
 ```mermaid
 flowchart LR
@@ -9,8 +9,9 @@ flowchart LR
   E["Example: most-owned 15"] -.->|"no squad"| I
   D["/tools/data.json<br>expected points, 3 gameweeks"] --> I
   I --> Q["chip-planner.ts<br>Bench Boost, Triple Captain"]
-  I -->|"on 'Work out'"| W["Web Worker<br>chip-search.ts"]
-  W --> F["Free Hit, Wildcard"]
+  I -.->|"off: CHIP_SEARCH_SHOWN"| W["Web Worker<br>chip-search.ts"]
+  W -.-> F["Free Hit, Wildcard<br>in points"]
+  D --> K["squadConcerns, runDifficulty<br>Free Hit, Wildcard: what is known"]
   C["The page's calendar<br>every gameweek left"] --> O["chipOutlook<br>doubles, blanks, difficulty"]
   M[".data/managers.json"] --> R["chip-record.ts<br>tracked managers' chips"]
 ```
@@ -18,11 +19,12 @@ flowchart LR
 | File | What it does |
 | --- | --- |
 | `src/lib/stats/chip-planner.ts` | The two sums, which chips are left, and the gameweeks ahead. Loaded with the page. |
-| `src/lib/stats/chip-search.ts` | Free Hit and Wildcard, found exactly with the transfer solver's search. Only the Web Worker loads it. |
-| `src/lib/stats/chip-benchmarks.ts` | The figures on the page that come from recorded data: `CHIP_VALUE_TEST` and `CHIP_BENCHMARKS`. |
+| `src/lib/stats/chip-search.ts`, `chip-squad.ts` | Free Hit and Wildcard in points, found exactly. Not on the page while `CHIP_SEARCH_SHOWN` is off; kept, with their tests, for the next run of the test. |
+| `src/lib/stats/chip-benchmarks.ts` | `CHIP_SEARCH_SHOWN`, and the figures on the page that come from recorded data: `CHIP_VALUE_TEST` and `CHIP_BENCHMARKS`. |
 | `src/lib/creators/chip-record.ts` | What the tracked managers got from the chips they played. |
 | `src/lib/chip-pages.ts` | What the build hands the page: the calendar, the example squad, the managers' record. |
-| `src/components/features/tools/chip-planner.tsx`, `chip-context.tsx`, `chips.worker.ts` | The page. |
+| `src/components/features/tools/chip-planner.tsx`, `chip-cards.tsx`, `chip-context.tsx` | The page. |
+| `src/components/features/tools/chip-search-cards.tsx`, `use-chip-search.ts`, `chips.worker.ts` | The two cards with a searched figure and their Web Worker. Loaded only when `CHIP_SEARCH_SHOWN` is on. |
 | `scripts/eval-chip-planner.ts` | The test of the values. |
 
 ## What can be known
@@ -34,9 +36,33 @@ flowchart LR
 | Chip rules | This season's two sets and their last gameweeks (`CHIP_SETS`, `CHIP_RULES_SEASON` in `src/lib/creators/chips.ts`) | Another season's. Then chips left, deadlines and sets are all hidden, and the values stay. |
 | The visitor's chips | Played chips, when the team was imported (FPL's history lists them) | Otherwise the visitor ticks them; ticks are kept in the browser with the season. |
 
+## What each card shows
+
+| Chip | On the page |
+| --- | --- |
+| Bench Boost | The bench's expected points in each of the three gameweeks, who is on it, and how the figure did in the test |
+| Triple Captain | The best starter's expected points in each of the three gameweeks, the next best, and how the figure did |
+| Free Hit | For each of the three gameweeks, how many of the 15 have no match (and how many have two); for the next gameweek, who FPL has flagged and whose start chance is under 60% (`squadConcerns`); why there is no figure; how the chip has done for others |
+| Wildcard | How many of the 15 are flagged now, the mean fixture difficulty of the squad's next 3 and next 6 gameweeks (`runDifficulty`), the doubles and blanks announced before the set runs out; why there is no figure; how the chip has done for others |
+
+All four cards carry the set's last deadline, and the table under them compares every gameweek left on what FPL's fixture list says. Flags and start chances are about the next gameweek only, and the cards say so.
+
+## Turning the searched figures on
+
+`CHIP_SEARCH_SHOWN` in `src/lib/stats/chip-benchmarks.ts` is the one switch. While it is `false`, `chip-planner.tsx` never imports `chip-search-cards.tsx`, so neither those cards nor the search's worker are in the page's scripts (checked in `out/` after a build: the worker's chunk isn't written, and a unit test and the smoke test both fail if the page reaches for it). The search code and its tests stay in the repository and keep running.
+
+Set it to `true` only when a new run of `npx tsx scripts/eval-chip-planner.ts` meets all of these, and update `CHIP_VALUE_TEST` and this page with it:
+
+1. At least 20 settled gameweeks, with at least one double or blank gameweek among them.
+2. For the chip in question, the 95% interval of "what happened" is wholly above zero.
+3. What happened is at least half of what the figure promised, on average.
+4. Ideally on squads other than the tracked managers' as well (the top-managers picks on the `data` branch would do).
+
+The switch turns both chips on. If only one meets the condition, split it first.
+
 ## The values
 
-All four are for the squad as it stands, each gameweek on its own, in the site's expected points.
+All four are for the squad as it stands, each gameweek on its own, in the site's expected points. Only the first two are on the page.
 
 | Chip | Figure | Gameweeks |
 | --- | --- | --- |
@@ -80,7 +106,7 @@ Processor time on a shared two-core server, the same 300 cases:
 | Free Hit, all three gameweeks | 0.15 s | 0.34 s | 0.88 s |
 | Wildcard and the plan without it | 0.30 s | 0.50 s | 0.78 s |
 
-A mid-range phone is perhaps four times slower (not measured): about two seconds for everything, typically. The searches run in a Web Worker loaded only when the button is pressed, answer a gameweek at a time and can be cancelled. The worker is 51 KB of script (20 KB gzipped), 43 KB of it the transfer solver's search that the planner's Best plan already loads; the page's own script is 32 KB (11 KB gzipped) and its HTML 58 KB.
+A mid-range phone is perhaps four times slower (not measured): about two seconds for everything, typically. When the searches are on they run in a Web Worker loaded only when the button is pressed, answer a gameweek at a time and can be cancelled; the worker is 51 KB of script (20 KB gzipped), 43 KB of it the transfer solver's search that the planner's Best plan already loads. While they are off none of that is loaded.
 
 ## Do the figures hold up?
 
@@ -102,7 +128,7 @@ The test (`npx tsx scripts/eval-chip-planner.ts`): before each deadline from Gam
 
 Why the searches fall short: they pick, out of 700 players, the ones whose estimates are highest, and those are the estimates most likely to be too high (the same effect as in [transfer-solver.md](transfer-solver.md), and stronger here because 10 or more players change at once). The comparison is also with some of the best managers in the game, whose squads already hold what they know and the model doesn't. A squad with injured or blanking players has more to gain than theirs did; that hasn't been tested.
 
-So the page shows the Free Hit and Wildcard figures as the most the estimates can see, puts this result in each card beside the figure, and says the gain didn't show up. Before trusting either figure more than that, test it again on more gameweeks and on ordinary squads.
+So the page doesn't show the Free Hit and Wildcard figures. Each of those cards says in two sentences that a value was tested and didn't hold up, with what it promised and what happened, and links to the method section. "Turning the searched figures on" above has the condition for showing them.
 
 Buying anyone at all, flagged or not (the first run), gave the same picture: Free Hit +0.8 (−5.6 to +7.0), Wildcard −7.7 (−17.4 to +1.5). The table's run buys only players who played in their club's last match, the nearest thing to FPL's flags that is known for a past deadline.
 

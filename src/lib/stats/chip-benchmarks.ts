@@ -6,6 +6,17 @@
 
 import type { ChipName } from "../creators/chips";
 
+/**
+ * Whether the page shows a Free Hit's and a Wildcard's value in expected points, found by the exact
+ * searches in chip-search.ts. OFF: in the test below the squads the searches found were expected to
+ * beat good managers' own by 5.1 and 6.2 points, and came out +0.7 and -8.1. A figure goes on the
+ * site only if it held up on past gameweeks, and these didn't. While it is off the page loads neither
+ * the cards that show the figures (chip-search-cards.tsx) nor the search's Web Worker, and the two
+ * chips' cards show what is known instead. Turn it on only when a new run of the test meets the
+ * condition in docs/chip-planner.md ("Turning the searched figures on").
+ */
+export const CHIP_SEARCH_SHOWN: boolean = false;
+
 /** A mean with its 95% interval from resampling gameweeks (one gameweek's teams rise and fall together). */
 export interface Measured {
   value: number;

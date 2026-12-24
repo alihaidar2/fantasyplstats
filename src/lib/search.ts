@@ -176,6 +176,7 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   [PATHS.planner]: "team builder draft wildcard transfers best plan",
   [PATHS.compare]: "comparison versus head",
   [PATHS.rivals]: "mini leagues ownership differentials",
+  [PATHS.chips]: "chips wildcard free hit bench boost triple captain",
   [PATHS.recaps]: "review summary",
   [PATHS.creators]: "podcasts experts youtubers",
   [PATHS.creatorTeams]: "managers experts squads",

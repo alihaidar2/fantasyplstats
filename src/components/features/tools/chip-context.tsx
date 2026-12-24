@@ -153,19 +153,24 @@ export function ChipContext({ records, managers }: Readonly<{ records: readonly 
         </h2>
         <div className="flex max-w-prose flex-col gap-3 text-base leading-normal text-fg2">
           <p>
-            Bench Boost and Triple Captain are sums of the site&apos;s published expected points for your own players. Free Hit and Wildcard are exact
-            searches over every squad FPL&apos;s rules and your budget allow, run in your browser: nothing is sampled. Exact means the best squad for the estimates, and the estimates are the weak part.
+            Bench Boost and Triple Captain are sums of the site&apos;s published expected points for your own players, with the line-up that expects
+            the most. Each was tested on the tracked managers&apos; real squads before Gameweeks {test.from} to {test.to} of {test.season}, using only
+            what was known at each deadline. Both held up on average: benches expected {test.chips.bboost.expected.value.toFixed(1)} scored{" "}
+            {test.chips.bboost.happened.value.toFixed(1)}, and best starters expected {test.chips["3xc"].expected.value.toFixed(1)} scored{" "}
+            {test.chips["3xc"].happened.value.toFixed(1)}. Each card gives the spread, which is wide for any one gameweek.
           </p>
           <p>
-            Each figure was tested on the tracked managers&apos; real squads before Gameweeks {test.from} to {test.to} of {test.season}, using only what
-            was known at each deadline, and each chip&apos;s card says how it did. The two sums held up on average: benches expected{" "}
-            {test.chips.bboost.expected.value.toFixed(1)} scored {test.chips.bboost.happened.value.toFixed(1)}, and best starters expected{" "}
-            {test.chips["3xc"].expected.value.toFixed(1)} scored {test.chips["3xc"].happened.value.toFixed(1)}. The two searches did not: the squads they
-            found were expected to beat these managers&apos; own by {test.chips.freehit.expected.value.toFixed(1)} (Free Hit) and{" "}
-            {test.chips.wildcard.expected.value.toFixed(1)} (Wildcard), and came out {signed(test.chips.freehit.happened.value)} and{" "}
-            {signed(test.chips.wildcard.happened.value)}. Read those two figures as the most the estimates can see, not as a gain to count on. The test
-            has one season, no double or blank gameweeks and {test.managers} squads that are much alike and very good, so it says little about the weeks
-            chips are usually saved for, or about a squad with players missing.
+            For Free Hit and Wildcard the site can work out a value too: an exact search for the best squad the budget allows, set against your own.
+            It was tested the same way and did not hold up. The squads it found were expected to beat these managers&apos; own by{" "}
+            {test.chips.freehit.expected.value.toFixed(1)} points (Free Hit) and {test.chips.wildcard.expected.value.toFixed(1)} (Wildcard), and came
+            out {signed(test.chips.freehit.happened.value)} ({signed(test.chips.freehit.happened.low)} to {signed(test.chips.freehit.happened.high)}) and{" "}
+            {signed(test.chips.wildcard.happened.value)} ({signed(test.chips.wildcard.happened.low)} to {signed(test.chips.wildcard.happened.high)}). A
+            figure goes on this site only if it held up on past gameweeks, so those two aren&apos;t shown. Their cards give what is known instead:
+            who in your squad has no match or may not play, how the fixtures are rated, and how the chip has done for others.
+          </p>
+          <p>
+            The test has one season, no double or blank gameweeks and {test.managers} squads that are much alike and very good, so it says little
+            about the weeks chips are usually saved for.
           </p>
           <p>
             Nothing on this page predicts a double or blank gameweek, and nothing ranks the gameweeks after the third: FPL&apos;s fixture list and its
