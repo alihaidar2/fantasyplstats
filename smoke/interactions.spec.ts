@@ -335,7 +335,7 @@ test("the differentials list filters at once and keeps its view in the address",
   await expect(rows).toHaveCount(20);
   await page.getByRole("button", { name: "5%", exact: true }).click();
   await page.getByRole("button", { name: "Defenders" }).click();
-  await page.getByLabel("Price", { exact: true }).selectOption({ label: "Up to £5.0m" });
+  await page.getByRole("combobox", { name: /^Price/ }).selectOption({ label: "Up to £5.0m" });
   await expect(page).toHaveURL(/\?own=5&pos=def&price=5$/);
   const status = page.getByRole("status").filter({ hasText: "owned by 5% or fewer, defenders, up to £5.0m" });
   await expect(status).toBeVisible();
