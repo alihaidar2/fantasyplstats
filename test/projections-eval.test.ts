@@ -356,6 +356,14 @@ describe("grading the record", () => {
     expect(readFileSync(file, "utf8")).toBe(text);
   });
 
+  it("grades a record made by an earlier model version and says which one made it", () => {
+    const record = buildSampleRecord(snapshot);
+    const older = { ...record, projections: { ...record.projections!, model: "rules-1" } };
+    const grade = gradeGameweek(parseDeadlineArchive(JSON.parse(serializeDeadlineArchive(older))), snapshot)!;
+    expect(grade.model).toBe("rules-1");
+    expect(grade.maeAll.model).toBe(gradeGameweek(record, snapshot)!.maeAll.model);
+  });
+
   it("grades a settled gameweek against what happened, beside FPL's expected points and form", () => {
     const record = buildSampleRecord(snapshot);
     const grade = gradeGameweek(record, snapshot)!;

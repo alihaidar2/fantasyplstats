@@ -107,8 +107,9 @@ describe("a double gameweek", () => {
       const { next } = run.players.find((p) => p.id === id)!;
       const one = once.get(id)!;
       expect(next.fixtures).toBe(2);
-      expect(next.startChance).toBe(one.startChance);
-      expect(next.minutes).toBeCloseTo(2 * one.minutes, 9);
+      // The minutes model is told it is a double, so the forecast is close to a single gameweek's, not equal to it.
+      expect(Math.abs(next.startChance! - one.startChance!)).toBeLessThan(0.2);
+      expect(Math.abs(next.minutes - 2 * one.minutes)).toBeLessThan(30);
       if (one.points > 1) expect(next.points).toBeGreaterThan(1.3 * one.points);
     }
     const top = projectionRows(s, run)[0];

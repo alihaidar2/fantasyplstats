@@ -562,8 +562,10 @@ export default function ProjectionsPage() {
       <Section id="backtest" title={`The backtest: ${BACKTEST.gameweeks} gameweeks`}>
         <Prose>
           <p>
-            Before any of this was published, the model was tested on {BACKTEST.seasons}: {BACKTEST.gameweeks} gameweeks and{" "}
-            {BACKTEST.playerGameweeks.toLocaleString("en-GB")} player-gameweeks, each projected from earlier matches only.
+            The model was tested on {BACKTEST.seasons}: {BACKTEST.gameweeks} gameweeks and{" "}
+            {BACKTEST.playerGameweeks.toLocaleString("en-GB")} player-gameweeks, each projected from earlier matches only. Its
+            start chances were rebuilt in December 2026, and the new version had to beat the old one on the last two of those
+            seasons, kept back for that test, before it replaced it.
           </p>
           <ul className="list-disc space-y-1 pl-5">
             <li>

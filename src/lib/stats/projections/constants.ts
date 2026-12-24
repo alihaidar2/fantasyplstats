@@ -12,8 +12,13 @@
 /** FPL positions (`element_type`): 1 GK, 2 DEF, 3 MID, 4 FWD. */
 export type Position = 1 | 2 | 3 | 4;
 
-/** Changes whenever a constant or a rule below does, so an archived projection says which model made it. */
-export const PROJECTION_MODEL = "rules-1";
+/**
+ * Changes whenever a constant or a rule below does, so an archived projection
+ * says which model made it. "rules-1": the linear minutes model (MINUTES_MODEL
+ * below). "rules-2", from 24 December 2026: start chance and minutes from the
+ * boosted trees in minutes-trees.ts; everything else unchanged.
+ */
+export const PROJECTION_MODEL = "rules-2";
 
 /**
  * The season the constants below were last checked for: FPL's scoring rules
@@ -84,7 +89,9 @@ const linear = (intercept: number, w: readonly number[]): LinearModel => ({
 });
 
 /**
- * The portable minutes model: three logistic regressions (starts, plays at
+ * The earlier minutes model ("rules-1"), kept so the two can be compared
+ * (`npm run projections:eval -- --linear`); the published forecast comes from
+ * the trees in minutes-trees.ts. Three logistic regressions (starts, plays at
  * all, plays 60 minutes or more) and one ridge regression (expected minutes)
  * on the same 13 inputs.
  *
