@@ -84,6 +84,11 @@ describe("staticwebapp.config.json", () => {
     expect(matchRoute("/feed.xml")?.headers?.["Cache-Control"]).toMatch(/max-age=0/);
   });
 
+  it("serves the deadline calendar as a calendar, checked again on every visit", () => {
+    expect(config.mimeTypes?.[".ics"]).toBe("text/calendar");
+    expect(matchRoute("/deadlines.ics")?.headers?.["Cache-Control"]).toMatch(/max-age=0/);
+  });
+
   it("sends basic security headers", () => {
     expect(config.globalHeaders).toMatchObject({
       "X-Content-Type-Options": "nosniff",

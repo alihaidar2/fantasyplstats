@@ -2,11 +2,13 @@
 // A scheduled run builds only when the previous snapshot's data is older than
 // the limit for the day (MAX_DATA_AGE_MINUTES in src/lib/fpl/schedule.ts), so
 // it doesn't matter which cron fired and a late or dropped run is caught up by
-// the next one. Every other trigger builds. Reads the previous snapshot
+// the next one. A run the clock starts (docs/clock.md) says how old the data
+// must be in ONLY_IF_OLDER_THAN. Every other trigger builds. Reads the previous snapshot
 // (restored from the Actions cache, so the restore step must come first) for
 // its generatedAt and fixture list; the decision makes no FPL requests.
 //
 // Env: EVENT_NAME (github.event_name), SCHEDULE (github.event.schedule),
+// ONLY_IF_OLDER_THAN (the workflow_dispatch input: "", "limit" or an ISO time),
 // GITHUB_OUTPUT (receives run=true|false). Options: --snapshot <file>.
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
@@ -15,6 +17,7 @@ import { z } from "zod";
 import {
   DEFAULT_SNAPSHOT_FILE,
   fixtureSchema,
+  planDispatchedRun,
   planScheduledRun,
   type RunDecision,
   type PreviousSnapshot,
@@ -41,7 +44,9 @@ const event = process.env.EVENT_NAME ?? "manual";
 const decision: RunDecision =
   event === "schedule"
     ? planScheduledRun(process.env.SCHEDULE ?? "", new Date(), readPrevious(values.snapshot!))
-    : { run: true, reason: `triggered by ${event}` };
+    : event === "workflow_dispatch"
+      ? planDispatchedRun(process.env.ONLY_IF_OLDER_THAN ?? "", new Date(), readPrevious(values.snapshot!))
+      : { run: true, reason: `triggered by ${event}` };
 
 console.log(`${decision.run ? "Running" : "Skipping"}: ${decision.reason}`);
 if (process.env.GITHUB_OUTPUT) {

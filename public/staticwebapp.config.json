@@ -33,7 +33,8 @@
     }
   },
   "mimeTypes": {
-    ".xml": "application/xml"
+    ".xml": "application/xml",
+    ".ics": "text/calendar"
   },
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",
