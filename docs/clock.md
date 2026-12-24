@@ -90,7 +90,7 @@ A replay of 24 November to 22 December, with the fixtures of those weeks and the
 
 - 10 had a clock from their first minute, and the other four after 18, 42, 64 and 66 minutes. None was missed;
 - of the 5 deadlines, 4 had it for the whole of their last 2 hours, and the fifth for all but the first 6 minutes;
-- with the clock's cron alone, and no data jobs check, 5 would have had it from the start and 3 would have been missed.
+- with the clock's cron alone, and no data jobs check, 4 would have had it from the start and 3 would have been missed.
 
 **The wait is what does it.** The same weeks without it, a clock only ever starting inside its window: 6 of 14 under way within the first hour, one missed, 2 of 5 deadlines gone before the clock came, 9 in 10 under 188 minutes, for 18 hours a week instead of 26.
 
