@@ -79,6 +79,12 @@ export interface RivalsAnswer {
   missing: number;
 }
 
+/** Whether the league has more teams than were compared: then the rivals are only those nearest the visitor. */
+export function leagueTrimmed({ league, rivals, missing }: Pick<RivalsAnswer, "league" | "rivals" | "missing">): boolean {
+  const compared = rivals.length + missing + 1;
+  return league.size !== null ? league.size > compared : compared >= MAX_TEAMS;
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isInt = (v: unknown): v is number => Number.isInteger(v);
 const isTeam = (v: unknown): v is RivalTeam =>

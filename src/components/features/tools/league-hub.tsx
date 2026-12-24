@@ -1,6 +1,6 @@
 "use client";
 
-// The Mini-league hub once a league is chosen: its key figures and five parts,
+// The Mini-league hub once a league is chosen: its key figures and six parts,
 // one shown at a time. The comparison is there at once; the parts that need
 // every team's season say so until it arrives. The example is the same
 // component with made-up answers.
@@ -10,11 +10,12 @@ import { CHIP_RULES_SEASON } from "@/lib/creators/chips";
 import { nextRival } from "@/lib/stats/head-to-head";
 import { decodeHistories, type LeagueHistoryAnswer } from "@/lib/stats/league-history";
 import type { LiveFeed } from "@/lib/stats/live-feed";
-import { API_ERRORS, compareRivals, MAX_TEAMS, type ApiErrorCode, type RivalsAnswer } from "@/lib/stats/rivals";
+import { API_ERRORS, compareRivals, leagueTrimmed, MAX_TEAMS, type ApiErrorCode, type RivalsAnswer } from "@/lib/stats/rivals";
 import { LeagueChips } from "./league-chips";
 import { LeagueDuel } from "./league-duel";
 import { LeagueLive, useHubLive } from "./league-live";
 import { LeaguePlayers } from "./league-players";
+import { LeagueRecap } from "./league-recap";
 import { LeagueSeason, type SeasonTeam } from "./league-season";
 import { LeagueTable } from "./league-table";
 import { nameOf, number, plural, STACK, type LeagueData } from "./league-ui";
@@ -26,6 +27,7 @@ const PARTS = [
   { id: "league", label: "League" },
   { id: "head-to-head", label: "Head to head", short: "Rival" },
   { id: "season", label: "Season" },
+  { id: "recap", label: "Recap" },
   { id: "chips", label: "Chips" },
   { id: "players", label: "Players" },
 ] as const;
@@ -80,9 +82,10 @@ function Tabs({ parts, selected, onSelect, panel }: Readonly<{ parts: readonly (
 }
 
 /** What was compared, and what was left out. */
-function scope({ league, rivals, missing }: RivalsAnswer): string {
+function scope(answer: RivalsAnswer): string {
+  const { league, rivals, missing } = answer;
   const compared = rivals.length + missing;
-  const trimmed = league.size !== null ? league.size > compared + 1 : compared + 1 >= MAX_TEAMS;
+  const trimmed = leagueTrimmed(answer);
   return [
     trimmed
       ? `The ${compared} teams nearest you in the table${league.size ? `, of ${number(league.size)} in the league` : ""}: at most ${MAX_TEAMS} are compared, you included.`
@@ -231,6 +234,7 @@ export function LeagueHub({
           </>
         )}
         {part === "season" && needsSeason((s) => <LeagueSeason {...s} rival={rival} />)}
+        {part === "recap" && needsSeason((s) => <LeagueRecap {...s} answer={answer} data={data} />)}
         {part === "chips" && needsSeason((s) => <LeagueChips {...s} season={data.season} />)}
         {part === "players" && <LeaguePlayers comparison={comparison} data={data} gameweek={answer.gameweek} />}
       </div>

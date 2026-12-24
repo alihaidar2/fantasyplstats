@@ -164,7 +164,7 @@ export default function RivalAnalysis({
         title="Mini-league hub"
         lead={
           showForm
-            ? "Your league in one place: the title race, who your rivals own that you don't, a head to head with any of them, and the chips everyone has left. Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
+            ? "Your league in one place: the title race, who your rivals own that you don't, a head to head with any of them, a weekly recap for the group chat, and the chips everyone has left. Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
             : "Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
         }
         aside={
@@ -232,7 +232,7 @@ export default function RivalAnalysis({
         }
       />
       <div ref={results} tabIndex={-1} className="flex flex-col gap-3 outline-none md:gap-[18px]">
-        {entry.status === "idle" && example && <Example example={example} season={season} />}
+        {entry.status === "idle" && example && <Example example={example} season={season} version={version} />}
         {entry.status === "loading" && league === null && <Loading>Looking up the team…</Loading>}
         {entry.status === "error" && league === null && <ErrorPanel error={entry.error} onRetry={() => void findTeam()} />}
         {choosing && (
@@ -276,7 +276,7 @@ export default function RivalAnalysis({
 function Results({ version, ...hub }: Readonly<{ version: string } & Omit<React.ComponentProps<typeof LeagueHub>, "data" | "example">>) {
   const state = useToolsData(version);
   const tools = state.status === "ready" ? state.data : null;
-  const data = React.useMemo((): LeagueData | null => tools && { byId: tools.byId, next: tools.projections?.gameweek ?? null, elite: tools.elite, season: tools.season }, [tools]);
+  const data = React.useMemo((): LeagueData | null => tools && { byId: tools.byId, next: tools.projections?.gameweek ?? null, elite: tools.elite, season: tools.season, version }, [tools, version]);
   return data ? <LeagueHub {...hub} data={data} /> : <ToolsDataStatus state={state} />;
 }
 
@@ -285,10 +285,10 @@ function Results({ version, ...hub }: Readonly<{ version: string } & Omit<React.
  * says plainly. The players are real, so the shirts and names are the ones
  * people own now.
  */
-function Example({ example, season }: Readonly<{ example: RivalExample; season: string }>) {
+function Example({ example, season, version }: Readonly<{ example: RivalExample; season: string; version: string }>) {
   const [rival, setRival] = React.useState<number | null>(null);
-  const { answer, history, players, next, live } = example;
-  const data = React.useMemo((): LeagueData => ({ byId: new Map(players.map((p) => [p.id, p])), next, elite: null, season }), [players, next, season]);
+  const { answer, history, players, next, points, live } = example;
+  const data = React.useMemo((): LeagueData => ({ byId: new Map(players.map((p) => [p.id, p])), next, elite: null, season, points: points && new Map(points), version, example: true }), [players, next, season, points, version]);
   const state = React.useMemo((): HistoryState => ({ status: "ready", data: history }), [history]);
   return (
     <section aria-labelledby="example" className="flex flex-col gap-3 md:gap-[18px]">

@@ -149,6 +149,13 @@ describe("planScheduledRun", () => {
     expect(planScheduledRun(MATCH, monday, { generatedAt: "nonsense", fixtures }).run).toBe(true);
   });
 
+  it("has a price-change run on both nights the clocks change", () => {
+    const runs = (...times: string[]) => times.map((t) => planScheduledRun(t.includes("T00") ? "40 0 * * *" : "40 1 * * *", new Date(t), null).run);
+    expect(runs("2027-03-28T00:40:00Z", "2027-03-28T01:40:00Z")).toEqual([false, true]);
+    expect(runs("2027-03-29T00:40:00Z", "2027-03-29T01:40:00Z")).toEqual([true, false]);
+    expect(runs("2026-10-25T00:40:00Z", "2026-10-25T01:40:00Z")).toContain(true);
+  });
+
   it("treats a timestamp in the future as fresh", () => {
     expect(planScheduledRun(MATCH, monday, minutesBefore(monday, -5)).run).toBe(false);
   });

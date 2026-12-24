@@ -305,7 +305,7 @@ test("the mini-league hub shows a labelled example until a team is looked up", a
   await expect(live).toContainText("Projected");
   await expect(example.getByRole("region", { name: "Who to cheer for" }).getByRole("listitem").first()).toBeVisible();
   // Every part works on the example, with no API.
-  for (const [tab, region] of [["Season", "The title race"], ["Season", "Where points were gained and lost"], ["Chips", /set of chips/i], ["Players", "They have, you don't"]] as const) {
+  for (const [tab, region] of [["Season", "The title race"], ["Season", "Where points were gained and lost"], ["Recap", /Gameweek \d+ recap/], ["Chips", /set of chips/i], ["Players", "They have, you don't"]] as const) {
     await example.getByRole("tab", { name: tab }).click();
     await expect(example.getByRole("region", { name: region })).toBeVisible();
   }
@@ -359,6 +359,12 @@ test("the mini-league hub follows a league: the table, a rival, the season and t
   await race.getByText("Show as a table").click();
   await expect(race.getByRole("row", { name: /Team 3/ })).toContainText("–");
 
+  // The build's newest final gameweek is the one before: it is recapped, and the page says when the next comes.
+  await page.getByRole("tab", { name: "Recap" }).click();
+  const recap = page.getByRole("region", { name: `Gameweek ${GW - 1} recap` });
+  await expect(recap).toContainText(`Gameweek ${GW}'s recap comes when FPL has confirmed its points`);
+  await expect(recap.getByRole("checkbox", { name: "Top score Team 2, 60 points" })).toBeChecked();
+
   await page.getByRole("tab", { name: "Chips" }).click();
   await expect(page.getByRole("region", { name: /set of chips/i }).getByRole("row", { name: /^You/ })).toContainText("GW2");
 
@@ -370,6 +376,58 @@ test("the mini-league hub follows a league: the table, a rival, the season and t
   await expect(page.getByRole("region", { name: "You against Team 3" })).toBeVisible();
   await expect(page.getByRole("region", { name: /Who has the edge in Gameweek 4/ })).toContainText("expected points");
   await expect(page.getByLabel("Choose a rival")).toHaveValue("3");
+});
+
+test("the mini-league hub's catch-up plan: the gap, both teams' chips and the transfers with the most expected points", async ({ page }) => {
+  // The example first: nothing is asked of the API.
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/api/") && !/\/api\/(live|news)$/.test(r.url()) && asked.push(r.url()));
+  await page.goto(`${PATHS.rivals}#head-to-head`);
+  const card = page.getByRole("region", { name: /^(Closing the gap|Keeping your lead|Getting in front)$/ });
+  await expect(card).toContainText("Example");
+  await page.getByRole("button", { name: "What to do next" }).press("Enter");
+  await expect(card.getByRole("heading").first()).toBeFocused();
+  await card.getByRole("button", { name: "Find transfers" }).press("Enter");
+  const plan = card.getByRole("group", { name: "The plan" });
+  await expect(plan).toBeFocused();
+  await expect(plan).toContainText("If neither of you makes a transfer");
+  await expect(plan).not.toContainText(/Player \d/);
+  expect(asked).toEqual([]);
+
+  // A real league: the visitor's cheap squad, 30 points behind a team that played its Free Hit.
+  const tools = loadTools();
+  const squad = cheapest.state.squad;
+  const picks = squad.map((id, i) => [id, i === 0 ? 2 : i < 11 ? 1 : 0]);
+  const league = { id: 5, name: "Sample league", size: 2, rank: 2 };
+  const team = (entry: number, rank: number, total: number, chip: string | null) => ({ entry, team: `Team ${entry}`, rank, total, chip, cost: 0, picks });
+  const lasting = (id: number, freeHit: boolean, bank: number) => ({
+    id, team: `Team ${id}`, season: tools.season, gameweek, squadGameweek: freeHit ? gameweek - 1 : gameweek, freeHit, chip: freeHit ? "freehit" : null,
+    picks: squad, captain: squad[0], vice: squad[1], bank, value: 700 + bank, transfers: 0, cost: 0,
+  });
+  await page.route("**/api/entry/1", (route) => route.fulfill({ json: { id: 1, team: "Team 1", manager: "Sam Sample", leagues: [league], publicLeagues: 0 } }));
+  await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek, league, you: team(1, 2, 120, null), rivals: [team(2, 1, 150, "freehit")], missing: 0 } }));
+  await page.route("**/api/team/1", (route) => route.fulfill({ json: lasting(1, false, 200) }));
+  await page.route("**/api/team/2", (route) => route.fulfill({ json: lasting(2, true, 0) }));
+  const week = (points: number) => Array.from({ length: gameweek }, (_, i) => [i + 1, points, 0, points * (i + 1), 0, 0, null]);
+  await page.route("**/api/league-history?*", (route) =>
+    route.fulfill({ json: { gameweek, from: 1, missing: 0, teams: [{ entry: 1, weeks: week(40), chips: [["wildcard", 2]] }, { entry: 2, weeks: week(50), chips: [["freehit", gameweek]] }] } }),
+  );
+  await page.getByLabel("FPL team id").fill("1");
+  await page.getByRole("button", { name: /find my leagues/i }).click();
+  await page.getByRole("button", { name: /Sample league/ }).click();
+  await expect(card).toContainText(`30 points behind, ${38 - gameweek} gameweeks left`);
+  await expect(card).toContainText("You: Free Hit, Bench Boost, Triple Captain");
+  await expect(card).toContainText("Team 2: Wildcard, Bench Boost, Triple Captain");
+  await card.getByRole("button", { name: "Find transfers" }).click();
+  await expect(plan).toContainText("£20.0m in the bank");
+  await expect(plan).toContainText("Who else has him doesn't change the expected gap");
+  // Both have the same squad, so every player bought is one they don't have.
+  await expect(plan.getByRole("heading", { name: "Most expected points" })).toBeVisible();
+  await expect(plan).toContainText("being different costs nothing");
+  await expect(plan).toContainText("goes by the 1 set above");
+  await card.getByLabel("Free transfers").selectOption("2");
+  await expect(plan).toContainText("goes by the 2 set above");
+  await expect(card).not.toContainText(/% chance|chance of|will catch/i);
 });
 
 // ─── Season leaders ─────────────────────────────────────────────────────────

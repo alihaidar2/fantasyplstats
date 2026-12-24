@@ -76,6 +76,22 @@ describe("planSummaryRefresh", () => {
     expect(plan.reuse).toEqual(allIds.filter((id) => !arsenal.includes(id)));
   });
 
+  it("reads yesterday's players again when FPL hadn't confirmed their match", async () => {
+    // The last build was late on Saturday, long after Arsenal's kickoff; Sunday has a match too.
+    const saturdayNight = new Date("2026-10-10T22:00:00Z");
+    const sunday = new Date("2026-10-11T07:00:00Z");
+    const later = fixtures.map((f, i) => (i === fixtures.length - 1 ? { ...f, kickoff_time: "2026-10-11T15:00:00Z" } : f));
+    const arsenal = bootstrap.elements.filter((e) => e.team === ARSENAL).map((e) => e.id);
+    const previous = await previousSnapshot(saturdayNight);
+    const teamsOf = (finished: boolean) => {
+      previous.fixtures = later.map((f) => ({ ...f, finished: f.kickoff_time! < saturdayNight.toISOString() ? finished : false }));
+      return planSummaryRefresh({ bootstrap, fixtures: later, previous, now: sunday });
+    };
+    expect(teamsOf(false)).toMatchObject({ mode: "incremental" });
+    expect(teamsOf(false).refetch).toEqual(expect.arrayContaining(arsenal));
+    expect(teamsOf(true).refetch.filter((id) => arsenal.includes(id))).toEqual([]);
+  });
+
   it("refetches new players and players who changed team", async () => {
     const previous = await previousSnapshot(MORNING);
     const mount = previous.bootstrap.elements.find((e) => e.id === 430)!;

@@ -53,7 +53,7 @@ describe("the mini-league hub's example", () => {
   });
 
   it("has a gameweek in play for the live table, with a substitution and an armband to project", () => {
-    const example = buildRivalExample(bootstrap, undefined, fixtures)!;
+    const example = buildRivalExample(bootstrap, undefined, undefined, fixtures)!;
     expect(example.answer).toEqual(answer);
     expect(isLiveFeed(example.live)).toBe(true);
     const data = unpackLiveFeed(example.live!);
@@ -74,7 +74,7 @@ describe("the mini-league hub's example", () => {
     const cheer = cheerFor(answer, facts, position);
     expect(cheer.cheer.length).toBeGreaterThan(0);
     expect(cheer.fear.length).toBeGreaterThan(0);
-    expect(buildRivalExample(bootstrap, undefined, fixtures)).toEqual(example);
+    expect(buildRivalExample(bootstrap, undefined, undefined, fixtures)).toEqual(example);
   });
 
   it("carries expected points only when there are some", () => {

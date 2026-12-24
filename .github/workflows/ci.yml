@@ -126,6 +126,7 @@ jobs:
           grep -q 'a made-up league of' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no example"; exit 1; }
           grep -q 'id="league-table"' out/tools/rivals/index.html || { echo "::error::The Mini-league hub's example has no table"; exit 1; }
           grep -q 'id="live-table"' out/tools/rivals/index.html || { echo "::error::The Mini-league hub's example has no live table"; exit 1; }
+          grep -q '>Recap</button>' out/tools/rivals/index.html || { echo "::error::The Mini-league hub has no recap"; exit 1; }
           grep -q 'Highest expected points' out/index.html || { echo "::error::The home page has no expected points"; exit 1; }
           grep -q 'No elite teams yet' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't say it has no teams"; exit 1; }
           test -s out/projections/index.html || { echo "::error::Missing or empty out/projections/index.html"; exit 1; }

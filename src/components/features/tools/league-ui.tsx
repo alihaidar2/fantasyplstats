@@ -16,6 +16,12 @@ export interface LeagueData {
   next: number | null;
   elite: ToolsData["elite"];
   season: string;
+  /** Each player's points in the answer's gameweek, when they come with the page: the example's do. */
+  points?: ReadonlyMap<number, number>;
+  /** The build whose tools data (useToolsData) goes with these players. */
+  version: string;
+  /** The made-up league: nothing may be asked of the API for its teams. */
+  example?: boolean;
 }
 
 export const LIST_LENGTH = 12;

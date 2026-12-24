@@ -294,6 +294,10 @@ export function planSummaryRefresh(args: {
     Math.min(startOfUkDay(now).getTime(), previousAt.getTime() - PLAYED_LOOKBACK_MS),
   );
   const played = teamsThatPlayed(fixtures, since, now);
+  // A match FPL hadn't confirmed when it was last read may have had bonus or corrections added since, however long ago it was.
+  const previouslyOpen = new Set(previous.fixtures.filter((f) => !f.finished).map((f) => f.id));
+  const unconfirmed = fixtures.filter((f) => previouslyOpen.has(f.id));
+  for (const team of teamsThatPlayed(unconfirmed, new Date(0), now)) played.add(team);
   const previousTeam = new Map(previous.bootstrap.elements.map((e) => [e.id, e.team]));
 
   const refetch: number[] = [];
@@ -308,7 +312,7 @@ export function planSummaryRefresh(args: {
 
   return {
     mode: "incremental",
-    reason: `match day: ${played.size} teams have played since ${since.toISOString()}`,
+    reason: `match day: ${played.size} teams have played since ${since.toISOString()} or had an unconfirmed match`,
     refetch,
     reuse,
   };

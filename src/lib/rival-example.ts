@@ -9,6 +9,7 @@ import { settledGameweeks } from "./fpl/accessors";
 import type { Bootstrap, Fixture } from "./fpl/schemas";
 import { seasonOfKickoffs } from "./season";
 import { LIVE_FEED_VERSION, type FeedPlayer, type LiveFeed } from "./stats/live-feed";
+import type { Snapshot } from "./fpl/snapshot-schema";
 import type { LeagueHistoryAnswer, WeekTuple } from "./stats/league-history";
 import { hubPlayers, type HubPlayer } from "./stats/players-hub";
 import type { RivalPick, RivalsAnswer, RivalTeam } from "./stats/rivals";
@@ -44,10 +45,12 @@ export interface RivalExample {
   players: ExamplePlayer[];
   /** The gameweek the players' expected points are for. */
   next: number | null;
+  /** The squads' real points in the example's gameweek, [player id, points]: its teams' last scores add up from them. */
+  points?: [id: number, points: number][];
   /**
    * The gameweek half played, with made-up points, in the live feed's own
-   * format: the first half of its matches are over, one is in play and the
-   * rest are to come. Null without the gameweek's fixtures.
+   * format: about half of its matches are over, one is in play and the rest
+   * are to come. Null without the gameweek's fixtures.
    */
   live: LiveFeed | null;
 }
@@ -109,6 +112,7 @@ function exampleLive(gameweek: number, fixtures: readonly Pick<Fixture, "id" | "
   };
 }
 
+
 /** Numbers from 0 to 1 that look random and are always the same for a seed. */
 function numbers(seed: number) {
   let state = (seed * 2654435761) >>> 0;
@@ -143,14 +147,28 @@ function squadOf(pools: ReadonlyMap<PositionId, HubPlayer[]>, random: () => numb
   return { starters, bench };
 }
 
+/** What each player with a match in a gameweek scored in it, by id: empty when the build has no players' histories. */
+export function gameweekScores(summaries: Snapshot["summaries"], gameweek: number): Map<number, number> {
+  return new Map(
+    Object.entries(summaries).flatMap(([id, { history }]) => {
+      const matches = history.filter((h) => h.round === gameweek);
+      return matches.length > 0 ? [[Number(id), matches.reduce((sum, h) => sum + h.total_points, 0)] as const] : [];
+    }),
+  );
+}
+
 /**
  * Null until a gameweek has settled, and when too few players are owned to
  * pick squads from. `expected` is each player's expected points for the next
- * gameweek, by id (playerExpected in projection-pages.ts).
+ * gameweek, by id (playerExpected in projection-pages.ts). `scored` is each
+ * player's real points in the last settled gameweek, by id: with it, that
+ * gameweek's team scores are the sum of their players', so the recap's
+ * captains fit them; without it they are invented like the rest.
  */
 export function buildRivalExample(
   bootstrap: Pick<Bootstrap, "events" | "elements" | "teams" | "element_types">,
   expected: ReadonlyMap<number, readonly [gameweek: number, points: number, ...rest: unknown[]]> = new Map(),
+  scored: ReadonlyMap<number, number> = new Map(),
   fixtures: readonly Pick<Fixture, "id" | "event" | "kickoff_time" | "team_h" | "team_a">[] = [],
 ): RivalExample | null {
   const gameweek = settledGameweeks(bootstrap.events).at(-1);
@@ -174,48 +192,49 @@ export function buildRivalExample(
     const squad = squadOf(pools, random);
     // The chips played so far, a few gameweeks apart: team i has played i of them, up to three.
     const chips = (["wildcard", "bboost", "3xc"] as const).slice(0, i % 4).map((name, c): [string, number] => [name, 2 + c * 4 + (i % 3)]);
+    const chip = chips.find(([, at]) => at === gameweek)?.[0] ?? null;
+    // Every third team goes its own way with the armband, which goes to an outfield player.
+    const byOwnership = squad ? squad.starters.filter((p) => p.positionId !== 1).sort((a, b) => b.ownership - a.ownership || a.id - b.id) : [];
+    const captain = byOwnership[i % 3 === 0 ? 1 : 0]?.id;
+    const vice = byOwnership[i % 3 === 0 ? 0 : 1]?.id;
+    const times = (p: HubPlayer): number => (p.id === captain ? (chip === "3xc" ? 3 : 2) : 1);
+    const picks = squad ? [...squad.starters.map((p): RivalPick => [p.id, times(p)]), ...squad.bench.map((p): RivalPick => [p.id, chip === "bboost" ? 1 : 0])] : [];
+    const real = (of: (multiplier: number) => number) => picks.reduce((sum, [id, multiplier]) => sum + (scored.get(id) ?? 0) * of(multiplier), 0);
     let total = 0;
     const weeks = Array.from({ length: gameweek }, (_, w): WeekTuple => {
       const gw = w + 1;
       // Most gameweeks land within 15 points or so of the average, a few much higher.
-      const points = Math.max(18, Math.round((averages.get(gw) || 50) + 4 + (random() + random() - 1) * 26 + (random() > 0.92 ? 16 : 0)));
+      const invented = Math.max(18, Math.round((averages.get(gw) || 50) + 4 + (random() + random() - 1) * 26 + (random() > 0.92 ? 16 : 0)));
       const cost = gw > 1 && random() > 0.86 ? 4 : 0;
-      total += points - cost;
       const boosted = chips.some(([name, at]) => name === "bboost" && at === gw);
-      return [gw, points, cost, total, boosted ? 0 : Math.round(random() * random() * 26), gw === 1 ? 0 : 1 + cost / 4, null];
+      const benched = boosted ? 0 : Math.round(random() * random() * 26);
+      const played = gw === gameweek && scored.size > 0;
+      const points = played ? real((multiplier) => multiplier) : invented;
+      total += points - cost;
+      return [gw, points, cost, total, played ? real((multiplier) => (multiplier === 0 ? 1 : 0)) : benched, gw === 1 ? 0 : 1 + cost / 4, null];
     });
-    return { squad, weeks, total, chips: chips.filter(([, at]) => at <= gameweek) };
+    return { squad, chip, picks, vice, weeks, total, chips: chips.filter(([, at]) => at <= gameweek) };
   });
   if (made.some((t) => t.squad === null)) return null;
 
   const ranked = [...made].sort((a, b) => b.total - a.total);
   let name = 0;
-  const teams = ranked.map((team, i): RivalTeam => {
-    const { starters, bench } = team.squad!;
-    // Every third team goes its own way with the armband.
-    const byOwnership = [...starters].sort((a, b) => b.ownership - a.ownership || a.id - b.id);
-    const captain = byOwnership[i % 3 === 0 ? 1 : 0].id;
-    const vice = byOwnership[i % 3 === 0 ? 0 : 1].id;
-    const chip = team.chips.find(([, at]) => at === gameweek)?.[0] ?? null;
-    const times = (p: HubPlayer): number => (p.id === captain ? (chip === "3xc" ? 3 : 2) : 1);
-    return {
-      entry: i + 1,
-      team: i + 1 === YOUR_PLACE ? "Your team" : NAMES[name++],
-      rank: 1 + ranked.filter((t) => t.total > team.total).length,
-      total: team.total,
-      chip,
-      cost: team.weeks[gameweek - 1][2],
-      picks: [...starters.map((p): RivalPick => [p.id, times(p)]), ...bench.map((p): RivalPick => [p.id, chip === "bboost" ? 1 : 0])],
-      vice,
-    };
-  });
+  const teams = ranked.map((team, i): RivalTeam => ({
+    entry: i + 1,
+    team: i + 1 === YOUR_PLACE ? "Your team" : NAMES[name++],
+    rank: 1 + ranked.filter((t) => t.total > team.total).length,
+    total: team.total,
+    chip: team.chip,
+    cost: team.weeks[gameweek - 1][2],
+    picks: team.picks,
+    ...(team.vice === undefined ? {} : { vice: team.vice }),
+  }));
 
   const you = teams[YOUR_PLACE - 1];
   const used = new Set(teams.flatMap((t) => t.picks.map(([id]) => id)));
   const next = expected.values().next().value?.[0] ?? null;
   const pooled = [...pools.values()].flat();
   return {
-    live: exampleLive(gameweek, fixtures, teams, you, new Map(pooled.map((p) => [p.id, p.teamId])), new Map(pooled.map((p) => [p.id, p.positionId]))),
     answer: { gameweek, league: { id: 1, name: "Example league", size: teams.length }, you, rivals: teams.filter((t) => t !== you), missing: 0 },
     history: { gameweek, from: 1, teams: ranked.map((t, i) => ({ entry: i + 1, weeks: t.weeks, chips: t.chips })), missing: 0 },
     players: [...pools.values()]
@@ -223,5 +242,7 @@ export function buildRivalExample(
       .filter((p) => used.has(p.id))
       .map((p) => ({ id: p.id, code: p.code, name: p.name, team: p.team, position: p.positionId as PositionId, teamId: p.teamId, ...(next === null ? {} : { xp: expected.get(p.id)?.[1] ?? 0 }) })),
     next,
+    live: exampleLive(gameweek, fixtures, teams, you, new Map(pooled.map((p) => [p.id, p.teamId])), new Map(pooled.map((p) => [p.id, p.positionId]))),
+    ...(scored.size > 0 ? { points: [...used].map((id): [number, number] => [id, scored.get(id) ?? 0]) } : {}),
   };
 }

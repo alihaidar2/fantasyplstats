@@ -212,7 +212,9 @@ describe("GET /api/rivals", () => {
     ["no_table", "50", {}],
     ["bad_request", "x", {}],
     ["no_team_yet", "100", { getEntry: async () => entryOf({ current_event: null }) }],
-    ["no_team_yet", "100", { getEntryPicks: async () => Promise.reject(http(404)) }],
+    // FPL hides the teams for a while after a deadline; in Gameweek 1 it can only be a team that never played.
+    ["fpl_updating", "100", { getEntryPicks: async () => Promise.reject(http(404)) }],
+    ["no_team_yet", "100", { getEntry: async () => entryOf({ current_event: 1 }), getEntryPicks: async () => Promise.reject(http(404)) }],
     ["no_rivals", "100", { getLeagueStandings: async () => standings(rowsOf(30, 30)) }],
   ] as [string, string, Partial<Client>][])("explains %s (league %s)", async (error, id, over) => {
     expect((await ask(setup(over).api, id)).body).toEqual({ error });
@@ -238,6 +240,13 @@ describe("GET /api/rivals", () => {
   it("gives up after its time limit", async () => {
     const { api } = setup({ getLeagueStandings: () => new Promise(() => {}) }, { timeoutMs: 5 });
     expect(await ask(api)).toMatchObject({ status: 502, body: { error: "fpl_unavailable" } });
+  });
+
+  it("doesn't count requests with a bad id towards anyone's limit", async () => {
+    const { api } = setup({}, { limiter: createRateLimiter({ perCaller: 1, total: 1 }) });
+    for (let i = 0; i < 5; i++) expect((await api.entry("a", "nonsense")).status).toBe(400);
+    expect((await api.rivals("a", String(ME), "x")).status).toBe(400);
+    expect((await api.entry("a", String(ME))).status).toBe(200);
   });
 
   it("stops a caller who asks too often, without asking FPL", async () => {

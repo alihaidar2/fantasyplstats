@@ -57,6 +57,13 @@ class ApiError extends Error {
   }
 }
 
+/**
+ * No picks for a team that has a current gameweek: after a deadline FPL
+ * answers 404 until it opens the teams. Only in Gameweek 1 can it mean that
+ * the team has never played.
+ */
+const noPicks = (gameweek: number) => new ApiError(gameweek > 1 ? "fpl_updating" : "no_team_yet");
+
 const isNotFound = (error: unknown) => error instanceof FplRequestError && error.status === 404;
 
 /** What went wrong, as the page explains it. */
@@ -195,7 +202,7 @@ export function createHandlers(options: HandlerOptions) {
     try {
       mine = await getPicks(entryId);
     } catch (error) {
-      throw isNotFound(error) ? new ApiError("no_team_yet") : error;
+      throw isNotFound(error) ? noPicks(gameweek) : error;
     }
     const results = await Promise.allSettled(nearest.map(async (row) => toTeam(row, await getPicks(row.entry))));
     const teams = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
@@ -266,7 +273,7 @@ export function createHandlers(options: HandlerOptions) {
       try {
         return await cache.get(cacheKeys.picks(id, gw), CACHE_TTL_MS, () => client.getEntryPicks(id, gw));
       } catch (error) {
-        throw isNotFound(error) ? new ApiError("no_team_yet") : error;
+        throw isNotFound(error) ? noPicks(gw) : error;
       }
     };
     // The same cached request as the league's history (leagueHistory), so a team asked for by both is read once.
@@ -289,10 +296,12 @@ export function createHandlers(options: HandlerOptions) {
   }
 
   /** Runs one endpoint behind the rate limit and the time limit, and turns a failure into an answer. */
-  async function answer(caller: string, run: () => Promise<unknown>): Promise<Answer> {
+  async function answer(caller: string, ids: readonly (string | null | undefined)[], run: () => Promise<unknown>): Promise<Answer> {
     const headers = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
+      // Before the limit: a request that can't reach FPL mustn't use up anyone's share.
+      if (ids.some((id) => parseId(id) === null)) throw new ApiError("bad_request");
       if (!limiter.allow(caller)) throw new ApiError("rate_limited");
       const late = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new ApiError("fpl_unavailable")), timeoutMs);
@@ -315,11 +324,11 @@ export function createHandlers(options: HandlerOptions) {
   }
 
   return {
-    entry: (caller: string, id: string | null | undefined) => answer(caller, () => entry(id)),
-    team: (caller: string, id: string | null | undefined) => answer(caller, () => team(id)),
+    entry: (caller: string, id: string | null | undefined) => answer(caller, [id], () => entry(id)),
+    team: (caller: string, id: string | null | undefined) => answer(caller, [id], () => team(id)),
     rivals: (caller: string, entryId: string | null | undefined, league: string | null | undefined) =>
-      answer(caller, () => rivals(entryId, league)),
+      answer(caller, [entryId, league], () => rivals(entryId, league)),
     leagueHistory: (caller: string, entryId: string | null | undefined, league: string | null | undefined) =>
-      answer(caller, () => leagueHistory(entryId, league)),
+      answer(caller, [entryId, league], () => leagueHistory(entryId, league)),
   };
 }
