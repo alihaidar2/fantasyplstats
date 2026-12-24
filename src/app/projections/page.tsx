@@ -501,7 +501,7 @@ export default function ProjectionsPage() {
         description={
           projections ? (
             <>
-              Start chance is the chance a player starts his club&apos;s next match. Expected points are what he would average if
+              Start chance is the chance a player starts his club&apos;s match in Gameweek {projections.gameweek}, or each of them in a double. Expected points are what he would average if
               the gameweek were played many times; any one gameweek will land well above or below. {laterGameweeks(projections.gameweeks.length)} A player
               FPL has flagged is scaled by FPL&apos;s chance of playing. Every player&apos;s figures are in{" "}
               <a href={PROJECTIONS_FILE_PATH} className={PROSE_LINK_CLASS}>

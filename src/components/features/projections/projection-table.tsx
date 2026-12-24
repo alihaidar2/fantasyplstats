@@ -21,7 +21,7 @@ interface Column {
 /** `weeks`: how many gameweeks the weighted figure covers, three until the season's last two. With one it would only repeat the first column. */
 const columnsFor = (weeks: number): readonly Column[] => [
   { key: "points", label: "Exp. points", title: "Expected points in the gameweek" },
-  { key: "startChance", label: "Start chance", title: "Chance he starts his club's next match" },
+  { key: "startChance", label: "Start chance", title: "Chance he starts his club's match in the gameweek, or each of them in a double" },
   ...(weeks > 1
     ? [{ key: "points3" as const, label: `Next ${weeks}`, title: `Expected points over the next ${weeks === 2 ? "two" : "three"} gameweeks, later ones counting less` }]
     : []),

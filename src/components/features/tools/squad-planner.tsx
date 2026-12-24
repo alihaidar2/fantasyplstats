@@ -884,7 +884,7 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
                 );
               })}
             </div>
-            {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && (
+            {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && !nothingToPlan && (
               <p className="text-[15px] opacity-85">
                 Pick all {SQUAD_SIZE} players to plan transfers and see transfer ideas.
               </p>
