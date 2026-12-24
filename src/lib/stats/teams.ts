@@ -8,7 +8,8 @@
 import type { Bootstrap, Element, Fixture, PlayerRow, Snapshot, Team } from "../fpl";
 // Not from "../fpl": pages that update in the browser use this file, and the index brings the zod schemas with it.
 import { UK_TIME_ZONE } from "../fpl/schedule";
-import { buildPlayerRows } from "../fpl/transforms";
+import { buildPlayerRows, runAverage } from "../fpl/transforms";
+import { ordinal } from "./words";
 import { PATHS, teamPath } from "../site";
 
 type SnapshotParts = Pick<Snapshot, "bootstrap" | "fixtures">;
@@ -448,7 +449,7 @@ export interface ClubPage {
   upcoming: UpcomingFixture[];
   /** The next `FIXTURE_STRIP_LENGTH` gameweeks from the first one the club still has to play. */
   nextWeeks: FixtureWeek[];
-  /** Mean difficulty over the strip (a double counts twice), or null with no fixtures in it. */
+  /** Average difficulty over the strip (averageFixtureDifficulty), or null with no fixtures in it. */
   nextWeeksDifficulty: number | null;
   topPlayers: ClubPlayer[];
 }
@@ -490,10 +491,10 @@ export function topPlayers(
     }));
 }
 
-/** Mean difficulty of every fixture in the weeks (a double counts twice), or null with none. */
+/** Average difficulty of the weeks by the site's rule (runAverage: a double counts both, a blank as 5), or null with no fixture. */
 export function averageFixtureDifficulty(weeks: readonly FixtureWeek[]): number | null {
-  const all = weeks.flatMap((w) => w.fixtures);
-  return all.length ? round2(all.reduce((sum, f) => sum + f.difficulty, 0) / all.length) : null;
+  const average = runAverage(weeks.map((w) => w.fixtures));
+  return average === undefined ? null : round2(average);
 }
 
 /** The club page for a slug, or null if no club has it. */
@@ -585,13 +586,6 @@ const matchDateFormat = new Intl.DateTimeFormat("en-GB", {
 /** "Sat 23 Aug" in UK time (fixed, so the static page is the same wherever it's built); "TBC" with no date. */
 export function formatMatchDate(iso: string | null): string {
   return iso ? matchDateFormat.format(new Date(iso)) : "TBC";
-}
-
-/** 1 -> "1st", 2 -> "2nd", 3 -> "3rd", 11 -> "11th". */
-export function ordinal(n: number): string {
-  const teen = n % 100 >= 11 && n % 100 <= 13;
-  const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as { [k: number]: string })[n % 10] ?? "th";
-  return `${n}${suffix}`;
 }
 
 /** "4th" or "joint 4th". */

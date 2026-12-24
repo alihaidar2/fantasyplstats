@@ -120,7 +120,7 @@ export default function EliteTeamsPage() {
         title={`Elite teams: Gameweek ${teams.gameweek}`}
         lead={
           <>
-            The real teams of {teams.managers} well-known top FPL managers this gameweek, from the FPL game itself: who
+            The real teams of {teams.managers} well-known top FPL managers in Gameweek {teams.gameweek}, from the FPL game itself: who
             they own and captain beside everyone else, and the transfers they made. Updated{" "}
             <time dateTime={teams.updated}>{UPDATED.format(new Date(teams.updated))} UK time</time>.
           </>

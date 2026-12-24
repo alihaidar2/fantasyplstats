@@ -6,7 +6,7 @@ import { Shirt } from "@/components/common/shirt";
 import { md } from "@/components/features/matches/md";
 import { matchesPlayerSearch } from "@/lib/fpl/transforms";
 import { playerPath } from "@/lib/site";
-import { livePhoneColumns, unpackLiveRows, type LiveSortKey as SortKey, type PackedLiveRow } from "./live-table-data";
+import { livePhoneColumns, rowsInMatch, unpackLiveRows, type LiveSortKey as SortKey, type PackedLiveRow } from "./live-table-data";
 
 interface Column {
   key: SortKey;
@@ -63,20 +63,20 @@ export function LivePlayersTable({
   );
   const [showAll, setShowAll] = React.useState(false);
 
+  // One match's figures for a player in a double gameweek, not both together.
+  const inMatch = React.useMemo(() => (match === "all" ? { rows: players, totals: 0 } : rowsInMatch(players, Number(match))), [players, match]);
   const rows = React.useMemo(() => {
-    const filtered = players.filter(
+    const filtered = inMatch.rows.filter(
       (p) =>
-        (match === "all" || p.matches.includes(Number(match))) &&
         (position === "all" || String(p.positionId) === position) &&
         matchesPlayerSearch(p, query),
     );
     const dir = sort.desc ? -1 : 1;
-    return filtered.sort((a, b) => dir * (a[sort.key] - b[sort.key]) || b.projected - a.projected || a.id - b.id);
-  }, [players, match, position, query, sort]);
+    return filtered.sort((a, b) => dir * ((a[sort.key] ?? -1) - (b[sort.key] ?? -1)) || b.projected - a.projected || a.id - b.id);
+  }, [inMatch, position, query, sort]);
 
   const onPhones = livePhoneColumns(columns.map((c) => c.key), sort.key);
   const shown = showAll ? rows : rows.slice(0, PAGE);
-  // The columns are gameweek totals: a player in a double gameweek has both matches in them, whichever one is filtered to.
   const doubleInFilter = match !== "all" && rows.some((p) => p.matches.length > 1);
   const toggleSort = (key: SortKey) =>
     setSort(sort.key === key ? { key, desc: !sort.desc } : { key, desc: true });
@@ -111,7 +111,9 @@ export function LivePlayersTable({
       <p className={md.note} aria-live="polite">
         {rows.length} player{rows.length === 1 ? "" : "s"}
         {doubleInFilter &&
-          ". The figures are gameweek totals: players marked ×2 played twice this gameweek, so theirs include both matches, not just this one."}
+          (inMatch.totals === 0
+            ? ". The figures are from this match only: players marked ×2 have played twice this gameweek."
+            : ". Players marked ×2 have played twice this gameweek, and theirs are gameweek totals: they include both matches, not just this one.")}
       </p>
 
       {/* Phones show three figures, so the rest are sorted from this menu. */}
@@ -168,7 +170,7 @@ export function LivePlayersTable({
                           <small className="block leading-tight">
                             {p.team} · {position}
                             {p.matches.length > 1 && (
-                              <b title="Played twice this gameweek: the figures add both matches together"> ×2</b>
+                              <b title={match === "all" || inMatch.totals > 0 ? "Played twice this gameweek: the figures add both matches together" : "Played twice this gameweek: these figures are from this match only"}> ×2</b>
                             )}
                           </small>
                         </span>
@@ -182,7 +184,7 @@ export function LivePlayersTable({
                             <span aria-hidden>*</span>
                           </span>
                         ) : (
-                          p[c.key]
+                          (p[c.key] ?? <abbr title="FPL's breakdown doesn't say which match a forward's clean sheet was in">–</abbr>)
                         )}
                       </td>
                     ))}

@@ -687,7 +687,7 @@ describe("comparison math", () => {
     expect(bestIndexes([5, 1], null)).toEqual([]); // no better direction
   });
 
-  it("sums fixtures and averages difficulty, a double counting twice and a blank not at all", () => {
+  it("sums fixtures and averages difficulty, a double counting twice and a blank as a 5", () => {
     const team: ToolTeam = {
       id: 1,
       short: "ARS",
@@ -701,7 +701,7 @@ describe("comparison math", () => {
         ],
       ],
     };
-    expect(fixtureOutlook(team)).toEqual({ matches: 3, averageDifficulty: 3.67 });
+    expect(fixtureOutlook(team)).toEqual({ matches: 3, averageDifficulty: 4 });
     expect(fixtureOutlook({ ...team, fixtures: [[], []] })).toEqual({ matches: 0, averageDifficulty: null });
     expect(fixtureOutlook(undefined)).toEqual({ matches: 0, averageDifficulty: null });
   });
