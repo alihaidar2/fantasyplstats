@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fx, FxKey } from "@/components/common/fx";
-import type { MatrixFixture } from "@/lib/fpl/transforms";
+import { AVERAGE_RULE, type MatrixFixture } from "@/lib/fpl/transforms";
 import { playerPath } from "@/lib/site";
 import {
   fixtureOutlook,
@@ -123,7 +123,9 @@ export function SquadFixtures({
           </ul>
         </div>
       ))}
-      <FxKey className="px-1.5 pt-3 sm:px-1" />
+      <FxKey className="px-1.5 pt-3 sm:px-1">
+        <span>{AVERAGE_RULE}.</span>
+      </FxKey>
     </section>
   );
 }

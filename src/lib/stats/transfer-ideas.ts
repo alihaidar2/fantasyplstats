@@ -47,7 +47,7 @@ export const MAX_ALTERNATIVES = 2;
 /** FPL's difficulty from which a fixture counts as hard, and up to which as easy (1 easiest, 5 hardest). */
 export const HARD_DIFFICULTY = 4;
 export const EASY_DIFFICULTY = 2;
-/** A run is hard from this average a gameweek: halfway from a middling fixture (3) to a hard one (4). A blank counts as 6. */
+/** A run is hard from this average a gameweek: halfway from a middling fixture (3) to a hard one (4). A blank counts as 6: part of the tested rules, so not the 5 of the averages the site shows (docs/transfer-ideas-evidence.md). */
 export const HARD_RUN_AVERAGE = 3.5;
 
 /** When a player goes out for his fixtures, his replacement's average must be easier by at least this. */

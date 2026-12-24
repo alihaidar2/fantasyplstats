@@ -44,16 +44,16 @@ export function PlayerFixtures({ fixtures, now, xp, opinions }: Readonly<{ fixtu
       {listed && (
         <>
           <h2 id="next-fixtures" className="kicker">
-            {fixtures.length === 6 ? "Next six fixtures" : "Next fixtures"}
+            {fixtures.length === 6 && fixtures.every((f) => f.length > 1) ? "Next six fixtures" : "Next fixtures"}
           </h2>
           <ol className="fx-weeks">
             {fixtures.map(([gameweek, opponent, home, difficulty, date], i) => (
               <li key={i}>
                 <small>
                   <b>GW{gameweek}</b>
-                  {date}
+                  {opponent === undefined ? "No match" : date}
                 </small>
-                <Fx week={[{ opponent, home: home === 1, difficulty }]} />
+                <Fx week={opponent === undefined ? [] : [{ opponent, home: home === 1, difficulty: difficulty! }]} />
               </li>
             ))}
           </ol>
@@ -70,17 +70,20 @@ export function PlayerFixtures({ fixtures, now, xp, opinions }: Readonly<{ fixtu
               <dt>GW{xp[0]}</dt>
               <dd>{xp[1].toFixed(1)}</dd>
             </div>
-            <div>
-              <dt>Next 3</dt>
-              <dd>{xp[2].toFixed(1)}</dd>
-            </div>
+            {/* With one gameweek left the figure would only repeat the first. */}
+            {xp[4] !== 1 && (
+              <div>
+                <dt>Next {xp[4] ?? 3}</dt>
+                <dd>{xp[2].toFixed(1)}</dd>
+              </div>
+            )}
             <div>
               <dt>Start chance</dt>
               <dd>{xp[3] === null ? "No match" : `${xp[3]}%`}</dd>
             </div>
           </dl>
           <p>
-            <ExpectedNote now={now}>Estimates, later gameweeks counting less.</ExpectedNote>{" "}
+            <ExpectedNote now={now}>{xp[4] === 1 ? "Estimates." : "Estimates, later gameweeks counting less."}</ExpectedNote>{" "}
             <IntentLink href={PATHS.projections}>How these are made and how they have done</IntentLink>
           </p>
           {opinions && (

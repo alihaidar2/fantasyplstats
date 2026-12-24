@@ -54,6 +54,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
         { label: "Fixture difficulty", href: PATHS.fixtures },
         { label: "Doubles and blanks", href: PATHS.schedule },
         { label: "Fixture swings", href: PATHS.swings },
+        { label: "Rotation pairs", href: PATHS.rotation },
       ],
     },
     {
@@ -95,7 +96,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
       links: [
         { label: "Squad planner", href: PATHS.planner },
         { label: "Compare players", href: PATHS.compare },
-        { label: "Rival analysis", href: PATHS.rivals },
+        { label: "Mini-league hub", href: PATHS.rivals },
         { label: "All tools", href: PATHS.tools },
       ],
     },

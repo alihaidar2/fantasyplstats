@@ -115,6 +115,7 @@ describe("what is typed", () => {
   });
 
   it.each([
+    ["rotation planner", "/fixtures/rotation/"],
     ["planner", PATHS.planner],
     ["wildcard", PATHS.planner],
     ["injured", PATHS.availability],
@@ -123,6 +124,7 @@ describe("what is typed", () => {
     ["dgw", PATHS.schedule],
     ["price changes", PATHS.prices],
     ["mini league", PATHS.rivals],
+    ["rival", PATHS.rivals],
     ["gw16", "/gameweeks/2026-27/16/"],
     ["totw", "/gameweeks/2026-27/15/#team-of-the-week"],
     ["home", PATHS.home],

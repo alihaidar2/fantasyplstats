@@ -26,6 +26,7 @@ import {
   EMPTY_STATE,
   encodePlannerState,
   expectedTotal,
+  nothingToPlanNote,
   formatTenths,
   formationLabel,
   isOtherSeason,
@@ -174,6 +175,7 @@ function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsSta
   const layout = React.useMemo(() => pitchLayout(plan, data.byId), [plan, data.byId]);
   const transfers = plan.mode === "transfers";
   const freshLine = squadNews(check.squad.flatMap((id) => data.byId.get(id) ?? []));
+  const nothingToPlan = nothingToPlanNote(data);
   // The lineup's expected points (docs/projections.md); null when the data has none.
   const expected = React.useMemo(() => (data.projections ? expectedTotal(plan, data.byId) : null), [plan, data]);
 
@@ -857,12 +859,7 @@ function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsSta
               </p>
             )}
 
-            {data.gameweeks.length === 0 && (
-              <p className={notice}>
-                The season is over, so there are no fixtures left to plan for. The planner still checks squads against
-                FPL&apos;s rules at this season&apos;s final prices.
-              </p>
-            )}
+            {nothingToPlan && <p className={notice}>{nothingToPlan}</p>}
 
             <TeamImport
               season={data.season}
@@ -908,7 +905,7 @@ function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsSta
                 );
               })}
             </div>
-            {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && (
+            {plan.mode === "squad" && check.squad.length < SQUAD_SIZE && !nothingToPlan && (
               <p className="text-[15px] opacity-85">
                 Pick all {SQUAD_SIZE} players to plan transfers and see transfer ideas.
               </p>

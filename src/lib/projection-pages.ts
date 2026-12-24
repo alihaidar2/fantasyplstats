@@ -18,6 +18,7 @@ import {
   gradeGameweek,
   hasProjections,
   projectSnapshot,
+  HORIZON,
   publish,
   summariseGrades,
   walkForward,
@@ -182,8 +183,8 @@ export function nextProjections(snapshot: Snapshot): Projections | null {
   return runs.get(snapshot) ?? null;
 }
 
-/** What a player page shows of a projection (player-figures.tsx): the gameweek, its expected points, the three-gameweek figure, and the start chance as a whole percent (null in a blank). */
-export type PlayerExpected = [gameweek: number, points: number, points3: number, start: number | null];
+/** What a player page shows of a projection (player-figures.tsx): the gameweek, its expected points, the three-gameweek figure, the start chance as a whole percent (null in a blank), and how many gameweeks the third figure covers when fewer than three are left. */
+export type PlayerExpected = [gameweek: number, points: number, points3: number, start: number | null, weeks?: number];
 
 const expected = new WeakMap<object, Map<number, PlayerExpected>>();
 
@@ -195,7 +196,10 @@ export function playerExpected(snapshot: Snapshot): ReadonlyMap<number, PlayerEx
     map = new Map(
       (projections?.players ?? []).map((p) => {
         const out = publish(p);
-        return [p.id, [projections!.gameweek, out.points, out.points3, out.startChance === null ? null : Math.round(out.startChance * 100)]];
+        const figures: PlayerExpected = [projections!.gameweek, out.points, out.points3, out.startChance === null ? null : Math.round(out.startChance * 100)];
+        // Left out in most of the season: there is a page per player.
+        if (projections!.gameweeks.length < HORIZON) figures.push(projections!.gameweeks.length);
+        return [p.id, figures];
       }),
     );
     expected.set(snapshot, map);

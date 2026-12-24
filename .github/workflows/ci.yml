@@ -80,6 +80,9 @@ jobs:
           test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
           test -s out/fixtures/swings/index.html || { echo "::error::Missing or empty out/fixtures/swings/index.html"; exit 1; }
           grep -q 'Best runs coming up' out/fixtures/swings/index.html || { echo "::error::The Fixture swings page lists no runs"; exit 1; }
+          grep -q 'Rotation planner</h1>' out/fixtures/rotation/index.html || { echo "::error::The Rotation planner has no title"; exit 1; }
+          grep -q 'clean sheet chance </span>[0-9]' out/fixtures/rotation/index.html || { echo "::error::The Rotation planner has no fixtures with clean sheet chances"; exit 1; }
+          grep -q '/fixtures/rotation/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rotation planner"; exit 1; }
           grep -q 'Your watchlist</h1>' out/players/watchlist/index.html || { echo "::error::The watchlist page has no title"; exit 1; }
           grep -q '<meta name="robots" content="noindex"' out/players/watchlist/index.html || { echo "::error::The watchlist page isn't noindex"; exit 1; }
           if grep -q '/players/watchlist/' out/sitemap.xml; then echo "::error::The sitemap lists the watchlist"; exit 1; fi
@@ -108,6 +111,7 @@ jobs:
           if grep -q 'href="/creators/"' out/index.html; then echo "::error::The build with no creator calls links to them"; exit 1; fi
           if grep -q 'Latest recap' out/index.html; then echo "::error::The no-recap build shows a recap"; exit 1; fi
           grep -q 'a made-up league of' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no example"; exit 1; }
+          grep -q 'id="league-table"' out/tools/rivals/index.html || { echo "::error::The Mini-league hub's example has no table"; exit 1; }
           grep -q 'Highest expected points' out/index.html || { echo "::error::The home page has no expected points"; exit 1; }
           grep -q 'No elite teams yet' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't say it has no teams"; exit 1; }
           test -s out/projections/index.html || { echo "::error::Missing or empty out/projections/index.html"; exit 1; }
