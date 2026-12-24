@@ -10,6 +10,7 @@ export * from "./deadline-archive";
 export * from "./price-record";
 export * from "./client";
 export * from "./schedule";
+export * from "./clock";
 export * from "./snapshot";
 export * from "./transforms";
 export * from "./accessors";

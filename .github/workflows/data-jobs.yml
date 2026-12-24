@@ -8,7 +8,8 @@ name: Data jobs
 # is the status page: each job, its last success and what is due next.
 # scripts/data-jobs.ts holds the limits, docs/data-branch.md explains them.
 #
-# It only reads the data branch, and starts no other workflow.
+# It only reads the data branch. The one workflow it starts is the clock
+# (docs/clock.md), when that should be running and isn't.
 #
 # When: hourly, and after any run of the jobs it watches, the deploy and the
 # freshness check. GitHub starts an hourly schedule every three to seven hours
@@ -33,6 +34,8 @@ on:
       - Recap
       - Site freshness
       - Azure Static Web Apps CI/CD
+      - Top managers
+      - Clock
     types: [completed]
 
 permissions:
@@ -56,8 +59,9 @@ jobs:
       contents: read
       # Open, edit, comment on and close the alert issues.
       issues: write
-      # List the workflows' runs, and the open pull requests.
-      actions: read
+      # List the workflows' runs, and start the clock.
+      actions: write
+      # List the open pull requests.
       pull-requests: read
     env:
       # Only master changes issues. A run from another branch is always a dry run.
@@ -79,6 +83,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          CLOCK: ${{ vars.CLOCK }}
         run: |
           args=()
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)

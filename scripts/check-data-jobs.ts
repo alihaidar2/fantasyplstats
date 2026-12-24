@@ -6,8 +6,10 @@
 //   npm run check:data-jobs -- --dry-run                             # say what it finds, change nothing
 //   npm run check:data-jobs -- --dry-run --now 2026-12-26T09:00:00Z  # as if it were then
 //
-// One or two FPL requests (bootstrap-static; fixtures only when a recap is
-// missing). A problem doesn't fail the run: the issue is the alert. When FPL
+// It also starts the clock (docs/clock.md) when that should be running and
+// isn't. This is the only workflow it starts.
+//
+// Two FPL requests (bootstrap-static and fixtures). A problem doesn't fail the run: the issue is the alert. When FPL
 // is down or updating nothing can be judged, so nothing changes. The exit
 // code is 1 only when the check itself breaks (the data branch or the GitHub
 // API can't be read or written).
@@ -18,7 +20,8 @@
 //   --dir <dir>       a checkout of the data branch to read as it is (default: fetched from origin)
 //
 // Env: GITHUB_TOKEN and GITHUB_REPOSITORY (without them: no issues, pull
-// requests or runs, and nothing is alerted), DEFAULT_BRANCH (default master).
+// requests or runs, and nothing is alerted), DEFAULT_BRANCH (default master),
+// CLOCK (the repository variable: "off" leaves the clock alone).
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync } from "node:fs";
@@ -26,11 +29,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { creatorCallsPath, DEFAULT_CREATOR_CALLS_DIR } from "../src/lib/creators/calls";
-import { DEFAULT_FPL_BASE_URL, createFplClient, seasonOfEvents, type Bootstrap } from "../src/lib/fpl";
+import { DEFAULT_FPL_BASE_URL, createFplClient, dueNow, nextTimed, seasonOfEvents, type Bootstrap, type ClockJob, type ClockState } from "../src/lib/fpl";
 import { loadRecaps, recapContentDir } from "../src/lib/recaps";
+import { countDayDispatches, readSiteDataAt } from "./clock-inputs";
+import { CLOCK_WORKFLOW, CLOCK_WORKFLOWS, toClockRuns } from "./clock-runner";
 import { syncDataBranch } from "./data-branch";
 import {
   alertSpecFor,
+  checkClock,
   checkCreatorCalls,
   checkDeadlineArchive,
   checkPriceRecord,
@@ -46,13 +52,7 @@ import { decideAlert, findAlertIssue } from "./freshness-alert";
 import { applyAlertAction, githubApi, type WorkflowRun } from "./github-api";
 import { lastPriceDay } from "./price-record-store";
 
-const WORKFLOWS: Record<DataJob | "deploy", string> = {
-  archive: "deadline-archive.yml",
-  prices: "price-record.yml",
-  creators: "creator-calls.yml",
-  recap: "recap.yml",
-  deploy: "azure-static-web-apps-green-plant-0bd68360f.yml",
-};
+const WORKFLOWS: Record<ClockJob | "clock", string> = { ...CLOCK_WORKFLOWS, clock: CLOCK_WORKFLOW };
 
 const { values } = parseArgs({
   options: {
@@ -131,6 +131,19 @@ async function main(): Promise<void> {
   const callsPublished = (gameweek: number) => existsSync(creatorCallsPath(path.resolve(DEFAULT_CREATOR_CALLS_DIR), season, gameweek));
   const recapPublished = (gameweek: number) => recaps.some((r) => r.season === season && r.gameweek === gameweek);
 
+  // The clock: would it have anything to wait for?
+  const fixtures = await client.getFixtures().catch(() => null);
+  const clockState: ClockState = { dataAt: await readSiteDataAt().catch(() => null), runs: Object.fromEntries(Object.keys(CLOCK_WORKFLOWS).map((job) => [job, toClockRuns(runs[job as ClockJob])])) };
+  const game = fixtures && { events, fixtures };
+  const workflowState = github ? await github.workflowState(CLOCK_WORKFLOW).catch(() => "missing") : "missing";
+  const clock = checkClock({
+    now,
+    needed: game !== null && (dueNow(game, clockState, now).some((d) => d.timed) || nextTimed(game, clockState, now) !== null),
+    off: process.env.CLOCK?.trim().toLowerCase() === "off" ? "the repository variable CLOCK says so" : workflowState !== "active" ? `its workflow is ${workflowState.replace("_", " ")}` : null,
+    runs: runs.clock,
+    dispatches: github ? await countDayDispatches(github, branch, now) : 0,
+  });
+
   const checks: Record<DataJob, JobCheck> = {
     archive: checkDeadlineArchive({
       events,
@@ -146,10 +159,11 @@ async function main(): Promise<void> {
       published: recapPublished,
       openPulls,
       lastKickoff: async (gameweek) => {
-        const kickoffs = (await client.getFixtures()).filter((f) => f.event === gameweek && f.kickoff_time).map((f) => Date.parse(f.kickoff_time!));
+        const kickoffs = (fixtures ?? (await client.getFixtures())).filter((f) => f.event === gameweek && f.kickoff_time).map((f) => Date.parse(f.kickoff_time!));
         return kickoffs.length ? new Date(Math.max(...kickoffs)) : null;
       },
     }),
+    clock,
   };
 
   // ─── Issues ───
@@ -172,6 +186,14 @@ async function main(): Promise<void> {
     }
   }
 
+  if (clock.restart) {
+    if (dryRun || !github) console.log("Would start the clock.");
+    else await github.dispatch(CLOCK_WORKFLOW, branch).then(
+      () => console.log("Started the clock."),
+      (error) => failures.push(`Starting the clock: ${(error as Error).message}`),
+    );
+  }
+
   // ─── Summary ───
   const lastSuccess = (list: WorkflowRun[]) => {
     const run = list.find((r) => r.conclusion === "success");
@@ -182,7 +204,7 @@ async function main(): Promise<void> {
   const archived = lastArchive ? keptRecord(dir, season, lastArchive) : null;
   const calls = events.map((e) => e.id).filter(callsPublished).at(-1);
   const recap = events.map((e) => e.id).filter(recapPublished).at(-1);
-  const row = (job: DataJob, name: string, kept: string) =>
+  const row = (job: Exclude<DataJob, "clock">, name: string, kept: string) =>
     `| ${checks[job].ok ? "✅" : "⚠️"} ${name} | ${lastSuccess(runs[job])} | ${kept} | ${due[job]} |`;
   const table = [
     "| Job | Last successful run | Newest kept | Due next |",
@@ -192,6 +214,7 @@ async function main(): Promise<void> {
     row("creators", "Creator calls", calls ? `GW${calls}` : "nothing"),
     row("recap", "Recap", recap ? `GW${recap}` : "nothing"),
     `| Deploy | ${lastSuccess(runs.deploy)} | see [Site freshness](https://fantasyplstats.com/health.json) | within 2 hours |`,
+    `| ${clock.ok ? "✅" : "⚠️"} Clock | ${lastSuccess(runs.clock)} | ${clock.message}${clock.restart ? " Started." : ""} | [when timing matters](https://github.com/${repo ?? ""}/blob/${branch}/docs/clock.md) |`,
   ].join("\n");
   const notes = Object.values(checks).filter((c) => !c.ok).map((c) => `- ⚠️ ${c.message} ${c.advice}`);
   const summary = [`Checked ${utc(now)}${dryRun ? " (dry run: no issue was changed)" : ""}.`, table, ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");
