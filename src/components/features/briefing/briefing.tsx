@@ -89,7 +89,7 @@ function DeadlineCard({ deadline, firstMatch }: { deadline: NonNullable<Briefing
         <Countdown iso={deadline.time} className={LEFT} />
       )}
       <p className="mt-1 -mb-2.5">
-        <a href={`#${REMINDERS_ID}`} className="more inline-block py-2.5">
+        <a href={`#${REMINDERS_ID}`} className="more inline-block py-2.5 text-brand">
           Get deadline reminders
         </a>
       </p>

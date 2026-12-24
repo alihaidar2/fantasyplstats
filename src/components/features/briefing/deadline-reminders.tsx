@@ -44,7 +44,8 @@ export function DeadlineReminders() {
           </p>
           <p>
             On an Android phone, open this page on a computer to add it to Google Calendar; it then shows on your phone. For any other app,
-            subscribe to this address: <span className="font-[650] break-all text-fg select-all">{SUBSCRIBE_LINKS.feed}</span>
+            subscribe to this address:{" "}
+            <span className="block font-[650] break-words text-fg select-all">{SUBSCRIBE_LINKS.feed}</span>
           </p>
           <p>
             Or{" "}
