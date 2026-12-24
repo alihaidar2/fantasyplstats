@@ -93,7 +93,8 @@ describe("the page's data", () => {
       for (const share of r[9]) expect(share >= 0 && share <= 1000).toBe(true);
       expect(figureOf(r, "group1")).toBe(r[9][1]);
     }
-    expect(groupOwnership({ ...s, bootstrap: { ...s.bootstrap, events: s.bootstrap.events.map((e) => ({ ...e, deadline_time: e.deadline_time.replace(/^\d{4}/, (y) => String(Number(y) + 1)) })) } }, files)).toEqual([]);
+    // Another season's counts are nobody's.
+    expect(groupOwnership(s, files.map((f) => ({ ...f, season: "2025-26" })))).toEqual([]);
   });
 
   it.each(SCENARIO_NAMES)("has no broken figure: %s", async (name) => {
@@ -132,6 +133,8 @@ describe("the test it reports", () => {
     expect(rest.againstBestPopular).toEqual(results.checks_at_10.the_models_first_choice_among_the_popular.points.difference);
     expect(rest.againstRegulars).toEqual(results.checks_at_10.popular_who_started_all_of_last_3.points.difference);
     expect(rest.expectedDifference).toEqual(ten.expected.difference);
+    const beyond = results.added_later_at_10.points_minus_expected;
+    expect(rest.beyondExpected).toEqual([beyond.picks, beyond.popular, beyond.difference]);
     const form = results.model_against_form["10"];
     expect([rest.byExpectedPoints, rest.byForm, rest.expectedPointsMinusForm]).toEqual([form.model, form.form, form.difference]);
   });
@@ -140,6 +143,8 @@ describe("the test it reports", () => {
     for (const [, , [, low, high]] of Object.values(DIFFERENTIALS_TEST.rows)) expect(low <= 0 && high >= 0).toBe(true);
     for (const [, low, high] of [DIFFERENTIALS_TEST.at5, DIFFERENTIALS_TEST.at15, DIFFERENTIALS_TEST.againstRegulars]) expect(low <= 0 && high >= 0).toBe(true);
     expect(DIFFERENTIALS_TEST.expectedPointsMinusForm[1]).toBeGreaterThan(0);
+    // "The model rates them too high beside popular players."
     expect(DIFFERENTIALS_TEST.expectedDifference[1]).toBeGreaterThan(0);
+    expect(DIFFERENTIALS_TEST.beyondExpected[2][2]).toBeLessThan(0);
   });
 });

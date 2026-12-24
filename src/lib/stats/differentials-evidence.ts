@@ -31,8 +31,10 @@ export const DIFFERENTIALS_TEST = {
   againstRegulars: [-0.2479, -0.7917, 0.2626],
   /** What the model had expected the difference to be. */
   expectedDifference: [0.5056, 0.3959, 0.6257],
+  /** Points minus expected points, for each side and the difference (added after the first run). */
+  beyondExpected: [[-0.1994, -0.4579, 0.0583], [0.3615, 0.0058, 0.7266], [-0.5609, -1.0372, -0.117]],
   /** The ten highest by expected points against the ten highest by form, all owned by 10% or fewer. */
   byExpectedPoints: [4.5131, 4.2384, 4.8054],
   byForm: [3.7446, 3.5115, 3.9869],
   expectedPointsMinusForm: [0.7685, 0.5269, 1.0131],
-} as const satisfies Record<string, number | Range | Record<string, readonly [Range, Range, Range]>>;
+} as const satisfies Record<string, number | Range | readonly [Range, Range, Range] | Record<string, readonly [Range, Range, Range]>>;

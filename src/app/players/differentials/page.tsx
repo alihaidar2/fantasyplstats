@@ -198,8 +198,8 @@ export default function DifferentialsPage() {
             Their scores didn&apos;t swing more than popular players&apos; scores. The risk in a differential comes from your rivals not having him, not from the player.
           </li>
           <li>
-            The model was too hopeful about them: it had expected {inText(TEST.expectedDifference)} points a gameweek more than from those popular players. A higher figure here
-            than a popular player&apos;s isn&apos;t evidence that he will score more.
+            The model rates them too high beside popular players. It had expected them to score more, by {inText(TEST.expectedDifference)} points a gameweek; the popular players
+            made that up and more. So a higher figure here than a popular player&apos;s isn&apos;t evidence that he will score more.
           </li>
           <li>
             Expected points did pick better among low-owned players than form did: {TEST.byExpectedPoints[0].toFixed(1)} points a gameweek against {TEST.byForm[0].toFixed(1)}, a

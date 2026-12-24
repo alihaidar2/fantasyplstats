@@ -12,7 +12,7 @@ The rules of [`/players/differentials/`](https://fantasyplstats.com/players/diff
 
 ## The test
 
-Fixed before it was run:
+Fixed before it was run (one figure was added afterwards and is marked):
 
 - **Data.** The walk-forward projections of the expected-points backtest (`docs/projections.md`): 130 gameweeks, 2023/24 to 2025/26 in full and 2026/27 Gameweeks 1 to 16, each projected from earlier gameweeks only. The model is the site's (`rules-1`; `c_rules_logitmin_crowd` in the backtest). Ownership and price are the ones at that deadline.
 - **Low-owned players.** Each gameweek, the 10 with the most expected points among players owned by at most 5%, 10% or 15%. 10% is the main result, since the page opens on it.
@@ -56,9 +56,11 @@ At 5% and 15% low-owned players scored 2 or fewer less often than the popular pl
 | 2025/26 | +0.14 (−0.48 to 0.76) |
 | 2026/27, to Gameweek 16 | +0.05 (−1.15 to 1.24) |
 
-### The model is too hopeful about them
+### The model rates them too high beside popular players
 
-The model expected 4.58 points of the low-owned players and 4.08 of the popular ones: 0.51 more (0.40 to 0.63). They scored 0.06 fewer. So a low-owned player with a higher figure than a popular one is not evidence that he will score more. Two likely reasons, neither tested: picking the ten highest of a few hundred picks those the model happens to overrate, and the crowd knows things the model doesn't.
+The model expected 4.58 points of the low-owned players and 4.08 of the popular ones: 0.51 more (0.40 to 0.63). They scored 0.06 fewer. So a low-owned player with a higher figure than a popular one is not evidence that he will score more.
+
+Points minus expected points were looked at after the first run, because of that gap: −0.20 (−0.46 to 0.06) for the low-owned players and +0.36 (0.01 to 0.73) for the popular ones, a difference of −0.56 (−1.04 to −0.12). Two likely reasons, neither tested: taking the ten highest of a few hundred takes those the model happens to overrate, and the crowd knows things the model doesn't.
 
 ### Sorting by expected points is still the best order the site has
 
