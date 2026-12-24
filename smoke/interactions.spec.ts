@@ -332,7 +332,7 @@ test("the season leaders change with the position and per 90, and keep their vie
   await expect(page.getByRole("status").filter({ hasText: "goalkeepers only, per 90 minutes" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("region", { name: "Saves per 90" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Minutes" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Minutes", exact: true })).toHaveCount(0);
 });
 
 // ─── Players table ──────────────────────────────────────────────────────────
