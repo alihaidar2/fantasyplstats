@@ -110,7 +110,7 @@ Lower is better; a negative gain means the simulator beat the random walk.
 
 ![Calibration: stated chance against how often it happened](league-sim-calibration.svg)
 
-**Calibrated: yes.** In every bin of the chart, what the simulator said and what happened are within 2 points of each other for the 1,250 teams, and within 8 for the 92 teams with squads (where each bin rests on few teams). When it said 25% for winning a league, it happened 24% and 25% of the time; when it said 75% for finishing above a rival, 75% and 74%. The random walk is less well calibrated (slopes 1.16 to 1.37: it is too cautious, because its spread has chips and skill mixed in).
+**Calibrated: yes.** In every bin of the chart, what the simulator said and what happened are within 2 points of each other for the 1,250 teams, and within 9 for the 92 teams with squads (where each bin rests on few teams; its chances of winning above 50% came true a little more often than stated). When it said 25% for winning a league, it happened 24% and 25% of the time; when it said 75% for finishing above a rival, 75% and 74%. The random walk is less well calibrated (slopes 1.16 to 1.37: it is too cautious, because its spread has chips and skill mixed in).
 
 **Better than "the leader wins": yes, by a long way,** on every row.
 
@@ -155,7 +155,7 @@ Each part of the model was switched off in turn (`npm run league-sim:eval -- --p
 | without chips, skill and squads | 0.4562 | 0.4362 |
 
 - **Chips are what hurt among the proven managers.** With the chips part off, the simulator beats the random walk there too. The test stops at Gameweek 16 and the first set of chips lasts to Gameweek 19, so the model has to guess which chips get played inside the window, and it guesses evenly. Proven managers don't play chips evenly: they hold them for particular gameweeks. A forecast to the end of the season doesn't need that guess, since every chip is played by then, but that can't be scored yet.
-- **Shared players add very little at these distances** (0.4714 against 0.4723 without them). Similar squads really do move together for a week or two, but a third of the similarity is gone in three gameweeks, and over four to ten gameweeks the points gap and luck swamp it.
+- **Shared players add very little at these distances** (0.4714 against 0.4723 without them). Similar squads really do move together for a week or two, but more than half of a pair's similarity is gone in three gameweeks, and over four to ten gameweeks the points gap and luck swamp it.
 - **Skill mostly buys calibration,** not sharper forecasts: without it the slopes rise to 1.10 to 1.27 (too cautious).
 
 None of this may be used to pick a better model and call it tested: these are the test teams.
