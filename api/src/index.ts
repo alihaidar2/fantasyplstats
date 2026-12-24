@@ -34,6 +34,14 @@ app.http("live", {
   handler: async () => respond(await service.live()),
 });
 
+app.http("news", {
+  route: "news",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  // The same: nothing is read from the request, and everyone shares one answer.
+  handler: async () => respond(await service.news()),
+});
+
 app.http("rivals", {
   route: "rivals",
   methods: ["GET"],
