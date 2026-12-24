@@ -295,7 +295,7 @@ function Result({ outcome, them, data, lead }: Readonly<{ outcome: Extract<Outco
           <IntentLink href={TOOLS_PATHS.planner} className={PROSE_LINK_CLASS}>
             Best plan
           </IntentLink>
-          . In this site&apos;s test on past gameweeks, following such plans wasn&apos;t shown to beat making no transfer.
+          . In this site&apos;s tests on past gameweeks, one move from such a plan wasn&apos;t shown to beat making no transfer; planning again every week beat never making one, and didn&apos;t beat good managers&apos; own transfers.
         </li>
       </ul>
     </>

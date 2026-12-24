@@ -543,9 +543,13 @@ test.describe("the players table", () => {
   });
 
   test("filters by price", async ({ page }) => {
-    await page.getByLabel("Filter by price").selectOption({ label: "Up to £4.5m" });
     const prices = async () => (await column(page, /price/i)).map((text) => Number(text.replace(/[^\d.]/g, "")));
-    await expect.poll(async () => Math.max(...(await prices()))).toBeLessThanOrEqual(4.5);
+    // A choice made before React has taken over the static page is lost (see "Later" in PLAN.md), so it is made again.
+    await expect(async () => {
+      await page.getByLabel("Filter by price").selectOption("");
+      await page.getByLabel("Filter by price").selectOption({ label: "Up to £4.5m" });
+      expect(Math.max(...(await prices()))).toBeLessThanOrEqual(4.5);
+    }).toPass({ timeout: 10_000 });
     expect((await prices()).length).toBeGreaterThan(1);
   });
 
@@ -776,6 +780,31 @@ test("the squad planner finds the best plan, makes its transfers and takes them 
   await panel.getByRole("button", { name: "Undo" }).click();
   for (const id of best.weeks[0].out) await expect(onPitch(page, tools.byId.get(id)!)).toBeVisible();
   for (const id of best.weeks[0].in) await expect(onPitch(page, tools.byId.get(id)!)).toHaveCount(0);
+});
+
+test("the squad planner puts a Wildcard in the plan beside the plan without it, with no figure for the chip", async ({ page }) => {
+  const start: PlannerState = { ...startTransfers(cheapest.state, tools.byId), bank: 100, freeTransfers: 1 };
+  await page.goto(`${PATHS.planner}?${encodePlannerState(start, tools.season)}`);
+  const panel = page.getByRole("region", { name: "Best plan" });
+  // The planner says what it plans from.
+  await expect(panel).toContainText("1 free transfer now");
+  const second = tools.projections!.gameweeks[1];
+  await panel.getByLabel("Wildcard").selectOption({ label: `In Gameweek ${second}` });
+  await expect(panel).toContainText(`A Wildcard makes every change in Gameweek ${second} free`);
+  await panel.getByRole("button", { name: "Find the best plan" }).click();
+  const answer = panel.getByRole("group", { name: "The best plan" });
+  await expect(answer).toContainText(`A Wildcard in Gameweek ${second} would change`);
+  await expect(answer).toContainText("not what the Wildcard is worth");
+  const plans = panel.getByRole("group", { name: "Plans" });
+  await expect(plans.getByRole("button")).toHaveCount(2);
+  // Neither plan carries a total: the difference would read as the chip's value.
+  await expect(plans).not.toContainText("expected points");
+  await expect(panel.getByRole("heading", { name: `Gameweek ${second} Wildcard` })).toBeVisible();
+  await plans.getByRole("button", { name: /Without a Wildcard/ }).click();
+  await expect(panel.getByRole("heading", { name: /Wildcard$/ })).toHaveCount(0);
+  // Looking no further than the Wildcard's gameweek takes it out of the plan.
+  await panel.getByLabel("Look ahead").selectOption("1");
+  await expect(panel.getByLabel("Wildcard")).toHaveValue("");
 });
 
 test("a visitor's own figures replace the site's in the planner, and can be taken back", async ({ page }) => {

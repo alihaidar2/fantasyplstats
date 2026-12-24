@@ -83,7 +83,7 @@ export interface ViewWeek {
   yours: number;
 }
 
-type ViewPlayer = Pick<ToolPlayer, "code" | "position" | "teamId" | "availability" | "startChance" | "xp" | "xpWeeks">;
+type ViewPlayer = Pick<ToolPlayer, "code" | "position" | "teamId" | "availability" | "startChance" | "xp" | "xpWeeks" | "xpFurther">;
 type ViewData = Pick<ToolsData, "gameweeks" | "teams" | "projections">;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -98,8 +98,12 @@ const SMALL_POINTS = 0.5;
 export const canHaveView = (player: ViewPlayer, data: ViewData): boolean =>
   !!data.projections?.weights && player.code !== undefined && player.xpWeeks !== undefined && player.startChance !== undefined && matchesIn(player, data, 0) > 0;
 
+/** The gameweek `week` places on from the deadline: those of the three-gameweek figure, then the further ones. */
+const gameweekAt = (data: ViewData, week: number): number | undefined =>
+  [...(data.projections?.gameweeks ?? []), ...(data.projections?.further?.gameweeks ?? [])][week];
+
 const matchesIn = (player: ViewPlayer, data: ViewData, week: number): number => {
-  const at = data.gameweeks.indexOf(data.projections?.gameweeks[week] ?? -1);
+  const at = data.gameweeks.indexOf(gameweekAt(data, week) ?? -1);
   return at < 0 ? 0 : (data.teams.get(player.teamId)?.fixtures[at]?.length ?? 0);
 };
 
@@ -112,8 +116,9 @@ const matchesIn = (player: ViewPlayer, data: ViewData, week: number): number => 
  *   flag is taken out first: the visitor's figure already says what he makes of it.
  * - Otherwise his start chance is applied to each gameweek (rescalePoints), against the site's own for it.
  */
-export function viewWeeks(player: ViewPlayer, data: ViewData, view: PlayerView | undefined): ViewWeek[] {
-  const site = player.xpWeeks ?? [];
+export function viewWeeks(player: ViewPlayer, data: ViewData, view: PlayerView | undefined, further = false): ViewWeek[] {
+  // With `further`, the gameweeks of the planner's longer look as well, by the same rules.
+  const site = [...(player.xpWeeks ?? []), ...(further ? (player.xpFurther ?? []) : [])];
   const flag = { chance: player.availability?.chance, status: player.availability?.status === "unavailable" ? "u" : null };
   // A ban with a date isn't a doubt: the site has him at 0 until it ends and in full from there.
   const banned = player.availability?.status === "suspended" && banEnds(player.availability.news, 0) !== null;
@@ -123,7 +128,8 @@ export function viewWeeks(player: ViewPlayer, data: ViewData, view: PlayerView |
     return { points, matches, availability, fit: availability > 0 ? points / availability : 0 };
   });
   // The most he is expected to score in a match when fit: a regular who is out now does better than a typical starter.
-  const best = Math.max(0, ...weeks.map((w) => (w.matches > 0 ? w.fit / w.matches : 0)));
+  // (Over the three-gameweek figure's gameweeks only, so the further ones change nothing in them.)
+  const best = Math.max(0, ...weeks.slice(0, player.xpWeeks?.length ?? 0).map((w) => (w.matches > 0 ? w.fit / w.matches : 0)));
   const now = weeks[0]?.availability ?? 0;
   const fitStart = now > 0 ? Math.min(1, (player.startChance ?? 0) / now) : 0;
 
@@ -143,7 +149,7 @@ export function viewWeeks(player: ViewPlayer, data: ViewData, view: PlayerView |
     return rescalePoints(points, from, view.start, { availability, typical: typical * matches });
   };
   return weeks.map(({ points, matches }, w) => ({
-    gameweek: data.projections?.gameweeks[w] ?? 0,
+    gameweek: gameweekAt(data, w) ?? 0,
     matches,
     site: points,
     yours: round2(yours(w)),
@@ -159,13 +165,15 @@ export function applyViews(data: ToolsData, views: Views): ToolsData {
     const view = p.code === undefined ? undefined : views.get(p.code);
     if (!view || !canHaveView(p, data)) return p;
     changed = true;
-    const weeks = viewWeeks(p, data, view);
+    const every = viewWeeks(p, data, view, true);
+    const weeks = every.slice(0, weights.length);
     const site = { xp: p.xp ?? 0, xp3: p.xp3 ?? 0, startChance: p.startChance ?? 0 };
     return {
       ...p,
       xp: weeks[0].yours,
       xp3: round2(site.xp3 + weeks.reduce((sum, w, i) => sum + weights[i] * (w.yours - w.site), 0)),
       xpWeeks: weeks.map((w) => w.yours),
+      ...(p.xpFurther ? { xpFurther: every.slice(weights.length).map((w) => w.yours) } : {}),
       startChance: view.start ?? p.startChance ?? 0,
       own: { site, start: view.start !== undefined, points: view.points !== undefined, all: view.all },
     };

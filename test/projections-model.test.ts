@@ -13,7 +13,10 @@ import {
   fixtureExpectation,
   forecastFromTrees,
   forecastMinutes,
+  HORIZON,
   HORIZON_WEIGHTS,
+  LONG_HORIZON,
+  LONG_HORIZON_WEIGHTS,
   MINUTES_INPUTS,
   MINUTES_MODEL,
   MINUTES_TABLE,
@@ -550,6 +553,27 @@ describe("the whole model", () => {
     expect(blank.next).toMatchObject({ fixtures: 0, startChance: null, minutes: 0, points: 0 });
     expect(blank.gameweeks[1].points).toBeGreaterThan(0);
     expect(blank.weighted).toBeCloseTo(HORIZON_WEIGHTS[1] * blank.gameweeks[1].points, 12);
+  });
+
+  it("looks as far as six gameweeks without changing the three that are published", () => {
+    const six = Array.from({ length: 8 }, (_, i) => ({ id: 20 + i, gameweek: 10 + i, home: i % 2 ? 2 : 1, away: i % 2 ? 1 : 2 }));
+    const long = project(input({ fixtures: six }));
+    const short = project(input({ fixtures: six.slice(0, 3) }));
+    expect(long.gameweeks).toEqual([10, 11, 12]);
+    expect(long.further).toEqual([13, 14, 15]);
+    expect(short.further).toEqual([]);
+    const [a, b] = [long.players[0], short.players[0]];
+    expect(a.gameweeks).toEqual(b.gameweeks);
+    expect(a.weighted).toBe(b.weighted);
+    expect(a.further.map((week) => week.gameweek)).toEqual([13, 14, 15]);
+    expect(b.further).toEqual([]);
+    // The same fixture is worth the same whenever it comes to an unflagged player, but for the minutes forecast knowing the gameweek.
+    expect(a.further[0].points).toBeGreaterThan(0.8 * a.gameweeks[1].points);
+    // A doubt has all but gone by then: the flag is halved with each gameweek.
+    const doubt = project(input({ fixtures: six, players: [player({ chance: 50, status: "d" })] })).players[0];
+    expect(doubt.further[2].points).toBeCloseTo(a.further[2].points * (1 - 0.5 * 0.5 ** 5), 10);
+    expect(LONG_HORIZON_WEIGHTS.slice(0, HORIZON)).toEqual([...HORIZON_WEIGHTS]);
+    expect(LONG_HORIZON_WEIGHTS).toHaveLength(LONG_HORIZON);
   });
 
   it("stops at the season's last gameweek", () => {

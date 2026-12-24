@@ -113,7 +113,7 @@ function laterGameweeks(weeks: number): string {
     weeks === 2
       ? `the season's last gameweek, counted at ${inPercent(HORIZON_WEIGHTS[1])}`
       : `the two gameweeks after, counted at ${inPercent(HORIZON_WEIGHTS[1])} and ${inPercent(HORIZON_WEIGHTS[2])}`;
-  return `"Next ${weeks}" adds ${added} because accuracy falls the further ahead a projection looks; the site doesn't project beyond three.`;
+  return `"Next ${weeks}" adds ${added} because accuracy falls the further ahead a projection looks; no published figure looks beyond three.`;
 }
 
 /** This season's walk-forward test: one row per gameweek, then the whole run with intervals. */

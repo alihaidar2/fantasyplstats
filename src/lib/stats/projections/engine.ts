@@ -4,7 +4,7 @@
 // this file's input by from-snapshot.ts.
 
 import { availabilityFactor } from "./availability";
-import { HORIZON, HORIZON_WEIGHTS, ratePriors, type Position, type RatePriors } from "./constants";
+import { HORIZON, HORIZON_WEIGHTS, LONG_HORIZON, ratePriors, type Position, type RatePriors } from "./constants";
 import {
   forecastMinutes,
   minutesInputs,
@@ -53,7 +53,7 @@ export interface ProjectionInput {
   players: readonly ProjectionPlayer[];
   /** Finished matches to rate the clubs from. */
   matches: readonly PlayedMatch[];
-  /** Fixtures of this gameweek and the two after. A club with none in a gameweek has a blank. */
+  /** Fixtures of this gameweek and those after it, as far as LONG_HORIZON. A club with none in a gameweek has a blank. */
   fixtures: readonly UpcomingFixture[];
 }
 
@@ -78,6 +78,11 @@ export interface PlayerProjection {
   gameweeks: GameweekProjection[];
   /** The three gameweeks' expected points, each weighted by HORIZON_WEIGHTS. */
   weighted: number;
+  /**
+   * The gameweeks after those, up to the sixth (LONG_HORIZON), for the planner's longer look. Made the
+   * same way from the same match rows; they are in no published figure (`weighted` stops at three).
+   */
+  further: GameweekProjection[];
   /** The inputs and rates behind it, for anyone checking the sums. `inputs` are the 13 of the earlier linear model. */
   inputs: MinutesInputs;
   /** The minutes forecast for the next gameweek, before FPL's flag is applied. */
@@ -89,6 +94,8 @@ export interface Projections {
   gameweek: number;
   /** The gameweeks covered, in order (fewer than three at the end of a season). */
   gameweeks: number[];
+  /** The gameweeks after those that each player's `further` covers: up to three more. */
+  further: number[];
   team: TeamModel;
   players: PlayerProjection[];
 }
@@ -153,6 +160,8 @@ export function project(input: ProjectionInput, options: ProjectionOptions = {})
   const last = Math.max(input.gameweek, ...input.fixtures.map((f) => f.gameweek));
   const gameweeks: number[] = [];
   for (let gw = input.gameweek; gw < input.gameweek + HORIZON && gw <= last; gw++) gameweeks.push(gw);
+  const further: number[] = [];
+  for (let gw = input.gameweek + HORIZON; gw < input.gameweek + LONG_HORIZON && gw <= last; gw++) further.push(gw);
 
   const byTeam = new Map<string, UpcomingFixture[]>();
   for (const fixture of input.fixtures) {
@@ -173,21 +182,23 @@ export function project(input: ProjectionInput, options: ProjectionOptions = {})
       );
     const rates = playerRates(player.rows, player.position, priorsFor(player));
     const forecasts: MinutesForecast[] = [];
-    const weeks = gameweeks.map((gw, ahead) => {
+    const all = [...gameweeks, ...further].map((gw, ahead) => {
       const fixtures = byTeam.get(`${gw}:${player.team}`) ?? [];
       forecasts.push(forecastFor(gw, fixtures.length));
       return projectGameweek(player, gw, fixtures, scaleMinutes(forecasts[ahead], availabilityFactor(player, ahead)), rates, team);
     });
+    const weeks = all.slice(0, gameweeks.length);
     const forecast = forecasts[0] ?? forecastFor(input.gameweek, 1);
     return {
       id: player.id,
       next: weeks[0],
       gameweeks: weeks,
       weighted: weeks.reduce((sum, week, ahead) => sum + HORIZON_WEIGHTS[ahead] * week.points, 0),
+      further: all.slice(gameweeks.length),
       inputs,
       forecast,
       rates,
     };
   });
-  return { gameweek: input.gameweek, gameweeks, team, players };
+  return { gameweek: input.gameweek, gameweeks, further, team, players };
 }
