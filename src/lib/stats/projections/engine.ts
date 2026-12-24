@@ -34,6 +34,8 @@ export interface ProjectionPlayer {
   chance?: number | null;
   /** FPL's status letter ("a" available, "d" doubt, "i" injured, "s" suspended, "u" unavailable, "n" not eligible). */
   status?: string | null;
+  /** For a banned player whose news says until when: how many gameweeks ahead he is back (0 = the next one). */
+  backFrom?: number;
 }
 
 export interface UpcomingFixture {
@@ -103,6 +105,7 @@ export interface ProjectionOptions {
 }
 
 export { availabilityFactor };
+export { banEnds } from "./availability";
 
 const zeroParts = (): PointsParts => ({
   appearance: 0,

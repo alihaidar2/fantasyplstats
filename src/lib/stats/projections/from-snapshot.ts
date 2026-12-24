@@ -9,6 +9,8 @@
 // the model that is published.
 
 import type { Bootstrap, Fixture, HistoryEntry, Snapshot } from "../../fpl";
+import { ukDateKey } from "../../fpl/schedule";
+import { banEnds } from "./availability";
 import { HORIZON, START_MINUTES, type Position } from "./constants";
 import type { ProjectionInput, ProjectionPlayer, UpcomingFixture } from "./engine";
 import type { MatchRow } from "./minutes";
@@ -37,13 +39,24 @@ function clubOf(row: HistoryEntry, fixtures: ReadonlyMap<number, Fixture>): numb
   return fixture ? (row.was_home ? fixture.team_h : fixture.team_a) : null;
 }
 
+/**
+ * How many managers were playing in each gameweek. Every squad has 15 players, so it is the owners of every
+ * player added up, over 15: how the model was trained. That needs a row from all 20 clubs. With one match
+ * of the gameweek played it is about a tenth of the managers, and in a blank it is short all week, so FPL's
+ * own count is the least it can be: the gameweek's, or while that is 0 (not settled yet) the last one's.
+ */
+function managersByRound(bootstrap: Bootstrap, selected: ReadonlyMap<number, number>): Map<number, number> {
+  const counted = bootstrap.events.filter((e) => e.ranked_count > 0).sort((a, b) => b.id - a.id);
+  return new Map([...selected].map(([round, owners]) => [round, Math.max(owners / 15, counted.find((e) => e.id <= round)?.ranked_count ?? 0)]));
+}
+
 interface Prepared {
   fixtures: Map<number, Fixture>;
   /** Each club's expected goals in each fixture: the sum of its players' in the snapshot. */
   teamXg: Map<string, number>;
   saves: Map<string, number>;
   yellows: Map<string, number>;
-  /** Managers in the game in each gameweek (managersIn). */
+  /** Managers in the game in each gameweek (managersByRound). */
   managers: Map<number, number>;
 }
 
@@ -54,7 +67,7 @@ function prepare(snapshot: ProjectionSnapshot): Prepared {
   for (const summary of Object.values(snapshot.summaries)) {
     const rounds = new Set<number>();
     for (const row of summary.history) {
-      // Every squad has 15 players: one row per player per gameweek, as in managersIn.
+      // One row per player per gameweek: a double has two.
       if (!rounds.has(row.round)) selected.set(row.round, (selected.get(row.round) ?? 0) + row.selected);
       rounds.add(row.round);
       const club = clubOf(row, fixtures);
@@ -63,7 +76,7 @@ function prepare(snapshot: ProjectionSnapshot): Prepared {
       teamXg.set(key, (teamXg.get(key) ?? 0) + Number(row.expected_goals));
     }
   }
-  const managers = new Map([...selected].map(([round, owners]) => [round, owners / 15]));
+  const managers = managersByRound(snapshot.bootstrap, selected);
   return { fixtures, teamXg, saves: fixtureStats(snapshot.fixtures, "saves"), yellows: fixtureStats(snapshot.fixtures, "yellow_cards"), managers };
 }
 
@@ -119,20 +132,6 @@ function deadlineOf(bootstrap: Bootstrap, fixtures: readonly Fixture[], gameweek
   return kickoffs.length ? Math.min(...kickoffs) : null;
 }
 
-/**
- * How many managers were playing in a gameweek: every squad has 15 players,
- * so it is the owners of every player added up, over 15. (Players who have
- * left the game are missing from the snapshot, so this runs a little low.)
- */
-function managersIn(snapshot: ProjectionSnapshot, gameweek: number): number {
-  let selected = 0;
-  for (const summary of Object.values(snapshot.summaries)) {
-    const row = summary.history.find((h) => h.round === gameweek);
-    if (row) selected += row.selected;
-  }
-  return selected / 15;
-}
-
 /** The latest gameweek, before `gameweek`, that any player has a row for. */
 function lastPlayedRound(snapshot: ProjectionSnapshot, gameweek: number): number | null {
   let last: number | null = null;
@@ -155,7 +154,17 @@ export function liveInput(snapshot: ProjectionSnapshot): ProjectionInput | null 
   if (now === null) return null;
   const prepared = prepare(snapshot);
   const lastRound = lastPlayedRound(snapshot, gameweek);
-  const managers = lastRound === null ? 0 : managersIn(snapshot, lastRound);
+  const managers = lastRound === null ? 0 : (prepared.managers.get(lastRound) ?? 0);
+
+  /** How many gameweeks ahead a banned player's club first plays with him allowed; undefined when his news has no date. */
+  const banOver = (news: string, team: number): number | undefined => {
+    const day = banEnds(news, now);
+    if (day === null) return undefined;
+    const back = snapshot.fixtures
+      .filter((f) => f.event !== null && f.event >= gameweek && (f.team_h === team || f.team_a === team) && f.kickoff_time && ukDateKey(new Date(f.kickoff_time)) >= day)
+      .map((f) => f.event! - gameweek);
+    return back.length > 0 ? Math.min(...back) : Infinity;
+  };
 
   const players: ProjectionPlayer[] = [];
   for (const element of snapshot.bootstrap.elements) {
@@ -178,6 +187,7 @@ export function liveInput(snapshot: ProjectionSnapshot): ProjectionInput | null 
       rows,
       chance: element.chance_of_playing_next_round,
       status: element.status,
+      ...(element.status === "s" ? { backFrom: banOver(element.news, element.team) } : {}),
     });
   }
   return { gameweek, now, players, matches: playedMatches(snapshot, prepared, gameweek), fixtures: upcomingFixtures(snapshot, gameweek) };
@@ -221,7 +231,7 @@ const DAY_MS = 86_400_000;
  */
 export function asOfInput(snapshot: ProjectionSnapshot, gameweek: number): AsOf | null {
   const prepared = prepare(snapshot);
-  const managers = managersIn(snapshot, gameweek);
+  const managers = prepared.managers.get(gameweek) ?? 0;
   if (!(managers > 0)) return null;
   const kickoffs = snapshot.fixtures.filter((f) => f.event === gameweek && f.kickoff_time).map((f) => Date.parse(f.kickoff_time!));
   if (!kickoffs.length) return null;
