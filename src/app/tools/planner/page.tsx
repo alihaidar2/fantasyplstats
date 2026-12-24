@@ -4,6 +4,7 @@ import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import SquadPlanner from "@/components/features/tools/squad-planner";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
+import { nearDeadlines } from "@/lib/stats/saved-squad";
 import { TOOLS_PATHS } from "@/lib/stats/tools";
 
 export const metadata: Metadata = pageMetadata({
@@ -16,12 +17,12 @@ export const metadata: Metadata = pageMetadata({
 export default function PlannerPage() {
   // Only the snapshot time is passed down: the players and fixtures load
   // from /tools/data.json in the browser, so this page stays small.
-  const { generatedAt } = getSnapshot();
+  const { generatedAt, bootstrap } = getSnapshot();
 
   return (
     <>
       {/* The planner draws the page's band itself: the pitch is the band's main thing. */}
-      <SquadPlanner version={generatedAt} />
+      <SquadPlanner version={generatedAt} deadlines={nearDeadlines(bootstrap.events)} />
       <p className="mt-10 max-w-prose text-[15px] leading-normal text-fg2 md:mt-[52px]">
         Build a 15-player squad within FPL&apos;s rules, pick your starting XI and captain, and plan transfers against the
         fixtures ahead. The planner checks the rules and adds up the money and points hits. Its transfer ideas come from

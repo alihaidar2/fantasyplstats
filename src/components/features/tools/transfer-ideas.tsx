@@ -100,6 +100,8 @@ interface Expected {
   short: string;
   /** The points another transfer costs now; 0 while one is free. */
   hit: number;
+  /** Players planned in: replacing one changes that transfer, so it costs nothing more. */
+  planned: ReadonlySet<number>;
 }
 
 /** The cost line: the expected points gained or lost first, when the data has them, then the money. */
@@ -152,6 +154,7 @@ function Idea({
 }: Readonly<{ idea: TransferIdea; record: string | null; expected: Expected | null; onApply: Apply }>) {
   const { alternatives } = idea;
   const gain = expected ? idea.expectedGain : null;
+  const hit = expected && !expected.planned.has(idea.out.id) ? expected.hit : 0;
   return (
     <li className="panel flex min-w-0 flex-col gap-3.5 p-4 md:p-6">
       <h3 className="sr-only">
@@ -179,9 +182,9 @@ function Idea({
           don&apos;t use expected points.
         </p>
       )}
-      {gain !== null && gain >= 0 && expected!.hit > 0 && gain < expected!.hit && (
+      {gain !== null && gain >= 0 && gain < hit && (
         <p className="max-w-prose text-[13px] leading-snug text-fg2">
-          <b className="font-semibold text-fg">Less than the {expected!.hit} points it would cost.</b> Your free
+          <b className="font-semibold text-fg">Less than the {hit} points it would cost.</b> Your free
           transfers are used, and the expected gain over {expected!.over} is {gain.toFixed(1)}.
         </p>
       )}
@@ -263,6 +266,8 @@ export function TransferIdeas({
         over: horizonLabel(data.projections.gameweeks),
         short: data.projections.gameweeks.length > 1 ? `${data.projections.gameweeks.length} gameweeks` : "the next gameweek",
         hit: nextCosts ? TRANSFER_HIT : 0,
+        // Replacing a player planned in changes that transfer: it isn't another one.
+        planned: new Set(plan.transfers.flatMap((t) => (t.in === null ? [] : [t.in]))),
       }
     : null;
 

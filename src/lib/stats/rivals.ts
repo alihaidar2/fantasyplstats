@@ -59,6 +59,8 @@ export interface RivalTeam {
   /** Points the gameweek's extra transfers cost. Missing from an answer cached before the API sent it. */
   cost?: number;
   picks: RivalPick[];
+  /** The eleven and captain named at the deadline, sent only when automatic substitutions or the vice-captain changed what counted. */
+  named?: { xi: number[]; captain: number | null };
 }
 
 /** GET /api/rivals?entry=..&league=.. */
