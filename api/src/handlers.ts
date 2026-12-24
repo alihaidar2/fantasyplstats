@@ -96,6 +96,12 @@ export function nearestRivals(rows: readonly StandingsRow[], entry: number, rank
     .sort((a, b) => a.rank_sort - b.rank_sort);
 }
 
+/** The vice-captain, for the armband the page passes on before FPL does (auto-subs.ts). */
+const vice = ({ picks }: EntryPicks): { vice?: number } => {
+  const found = picks.find((p) => p.is_vice_captain);
+  return found ? { vice: found.element } : {};
+};
+
 const toTeam = (row: Pick<StandingsRow, "entry" | "entry_name" | "rank" | "total">, picks: EntryPicks): RivalTeam => ({
   entry: row.entry,
   team: row.entry_name,
@@ -103,7 +109,9 @@ const toTeam = (row: Pick<StandingsRow, "entry" | "entry_name" | "rank" | "total
   total: row.total,
   chip: picks.active_chip,
   cost: picks.entry_history.event_transfers_cost,
-  picks: picks.picks.map((p) => [p.element, p.multiplier]),
+  picks: [...picks.picks].sort((a, b) => a.position - b.position).map((p) => [p.element, p.multiplier]),
+  ...vice(picks),
+  ...(picks.automatic_subs?.length ? { subs: picks.automatic_subs.map((s): [number, number] => [s.element_in, s.element_out]) } : {}),
 });
 
 /** A season as the page needs it: earlier seasons and the money are dropped before it is kept. */

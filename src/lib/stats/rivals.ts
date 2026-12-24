@@ -58,7 +58,12 @@ export interface RivalTeam {
   chip: string | null;
   /** Points the gameweek's extra transfers cost. Missing from an answer cached before the API sent it. */
   cost?: number;
+  /** In FPL's order: the eleven, then the bench in its order. */
   picks: RivalPick[];
+  /** The vice-captain. Missing from an answer cached before the API sent it, and then the armband is never passed on. */
+  vice?: number;
+  /** The automatic substitutions FPL has made, [in, out]: they are in `picks` already. Left out when there are none. */
+  subs?: [inId: number, outId: number][];
 }
 
 /** GET /api/rivals?entry=..&league=.. */
@@ -82,6 +87,8 @@ const isTeam = (v: unknown): v is RivalTeam =>
   isInt(v.total) &&
   (v.chip === null || typeof v.chip === "string") &&
   (v.cost === undefined || isInt(v.cost)) &&
+  (v.vice === undefined || isInt(v.vice)) &&
+  (v.subs === undefined || (Array.isArray(v.subs) && v.subs.every((s) => Array.isArray(s) && isInt(s[0]) && isInt(s[1])))) &&
   Array.isArray(v.picks) &&
   v.picks.every((p) => Array.isArray(p) && isInt(p[0]) && isInt(p[1]));
 
@@ -246,7 +253,8 @@ export interface LiveTeam {
  * multipliers are FPL's: they have a captain, a Triple Captain and a Bench
  * Boost in them from the deadline, but automatic substitutions and an armband
  * passed to the vice-captain only once FPL makes them, after the gameweek.
- * Until then neither is guessed at, and the page says so.
+ * The Mini-league hub projects those first (projectTeam in auto-subs.ts) and
+ * hands the projected teams to this; the saved squad's card doesn't.
  */
 export function liveTeams({ you, rivals }: Pick<RivalsAnswer, "you" | "rivals">, points: ReadonlyMap<number, number>): LiveTeam[] {
   const of = (id: number) => points.get(id) ?? 0;
