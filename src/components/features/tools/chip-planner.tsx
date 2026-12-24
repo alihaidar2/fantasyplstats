@@ -308,7 +308,7 @@ function FreeHitKnown({ data, gameweeks, played, known, squad, weeks }: KnownPro
               note={
                 state
                   ? "This set's is gone"
-                  : `with no match${w.doubles.length > 0 ? `, ${w.doubles.length} with two` : ""}${i === 0 && w.gameweek === gameweeks[0] ? `; ${doubts} flagged or unlikely to start` : ""}`
+                  : `with no match${w.doubles.length > 0 ? `, ${w.doubles.length} with two` : ""}${w.difficulty === null ? "" : `; difficulty ${w.difficulty.toFixed(1)}`}${i === 0 && w.gameweek === gameweeks[0] ? `; ${doubts} flagged or unlikely to start` : ""}`
               }
             />
           );
@@ -375,8 +375,12 @@ function WildcardKnown({ data, gameweeks, played, known, squad, weeks }: KnownPr
   );
 }
 
-/** The two cards with a searched figure: only loaded, with the search's worker, when CHIP_SEARCH_SHOWN is on. */
-const SearchedCards = CHIP_SEARCH_SHOWN ? React.lazy(() => import("./chip-search-cards")) : null;
+/**
+ * The two cards with a searched figure, and with them the search's worker: only in the build when
+ * CHIP_SEARCH_SHOWN is on. next.config.ts hands the constant to the bundler as `process.env.CHIP_SEARCH_SHOWN`
+ * (keep that literal form), which is what lets it drop this import, and the files behind it, while it is off.
+ */
+const SearchedCards = process.env.CHIP_SEARCH_SHOWN === "true" ? React.lazy(() => import("./chip-search-cards")) : null;
 
 
 // ─── Which chips are left ───────────────────────────────────────────────────

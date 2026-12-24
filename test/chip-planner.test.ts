@@ -621,7 +621,8 @@ describe("what is known for Free Hit and Wildcard", () => {
     // The page's component must not reach the search or its worker unless the constant is on.
     const page = readFileSync(path.join(__dirname, "../src/components/features/tools/chip-planner.tsx"), "utf8");
     expect(page).not.toMatch(/from "\.\/use-chip-search"|from "\.\/chip-search-cards"|chips\.worker|lib\/stats\/chip-search"/);
-    expect(page).toContain('CHIP_SEARCH_SHOWN ? React.lazy(() => import("./chip-search-cards")) : null');
+    expect(page).toContain('process.env.CHIP_SEARCH_SHOWN === "true" ? React.lazy(() => import("./chip-search-cards")) : null');
+    expect(readFileSync(path.join(__dirname, "../next.config.ts"), "utf8")).toContain("env: { CHIP_SEARCH_SHOWN: String(CHIP_SEARCH_SHOWN) }");
   });
 
   it("lists who may not play the next gameweek: flagged by FPL, or unlikely to start", () => {
