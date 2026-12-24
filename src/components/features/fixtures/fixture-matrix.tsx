@@ -75,7 +75,8 @@ export default function FixtureMatrix({ matrix, clubs }: Readonly<{ matrix: Fixt
         lead={
           <>
             Every club&apos;s fixtures by gameweek, coloured by FPL&apos;s own rating of each match. Planning a chip? See
-            the <Link href={PATHS.schedule}>double and blank gameweek planner</Link>, or each club&apos;s form in the{" "}
+            the <Link href={PATHS.schedule}>double and blank gameweek planner</Link>. Sharing a place between two cheap
+            players? See the <Link href={PATHS.rotation}>rotation planner</Link>, or each club&apos;s form in the{" "}
             <Link href={PATHS.teams}>league table</Link>.
           </>
         }
