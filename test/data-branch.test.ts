@@ -118,14 +118,14 @@ describe("the data branch", () => {
     await expect(commitToDataBranch(lost, () => "x")).rejects.toThrow(/Couldn't reach/);
   });
 
-  it("shares the branch with the deadline archive's own workflow step, run as it is", { timeout: 30_000 }, async () => {
+  it("shares the branch with the deadline archive's own workflow step, run as it is, which outlasts an FPL outage", { timeout: 30_000 }, async () => {
     seedData();
     // The step's script, taken from the workflow file.
     const workflow = readFileSync(path.join(__dirname, "..", ".github/workflows/deadline-archive.yml"), "utf8");
     const step = workflow.slice(workflow.indexOf("- name: 🗄️ Capture"));
     const script = step.slice(step.indexOf("run: |") + 7, step.indexOf("\n      - name: 📝")).replace(/^ {10}/gm, "");
 
-    // Stand-ins: `npm` "captures" by writing the record, and on the first round a price push lands before the archive's.
+    // Stand-ins: `npm` "captures" by writing the record, and FPL is down for the first six tries, and then a price push lands before the archive's.
     const bin = path.join(root, "bin");
     const price = clone("price-push");
     mkdirSync(bin);
@@ -133,6 +133,8 @@ describe("the data branch", () => {
       path.join(bin, "npm"),
       `#!/bin/bash
 set -e
+echo try >> "${root}/tries"
+if [ "$(wc -l < "${root}/tries")" -le 6 ]; then echo "FPL is down"; exit 1; fi
 while [ $# -gt 0 ]; do [ "$1" = "--dir" ] && dir="$2"; shift; done
 if [ ! -e "${root}/raced" ]; then
   touch "${root}/raced"
@@ -152,7 +154,7 @@ printf 'status=captured\\ngameweek=17\\nfile=deadlines/2026-27/gw17.json\\nagain
       encoding: "utf8",
       env: { ...ENV, PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: temp, DATA_BRANCH: "data", DRY_RUN: "false", FORCE: "false" },
     });
-    expect(run.stdout + run.stderr).toContain("was refused (attempt 1 of 3)");
+    expect(run.stdout + run.stderr).toContain("was refused (attempt 7 of 12)");
     expect(run.status).toBe(0);
     expect(existsSync(path.join(root, "raced"))).toBe(true);
     // Both jobs' commits are there.

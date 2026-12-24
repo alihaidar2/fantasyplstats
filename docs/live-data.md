@@ -31,6 +31,7 @@ The browser runs the build's own functions (`buildLivePage`, `buildMatch`) on th
 | --- | --- | --- |
 | A match, from 5 minutes before kick-off | 60 s | When the answer runs out, plus up to 15 s: about once a minute |
 | Full time, bonus to come (up to 12 hours) | 3 min | About every 3 minutes |
+| Bonus in, match not confirmed yet (up to 12 hours) | 10 min | About every 10 minutes, for late corrections |
 | Nothing | 10 min, or until the next match | Not at all; it sets an alarm for the next kick-off |
 
 A page asks nothing if every match was confirmed when it was built, or while its tab is hidden. After a failure it waits 30 seconds, then twice as long each time, up to 10 minutes. The figures on the page are then the last ones it had, or the build's, and it says how old they are. So figures are normally at most about 75 seconds behind FPL's own (which can be behind the match).
