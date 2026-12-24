@@ -59,27 +59,28 @@ Decisions worth knowing:
 
 ## Is the search right?
 
-Free Hit and Wildcard reuse `transfer-search.ts` with the first gameweek's transfers free and unlimited. Checked on 24 December 2026 against an independent model in Python (its own formulation, every player in the game, solved by HiGHS; not kept in the repository). EXACT_CASES random cases from the live data: a third the tracked managers' real squads, a third drawn by ownership, a third at random; £0.0m to £4.5m in the bank, 0 to 5 free transfers, one to three gameweeks, players made unbuyable, and made-up doubles and blanks.
+The Wildcard reuses `transfer-search.ts` with the first gameweek's transfers free and unlimited. The Free Hit has a search of its own, `chip-squad.ts`: the transfer solver's search answers one gameweek exactly too, but took 2 to 60 seconds on 16 of 300 squads. The new one fills a table over money for each position (which is exact without the club limit), prices the club limit, and splits the problem only where a club still has more than three; its comments have the detail. If it ever gave up (`MAX_PARTS`), the solver's search would answer instead.
+
+Three checks, on 300 random cases from the live data of 24 December 2026: a third the tracked managers' real squads, a third drawn by ownership, a third at random; £0.0m to £4.5m in the bank, 0 to 5 free transfers, one to three gameweeks, players made unbuyable, and made-up doubles and blanks.
 
 | Check | Result |
 | --- | --- |
-| Free Hit's best squad, every gameweek | EXACT_FH |
-| Wildcard's best squad | EXACT_WC |
-| The plan without a chip | EXACT_WITHOUT |
-| Every squad returned, through a rules checker written separately | all legal, all values right |
+| Free Hit: `chip-squad.ts` against the transfer solver's search, every gameweek of all 300 cases | 724 of 724 the same value and the same number of changes |
+| Free Hit, Wildcard and the plan without a chip against an independent model in Python (its own formulation, every player in the game, solved by HiGHS; not kept in the repository), 75 of the cases (the Free Hit answers checked this way are the solver's search's, which `chip-squad.ts` matches on every case) | 185 Free Hits, 75 Wildcards and 75 plans without a chip the same (largest gap under 0.000001 points) |
+| Every squad returned in those cases, through a rules checker written separately | all legal, all values right |
 
-`test/chip-planner.test.ts` adds cases worked out by hand and 105 small random worlds solved by trying every squad.
+The Python model takes about half a minute a case, which is why it stops at 75. `test/chip-planner.test.ts` adds cases worked out by hand, 105 small random worlds solved by trying every squad, and 30 more on which the two Free Hit searches are compared.
 
 ## How long it takes
 
-Processor time on a shared two-core server, the same cases:
+Processor time on a shared two-core server, the same 300 cases:
 
 | | Median | 90% within | Slowest |
 | --- | --- | --- | --- |
-| Free Hit, all three gameweeks | SPEED_FH |
-| Wildcard and the plan without it | SPEED_WC |
+| Free Hit, all three gameweeks | 0.15 s | 0.34 s | 0.88 s |
+| Wildcard and the plan without it | 0.30 s | 0.50 s | 0.78 s |
 
-A mid-range phone is perhaps four times slower (not measured). The search runs in a Web Worker loaded only when the button is pressed, answers a gameweek at a time and can be cancelled. The worker is WORKER_SIZE; the page's own script is PAGE_SIZE.
+A mid-range phone is perhaps four times slower (not measured): about two seconds for everything, typically. The searches run in a Web Worker loaded only when the button is pressed, answer a gameweek at a time and can be cancelled. The worker is 51 KB of script (20 KB gzipped), 43 KB of it the transfer solver's search that the planner's Best plan already loads; the page's own script is 32 KB (11 KB gzipped) and its HTML 58 KB.
 
 ## Do the figures hold up?
 
