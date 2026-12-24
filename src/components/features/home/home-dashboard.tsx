@@ -630,7 +630,9 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
 /** "£0.1m": the size of a change, without its sign (the arrow carries it). */
 const changeSize = (millions: number) => formatPrice(Math.abs(millions));
 
-function PriceCard({ title, id, moves, children }: { title: string; id?: string; moves: PriceMove[]; children?: React.ReactNode }) {
+type PriceFigure = (move: PriceMove) => React.ReactNode;
+
+function PriceCard({ title, id, moves, figure, children }: { title: string; id?: string; moves: PriceMove[]; figure?: PriceFigure; children?: React.ReactNode }) {
   return (
     <div className={CARD}>
       <CardHead id={id} title={title}>
@@ -647,11 +649,17 @@ function PriceCard({ title, id, moves, children }: { title: string; id?: string;
               </span>
             </span>
             <span className="text-right text-[17px] leading-tight font-[750] tracking-[-0.02em] whitespace-nowrap">
-              {formatPrice(m.price)}
-              <Trend up={m.change > 0} className="block text-sm font-[650] tracking-normal">
-                <span className="sr-only">{m.change > 0 ? "up " : "down "}</span>
-                {changeSize(m.change)}
-              </Trend>
+              {figure ? (
+                figure(m)
+              ) : (
+                <>
+                  {formatPrice(m.price)}
+                  <Trend up={m.change > 0} className="block text-sm font-[650] tracking-normal">
+                    <span className="sr-only">{m.change > 0 ? "up " : "down "}</span>
+                    {changeSize(m.change)}
+                  </Trend>
+                </>
+              )}
             </span>
           </li>
         ))}
@@ -661,7 +669,7 @@ function PriceCard({ title, id, moves, children }: { title: string; id?: string;
 }
 
 /** Prices going up and going down since the last deadline, a card each (one card when only one way moved). */
-export function PricesPanel({ data }: { data: Pick<ThisWeek, "sinceGameweek" | "risers" | "fallers"> }) {
+export function PricesPanel({ data, figure }: { data: Pick<ThisWeek, "sinceGameweek" | "risers" | "fallers">; /** Draws a player's price and its change, for a page that keeps them up to date. */ figure?: PriceFigure }) {
   const all = (
     <IntentLink href={PATHS.prices} className={MORE}>
       All changes
@@ -676,12 +684,12 @@ export function PricesPanel({ data }: { data: Pick<ThisWeek, "sinceGameweek" | "
       {risers.length || fallers.length ? (
         <div className={cn("grid gap-3 md:gap-[18px]", risers.length > 0 && fallers.length > 0 && "md:grid-cols-2")}>
           {risers.length > 0 && (
-            <PriceCard title="Prices going up" moves={risers}>
+            <PriceCard title="Prices going up" moves={risers} figure={figure}>
               {!fallers.length && all}
             </PriceCard>
           )}
           {fallers.length > 0 && (
-            <PriceCard title="Prices going down" moves={fallers}>
+            <PriceCard title="Prices going down" moves={fallers} figure={figure}>
               {all}
             </PriceCard>
           )}

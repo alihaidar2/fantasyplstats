@@ -15,6 +15,7 @@ import { buildBriefing } from "@/lib/briefing";
 import { getCreatorCalls, getManagerTeams, getRecaps, getSnapshot } from "@/lib/data";
 import { nextDeadline, playerKits } from "@/lib/home";
 import { briefingMetadata } from "@/lib/metadata";
+import { seasonOf } from "@/lib/recap/context";
 import { REMINDERS_ID } from "@/lib/site";
 
 export function generateMetadata(): Metadata {
@@ -35,6 +36,7 @@ export default function BriefingPage() {
   });
   const { deadline, experts, elite, fixtures, absences, prices, recap } = briefing;
   const kits = playerKits(snapshot.bootstrap);
+  const built = { season: seasonOf(snapshot), at: snapshot.generatedAt };
   const sections = [
     deadline && { id: "experts", label: "Experts" },
     elite && { id: "elite", label: "Elite" },
@@ -56,8 +58,8 @@ export default function BriefingPage() {
       )}
       {elite && <EliteBlock elite={elite} kits={kits} />}
       {fixtures && deadline && <FixturesBlock fixtures={fixtures} gameweek={deadline.gameweek} />}
-      {absences && <AbsencesBlock absences={absences} />}
-      {prices && <PricesBlock prices={prices} />}
+      {absences && <AbsencesBlock absences={absences} built={built} />}
+      {prices && <PricesBlock prices={prices} built={built} />}
       {recap && <RecapBlock latest={recap} />}
       <DeadlineReminders />
     </>

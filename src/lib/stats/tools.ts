@@ -269,6 +269,11 @@ export interface ToolPlayer {
    * what the site's are, and which of them the visitor gave.
    */
   own?: OwnFigures;
+  /**
+   * Set only in the squad planner, for a player FPL has news on since the build (planner-news.ts): his
+   * flag above is newer than his expected points, or his price was `oldPrice`.
+   */
+  fresh?: { flag: boolean; oldPrice: number | null };
 }
 
 export interface OwnFigures {

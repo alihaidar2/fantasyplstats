@@ -13,6 +13,7 @@ import {
   type LeagueStandings,
 } from "./entry";
 import { archiveBootstrapSchema, type ArchiveBootstrap } from "./deadline-archive";
+import { newsBootstrapSchema, type NewsBootstrap } from "./news";
 import { priceBootstrapSchema, type PriceBootstrap } from "./price-record";
 import {
   dreamTeamSchema,
@@ -93,6 +94,12 @@ export interface FplArchiveClient {
 export interface FplPriceClient {
   /** `bootstrap-static/` again, with every price-change field. */
   getPriceBootstrap(): Promise<PriceBootstrap>;
+}
+
+/** For the news API (api/src/news.ts). */
+export interface FplNewsClient {
+  /** `bootstrap-static/` cut down to flags, news and prices. */
+  getNewsBootstrap(): Promise<NewsBootstrap>;
 }
 
 export class FplRequestError extends Error {
@@ -177,7 +184,7 @@ function checkGameweek(gameweek: number): void {
   }
 }
 
-export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient & FplEntryClient & FplLeagueClient & FplArchiveClient & FplPriceClient {
+export function createFplClient(options: FplClientOptions = {}): FplClient & FplGameweekClient & FplEntryClient & FplLeagueClient & FplArchiveClient & FplPriceClient & FplNewsClient {
   const {
     baseUrl = DEFAULT_FPL_BASE_URL,
     concurrency = 5,
@@ -256,6 +263,7 @@ export function createFplClient(options: FplClientOptions = {}): FplClient & Fpl
     getBootstrap: () => getJson("bootstrap-static/", bootstrapSchema),
     getArchiveBootstrap: () => getJson("bootstrap-static/", archiveBootstrapSchema),
     getPriceBootstrap: () => getJson("bootstrap-static/", priceBootstrapSchema),
+    getNewsBootstrap: () => getJson("bootstrap-static/", newsBootstrapSchema),
     getFixtures: () => getJson("fixtures/", fixturesSchema),
     getElementSummary: (id) => {
       if (!Number.isInteger(id) || id < 1) {

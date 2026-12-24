@@ -46,6 +46,7 @@ createServer((req, res) => {
   if (team) void service.team("local", team[1]).then((a) => sendAnswer(res, a));
   else if (entry) void service.entry("local", entry[1]).then((a) => sendAnswer(res, a));
   else if (url.pathname === "/api/live") void service.live().then((a) => sendAnswer(res, a));
+  else if (url.pathname === "/api/news") void service.news().then((a) => sendAnswer(res, a));
   else if (url.pathname === "/api/rivals") {
     void service.rivals("local", url.searchParams.get("entry"), url.searchParams.get("league")).then((a) => sendAnswer(res, a));
   } else if (url.pathname === "/api/league-history") {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatNumber, formatPrice } from "@/components/features/players/player-format";
+import { formatNumber } from "@/components/features/players/player-format";
+import { AvailabilityNews, ChanceCell, LatestNews, NewsCell, PriceCell } from "@/components/features/players-hub/availability-news";
 import {
   BandFigures,
   EmptyState,
@@ -15,6 +16,8 @@ import { formatNewsDate, formatOwnership, toMinute } from "@/components/features
 import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
+import { seasonOf } from "@/lib/recap/context";
+import { newsRows } from "@/lib/stats/news-feed";
 import { buildAvailability, PLAYERS_HUB_PATHS, type AvailabilityRow } from "@/lib/stats/players-hub";
 
 const PATH = PLAYERS_HUB_PATHS.availability;
@@ -26,15 +29,11 @@ export const metadata: Metadata = pageMetadata({
   path: PATH,
 });
 
-function chanceText(chance: number | null): string {
-  return chance === null ? "—" : `${chance}%`;
-}
-
 const COLUMNS: Column<AvailabilityRow>[] = [
   { header: "Player", cell: (p) => <PlayerCell player={p} showAvailability={false} /> },
   { header: "Club", tone: "muted", bare: true, cell: (p) => <TeamName player={p} /> },
   { header: "Pos", title: "Position", bare: true, cell: (p) => <span className="pos">{p.position}</span> },
-  { header: "Price", numeric: true, cell: (p) => formatPrice(p.price) },
+  { header: "Price", numeric: true, cell: (p) => <PriceCell id={p.id} price={Math.round(p.price * 10)} /> },
   {
     header: "Owned by",
     title: "Percentage of FPL managers who own the player",
@@ -47,9 +46,9 @@ const COLUMNS: Column<AvailabilityRow>[] = [
     numeric: true,
     strong: true,
     phone: "key",
-    cell: (p) => chanceText(p.chance),
+    cell: (p) => <ChanceCell id={p.id} />,
   },
-  { header: "News", tone: "prose", wrap: true, phone: "block", bare: true, cell: (p) => p.news || "—" },
+  { header: "News", tone: "prose", wrap: true, phone: "block", bare: true, cell: (p) => <NewsCell id={p.id} news={p.news} /> },
   {
     header: "Added",
     title: "When FPL last updated the news (UK time)",
@@ -61,7 +60,8 @@ const COLUMNS: Column<AvailabilityRow>[] = [
 ];
 
 export default function AvailabilityPage() {
-  const { bootstrap, generatedAt } = getSnapshot();
+  const snapshot = getSnapshot();
+  const { bootstrap, generatedAt } = snapshot;
   const groups = buildAvailability(bootstrap);
   const total = groups.reduce((n, g) => n + g.players.length, 0);
   // Older snapshots have no news dates; drop the column rather than show a column of dashes.
@@ -112,13 +112,14 @@ export default function AvailabilityPage() {
           FPL hasn&apos;t marked any player as injured, doubtful, suspended or unavailable.
         </EmptyState>
       ) : (
-        <>
+        <AvailabilityNews season={seasonOf(snapshot)} builtAt={generatedAt} rows={newsRows(bootstrap)}>
+          <LatestNews />
           {groups.map((g) => (
             <Section key={g.status} id={g.status} title={`${g.label} (${g.players.length})`}>
               <HubTable label={`${g.label} players`} columns={columns} rows={g.players} />
             </Section>
           ))}
-        </>
+        </AvailabilityNews>
       )}
     </HubPage>
   );
