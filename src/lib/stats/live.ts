@@ -168,6 +168,20 @@ export interface LiveDay {
   matches: LiveMatch[];
 }
 
+/** A player's figures in one match of the gameweek: the table's figures, for that match alone. */
+export interface LiveMatchFigures {
+  points: number;
+  provisionalBonus: number;
+  /** FPL's bonus or the provisional one. */
+  bonus: number;
+  minutes: number;
+  goals: number;
+  assists: number;
+  /** Null when FPL's breakdown doesn't say which match it was in: it lists only what gave points, and a forward's gives none. */
+  cleanSheets: number | null;
+  bps: number;
+}
+
 export interface LivePlayerRow {
   id: number;
   code: number;
@@ -191,6 +205,11 @@ export interface LivePlayerRow {
   bps: number;
   /** Ids of the matches the player played in. */
   matches: number[];
+  /**
+   * With more than one match, the figures for each, in the order of `matches`. Undefined with one, and
+   * when the breakdown doesn't add up to his points: then only the totals are known.
+   */
+  perMatch?: LiveMatchFigures[];
 }
 
 export interface LivePage {
@@ -240,7 +259,8 @@ export interface LivePoints {
   elements: readonly {
     id: number;
     stats: Pick<SnapshotLiveStats, LiveStat>;
-    explain: readonly { fixture: number; stats: readonly { identifier: string; value: number }[] }[];
+    /** The points breakdown by match. A match's points are its lines', or `points` from the feed, which leaves lines out. */
+    explain: readonly { fixture: number; points?: number; stats: readonly { identifier: string; value: number; points?: number }[] }[];
   }[];
   status: { status: readonly EventStatusDay[] };
 }
@@ -284,13 +304,23 @@ export function pendingBonus(
   live?: Pick<LivePoints, "elements">,
 ): Map<number, number> {
   const pending = new Map<number, number>();
+  for (const awards of pendingAwards(fixtures, live).values()) {
+    for (const award of awards) pending.set(award.element, (pending.get(award.element) ?? 0) + award.bonus);
+  }
+  return pending;
+}
+
+/** The awards behind `pendingBonus`, by match. */
+function pendingAwards(
+  fixtures: readonly Pick<Fixture, "id" | "stats" | "started" | "finished">[],
+  live?: Pick<LivePoints, "elements">,
+): Map<number, BonusAward[]> {
+  const pending = new Map<number, BonusAward[]>();
   const counted = live && bonusInPoints(live);
   for (const fixture of fixtures) {
     if (!fixture.started || fixture.finished) continue;
     if (counted ? counted.has(fixture.id) : bonusAdded(fixture)) continue;
-    for (const award of matchBonus(fixture).awards) {
-      pending.set(award.element, (pending.get(award.element) ?? 0) + award.bonus);
-    }
+    pending.set(fixture.id, matchBonus(fixture).awards);
   }
   return pending;
 }
@@ -300,6 +330,42 @@ function matchesPlayed(explain: LivePoints["elements"][number]["explain"]): numb
   return explain
     .filter((entry) => entry.stats.some((s) => s.identifier === "minutes" && s.value > 0))
     .map((entry) => entry.fixture);
+}
+
+/** One match's points in a player's breakdown; undefined when it doesn't say. */
+function pointsIn(entry: LivePoints["elements"][number]["explain"][number]): number | undefined {
+  if (entry.points !== undefined) return entry.points;
+  return entry.stats.every((s) => s.points !== undefined) ? entry.stats.reduce((n, s) => n + s.points!, 0) : undefined;
+}
+
+/** A player's figures match by match, when he has played in more than one and they add up to his totals. */
+function figuresByMatch(
+  player: LivePoints["elements"][number],
+  matches: readonly number[],
+  fixtures: ReadonlyMap<number, Pick<Fixture, "stats">>,
+  pending: ReadonlyMap<number, readonly BonusAward[]>,
+): LiveMatchFigures[] | undefined {
+  if (matches.length < 2) return undefined;
+  const line = (entry: (typeof player.explain)[number], identifier: string) => entry.stats.find((s) => s.identifier === identifier)?.value ?? 0;
+  const figures = matches.map((id): (Omit<LiveMatchFigures, "points" | "cleanSheets"> & { points?: number; cleanSheets: number }) => {
+    const entry = player.explain.find((x) => x.fixture === id)!;
+    const fixture = fixtures.get(id);
+    const stat = (identifier: Parameters<typeof matchStatRows>[1]) => (fixture ? matchStatRows(fixture, identifier) : []).find((r) => r.element === player.id)?.value ?? 0;
+    const provisionalBonus = pending.get(id)?.find((a) => a.element === player.id)?.bonus ?? 0;
+    return {
+      points: pointsIn(entry),
+      provisionalBonus,
+      bonus: line(entry, "bonus") + provisionalBonus,
+      minutes: line(entry, "minutes"),
+      goals: stat("goals_scored"),
+      assists: stat("assists"),
+      cleanSheets: line(entry, "clean_sheets"),
+      bps: stat("bps"),
+    };
+  });
+  if (figures.reduce((n, f) => n + (f.points ?? NaN), 0) !== player.stats.total_points) return undefined;
+  const listed = figures.reduce((n, f) => n + f.cleanSheets, 0) === player.stats.clean_sheets;
+  return figures.map((f) => ({ ...f, points: f.points!, cleanSheets: listed ? f.cleanSheets : null }));
 }
 
 /** What each player has: FPL's live points plus the bonus still to be added. */
@@ -382,11 +448,15 @@ export function buildLivePage(snapshot: LiveSource): LivePage | null {
   }
 
   const pending = pendingBonus(fixtures, live);
+  const pendingByMatch = pendingAwards(fixtures, live);
+  const fixtureById = new Map(fixtures.map((f) => [f.id, f]));
   const rows: LivePlayerRow[] = [];
   for (const p of live.elements) {
     if (p.stats.minutes <= 0) continue;
     const e = players.get(p.id);
     const provisional = pending.get(p.id) ?? 0;
+    const played = matchesPlayed(p.explain);
+    const perMatch = figuresByMatch(p, played, fixtureById, pendingByMatch);
     rows.push({
       id: p.id,
       code: codeOf(p.id),
@@ -404,7 +474,8 @@ export function buildLivePage(snapshot: LiveSource): LivePage | null {
       assists: p.stats.assists,
       cleanSheets: p.stats.clean_sheets,
       bps: p.stats.bps,
-      matches: matchesPlayed(p.explain),
+      matches: played,
+      ...(perMatch ? { perMatch } : {}),
     });
   }
   rows.sort((a, b) => b.projected - a.projected || b.bps - a.bps || a.id - b.id);

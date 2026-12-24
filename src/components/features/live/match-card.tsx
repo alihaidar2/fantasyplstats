@@ -1,20 +1,10 @@
 import { Club, md } from "@/components/features/matches/md";
 import type { LiveMatch, LiveMatchPlayer } from "@/lib/stats/live";
+import { matchStageLabel } from "@/lib/stats/words";
 import { PlayerLink } from "./shared";
 
-/** A match's state in words, for its badge. */
-export function stateLabel(match: Pick<LiveMatch, "state" | "minutes" | "kickoffLabel">): string {
-  switch (match.state) {
-    case "upcoming":
-      return match.kickoffLabel ? `Kick-off ${match.kickoffLabel}` : "Not started";
-    case "live":
-      return match.minutes > 0 ? `Live · ${match.minutes}′` : "Live";
-    case "finished":
-      return "Full time · provisional";
-    case "confirmed":
-      return "Confirmed";
-  }
-}
+/** The live pages' match states as stages (words.ts). */
+const STAGE = { upcoming: "upcoming", live: "live", finished: "full-time", confirmed: "confirmed" } as const;
 
 function Contributors({ label, players }: Readonly<{ label: string; players: LiveMatchPlayer[] }>) {
   if (players.length === 0) return null;
@@ -80,7 +70,7 @@ export function MatchCard({ match }: Readonly<{ match: LiveMatch }>) {
       <div className="flex items-center justify-between gap-2">
         <span className="pill">
           {match.state === "live" && <span className="size-2 rounded-full bg-danger" aria-hidden />}
-          {stateLabel(match)}
+          {matchStageLabel(STAGE[match.state], "card", { minutes: match.minutes, kickoff: match.kickoffLabel })}
         </span>
         {match.path && (
           <a href={match.path} className="more inline-flex min-h-6 items-center">

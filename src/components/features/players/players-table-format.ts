@@ -40,22 +40,6 @@ export const formatSignedDecimal = (n: number, digits = 2): string =>
 export const formatPriceChange = (n: number): string =>
   signed(n, 1, (abs) => `£${abs.toFixed(1)}m`);
 
-/** 1 -> "1st", 2 -> "2nd", 11 -> "11th". */
-export function ordinal(n: number): string {
-  const lastTwo = n % 100;
-  if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`;
-  switch (n % 10) {
-    case 1:
-      return `${n}st`;
-    case 2:
-      return `${n}nd`;
-    case 3:
-      return `${n}rd`;
-    default:
-      return `${n}th`;
-  }
-}
-
 /** The player's best (lowest) order across their duties; Infinity with none. */
 export const bestSetPieceOrder = (duties: readonly SetPieceDuty[]): number =>
   Math.min(...duties.map((d) => d.order));

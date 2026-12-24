@@ -113,6 +113,13 @@ export const swingsMetadata: Metadata = pageMetadata({
   path: PATHS.swings,
 });
 
+export const rotationMetadata: Metadata = pageMetadata({
+  title: "FPL rotation planner: goalkeeper and defender pairs",
+  description:
+    "Which two Premier League clubs' fixtures fit together best, so you can start the cheap FPL goalkeeper or defender with the easier match each gameweek.",
+  path: PATHS.rotation,
+});
+
 export const playersMetadata: Metadata = pageMetadata({
   title: "FPL player stats",
   description:

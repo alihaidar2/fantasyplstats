@@ -111,6 +111,37 @@ test.describe("on a phone", () => {
   });
 });
 
+// ─── Rotation planner ───────────────────────────────────────────────────────
+
+test("the rotation planner keeps its choices in the address, and works from the keyboard", async ({ page }) => {
+  await page.goto(PATHS.rotation);
+  const pairs = page.getByRole("region", { name: /^Best / });
+  const grid = pairs.getByRole("group", { name: /^Fixtures by club/ });
+  await expect(grid).toBeVisible();
+  // Another pair opens, and the first one closes.
+  const rows = pairs.getByRole("heading", { level: 3 }).getByRole("button");
+  await rows.nth(1).focus();
+  await page.keyboard.press("Enter");
+  await expect(rows.nth(1)).toHaveAttribute("aria-expanded", "true");
+  await expect(rows.nth(0)).toHaveAttribute("aria-expanded", "false");
+  await expect(page).toHaveURL(/pair=[A-Z]{3}-[A-Z]{3}&s=\d{4}-\d{2}$/);
+
+  await page.getByRole("button", { name: "Defenders" }).click();
+  await page.getByRole("combobox", { name: "Price" }).selectOption({ label: "Any price" });
+  await page.getByRole("combobox", { name: "I already have" }).selectOption({ label: `Any ${club.name} defender` });
+  await expect(pairs.getByRole("heading", { level: 2 })).toContainText(`Best with ${club.name}`);
+  await page.getByRole("slider", { name: "Last gameweek" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL(/gw=4-5&pos=def&max=any&own=[A-Z]{3}&s=/);
+
+  // The address alone brings it all back.
+  const first = await rows.first().textContent();
+  await page.reload();
+  await expect(pairs.getByRole("heading", { level: 2 })).toContainText(`Best with ${club.name}, GW4–5`);
+  await expect(rows.first()).toHaveText(first!);
+  await expect(rows.first()).toContainText(club.name);
+});
+
 // ─── Site-wide search ───────────────────────────────────────────────────────
 
 const searchBox = (page: Page) => page.getByRole("dialog", { name: "Search the site" }).getByRole("combobox");

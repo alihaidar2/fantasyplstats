@@ -35,9 +35,14 @@ export default function FixtureSwingsPage() {
           )
         }
         actions={
-          <Link href={PATHS.fixtures} className="btn">
-            Full fixture matrix
-          </Link>
+          <>
+            <Link href={PATHS.fixtures} className="btn">
+              Full fixture matrix
+            </Link>
+            <Link href={PATHS.rotation} className="btn">
+              Rotation planner
+            </Link>
+          </>
         }
         aside={windows ? <BiggestSwings swings={swings} windows={windows} /> : undefined}
       />

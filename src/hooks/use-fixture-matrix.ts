@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-table";
 import {
   averageDifficulty,
+  BLANK_DIFFICULTY,
   weekSortValue,
   type FixtureMatrix,
   type MatrixFixture,
@@ -26,8 +27,8 @@ function getColumns([from, to]: [number, number]): ColumnDef<MatrixRow>[] {
     },
     {
       id: "average",
-      // Blank-only ranges sort as hardest, after every real average.
-      accessorFn: (row) => averageDifficulty(row, from, to) ?? 6,
+      // A range with no match at all has nothing to rate: it sorts after every average.
+      accessorFn: (row) => averageDifficulty(row, from, to) ?? BLANK_DIFFICULTY + 1,
       header: "Avg",
       enableSorting: true,
       cell: ({ row }) => averageDifficulty(row.original, from, to)?.toFixed(1) ?? "—",

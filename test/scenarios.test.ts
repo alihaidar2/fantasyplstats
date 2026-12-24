@@ -7,7 +7,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { gameweekAt } from "../api/src/live";
 import { buildBriefing } from "../src/lib/briefing";
-import { buildFixtureMatrix, buildHealth, isSeasonFinished, type Snapshot } from "../src/lib/fpl";
+import { packLiveRows, rowsInMatch, unpackLiveRows } from "../src/components/features/live/live-table-data";
+import { nextFixtures } from "../src/components/features/players/player-stat-groups";
+import { averageDifficulty, BLANK_DIFFICULTY, buildFixtureMatrix, buildHealth, isSeasonFinished, rankRuns, runAverage, type Snapshot } from "../src/lib/fpl";
 import { buildHomePage } from "../src/lib/home";
 import { buildOpinionsPage } from "../src/lib/opinion-pages";
 import { nextProjections, playerExpected, projectionRows } from "../src/lib/projection-pages";
@@ -19,9 +21,10 @@ import { buildGameweekPage, buildMatchPage, buildSchedulePlanner, matchPageIds }
 import { buildSuspensionWatch } from "../src/lib/stats/players-hub";
 
 import { compareRivals, type RivalPick, type RivalTeam } from "../src/lib/stats/rivals";
+import { expectedRows } from "../src/lib/stats/compare-expected";
 import { scoresGameweek, scoreTiles } from "../src/lib/stats/score-tiles";
 import { buildClubPage, buildLeagueTable } from "../src/lib/stats/teams";
-import { decodeToolsData, EMPTY_STATE, expectedTotal, fixtureOutlook, type PlannerState, type PositionId, type ToolPlayer, type ToolsData } from "../src/lib/stats/tools";
+import { decodeToolsData, EMPTY_STATE, expectedTotal, fixtureOutlook, nothingToPlanNote, type PlannerState, type PositionId, type ToolPlayer, type ToolsData } from "../src/lib/stats/tools";
 import { buildToolsData } from "../src/lib/stats/tools-data";
 import { planIdeas } from "../src/lib/stats/transfer-ideas";
 import { buildScenario, CLUB, LIVE_MINUTE, MATCH, SCENARIO_NAMES } from "./scenarios";
@@ -84,6 +87,79 @@ describe.each(SCENARIO_NAMES)("every page's figures: %s", (name) => {
       expect(page.bonusSource).toBe("provisional");
       expect(total(m.bonus)).toBe(total(page.home.bonus) + total(page.away.bonus));
     }
+  });
+});
+
+// Regression: a blank was left out of the averages on /fixtures/, the home page, the club pages and the
+// planner, and counted 5 in fixture swings, so a club with no match could top "Easiest fixtures".
+describe("one rule for a blank in every average", () => {
+  it.each(SCENARIO_NAMES)("gives a club the same average on every page: %s", async (name) => {
+    const s = await buildScenario(name);
+    const matrix = buildFixtureMatrix(s.bootstrap, s.fixtures);
+    const tools = toolsOf(s);
+    const table = buildLeagueTable(s);
+    if (matrix.next === null) return;
+    const [from, to] = matrix.defaultRange;
+    for (const { club } of table.rows) {
+      const row = matrix.rows.find((r) => r.team === club.shortName)!;
+      const weeks = row.weeks.slice(from - 1, to);
+      const matches = weeks.flat();
+      const blanks = weeks.filter((w) => w.length === 0).length;
+      const expected = (matches.reduce((n, f) => n + f.difficulty, 0) + blanks * BLANK_DIFFICULTY) / (matches.length + blanks);
+      expect(averageDifficulty(row, from, to)).toBeCloseTo(expected, 9);
+      expect(fixtureOutlook(tools.teams.get(club.id)).averageDifficulty).toBeCloseTo(expected, 2);
+      const page = buildClubPage(s, club.slug, table)!;
+      if (page.nextWeeks[0]?.gameweek === from) expect(page.nextWeeksDifficulty).toBeCloseTo(expected, 2);
+    }
+    const swings = buildFixtureSwings(s);
+    if (swings.horizon?.from !== from || swings.horizon.to !== to) return;
+    for (const run of swings.runs.filter((r) => r.from === from && r.to === to)) {
+      expect(run.average).toBeCloseTo(averageDifficulty(matrix.rows.find((r) => r.team === run.club.shortName)!, from, to)!, 2);
+    }
+  });
+
+  it("never makes a run easier by taking a match away", async () => {
+    const before = await buildScenario("after-deadline");
+    const { rows, defaultRange } = buildFixtureMatrix(before.bootstrap, before.fixtures);
+    for (const row of rows) {
+      const weeks = row.weeks.slice(defaultRange[0] - 1, defaultRange[1]);
+      weeks.forEach((_, i) => {
+        const blanked = runAverage(weeks.map((w, j) => (i === j ? [] : w)));
+        if (blanked !== undefined) expect(blanked).toBeGreaterThanOrEqual(runAverage(weeks)!);
+      });
+    }
+  });
+
+  it("keeps a club with a blank from topping the easiest fixtures", async () => {
+    const s = await buildScenario("blank-gameweek");
+    // The kindest matches of all, but none in gameweek 4.
+    for (const f of s.fixtures) {
+      if (f.team_h === CLUB.MCI) f.team_h_difficulty = 2;
+      if (f.team_a === CLUB.MCI) f.team_a_difficulty = 2;
+    }
+    const { rows, defaultRange } = buildFixtureMatrix(s.bootstrap, s.fixtures);
+    const city = rankRuns(rows, ...defaultRange).find((r) => r.team === "MCI")!;
+    expect(city).toMatchObject({ average: 2.75, matches: 3, blanks: 1, doubles: 1 });
+    expect(city.weeks[0]).toEqual([]);
+    const { easiestFixtures } = buildHomePage(s, []).thisWeek;
+    expect(easiestFixtures[0].average).toBeLessThan(2.75);
+    expect(easiestFixtures[0].team).not.toBe("MCI");
+  });
+
+  it("puts a double before a single match on the same average, and leaves out a club with no match to rate", async () => {
+    const s = await buildScenario("double-gameweek");
+    for (const f of s.fixtures) Object.assign(f, { team_h_difficulty: 3, team_a_difficulty: 3 });
+    const { rows } = buildFixtureMatrix(s.bootstrap, s.fixtures);
+    expect(rankRuns(rows, 4, 4).slice(0, 2).map((r) => r.team)).toEqual(["BRE", "CHE"]);
+    expect(rankRuns(rows, 5, 5).map((r) => r.team)).not.toContain("CHE");
+    expect(rankRuns(rows, 5, 5)).toHaveLength(18);
+  });
+
+  it("shows a blank as one in a player's next fixtures", async () => {
+    // Regression: the list went from one match to the next, so a blank gameweek was only a missing number.
+    const s = await buildScenario("blank-gameweek");
+    expect(nextFixtures(s, CLUB.MUN).map((f) => [f[0], f.length > 1])).toEqual([[4, false], [5, true], [6, true], [6, true]]);
+    expect(nextFixtures(await buildScenario("last-gameweek"), CLUB.NEW)).toEqual([]);
   });
 });
 
@@ -217,6 +293,30 @@ describe("matches in progress", () => {
     expect(raya).toMatchObject({ minutes: 90 + LIVE_MINUTE, points: 14, provisionalBonus: 3, projected: 17 });
     // Bonus FPL gave in the first match isn't worked out again.
     const odegaard = live.players.find((p) => p.name === "Ødegaard")!;
+    // Regression: filtered to one match, the table showed both matches' points and minutes together.
+    const table = unpackLiveRows(JSON.parse(JSON.stringify(packLiveRows(live.players))));
+    const inMatch = (match: number, name: string) => rowsInMatch(table, match).rows.find((p) => p.name === name)!;
+    expect(inMatch(MATCH.sunderlandArsenal, "Raya")).toMatchObject({ minutes: LIVE_MINUTE, provisionalBonus: 3 });
+    expect(inMatch(MATCH.arsenalChelsea, "Raya")).toMatchObject({ minutes: 90, provisionalBonus: 0 });
+    expect(inMatch(MATCH.arsenalChelsea, "Ødegaard")).toMatchObject({ bonus: 3 });
+    expect(inMatch(MATCH.sunderlandArsenal, "Ødegaard")).toMatchObject({ bonus: 0 });
+    for (const match of [MATCH.arsenalChelsea, MATCH.sunderlandArsenal]) {
+      const { rows, totals } = rowsInMatch(table, match);
+      expect(totals).toBe(0);
+      const twice = rows.filter((p) => p.matches.length > 1);
+      expect(twice.length).toBeGreaterThan(8);
+      for (const p of twice) {
+        const all = table.find((x) => x.id === p.id)!;
+        const second = inMatch(p.matches.find((id) => id !== match)!, p.name);
+        for (const key of ["points", "projected", "bonus", "minutes", "goals", "assists", "bps"] as const) expect(p[key] + second[key], `${p.name} ${key}`).toBe(all[key]);
+        if (p.cleanSheets !== null) expect(p.cleanSheets + second.cleanSheets!).toBe(all.cleanSheets);
+      }
+    }
+    // A breakdown that doesn't add up to the total isn't split.
+    const odd = structuredClone(s);
+    odd.live!.elements.find((e) => e.id === raya.id)!.stats.total_points += 1;
+    const oddRows = unpackLiveRows(packLiveRows(buildLivePage(odd)!.players));
+    expect(rowsInMatch(oddRows, MATCH.arsenalChelsea).totals).toBe(1);
     expect(odegaard).toMatchObject({ bonus: 3, provisionalBonus: 0 });
 
     expect(buildHomePage(s, []).gameweek!.topScorers.find((p) => p.name === "Raya")!.points).toBe(14);
@@ -251,7 +351,37 @@ describe("after a deadline, before the first kickoff", () => {
   });
 });
 
+describe("the last gameweeks", () => {
+  it("say how many gameweeks the later expected points cover", async () => {
+    // Regression: every page said "Next 3" with one or two gameweeks left.
+    for (const [name, weeks] of [["live-match", 3], ["after-deadline", 2], ["one-gameweek-left", 1]] as const) {
+      const s = await buildScenario(name);
+      const run = nextProjections(s)!;
+      expect(run.gameweeks).toHaveLength(weeks);
+      const [figures] = [...playerExpected(s).values()];
+      expect(figures[4]).toBe(weeks === 3 ? undefined : weeks);
+      const tools = toolsOf(s);
+      expect(tools.projections!.gameweeks).toHaveLength(weeks);
+      expect(nothingToPlanNote(tools)).toBeNull();
+      const labels = expectedRows(tools.players.slice(0, 2), tools.projections).map((r) => r.label);
+      expect(labels).toEqual(["Start chance", "Expected points", ...(weeks > 1 ? [`Expected points, next ${weeks}`] : [])]);
+    }
+  });
+});
+
 describe("the end of the season", () => {
+  it("ranks no runs of fixtures after the last deadline, and only then calls the season over in the planner", async () => {
+    // Regressions: /fixtures/ ranked the last gameweek's played matches, and the planner said the season was over while it was on.
+    const playing = await buildScenario("last-gameweek");
+    expect(buildFixtureMatrix(playing.bootstrap, playing.fixtures).next).toBeNull();
+    expect(nothingToPlanNote(toolsOf(playing))).toContain("Gameweek 6 is the season's last and its deadline has passed");
+    const over = await buildScenario("season-over");
+    expect(buildFixtureMatrix(over.bootstrap, over.fixtures).next).toBeNull();
+    expect(nothingToPlanNote(toolsOf(over))).toContain("The season is over");
+    const ahead = await buildScenario("one-gameweek-left");
+    expect(buildFixtureMatrix(ahead.bootstrap, ahead.fixtures)).toMatchObject({ next: 6, defaultRange: [6, 6] });
+  });
+
   it("has nothing left to plan for from the last deadline on", async () => {
     for (const name of ["last-gameweek", "season-over"] as const) {
       const s = await buildScenario(name);
