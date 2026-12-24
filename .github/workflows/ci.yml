@@ -116,6 +116,11 @@ jobs:
           grep -q '>Every source, player by player<' out/players/opinions/index.html || { echo "::error::Second opinions has no table from the model and the crowd"; exit 1; }
           if grep -q 'id="source-elite"\|id="source-creators"' out/players/opinions/index.html; then echo "::error::Second opinions shows a source this build doesn't have"; exit 1; fi
           grep -q '/players/opinions/' out/sitemap.xml || { echo "::error::The sitemap doesn't list Second opinions"; exit 1; }
+          for text in 'Low-owned players, Gameweek 4' 'Do they score as well as popular players?' 'aria-label="Low-owned players"'; do
+            grep -q "$text" out/players/differentials/index.html || { echo "::error::The Differentials page has no '$text'"; exit 1; }
+          done
+          if grep -q 'Proven managers' out/players/differentials/index.html; then echo "::error::The Differentials page shows a group this build has no counts for"; exit 1; fi
+          grep -q '/players/differentials/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Differentials page"; exit 1; }
           grep -q 'How these are made and how they have done' out/players/154561/index.html || { echo "::error::Player 1's page has no expected points"; exit 1; }
           python3 -c 'import json, sys; p = json.load(open("out/tools/data.json")).get("projections") or {}; sys.exit(not (p.get("gameweek") == 4 and len(p.get("players", [])) > 300 and len(p.get("weights", [])) == 3 and all(len(r) == 6 for r in p["players"])))' || { echo "::error::out/tools/data.json doesn't carry the expected points from gameweek 4, gameweek by gameweek"; exit 1; }
           # Addresses from before players were named by code and matches by season lead to the new ones (src/lib/old-addresses.ts).
@@ -214,6 +219,7 @@ jobs:
           done
           grep -q '/creators/teams/top-managers/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Top managers page"; exit 1; }
           grep -q 'href="/creators/teams/top-managers/"' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't link to the Top managers page"; exit 1; }
+          grep -q 'Proven managers' out/players/differentials/index.html || { echo "::error::The Differentials page has no proven managers' column"; exit 1; }
           grep -q 'proven managers' out/players/154561/index.html || { echo "::error::Player 1's page doesn't show the proven managers' ownership"; exit 1; }
           grep -q 'id="by-night"' out/players/prices/index.html || { echo "::error::The Prices page doesn't list the nights of the sample price record"; exit 1; }
           grep -q 'Sunday 6 September' out/players/prices/index.html || { echo "::error::The Prices page lacks a night of the sample price record"; exit 1; }

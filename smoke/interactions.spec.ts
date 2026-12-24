@@ -327,6 +327,36 @@ test.describe("the players table", () => {
   });
 });
 
+// ─── Differentials ──────────────────────────────────────────────────────────
+
+test("the differentials list filters at once and keeps its view in the address", async ({ page }) => {
+  await page.goto(PATHS.differentials);
+  const rows = page.getByRole("group", { name: "Low-owned players" }).getByRole("rowheader");
+  await expect(rows).toHaveCount(20);
+  await page.getByRole("button", { name: "5%", exact: true }).click();
+  await page.getByRole("button", { name: "Defenders" }).click();
+  await page.getByLabel("Price", { exact: true }).selectOption({ label: "Up to £5.0m" });
+  await expect(page).toHaveURL(/\?own=5&pos=def&price=5$/);
+  const status = page.getByRole("status").filter({ hasText: "owned by 5% or fewer, defenders, up to £5.0m" });
+  await expect(status).toBeVisible();
+
+  const price = page.getByRole("columnheader", { name: "Price" });
+  await price.getByRole("button").click();
+  await expect(price).toHaveAttribute("aria-sort", "descending");
+  await expect(page).toHaveURL(/&sort=price$/);
+  const first = await rows.first().innerText();
+
+  // The address alone opens the same list.
+  await page.reload();
+  await expect(status).toBeVisible();
+  await expect(price).toHaveAttribute("aria-sort", "descending");
+  await expect(rows.first()).toHaveText(first, { useInnerText: true });
+
+  await page.goto(`${PATHS.differentials}?own=5&pos=gk&price=4.5&sort=nonsense`);
+  await expect(page.getByRole("button", { name: "Goalkeepers" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("columnheader", { name: "Exp. points" })).toHaveAttribute("aria-sort", "descending");
+});
+
 // ─── Tools ──────────────────────────────────────────────────────────────────
 
 /** Players whose name nobody shares, so "Add Saka" is one button. */

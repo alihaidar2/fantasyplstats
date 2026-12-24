@@ -69,6 +69,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
         { label: "Value", href: PATHS.value },
         { label: "Set pieces", href: PATHS.setPieces },
         { label: "Template team", href: PATHS.template },
+        { label: "Differentials", href: PATHS.differentials },
         { label: "Expected points", href: PATHS.projections },
         ...(opinions ? [{ label: "Second opinions", href: PATHS.opinions }] : []),
       ],
