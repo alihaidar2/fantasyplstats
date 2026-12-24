@@ -242,3 +242,24 @@ export function provenOwnership(snapshot: Pick<Snapshot, "bootstrap" | "generate
   if (!group || group.teams === 0) return null;
   return { teams: group.teams, percent: new Map(group.players.map((r) => [r[0], Math.round(share(topPlayerRow(r).owned, group.teams))])) };
 }
+
+/** How a group of managers owns the players: for pages that list players, not managers. */
+export interface GroupOwnership {
+  id: TopGroupId;
+  /** "Proven managers", "Top 1,000". */
+  short: string;
+  teams: number;
+  /** Percent of the group who own each player, by id; a player nobody has is absent. */
+  percent: Map<number, number>;
+}
+
+const GROUP_HEADINGS: Record<TopGroupId, string> = { proven: "Proven managers", top1000: "Top 1,000" };
+
+/** Both groups' ownership from the newest file, the proven managers first; empty without one for this season. */
+export function groupOwnership(snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">, files: readonly TopManagersFile[]): GroupOwnership[] {
+  const file = files.at(-1);
+  if (!file || file.season !== seasonOf(snapshot)) return [];
+  return inOrder(file)
+    .filter((g) => g.teams > 0)
+    .map((g) => ({ id: g.id, short: GROUP_HEADINGS[g.id], teams: g.teams, percent: new Map(g.players.map((r) => [r[0], share(topPlayerRow(r).owned, g.teams)])) }));
+}

@@ -28,6 +28,7 @@ export const PATHS = {
   template: "/players/template/",
   opinions: "/players/opinions/",
   watchlist: "/players/watchlist/",
+  differentials: "/players/differentials/",
   projections: "/projections/",
   teams: "/teams/",
   gameweeks: "/gameweeks/",
