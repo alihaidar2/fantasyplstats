@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 17,
   "deadline": "2026-12-26T11:00:00.000Z",
-  "updatedAt": "2026-12-23T08:52:33.286Z",
+  "updatedAt": "2026-12-23T20:00:22.084Z",
   "model": "claude-sonnet-5-5",
   "calls": [
     {
@@ -124,6 +124,62 @@
         {
           "at": "14:53",
           "text": "But whereas I look at Tiago, two promoted sides and Crystal Pass."
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-harry",
+      "status": "provisional",
+      "episode": {
+        "title": "MY FPL GW17 TRANSFER PLANS! 📝 4 TRANSFERS AVAILABLE OR FREE HIT? 🤔 | Fantasy Premier League 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG3183531822.mp3",
+        "published": "2026-12-21T19:45:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 8,
+          "name": "Calafiori"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 362,
+          "name": "Jacquet"
+        }
+      ],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Calafiori to Jacquet is 60-70% likely; may wait a week. Free hit under 25%. Other options each under 50%: Tavernier to Odegaard/Ouattara, Gibbs-White to Palmer, Jackson to Barry/Tiago/Joao Pedro. No captain named. Depends on Chelsea v Villa and prices.",
+      "evidence": [
+        {
+          "at": "10:25",
+          "text": "taking out Califuri bajake of Liverpool"
+        },
+        {
+          "at": "11:49",
+          "text": "But Jake feels like the most likely replacement for Califuri."
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-chai",
+      "status": "provisional",
+      "episode": {
+        "title": "GW17: FPL Chai's Team Reveal | Captain Success! 🔥",
+        "url": "https://traffic.megaphone.fm/COMG9758418365.mp3",
+        "published": "2026-12-21T09:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Chai has two free transfers and 0m in the bank. He leans towards rolling: he wants to keep Leno for a possible GW25 double, is wary of Joao Pedro until he has minutes, and only Raya would tempt him in goal. Captain is not clearly stated. The guest suggests Chai will go Haaland, but Chai's own reply is garbled (he names Wirtz, Gabriel and others as alternatives).",
+      "evidence": [
+        {
+          "at": "42:04",
+          "text": "So I want to be patient in this period."
         }
       ]
     },
