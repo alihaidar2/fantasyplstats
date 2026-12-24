@@ -309,7 +309,12 @@ function Review({ review, example = false, onRetry }: Readonly<{ review: SeasonR
             <div key={h.key} className="well min-w-0 px-4 py-3.5">
               <dt className="text-[15px] font-[650] text-fg2">{h.label}</dt>
               <dd className="text-[32px] leading-[1.15] font-[850] tracking-[-0.04em]">
-                {h.value === null ? <span className="text-subtle">–</span> : <Gain value={h.value} className="font-[850]!" />}
+                {h.value === null ? <span className="text-subtle">–</span> : h.key === "bench" && !(h.against !== null && h.against < 0) ? (
+                  // Every bench scores something: it is a loss only past what the tracked managers leave.
+                  signed(h.value)
+                ) : (
+                  <Gain value={h.value} className="font-[850]!" />
+                )}
               </dd>
               <dd className={SMALL}>{h.basis}</dd>
               <dd className="mt-2 text-[15px] leading-normal text-fg2">{h.text}</dd>
