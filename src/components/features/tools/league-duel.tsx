@@ -132,11 +132,11 @@ function Edge({ you, them, answer, data }: Readonly<{ you: RivalTeam; them: Riva
 function Row({ label, you, them, better }: Readonly<{ label: string; you: React.ReactNode; them: React.ReactNode; better?: "you" | "them" | null }>) {
   return (
     <tr>
-      <td className={`w-[36%] text-left! whitespace-normal ${better === "you" ? "font-[800]" : ""}`}>{you}</td>
+      <td className={`w-[34%] text-left! whitespace-normal ${better === "you" ? "font-[800]" : ""}`}>{you}</td>
       <th scope="row" className="border-t border-row-line pr-4 text-center text-sm font-normal whitespace-normal text-subtle">
         {label}
       </th>
-      <td className={`w-[36%] text-right! whitespace-normal ${better === "them" ? "font-[800]" : ""}`}>{them}</td>
+      <td className={`w-[34%] text-right! whitespace-normal ${better === "them" ? "font-[800]" : ""}`}>{them}</td>
     </tr>
   );
 }

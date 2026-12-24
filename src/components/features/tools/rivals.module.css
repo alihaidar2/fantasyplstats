@@ -150,11 +150,6 @@
   font-weight: 650;
   color: var(--fg);
 }
-@media (width < 48rem) {
-  .names span:not(.picked) {
-    display: none;
-  }
-}
 .plot {
   position: absolute;
   inset: 0;

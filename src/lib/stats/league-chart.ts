@@ -74,3 +74,15 @@ export function lineChart(series: readonly ChartSeries[], gameweeks: readonly nu
     y,
   };
 }
+
+/**
+ * Lines too far down a "gap" chart to share its scale: teams that joined late
+ * and are more than twice as far back as any team there from the start.
+ * `may` says which lines can be left out.
+ */
+export function farBack<T extends ChartSeries>(series: readonly T[], may: (line: T) => boolean): number[] {
+  const worst = (s: T) => Math.max(0, ...s.values.filter((v) => v !== null));
+  const late = (s: T) => s.values[0] === null;
+  const most = Math.max(0, ...series.filter((s) => !late(s) || !may(s)).map(worst));
+  return series.filter((s) => may(s) && late(s) && worst(s) > Math.max(50, most * 2)).map((s) => s.id);
+}

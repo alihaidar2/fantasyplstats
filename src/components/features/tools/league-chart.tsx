@@ -137,13 +137,13 @@ export function LeagueChart({
         </div>
         {names && (
           <>
-            {/* From each line's end to its name, which may have moved to make room. */}
-            <svg aria-hidden viewBox={`0 0 14 ${height}`} fill="none" className="h-full w-3.5 flex-none stroke-field-line">
+            {/* Wide screens only: on a phone the key above names the picked-out lines. From each line's end to its name, which may have moved to make room. */}
+            <svg aria-hidden viewBox={`0 0 14 ${height}`} fill="none" className="h-full w-3.5 flex-none stroke-field-line max-md:hidden">
               {drawn.map((l) => (
-                <path key={l.id} d={`M1 ${byId.get(l.id)!.end[1]}L12 ${byId.get(l.id)!.labelY}`} className={l.role === "other" ? "max-md:hidden" : undefined} />
+                <path key={l.id} d={`M1 ${byId.get(l.id)!.end[1]}L12 ${byId.get(l.id)!.labelY}`} />
               ))}
             </svg>
-            <div aria-hidden className={cn(styles.names, "relative w-[5.75rem] flex-none text-[13px] leading-none md:w-44")}>
+            <div aria-hidden className={cn(styles.names, "relative w-44 flex-none text-[13px] leading-none max-md:hidden")}>
               {drawn.map((l) => (
                 <span key={l.id} className={l.role === "other" ? undefined : styles.picked} style={{ top: byId.get(l.id)!.labelY }}>
                   {l.name}

@@ -5,6 +5,7 @@
 
 import * as React from "react";
 import { othersAverage, seasonSummaries, titleRace, type TeamHistory } from "@/lib/stats/league-history";
+import { farBack } from "@/lib/stats/league-chart";
 import { LeagueChart, WeeksTable, type LeagueLine } from "./league-chart";
 import { EMPTY, number, ordinal, plural, Section, STACK } from "./league-ui";
 import styles from "./rivals.module.css";
@@ -46,6 +47,9 @@ function Race({ teams, from, gameweek, settled, rival }: Readonly<{ teams: reado
     };
   }, [teams, from, gameweek, kind, rival]);
   const label = KINDS.find((k) => k.id === kind)!.label;
+  // A team that joined late can be hundreds of points back, and would squash everyone else into the top of the chart.
+  const left = React.useMemo(() => (kind === "gap" ? farBack(lines, (l) => l.role === "other") : []), [lines, kind]);
+  const drawn = React.useMemo(() => lines.filter((l) => !left.includes(l.id)), [lines, left]);
   const cell = (v: number | null) => (v === null ? "–" : kind === "gap" ? (v === 0 ? "0" : `−${number(v)}`) : String(v));
 
   return (
@@ -72,13 +76,18 @@ function Race({ teams, from, gameweek, settled, rival }: Readonly<{ teams: reado
           </div>
           <LeagueChart
             label={label}
-            lines={lines}
+            lines={drawn}
             gameweeks={gameweeks}
             kind={kind}
             height={Math.max(260, Math.min(380, lines.length * 19))}
             tick={cell}
             value={(v) => (kind === "gap" ? (v === 0 ? "leading" : `${number(v)} behind`) : ordinal(v))}
           />
+          {left.length > 0 && (
+            <p className="mb-4 max-w-prose text-sm leading-normal text-subtle">
+              {lines.filter((l) => left.includes(l.id)).map((l) => l.name).join(", ")} joined late and {left.length === 1 ? "is" : "are"} too far back to draw, but {left.length === 1 ? "is" : "are"} in the table.
+            </p>
+          )}
           <WeeksTable label={`${label}, every gameweek`} gameweeks={gameweeks} rows={lines.map((l) => ({ id: l.id, name: l.name, cells: l.values.map(cell) }))} />
         </>
       )}
@@ -86,7 +95,7 @@ function Race({ teams, from, gameweek, settled, rival }: Readonly<{ teams: reado
   );
 }
 
-const average = (n: number | null) => (n === null ? "" : `League average ${n.toFixed(n < 10 ? 1 : 0)}`);
+const average = (n: number | null) => (n === null ? "" : `Rivals' average ${n.toFixed(n < 10 ? 1 : 0)}`);
 
 function GainedAndLost({ teams, from, settled }: Readonly<{ teams: readonly SeasonTeam[]; from: number; settled: number }>) {
   const rows = seasonSummaries(

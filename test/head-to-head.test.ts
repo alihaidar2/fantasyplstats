@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { captainOf, elevenFromTeam, elevenOf, elevenPoints, isSquadBefore, nextRival, playedFreeHit, splitSquads } from "../src/lib/stats/head-to-head";
-import { lineChart, PLOT_WIDTH } from "../src/lib/stats/league-chart";
+import { farBack, lineChart, PLOT_WIDTH } from "../src/lib/stats/league-chart";
 import type { RivalPick, RivalTeam } from "../src/lib/stats/rivals";
 import type { TeamAnswer } from "../src/lib/stats/team-import";
 
@@ -61,6 +61,12 @@ describe("the hub's line charts", () => {
     expect(chart.lines[0].end[1]).toBeLessThan(chart.lines[1].end[1]);
     expect(chart.lines[1].path.startsWith(`M${Math.round(chart.xs[2] * 10) / 10} `)).toBe(true);
     expect(chart.xs[3]).toBeLessThan(PLOT_WIDTH);
+  });
+
+  it("leaves out a late team hundreds of points back, but never a picked-out one", () => {
+    const series = [{ id: 1, values: [0, 20, 60] }, { id: 2, values: [null, 300, 310] }, { id: 3, values: [null, 90, 100] }];
+    expect(farBack(series, () => true)).toEqual([2]);
+    expect(farBack(series, (l) => l.id !== 2)).toEqual([]);
   });
 
   it("keeps twenty names apart and inside the plot", () => {

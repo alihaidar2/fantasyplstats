@@ -38,9 +38,12 @@ export function LeagueTable({
           <span className="min-w-0 flex-1">
             <span className="block truncate font-[650]">{line.team}</span>
             <span className="block text-sm text-subtle">
-              {gapWords(line.gap)}, {line.theirs.length} different
-              <span aria-hidden className="ml-1.5 inline-block transition-transform group-open:rotate-90">
-                ›
+              {gapWords(line.gap)},{" "}
+              <span className="whitespace-nowrap">
+                {line.theirs.length} different
+                <span aria-hidden className="ml-1.5 inline-block transition-transform group-open:rotate-90">
+                  ›
+                </span>
               </span>
             </span>
           </span>
@@ -120,7 +123,7 @@ export function GameweekPoints({ answer, data }: Readonly<{ answer: RivalsAnswer
         {points && live.feed ? (
           <LiveLine state={live} builtAt={new Date(live.feed.fetchedAt).toISOString()} />
         ) : missed ? (
-          "The gameweek's points can't be read right now. Everything below still works."
+          "The gameweek's points can't be read right now. The rest of the page still works."
         ) : (
           "Loading the points…"
         )}

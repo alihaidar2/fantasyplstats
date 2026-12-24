@@ -186,6 +186,8 @@ Whether the current gameweek's points are final, per day: `status: [{ date, even
 
 Used by `npm run fetch:managers` (`getEntryHistory`) for the season table on `/creators/teams/`: `current` (`event`, `points`, `total_points`, `overall_rank`, `event_transfers`, `event_transfers_cost`, `points_on_bench`), `past` (`season_name`, `total_points`, `rank`) and `chips` (`name`, `event`). `points` is before the transfer cost; `total_points` is after.
 
+The Mini-league hub (`/tools/rivals/`) asks for the same `current` and `chips` of up to 20 teams through `GET /api/league-history` (`src/lib/stats/league-history.ts`): one request a team, kept for an hour. The answer says nothing about who was captain, which needs every gameweek's `picks/`.
+
 ### entry/{team_id}/event/{gw}/picks/
 
 - `active_chip`: `null` or the chip played.
@@ -201,6 +203,7 @@ Used by `npm run fetch:managers` (`src/lib/fpl/entry.ts`, `getEntryPicks`) for t
 
 - `league`: `id`, `name`, `created`, `closed`, `max_entries`, `league_type`, `scoring`, `admin_entry`, `start_event`, `code_privacy`, `has_cup`, `cup_league`, `rank`.
 - `standings`: `{ has_next, page, results: [{ id, entry, entry_name, player_name, rank, last_rank, rank_sort, total, event_total }] }`, 50 per page.
+- `league.start_event` is the first gameweek whose points the table counts. The hub takes a team's earlier points off its total; checked only against made-up data, because every recorded league starts in Gameweek 1.
 - `new_entries`: same paging, for managers who joined before the league's first scoring gameweek.
 - `last_updated_data`: when FPL last updated the table.
 
