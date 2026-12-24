@@ -1,0 +1,190 @@
+/*
+ * The site-wide search (search-dialog.tsx), loaded with it: a full-height
+ * sheet on phones, a card under the top bar from 48rem. Colours are
+ * globals.css's tokens.
+ */
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  overflow: hidden;
+}
+/* What shows beside or behind the sheet while a phone's keyboard moves is the page's own colour. */
+.dialog::backdrop {
+  background: var(--panel);
+}
+.box {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset: var(--sheet-top, 0) 0 auto;
+  height: var(--sheet-height, 100%);
+  background: var(--panel);
+}
+.top {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  border-bottom: 1px solid var(--row-line);
+}
+.input {
+  flex: 1;
+  padding-right: 48px;
+}
+/* The button sits in the field's right end; the field's own edge shows it has the focus. */
+.input:focus-visible {
+  outline: 3px solid var(--fg);
+  outline-offset: 0;
+}
+.clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -56px;
+  margin-right: 4px;
+  border-radius: 999px;
+  color: var(--subtle);
+}
+.clear::before,
+.icon::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+.clear::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
+}
+.results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 8px calc(12px + env(safe-area-inset-bottom));
+}
+.heading {
+  padding: 10px 10px 4px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--subtle);
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  scroll-margin: 40px 0 12px;
+}
+.option[aria-selected="true"] {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+@media (forced-colors: active) {
+  .option[aria-selected="true"] {
+    outline: 2px solid;
+    outline-offset: -2px;
+  }
+}
+.name {
+  flex: 1;
+  min-width: 0;
+}
+.name > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name b {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.name small {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--subtle);
+}
+.option[aria-selected="true"] small {
+  color: var(--fg2);
+}
+/* The tile for a page or a person, the size of a shirt's. */
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--sunk);
+  color: var(--fg2);
+}
+.icon::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E");
+}
+.icon[data-group="people"]::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20a8 8 0 0 1 16 0'/%3E%3C/svg%3E");
+}
+.nothing {
+  padding: 22px 10px 14px;
+  font-size: 15px;
+  color: var(--fg2);
+}
+.nothing b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 750;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 0;
+  font-size: 14px;
+  color: var(--subtle);
+}
+/* Always there, so a screen reader hears it change; empty, it takes no room. */
+.foot p:empty {
+  margin-right: -10px;
+}
+@media (width >= 48rem) {
+  .dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+  .box {
+    inset: 84px auto auto 50%;
+    translate: -50%;
+    width: min(640px, calc(100% - 64px));
+    height: auto;
+    max-height: calc(100% - 124px);
+    overflow: hidden;
+    border-radius: 24px;
+    box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.55);
+  }
+  .top {
+    padding: 14px;
+  }
+  .results {
+    padding: 6px 12px 14px;
+  }
+}

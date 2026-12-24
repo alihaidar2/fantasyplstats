@@ -18,7 +18,7 @@ import {
 import { DEFAULT_PLAN_OPTIONS, planInput } from "../src/lib/stats/best-plan";
 import { solvePlans } from "../src/lib/stats/transfer-solver";
 import { applyViews, canHaveView } from "../src/lib/stats/your-view";
-import { gameweek, loadTools, matchId, player, season } from "./site";
+import { club, gameweek, loadTools, matchId, player, season } from "./site";
 import { expect, test } from "./test";
 
 /** The player data the planner and the comparison load. */
@@ -108,6 +108,95 @@ test.describe("on a phone", () => {
     await mainMenu(page).getByRole("link", { name: "Fixture swings" }).click();
     await expect(page).toHaveURL(PATHS.swings);
     await expect(mainMenu(page)).toBeHidden();
+  });
+});
+
+// ─── Site-wide search ───────────────────────────────────────────────────────
+
+const searchBox = (page: Page) => page.getByRole("dialog", { name: "Search the site" }).getByRole("combobox");
+
+test("the search opens a player's page from the keyboard and remembers them", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  await page.goto(PATHS.points);
+  await page.waitForLoadState("networkidle");
+  expect(asked, "the names are fetched only when the search is opened").not.toContain("/search.json");
+  await markWindow(page);
+
+  await page.keyboard.press("/");
+  await expect(searchBox(page)).toBeFocused();
+  await expect(page.getByRole("group", { name: "Most owned players" }).getByRole("option")).toHaveCount(4);
+  await searchBox(page).fill(player.web_name);
+  const best = page.getByRole("option").first();
+  await expect(best).toContainText(player.web_name);
+  await expect(best).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(playerPath(player));
+  await expect(searchBox(page)).toBeHidden();
+  expect(await sameWindow(page), "the page was reloaded").toBe(true);
+
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("group", { name: "Recent" }).getByRole("option")).toContainText([player.web_name]);
+  await page.getByRole("button", { name: "Clear recent" }).click();
+  await expect(page.getByRole("group", { name: "Recent" })).toBeHidden();
+});
+
+test("the search closes on Escape, gives focus back and leaves typing alone", async ({ page }) => {
+  await page.goto(PATHS.players);
+  const button = page.getByRole("button", { name: "Search", exact: true });
+  await button.click();
+  await expect(searchBox(page)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("option").last()).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(searchBox(page)).toBeHidden();
+  await expect(button).toBeFocused();
+
+  const field = page.getByLabel("Search players by name");
+  await field.focus();
+  await page.keyboard.press("/");
+  await expect(field).toHaveValue("/");
+  await expect(searchBox(page)).toBeHidden();
+});
+
+test("the search says when nothing is found", async ({ page }) => {
+  await page.goto(PATHS.points);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await searchBox(page).fill("zzzzqqqq");
+  const dialog = page.getByRole("dialog", { name: "Search the site" });
+  await expect(dialog.getByText("No results for “zzzzqqqq”").first()).toBeVisible();
+  await dialog.getByRole("link", { name: "Browse all players" }).click();
+  await expect(page).toHaveURL(PATHS.players);
+});
+
+test.describe("the search on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("opens from the menu, fills the screen and finds a club", async ({ page }) => {
+    await page.goto(PATHS.home);
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("button", { name: "Search players, clubs and pages" }).click();
+    await expect(mainMenu(page)).toBeHidden();
+    await expect(searchBox(page)).toBeFocused();
+    await searchBox(page).fill(club.shortName);
+    const option = page.getByRole("option").first();
+    await expect(option).toContainText(club.name);
+    expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await option.click();
+    await expect(page).toHaveURL(club.path);
+  });
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the search button is a link to the players table", async ({ page, problems }) => {
+    await page.goto(PATHS.home);
+    await page.getByRole("link", { name: "Search", exact: true }).click();
+    await expect(page).toHaveURL(PATHS.players);
+    // With scripts off, Chrome reports the ones it doesn't load as blocked ("csp"). Anything else is still a failure.
+    await page.waitForLoadState("networkidle");
+    expect(problems.take().filter((problem) => !/\.js \(csp\)$/.test(problem))).toEqual([]);
   });
 });
 

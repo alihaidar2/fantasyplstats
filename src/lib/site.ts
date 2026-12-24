@@ -46,6 +46,11 @@ export const PATHS = {
 export const FEED_PATH = "/feed.xml";
 export const FEED_TITLE = `${SITE_NAME}: recaps and creator calls`;
 
+/** The deadline calendar (src/app/deadlines.ics): a file too. */
+export const DEADLINES_PATH = "/deadlines.ics";
+/** The briefing's section with the links to subscribe to it. */
+export const REMINDERS_ID = "reminders";
+
 /**
  * The site-wide share image, rendered by src/app/opengraph-image.tsx. Its
  * generateImageMetadata id ("og.png") makes the export write it to

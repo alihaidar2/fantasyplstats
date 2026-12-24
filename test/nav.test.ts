@@ -60,7 +60,7 @@ describe("main navigation", () => {
 
   it("covers every top-level route folder in src/app", () => {
     const routes = readdirSync(APP).filter((f) => statSync(join(APP, f)).isDirectory() && !f.startsWith("_"));
-    const unlisted = routes.filter((r) => !sectionOf(`/${r}/`) && !["health.json", "feed.xml", "shirts.svg", "projections.json", "opengraph-image", ...TOP_LINKS.map((l) => l.href.slice(1, -1))].includes(r));
+    const unlisted = routes.filter((r) => !sectionOf(`/${r}/`) && !["health.json", "search.json", "feed.xml", "deadlines.ics", "shirts.svg", "projections.json", "opengraph-image", ...TOP_LINKS.map((l) => l.href.slice(1, -1))].includes(r));
     expect(unlisted).toEqual([]);
   });
 

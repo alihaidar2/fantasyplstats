@@ -91,6 +91,9 @@ jobs:
           grep -q 'No creator calls for Gameweek 4 yet' out/briefing/index.html || { echo "::error::The briefing doesn't say it has no creator calls"; exit 1; }
           if grep -q 'What the elite did' out/briefing/index.html; then echo "::error::The briefing shows elite moves with no manager teams"; exit 1; fi
           python3 -c 'import sys, xml.etree.ElementTree as E; c = E.parse("out/feed.xml").getroot().find("channel"); sys.exit(c.find("title") is None or len(c.findall("item")))' || { echo "::error::out/feed.xml isn't a valid empty feed"; exit 1; }
+          # The sample's deadlines have all passed by the clock, so its calendar is the empty one; npm test covers the events.
+          python3 -c 'import sys; f = open("out/deadlines.ics", "rb").read(); sys.exit(not (f.startswith(b"BEGIN:VCALENDAR\r\n") and f.endswith(b"END:VCALENDAR\r\n") and b"VEVENT" not in f and b"BEGIN:VTIMEZONE" in f and f.count(b"\n") == f.count(b"\r\n") and max(map(len, f.split(b"\r\n"))) <= 75))' || { echo "::error::out/deadlines.ics isn't a valid empty calendar"; exit 1; }
+          grep -q 'href="webcal://' out/briefing/index.html || { echo "::error::The briefing has no link to subscribe to the deadlines"; exit 1; }
           grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
           grep -q '/tools/rivals/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rival analysis page"; exit 1; }
           if [ -e out/creators/teams/fpl-harry/index.html ]; then echo "::error::A manager page was built with no manager teams"; exit 1; fi
@@ -125,6 +128,7 @@ jobs:
           grep -q 'No gameweek has been counted yet' out/creators/teams/top-managers/index.html || { echo "::error::The Top managers page doesn't say that nothing is counted yet"; exit 1; }
           if grep -q '/creators/teams/top-managers/' out/sitemap.xml out/index.html; then echo "::error::The build with no group counts links to the Top managers page"; exit 1; fi
           if grep -q 'id="by-night"' out/players/prices/index.html; then echo "::error::The Prices page lists nights with no price record"; exit 1; fi
+          python3 -c 'import gzip, json, sys; raw = open("out/search.json", "rb").read(); f = json.loads(raw); sys.exit(not (len(f["clubs"]) == 20 and len(f["players"]["code"]) > 400 and not f["managers"] and not f["creators"] and len(gzip.compress(raw)) < 15 * 1024))' || { echo "::error::out/search.json isn't the players and clubs, or is over 15 KB gzipped"; exit 1; }
           echo "Build output looks complete."
 
       # There are hundreds of player pages, so growth there is what fills the
@@ -218,6 +222,7 @@ jobs:
           done
           if grep -q 'never shown on the site' out/players/opinions/index.html; then echo "::error::Second opinions shows transcript quotes"; exit 1; fi
           grep -q 'href="/players/opinions/"' out/players/154561/index.html || { echo "::error::Player 1's page doesn't link to Second opinions"; exit 1; }
+          python3 -c 'import json, os, sys; f = json.load(open("out/search.json")); sys.exit(not (f["managers"] and f["creators"] and all(os.path.exists(f"out/creators/teams/{i}/index.html") for i, _ in f["managers"]) and all(os.path.exists(f"out/creators/{i}/index.html") for i, _ in f["creators"])))' || { echo "::error::out/search.json lacks the managers or creators, or lists one with no page"; exit 1; }
           echo "Recap and creator pages built."
 
       # The browser smoke tests (smoke/) open the fixtures build above. The

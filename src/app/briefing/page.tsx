@@ -10,10 +10,12 @@ import {
   RecapBlock,
   SeasonOver,
 } from "@/components/features/briefing/briefing";
+import { DeadlineReminders } from "@/components/features/briefing/deadline-reminders";
 import { buildBriefing } from "@/lib/briefing";
 import { getCreatorCalls, getManagerTeams, getRecaps, getSnapshot } from "@/lib/data";
 import { nextDeadline, playerKits } from "@/lib/home";
 import { briefingMetadata } from "@/lib/metadata";
+import { REMINDERS_ID } from "@/lib/site";
 
 export function generateMetadata(): Metadata {
   return briefingMetadata(nextDeadline(getSnapshot().bootstrap.events)?.gameweek ?? null);
@@ -40,6 +42,7 @@ export default function BriefingPage() {
     absences && { id: "absences", label: "Injuries and bans" },
     prices && { id: "prices", label: "Prices" },
     recap && { id: "last-gameweek", label: recap.isLastGameweek ? "Last gameweek" : "Latest recap" },
+    { id: REMINDERS_ID, label: "Reminders" },
   ].filter((s): s is { id: string; label: string } => Boolean(s));
 
   return (
@@ -56,6 +59,7 @@ export default function BriefingPage() {
       {absences && <AbsencesBlock absences={absences} />}
       {prices && <PricesBlock prices={prices} />}
       {recap && <RecapBlock latest={recap} />}
+      <DeadlineReminders />
     </>
   );
 }
