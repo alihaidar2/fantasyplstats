@@ -87,6 +87,9 @@ jobs:
           grep -q 'No creator calls for Gameweek 4 yet' out/briefing/index.html || { echo "::error::The briefing doesn't say it has no creator calls"; exit 1; }
           if grep -q 'What the elite did' out/briefing/index.html; then echo "::error::The briefing shows elite moves with no manager teams"; exit 1; fi
           python3 -c 'import sys, xml.etree.ElementTree as E; c = E.parse("out/feed.xml").getroot().find("channel"); sys.exit(c.find("title") is None or len(c.findall("item")))' || { echo "::error::out/feed.xml isn't a valid empty feed"; exit 1; }
+          # The sample's deadlines have all passed by the clock, so its calendar is the empty one; npm test covers the events.
+          python3 -c 'import sys; f = open("out/deadlines.ics", "rb").read(); sys.exit(not (f.startswith(b"BEGIN:VCALENDAR\r\n") and f.endswith(b"END:VCALENDAR\r\n") and b"VEVENT" not in f and b"BEGIN:VTIMEZONE" in f and f.count(b"\n") == f.count(b"\r\n") and max(map(len, f.split(b"\r\n"))) <= 75))' || { echo "::error::out/deadlines.ics isn't a valid empty calendar"; exit 1; }
+          grep -q 'href="webcal://' out/briefing/index.html || { echo "::error::The briefing has no link to subscribe to the deadlines"; exit 1; }
           grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
           grep -q '/tools/rivals/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rival analysis page"; exit 1; }
           if [ -e out/creators/teams/fpl-harry/index.html ]; then echo "::error::A manager page was built with no manager teams"; exit 1; fi
