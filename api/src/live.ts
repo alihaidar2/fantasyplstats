@@ -35,7 +35,7 @@ const PATIENCE_MS = 3_000;
 const TIMEOUT_MS = 25_000;
 
 /** How long a shared cache may reuse an answer, in seconds. The page asks past its own cache. */
-const MAX_AGE_SECONDS: Record<LivePhase, number> = { live: 15, bonus: 30, idle: 60 };
+const MAX_AGE_SECONDS: Record<LivePhase, number> = { live: 15, bonus: 30, checking: 60, idle: 60 };
 
 const HEADERS = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
 

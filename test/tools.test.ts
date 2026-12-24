@@ -33,7 +33,9 @@ import {
   formationLabel,
   horizonLabel,
   isValidFormation,
+  keepBlockReason,
   keepTransfers,
+  lastingSquad,
   LOW_START_CHANCE,
   parseMillions,
   parseBank,
@@ -497,6 +499,28 @@ describe("planning transfers", () => {
     expect(kept.starters).toContain(401);
     expect(kept.freeTransfers).toBe(0);
     expect(kept.bank).toBe(85);
+  });
+
+  it("doesn't keep a Free Hit's squad, or transfers there is no money for", () => {
+    const s = { ...addPlayer(transferOut(transfersMode(), 301), 306, BY_ID), freeTransfers: 1 };
+    expect(keepBlockReason(s, BY_ID)).toBeNull();
+    const freeHit = { ...s, chip: "freehit" as const };
+    expect(keepBlockReason(freeHit, BY_ID)).toMatch(/Free Hit/);
+    expect(keepTransfers(freeHit, BY_ID)).toBe(freeHit);
+    expect(lastingSquad(freeHit)).toEqual(freeHit.squad);
+    expect(lastingSquad(s)).toContain(306);
+    const broke = { ...s, bank: -500 };
+    expect(keepBlockReason(broke, BY_ID)).toMatch(/more than you have/);
+    expect(keepTransfers(broke, BY_ID)).toBe(broke);
+  });
+
+  it("keeps the bank through building and back, unless the squad changed", () => {
+    const s = { ...transfersMode(), bank: 7 };
+    const building = startSquadMode(s);
+    expect(startTransfers(building, BY_ID).bank).toBe(7);
+    expect(startTransfers(building, BY_ID)).not.toHaveProperty("bankFor");
+    const changed = { ...building, squad: building.squad.map((id) => (id === 301 ? 306 : id)) };
+    expect(startTransfers(changed, BY_ID).bank).not.toBe(7);
   });
 
   it("only goes back to building once the transfers are kept or reset", () => {

@@ -161,7 +161,8 @@ jobs:
           # 3 hours at 20 minutes is 10 rounds; the rest is headroom.
           for round in $(seq 1 16); do
             done_round=false
-            for attempt in 1 2 3; do
+            # Enough tries to outlast FPL being down for about 20 minutes: a run that gives up isn't started again on time.
+            for attempt in $(seq 1 12); do
               sync
               : > "$RUNNER_TEMP/archive-outputs"
               args=(--dir "$ARCHIVE_DIR")
@@ -171,7 +172,7 @@ jobs:
                 # FPL down or updating (the client has already retried). Near a
                 # deadline, try again rather than give the capture up.
                 failures=$((failures + 1))
-                if [ "$failures" -ge 4 ]; then
+                if [ "$failures" -ge 10 ]; then
                   echo "::error::The capture failed $failures times in a row. See the log above."
                   exit 1
                 fi
@@ -198,7 +199,7 @@ jobs:
                 done_round=true
                 break
               fi
-              echo "::warning::The push to $DATA_BRANCH was refused (attempt $attempt of 3). Fetching the branch and capturing again."
+              echo "::warning::The push to $DATA_BRANCH was refused (attempt $attempt of 12). Fetching the branch and capturing again."
               sleep $((attempt * 5))
             done
             if [ "$done_round" != "true" ]; then

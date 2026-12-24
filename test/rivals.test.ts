@@ -159,14 +159,45 @@ describe("GET /api/rivals", () => {
 
   it("asks for the page the visitor is on in a huge league", async () => {
     const { api, client } = setup({
-      getEntry: async () => entryOf({ leagues: { classic: [league(100, { rank_count: 90_000, entry_rank: 151 })] } }),
+      getEntry: async () => entryOf({ leagues: { classic: [league(100, { rank_count: 90_000, entry_rank: 175 })] } }),
       getLeagueStandings: async () => standings(rowsOf(151, 200)),
     });
     const body = (await ask(api)).body as RivalsAnswer;
     expect(client.getLeagueStandings).toHaveBeenCalledExactlyOnceWith(100, 4);
     // Not on the page FPL returned: their own rank and total stand in.
-    expect(body.you).toMatchObject({ entry: ME, team: "My Team", rank: 151, total: 970 });
+    expect(body.you).toMatchObject({ entry: ME, team: "My Team", rank: 175, total: 970 });
     expect(body.rivals).toHaveLength(MAX_TEAMS - 1);
+  });
+
+  it.each([
+    // [your place, the league's size, pages read, the first and last rival]
+    [51, 160, [2, 1], 41, 60],
+    [49, 160, [1, 2], 39, 58],
+    [100, 100, [2], 81, 99],
+  ])("reads the page beside yours when you are %i of %i", async (place, size, pages, first, last) => {
+    const { api, client } = setup({
+      getEntry: async () => entryOf({ leagues: { classic: [league(100, { rank_count: size, entry_rank: place })] } }),
+      getLeagueStandings: async (_, page = 1) => {
+        const table = standings(rowsOf(page * 50 - 49, Math.min(size, page * 50)).map((r) => ({ ...r, entry: r.rank === place ? ME : 5000 + r.rank })));
+        return { ...table, standings: { ...table.standings, page, has_next: size > page * 50 } };
+      },
+    });
+    const body = (await ask(api)).body as RivalsAnswer;
+    expect(client.getLeagueStandings.mock.calls.map((c) => c[1])).toEqual(pages);
+    expect(body.rivals).toHaveLength(MAX_TEAMS - 1);
+    const ranks = body.rivals.map((r) => r.rank);
+    expect([Math.min(...ranks), Math.max(...ranks)]).toEqual([first, last]);
+  });
+
+  it("sends the team as named when automatic subs or the vice-captain changed what counted", async () => {
+    const played = picksOf(1);
+    // 12 came on for 3, and the captain didn't play: FPL lists 12 in 3's place and doubles the vice.
+    const picks = played.picks.map((p) => ({ ...p, element: p.element === 3 ? 12 : p.element === 12 ? 3 : p.element, multiplier: p.position === 1 ? 0 : p.position === 2 ? 2 : p.multiplier }));
+    const { api } = setup({ getEntryPicks: async (id) => (id === ME ? { ...played, picks, automatic_subs: [{ element_in: 12, element_out: 3 }] } : picksOf(1)) });
+    const body = (await ask(api)).body as RivalsAnswer;
+    expect(body.you.named).toEqual({ xi: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], captain: 1 });
+    expect(body.rivals[0]).not.toHaveProperty("named");
+    expect(isRivalsAnswer(body)).toBe(true);
   });
 
   it("returns only what the page needs: no managers' names", async () => {

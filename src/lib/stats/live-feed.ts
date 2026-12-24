@@ -105,7 +105,9 @@ export function packLiveFeed(input: {
           id,
           s.total_points,
           s.minutes,
-          s.bonus,
+          // The points breakdown's bonus, not the gameweek's own `bonus` figure: only the breakdown
+          // says it is already in his points, and the page takes this one to mean just that.
+          played.length === 1 ? value(played[0], "bonus") : s.bonus,
           s.goals_scored,
           s.assists,
           s.clean_sheets,
@@ -223,6 +225,8 @@ export const REFRESH_MS = {
   live: MINUTE,
   /** Full time, with FPL's bonus still to come. */
   bonus: 3 * MINUTE,
+  /** Bonus is in, but FPL hasn't confirmed the match: a late correction can still come. */
+  checking: 10 * MINUTE,
   /** Nothing is on. */
   idle: 10 * MINUTE,
 } as const;
@@ -233,7 +237,7 @@ export type LivePhase = keyof typeof REFRESH_MS;
  * What is going on in these matches at `now`. Each stage has an end, so a
  * match FPL never closes (abandoned, or postponed without a word) can't keep
  * anyone asking: three hours for a kick-off that never comes, four from
- * kick-off to the final whistle, twelve for the bonus.
+ * kick-off to the final whistle, twelve for the bonus and FPL's confirmation.
  */
 export function livePhase(
   fixtures: readonly Pick<Fixture, "kickoff_time" | "started" | "finished_provisional" | "finished" | "stats">[],
@@ -245,7 +249,9 @@ export function livePhase(
     const since = now - Date.parse(f.kickoff_time);
     if (since < -LEAD_MS) continue;
     if (f.finished_provisional) {
-      if (since < 12 * HOUR && !bonusAdded(f)) phase = "bonus";
+      if (since >= 12 * HOUR) continue;
+      if (!bonusAdded(f)) phase = "bonus";
+      else if (phase === "idle") phase = "checking";
     } else if (since < (f.started ? 4 : 3) * HOUR) {
       return "live";
     }

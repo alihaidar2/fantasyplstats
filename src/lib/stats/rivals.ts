@@ -64,6 +64,8 @@ export interface RivalTeam {
   vice?: number;
   /** The automatic substitutions FPL has made, [in, out]: they are in `picks` already. Left out when there are none. */
   subs?: [inId: number, outId: number][];
+  /** The eleven and captain named at the deadline, sent only when automatic substitutions or the vice-captain changed what counted. */
+  named?: { xi: number[]; captain: number | null };
 }
 
 /** GET /api/rivals?entry=..&league=.. */

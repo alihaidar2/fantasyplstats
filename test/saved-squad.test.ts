@@ -233,6 +233,13 @@ describe("the gameweek's points", () => {
     expect(squadScore(after.team, points).points).toBe(sum(plan.starters) + points.get(plan.captain!)!);
   });
 
+  it("keeps the armband when it was moved to a player planned in after the deadline", () => {
+    const { state, in: incoming, out } = withTransfer();
+    const after = squadFor({ ...state, captain: incoming }, { at: LATER }) as GameweekSquad;
+    expect(after.team.picks.find(([id]) => id === out)?.[1]).toBe(2);
+    expect(squadScore(after.team, points)).toMatchObject({ points: sum(plan.starters) + points.get(out)!, captainTimes: 2 });
+  });
+
   it("uses the imported team in its own gameweek, with its chip and hit", () => {
     const imported = squadFor(withTransfer().state, { at: LATER, team: { ...team, chip: "3xc" } }) as GameweekSquad;
     expect(imported.basis).toBe("imported");

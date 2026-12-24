@@ -24,6 +24,9 @@ describe("two squads", () => {
   it("takes the first eleven as the team, whatever chip was on", () => {
     expect(elevenOf(team(1, "bboost"))).toEqual({ starters: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], captain: 1 });
     expect(captainOf(team(1, null, 99))).toBeNull();
+    // Automatic subs and the vice-captain changed what counted: expected points are for the team as named.
+    const named = { xi: [12, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], captain: 12 };
+    expect(elevenOf({ ...team(1), named })).toEqual({ starters: named.xi, captain: 12 });
   });
 
   it("adds up expected points with the captain twice, a Triple Captain's too, and counts starters without a figure", () => {

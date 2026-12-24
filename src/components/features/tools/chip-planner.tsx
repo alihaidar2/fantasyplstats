@@ -41,7 +41,7 @@ import {
   formatTenths,
   isOtherSeason,
   MAX_FREE_TRANSFERS,
-  resultingSquad,
+  lastingSquad,
   SQUAD_SIZE,
   TOOLS_PATHS,
   type PlannerState,
@@ -76,7 +76,7 @@ interface Loaded {
 }
 
 
-const isWhole = (plan: PlannerState) => resultingSquad(plan).length === SQUAD_SIZE && plan.transfers.every((t) => t.in !== null);
+const isWhole = (plan: PlannerState) => lastingSquad(plan).length === SQUAD_SIZE && (plan.chip === "freehit" || plan.transfers.every((t) => t.in !== null));
 
 /** The planner's link if the address has one for this season, else the squad saved in this browser. */
 function initialSquad(data: ToolsData): Loaded {
@@ -620,7 +620,7 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
     values.current?.focus();
   };
 
-  const squad = React.useMemo(() => (plan ? resultingSquad(plan).flatMap((id) => data.byId.get(id) ?? []) : []), [plan, data]);
+  const squad = React.useMemo(() => (plan ? lastingSquad(plan).flatMap((id) => data.byId.get(id) ?? []) : []), [plan, data]);
   const next = calendar.gameweeks[0]?.[0] ?? null;
   const otherSeason = !own ? savedPlanFromOtherSeason(data.season) : null;
   const noFigures = !data.projections
@@ -682,7 +682,7 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
                 {otherSeason
                   ? "The squad saved in this browser is from another season, when its player ids meant other players. "
                   : loaded.plan.squad.length > 0
-                    ? `The squad saved in this browser has ${plural(resultingSquad(loaded.plan).length, "player")}: a chip can only be valued for a full 15. `
+                    ? `The squad saved in this browser has ${plural(lastingSquad(loaded.plan).length, "player")}: a chip can only be valued for a full 15. `
                     : ""}
                 Import your team by its FPL id, or build your 15 in the squad planner and come back: it is saved in this browser.
               </p>

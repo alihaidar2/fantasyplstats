@@ -9,6 +9,7 @@ import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { NewsAgo } from "@/components/features/news/news-bits";
 import { useNews, useNewsAsked } from "@/components/features/news/use-news";
 import { PATHS, playerPath } from "@/lib/site";
+import { deadlineSince, type GameweekDeadline } from "@/lib/stats/saved-squad";
 import { fieldedTeam } from "@/lib/stats/team-import";
 import type { NewsState } from "@/lib/stats/news-store";
 import { applyNews, freshWords, squadNews } from "@/lib/stats/planner-news";
@@ -31,6 +32,7 @@ import {
   formatTenths,
   formationLabel,
   isOtherSeason,
+  keepBlockReason,
   keepTransfers,
   LOW_START_CHANCE,
   MAX_FREE_TRANSFERS,
@@ -75,7 +77,7 @@ import { SquadFixtures } from "./squad-fixtures";
 import { TransferIdeas } from "./transfer-ideas";
 import { readViews, saveViews } from "./view-storage";
 import { YourViewDialog, YourViews } from "./your-view";
-import { readSavedPlan as readSaved, savedPlanFromOtherSeason, savePlan, type SavedTeam } from "./planner-storage";
+import { readPlan, readSavedPlan as readSaved, savedPlanFromOtherSeason, savePlan, type SavedTeam } from "./planner-storage";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
 const quiet = "btn disabled:cursor-not-allowed disabled:opacity-50";
@@ -100,7 +102,7 @@ interface Note {
   undo?: PlannerState;
 }
 
-export default function SquadPlanner({ version }: Readonly<{ version: string }>) {
+export default function SquadPlanner({ version, deadlines }: Readonly<{ version: string; deadlines: readonly GameweekDeadline[] }>) {
   const state = useToolsData(version);
   // Asked for beside the data and waited for a moment, so the squad isn't drawn twice.
   const asked = useNewsAsked(version, NEWS_PATIENCE_MS);
@@ -112,17 +114,17 @@ export default function SquadPlanner({ version }: Readonly<{ version: string }>)
       </>
     );
   }
-  return <FreshPlanner data={state.data} />;
+  return <FreshPlanner data={state.data} deadlines={deadlines} />;
 }
 
 /** The planner on FPL's flags and prices as they are now, when they are newer than the build's (docs/news.md). */
-function FreshPlanner({ data }: Readonly<{ data: ToolsData }>) {
+function FreshPlanner({ data, deadlines }: Readonly<{ data: ToolsData; deadlines: readonly GameweekDeadline[] }>) {
   const news = useNews(data.season, data.generatedAt);
-  return <Planner data={React.useMemo(() => applyNews(data, news?.data ?? null), [data, news])} news={news} />;
+  return <Planner data={React.useMemo(() => applyNews(data, news?.data ?? null), [data, news])} news={news} deadlines={deadlines} />;
 }
 
 /** `site` is the data as published; everything below reads `data`, which has the visitor's own figures in it. */
-function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsState | null }>) {
+function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; news: NewsState | null; deadlines: readonly GameweekDeadline[] }>) {
   const viewsFor = site.projections?.gameweek;
   const [views, setViews] = React.useState<Views>(() => readViews(site.season, viewsFor));
   const [viewsKept, setViewsKept] = React.useState(true);
@@ -139,13 +141,20 @@ function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsSta
     const addLink = !fromLink && params.has("add");
     // A link from another season names other players' ids: don't load it.
     const otherSeason = (fromLink || addLink) && isOtherSeason(window.location.search, data.season);
-    const fromUrl = fromLink && !otherSeason;
     const saved = readSaved(data.season);
+    // The planner keeps the squad in the address, so a reload or Back brings the visitor's own: that isn't somebody's link.
+    const read = (query: string) => encodePlannerState(decodePlannerState(query, data.byId).state, data.season);
+    const ownLink = fromLink && !otherSeason && saved !== "" && read(window.location.search) === read(saved);
+    const fromUrl = fromLink && !otherSeason && !ownLink;
     const search = fromUrl ? window.location.search : saved;
     // Opening a link must not replace the visitor's own saved squad until they edit it.
     const decoded = decodePlannerState(search, data.byId);
     const add = addLink && !otherSeason ? applyAddLink(window.location.search, decoded.state, data.byId) : null;
-    return { ...decoded, state: add?.state ?? decoded.state, add, fromUrl, otherSeason, saved: fromUrl ? saved : "", savedSeason: savedPlanFromOtherSeason(data.season) };
+    // Transfers and a chip planned for a gameweek whose deadline has gone: the chip was for that one only.
+    const planned = decoded.state.transfers.length > 0 || decoded.state.chip !== "none";
+    const passed = planned && !fromUrl && !add ? deadlineSince(readPlan()?.at, deadlines, Date.now()) : null;
+    const state = add?.state ?? (passed ? { ...decoded.state, chip: "none" as const } : decoded.state);
+    return { ...decoded, state, hadChip: decoded.state.chip, passed, add, fromUrl, otherSeason, saved: fromUrl ? saved : "", savedSeason: savedPlanFromOtherSeason(data.season) };
   });
   const [plan, setPlan] = React.useState<PlannerState>(initial.state);
   const [filter, setFilter] = React.useState<PlayerFilter>(DEFAULT_FILTER);
@@ -170,6 +179,7 @@ function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsSta
   const summary = React.useMemo(() => transferSummary(plan, data.byId), [plan, data.byId]);
   const layout = React.useMemo(() => pitchLayout(plan, data.byId), [plan, data.byId]);
   const transfers = plan.mode === "transfers";
+  const keepBlocked = transfers && summary.made > 0 ? keepBlockReason(plan, data.byId) : null;
   const freshLine = squadNews(check.squad.flatMap((id) => data.byId.get(id) ?? []));
   const nothingToPlan = nothingToPlanNote(data);
   // The lineup's expected points (docs/projections.md); null when the data has none.
@@ -179,11 +189,14 @@ function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsSta
   // once the plan is the visitor's own: a plan loaded from a link is only
   // saved after they edit it.
   React.useEffect(() => {
-    const search = encodePlannerState(plan, data.season);
+    const untouched = plan === initial.state;
+    // A chip turned off because its gameweek has gone stays in the address until the plan is changed, so a reload is still the visitor's own.
+    const search = encodePlannerState(untouched && initial.passed ? { ...plan, chip: initial.hadChip } : plan, data.season);
     const { pathname, hash } = window.location;
     window.history.replaceState(window.history.state, "", `${pathname}${search ? `?${search}` : ""}${hash}`);
     // Nor must opening the page wipe a squad saved last season, until there is a new one.
-    if ((!initial.fromUrl && (initial.savedSeason === null || initial.add?.blocked === null)) || plan !== initial.state) {
+    // A plan from before a deadline is kept as it was saved, with its date, until it is changed.
+    if ((!initial.fromUrl && initial.passed === null && (initial.savedSeason === null || initial.add?.blocked === null)) || !untouched) {
       // Without storage (private mode), the URL still holds the squad.
       savePlan({ season: data.season, search, players: resultingSquad(plan).map((id) => [id, data.byId.get(id)?.price ?? 0]), team: imported.current });
       imported.current = undefined;
@@ -781,7 +794,8 @@ function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsSta
                 <button
                   type="button"
                   className={primary}
-                  disabled={summary.made === 0}
+                  disabled={summary.made === 0 || keepBlocked !== null}
+                  aria-describedby={keepBlocked ? "keep-blocked" : undefined}
                   onClick={() => {
                     select(null);
                     change(keepTransfers(plan, data.byId));
@@ -809,6 +823,11 @@ function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsSta
               <span aria-live="polite" className="text-[15px] font-[650]">
                 {copied === "copied" ? (owned.length > 0 ? "Link copied, without your own figures" : "Link copied") : copied === "failed" ? "Copy the address bar to share" : ""}
               </span>
+              {keepBlocked && (
+                <p id="keep-blocked" className="w-full text-[14px] leading-[1.45] text-fg2">
+                  {keepBlocked}
+                </p>
+              )}
             </div>
                     </div>
         }
@@ -824,6 +843,15 @@ function Planner({ data: site, news }: Readonly<{ data: ToolsData; news: NewsSta
               <p role="status" className={notice}>
                 The squad saved in this browser is from the {initial.savedSeason.replace("-", "/")} season, so it isn&apos;t
                 loaded: FPL has since given its player ids to other players. Build this season&apos;s squad here.
+              </p>
+            )}
+
+            {initial.passed && plan === initial.state && (
+              <p role="status" className={notice}>
+                You planned this before the Gameweek {initial.passed.gameweek} deadline.
+                {plan.transfers.length > 0 && " If you made these transfers, keep them; if not, undo them."}
+                {initial.hadChip !== "none" && " The chip was for that gameweek, so it is off now."} Check your free transfers and bank, or
+                import your team again.
               </p>
             )}
 

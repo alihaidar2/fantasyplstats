@@ -32,8 +32,11 @@ export interface Eleven {
 /** A Free Hit squad is gone after its gameweek: the next one starts from the squad before it. */
 export const playedFreeHit = (team: Pick<RivalTeam, "chip">) => team.chip === FREE_HIT;
 
-/** The eleven as last seen: FPL's order, starters first, so a Bench Boost's bench isn't in it. */
-export const elevenOf = (team: Pick<RivalTeam, "picks">): Eleven => ({ starters: team.picks.slice(0, STARTERS).map(([id]) => id), captain: captainOf(team) });
+/** The eleven named at the deadline: FPL's order, starters first, so a Bench Boost's bench isn't in it. */
+export const elevenOf = (team: Pick<RivalTeam, "picks" | "named">): Eleven =>
+  team.named
+    ? { starters: team.named.xi, captain: team.named.captain }
+    : { starters: team.picks.slice(0, STARTERS).map(([id]) => id), captain: captainOf(team) };
 
 /** The same from GET /api/team/{id}, which goes back to the squad before a Free Hit. */
 export const elevenFromTeam = ({ picks, captain }: Pick<TeamAnswer, "picks" | "captain">): Eleven => ({ starters: picks.slice(0, STARTERS), captain });
