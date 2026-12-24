@@ -41,6 +41,12 @@ export const snapshotSchema = z.object({
    * kickoff), so /points/ still has the points FPL awarded to learn from.
    */
   previousLive: snapshotLiveSchema.nullish(),
+  /**
+   * When each gameweek's deadline was first seen at its present time, by
+   * gameweek, carried from snapshot to snapshot: how the deadline calendar
+   * (src/lib/deadline-calendar.ts) knows a deadline has moved.
+   */
+  deadlineSeen: z.record(idKey, z.iso.datetime()).optional(),
 });
 
 export type Snapshot = z.infer<typeof snapshotSchema>;

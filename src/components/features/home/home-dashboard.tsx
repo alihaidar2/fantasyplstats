@@ -29,7 +29,7 @@ import type {
 } from "@/lib/home";
 import type { EliteMoves } from "@/lib/manager-pages";
 import type { ProjectionRow } from "@/lib/projection-pages";
-import { PATHS, playerPath } from "@/lib/site";
+import { PATHS, playerPath, REMINDERS_ID } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Countdown } from "./countdown";
 import styles from "./matchday.module.css";
@@ -254,6 +254,9 @@ export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | nu
                 <Countdown iso={deadline.time} />
                 <IntentLink href={PATHS.briefing} className="font-bold underline decoration-white/50 underline-offset-[3px] hover:decoration-white">
                   Deadline briefing
+                </IntentLink>
+                <IntentLink href={`${PATHS.briefing}#${REMINDERS_ID}`} className="font-bold underline decoration-white/50 underline-offset-[3px] hover:decoration-white">
+                  Get reminders
                 </IntentLink>
               </span>
             ) : (
