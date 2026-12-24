@@ -1,4 +1,4 @@
-/* Pieces of the rival analysis (rival-results.tsx) the shared classes don't cover. Colours are the tokens in globals.css. */
+/* Pieces of the Mini-league hub (league-*.tsx) the shared classes don't cover. Colours are the tokens in globals.css. */
 
 /*
  * A table of players with two or three figures: the player's cell takes the
@@ -48,4 +48,164 @@
 }
 .summary::-webkit-details-marker {
   display: none;
+}
+
+/* ─── The hub ─── */
+
+/* A hairline between teams, except beside the visitor's filled row. */
+.team + .team::before {
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 1px;
+  background: var(--row-line);
+  content: "";
+}
+
+/* The parts' tabs share a phone's width. */
+@media (width < 40rem) {
+  .tabs {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+  .tabs > * {
+    justify-content: center;
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+}
+
+/* ─── Line charts (league-chart.tsx) ─── */
+
+.axis {
+  font: 12px/1 var(--font-sans);
+  color: var(--subtle);
+  font-variant-numeric: tabular-nums;
+}
+.lines path {
+  fill: none;
+  stroke: var(--subtle);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.lines .other {
+  opacity: 0.45;
+}
+.lines .grid {
+  stroke: var(--row-line);
+  stroke-width: 1;
+}
+.lines .zero {
+  stroke: var(--field-line);
+  stroke-width: 1.5;
+}
+.lines .cursor {
+  stroke: var(--field-line);
+  stroke-width: 1;
+}
+/* Picked-out lines differ by dash as well as colour. */
+.lines .you {
+  stroke: var(--viz-s1);
+  stroke-width: 3;
+}
+.lines .rival {
+  stroke: var(--viz-s2);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 5;
+}
+.lines .leader {
+  stroke: var(--gold);
+  stroke-width: 2.5;
+  stroke-dasharray: 1 5;
+}
+.dot {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--panel);
+  border-radius: 9999px;
+  background: var(--viz-s1);
+}
+.dot[data-role="rival"] {
+  background: var(--viz-s2);
+}
+.dot[data-role="leader"] {
+  background: var(--gold);
+}
+.names span {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  transform: translateY(-50%);
+  overflow: hidden;
+  padding-block: 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--subtle);
+}
+.names .picked {
+  font-weight: 650;
+  color: var(--fg);
+}
+@media (width < 48rem) {
+  .names span:not(.picked) {
+    display: none;
+  }
+}
+.plot {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  border-radius: 8px;
+  touch-action: pan-y;
+}
+
+/* Every team's figure in every gameweek: the name stays put while the rest scrolls. */
+.weeks {
+  width: max-content;
+  min-width: 100%;
+}
+.weeks :is(th, td) {
+  padding-inline: 8px;
+}
+.weeks :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  max-width: 9rem;
+  overflow: hidden;
+  background: var(--panel);
+  text-overflow: ellipsis;
+}
+
+/* A table with a team and a few figures: the team's cell takes the room that is left. */
+.teams td:first-child,
+.teams th:first-child {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.teams :is(th, td) {
+  padding-right: 10px;
+}
+.teams :is(th, td):last-child {
+  padding-right: 0;
+}
+.teams small {
+  display: block;
+  font-size: 12px;
+  color: var(--subtle);
+}
+@media (width < 48rem) {
+  .teams :is(td, th) {
+    font-size: 14px;
+  }
+}
+@media (width >= 48rem) {
+  .teams :is(th, td) {
+    padding-right: 24px;
+  }
 }

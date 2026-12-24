@@ -1,4 +1,4 @@
-// Rival analysis (/tools/rivals/): what the API (api/) answers with, and the
+// The Mini-league hub (/tools/rivals/): what the API (api/) answers with, and the
 // comparison of a visitor's team with their mini-league rivals, which the page
 // works out in the browser. Pure and framework-free, so the API, the page and
 // the tests share it.
@@ -22,7 +22,7 @@ export const API_ERRORS = {
   fpl_refused: "FPL isn't answering our server's requests at the moment. Nothing is wrong with your team id. Try again later.",
   fpl_updating: "FPL is updating the game, so teams can't be read right now. Try again in a little while.",
   fpl_unavailable: "FPL didn't answer in time or sent something unexpected. Try again in a few minutes.",
-  unavailable: "The rival analysis service can't be reached right now. The rest of the site works without it. Try again later.",
+  unavailable: "The mini-league service can't be reached right now. The rest of the site works without it. Try again later.",
 } as const;
 
 export type ApiErrorCode = keyof typeof API_ERRORS;
