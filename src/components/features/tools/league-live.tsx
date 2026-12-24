@@ -95,7 +95,7 @@ function Row({ row, data, started }: Readonly<{ row: LiveRow; data: LeagueData; 
           <span className="truncate font-[650]">{row.team}</span>
           {row.yours && <span className="chip chip-plain flex-none bg-panel">You</span>}
         </span>
-        <span className="block truncate text-sm text-subtle">
+        <span className="block text-sm leading-snug text-subtle">
           {captain ? `${nameOf(data, captain.id)} (${letter})${started ? ` ${captain.points}` : ""}` : "No captain played"}
           {row.chip && `, ${CHIP_LABELS[row.chip] ?? row.chip}`}
           {row.cost > 0 && `, ${row.cost}-point hit`}
@@ -103,6 +103,7 @@ function Row({ row, data, started }: Readonly<{ row: LiveRow; data: LeagueData; 
         {changes.length > 0 && (
           <span className="mt-1 block text-sm leading-snug text-fg2">
             <Projected />
+            <span className="sr-only">: </span>
             {changes.join("; ")}
           </span>
         )}
@@ -250,7 +251,7 @@ function CheerCard({ cheer, data, started }: Readonly<{ cheer: Cheer; data: Leag
         {started ? "Of the players still to play or playing" : "Before kick-off, from the teams locked at the deadline"}: what a goal, or a clean sheet for
         a defender or goalkeeper, does to your gap to each rival. &ldquo;In all&rdquo; adds every rival up.
       </p>
-      <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-1">
         <CheerList id="cheer-for" title="Cheer for" empty="Nobody left to play helps you against the league." players={cheer.cheer} data={data} />
         <CheerList id="cheer-against" title="Hope he blanks" empty="Nobody left to play can hurt you against the league." players={cheer.fear} data={data} />
       </div>

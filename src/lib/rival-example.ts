@@ -63,6 +63,11 @@ const EXAMPLE_MINUTE = 63;
 function exampleLive(gameweek: number, fixtures: readonly Pick<Fixture, "id" | "event" | "kickoff_time" | "team_h" | "team_a">[], teams: readonly RivalTeam[], you: RivalTeam, clubOf: ReadonlyMap<number, number>, positionOf: ReadonlyMap<number, number>): LiveFeed | null {
   const matches = fixtures.filter((f) => f.event === gameweek && f.kickoff_time !== null).sort((a, b) => a.kickoff_time!.localeCompare(b.kickoff_time!) || a.id - b.id);
   if (matches.length < 3) return null;
+  const captainOf = (team: RivalTeam) => team.picks.find(([, m]) => m >= 2)?.[0];
+  // The match of a captain the visitor didn't choose is put among those that are over, so there is an armband to pass on.
+  const other = captainOf(teams.find((t) => t !== you && captainOf(t) !== captainOf(you)) ?? you);
+  const first = matches.findIndex((f) => other !== undefined && [f.team_h, f.team_a].includes(clubOf.get(other) ?? -1));
+  if (first > 0) matches.unshift(...matches.splice(first, 1));
   const done = Math.ceil(matches.length / 2);
   /** 3 confirmed, 1 in play, 0 to come. */
   const stateOf = (i: number) => (i < done ? 3 : i === done ? 1 : 0);
@@ -74,7 +79,6 @@ function exampleLive(gameweek: number, fixtures: readonly Pick<Fixture, "id" | "
     const match = matchOf.get(clubOf.get(id) ?? -1);
     return match !== undefined && stateOf(match) === 3;
   };
-  const captainOf = (team: RivalTeam) => team.picks.find(([, m]) => m >= 2)?.[0];
   const absent = new Set<number>();
   // A starter in the position of a substitute who has played, so the substitution is always legal: the visitor's, unless a Bench Boost leaves nobody to bring on.
   const subbed = [you, ...teams].find((t) => t.chip !== "bboost");

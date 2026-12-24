@@ -193,7 +193,7 @@ test("the mini-league hub re-ranks the league while a match is in play", async (
   await expect(mine).toContainText(`${total} points this gameweek`);
   await expect(mine).toContainText(`${500 + total} in total`);
   await expect(mine).toContainText("4-point hit");
-  await expect(mine).toContainText(`Projected${sub.name} on for ${absent.name}; armband to ${vice.name}`);
+  await expect(mine).toContainText(`Projected: ${sub.name} on for ${absent.name}; armband to ${vice.name}`);
   await expect(mine).toContainText(`${vice.name} (V) ${of(vice.id)}`);
   const theirs = eleven.reduce((sum, p) => sum + of(p === absent ? sub.id : p.id), 0) + of(vice.id);
   await expect(table.getByRole("listitem").filter({ hasText: "Team 2" })).toContainText(`${490 + theirs} in total`);
@@ -207,7 +207,7 @@ test("the mini-league hub re-ranks the league while a match is in play", async (
 
   // Who is still to play, and what they would do to the gap.
   const cheer = page.getByRole("region", { name: "Who to cheer for" });
-  await expect(cheer.getByRole("heading", { name: "Cheer for" })).toBeVisible();
+  await expect(cheer.getByRole("heading", { name: "Cheer for", exact: true })).toBeVisible();
   await expect(cheer.getByRole("heading", { name: "Hope he blanks" })).toBeVisible();
   // The rival has the substitute in the eleven all along, and the captaincy differs: nothing else does.
   await expect(cheer).toContainText("Nobody left to play");
