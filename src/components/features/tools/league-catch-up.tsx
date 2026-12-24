@@ -151,8 +151,9 @@ function MoveSide({ side, coming, data }: Readonly<{ side: Move["in"]; coming: b
       </p>
       <div className="min-w-0 max-sm:flex-1">
         <Player id={side.id} data={data} />
+        {/* Under the name on a phone, past the shirt. */}
+        <p className="text-sm leading-snug text-subtle max-sm:pl-[44px] sm:mt-1">{side.shared ? "They have him" : "They don't have him"}</p>
       </div>
-      <p className="text-sm leading-snug text-subtle max-sm:w-[74px] max-sm:flex-none max-sm:text-right sm:mt-1">{side.shared ? "They have him" : "They don't have him"}</p>
     </div>
   );
 }
