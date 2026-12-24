@@ -176,6 +176,29 @@ describe("reading the snapshot", () => {
     expect(raya.crowd.ownership).toBe(Number(snapshot.bootstrap.elements.find((e) => e.id === 1)!.selected_by_percent));
   });
 
+  it("measures net transfers against every manager while a gameweek is being played", () => {
+    // Only one club has a row for the last gameweek, and FPL hasn't counted it yet.
+    const last = Math.max(...Object.values(snapshot.summaries).flatMap((s) => s.history.map((h) => h.round)));
+    const early = structuredClone(snapshot);
+    for (const e of early.bootstrap.elements) if (e.team !== 1 && early.summaries[e.id]) early.summaries[e.id].history = early.summaries[e.id].history.filter((h) => h.round !== last);
+    const event = (id: number) => early.bootstrap.events.find((e) => e.id === id)!;
+    event(last).ranked_count = 0;
+    event(last - 1).ranked_count = 10_000_000;
+    const moved = early.bootstrap.elements.find((e) => e.team === 1)!;
+    moved.transfers_in_event = 500_000;
+    moved.transfers_out_event = 100_000;
+    expect(liveInput(early)!.players.find((p) => p.id === moved.id)!.crowd.netTransfers).toBeCloseTo(4, 10);
+  });
+
+  it("knows the gameweek a banned player is back for", () => {
+    const banned = structuredClone(snapshot);
+    const player = banned.bootstrap.elements.find((e) => e.element_type === 3)!;
+    const next = banned.fixtures.filter((f) => f.event !== null && f.event > 4 && (f.team_h === player.team || f.team_a === player.team) && f.kickoff_time).sort((a, b) => a.event! - b.event!)[0];
+    const day = new Date(next.kickoff_time!).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }).replace("Sept", "Sep");
+    Object.assign(player, { status: "s", chance_of_playing_next_round: 0, news: `Suspended until ${day}` });
+    expect(liveInput(banned)!.players.find((p) => p.id === player.id)!.backFrom).toBe(next.event! - 4);
+  });
+
   it("reads saves and yellow cards from the fixtures' stat lists, and team expected goals from every player's row", () => {
     const input = liveInput(snapshot)!;
     const saves = snapshot.fixtures.flatMap((f) => f.stats.filter((s) => s.identifier === "saves").flatMap((s) => [...s.h, ...s.a]));

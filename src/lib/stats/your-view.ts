@@ -4,7 +4,7 @@
 // put in, and reading what was saved. Nothing here changes a published figure:
 // `applyViews` returns a copy of the data. Written up in docs/projections.md.
 
-import { availabilityFactor } from "./projections/availability";
+import { availabilityFactor, banEnds } from "./projections/availability";
 import type { PositionId, ToolPlayer, ToolsData } from "./tools";
 
 /** What a visitor thinks of one player. At least one of the two figures is set. */
@@ -115,9 +115,11 @@ const matchesIn = (player: ViewPlayer, data: ViewData, week: number): number => 
 export function viewWeeks(player: ViewPlayer, data: ViewData, view: PlayerView | undefined): ViewWeek[] {
   const site = player.xpWeeks ?? [];
   const flag = { chance: player.availability?.chance, status: player.availability?.status === "unavailable" ? "u" : null };
+  // A ban with a date isn't a doubt: the site has him at 0 until it ends and in full from there.
+  const banned = player.availability?.status === "suspended" && banEnds(player.availability.news, 0) !== null;
   const weeks = site.map((points, w) => {
     const matches = matchesIn(player, data, w);
-    const availability = availabilityFactor(flag, w);
+    const availability = banned && w > 0 ? Number(points > 0) : availabilityFactor(flag, w);
     return { points, matches, availability, fit: availability > 0 ? points / availability : 0 };
   });
   // The most he is expected to score in a match when fit: a regular who is out now does better than a typical starter.
