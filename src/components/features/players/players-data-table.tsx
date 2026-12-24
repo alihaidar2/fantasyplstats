@@ -14,9 +14,12 @@ import {
 import { Shirt } from "@/components/common/shirt";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { HubNav } from "@/components/features/players-hub/hub-nav";
+import { WatchButton } from "@/components/features/watchlist/watch-button";
+import { useWatchedCodes } from "@/components/features/watchlist/watch-store";
 import { Band } from "@/components/layout/band";
 import { matchesPlayerSearch, type PlayerRow } from "@/lib/fpl/transforms";
 import { PATHS, playerPath, teamPath } from "@/lib/site";
+import { watchable } from "@/lib/stats/watchlist";
 import { cn } from "@/lib/utils";
 import { PLAYER_COLUMNS, PLAYER_COLUMN_IDS, PLAYER_COLUMN_SPECS } from "./players-table-columns";
 import { unpackPlayers, type PackedPlayers } from "./players-table-data";
@@ -190,10 +193,12 @@ interface PlayersDataTableProps {
   clubs: Readonly<Record<string, readonly [name: string, slug: string]>>;
   /** Whether the Second opinions page is linked. */
   opinions: boolean;
+  /** "2026-27", kept with a watched player's price. */
+  season: string;
 }
 
 /** The whole players page: the band with the search, the players pages' links, the position chips and the table. */
-export function PlayersDataTable({ packed, clubs, opinions }: PlayersDataTableProps) {
+export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDataTableProps) {
   const players = React.useMemo(() => unpackPlayers(packed), [packed]);
   const [viewId, selectView] = useSelectedView();
   const view = getView(viewId);
@@ -206,6 +211,10 @@ export function PlayersDataTable({ packed, clubs, opinions }: PlayersDataTablePr
   const [club, setClub] = React.useState("all");
   const [maxPrice, setMaxPrice] = React.useState<number | null>(null);
   const [positionFilter, setPositionFilter] = React.useState<number | null>(null);
+  // Who was watched when the filter was turned on, or null when it is off: a
+  // player unstarred since keeps his row, so a slip can be put right.
+  const watchedCodes = useWatchedCodes();
+  const [watchedOnly, setWatchedOnly] = React.useState<ReadonlySet<number> | null>(null);
 
   // On a view change (tab, hash link or the hash read after hydration), keep
   // the sort if its column is still visible, else use the view's default, and
@@ -239,9 +248,10 @@ export function PlayersDataTable({ packed, clubs, opinions }: PlayersDataTablePr
     () =>
       players.filter(
         (p) =>
+          (watchedOnly === null || watchedOnly.has(p.code)) &&
           (club === "all" || p.team === club) && (maxPrice === null || p.price <= maxPrice) && matchesPlayerSearch(p, query),
       ),
-    [players, club, maxPrice, query],
+    [players, watchedOnly, club, maxPrice, query],
   );
   const filteredPlayers = React.useMemo(
     () => (positionFilter === null ? searched : searched.filter((p) => p.positionId === positionFilter)),
@@ -352,6 +362,9 @@ export function PlayersDataTable({ packed, clubs, opinions }: PlayersDataTablePr
             {p.label} {formatInteger(searched.filter((player) => player.positionId === p.id).length)}
           </button>
         ))}
+        <button type="button" className="fchip" aria-pressed={watchedOnly !== null} onClick={() => setWatchedOnly(watchedOnly ? null : watchedCodes)}>
+          Watched only
+        </button>
       </div>
 
       <div className={`panel ${css.card}`}>
@@ -444,6 +457,7 @@ export function PlayersDataTable({ packed, clubs, opinions }: PlayersDataTablePr
                     <td className="rk">{firstRank + index}</td>
                     <th scope="row" className="n1">
                       <span className="pn">
+                        <WatchButton player={watchable({ ...player, price: Math.round(player.price * 10) })} season={season} />
                         <span className="shirt-tile">
                           <Shirt club={player.team} />
                         </span>
@@ -492,7 +506,9 @@ export function PlayersDataTable({ packed, clubs, opinions }: PlayersDataTablePr
               ) : (
                 <tr>
                   <td colSpan={statColumns.length + 2} className={`on ${css.empty}`}>
-                    No results. Try another name, club, price or position.
+                    {watchedOnly?.size === 0
+                      ? "You aren't watching anyone yet. Turn this filter off, then tap the star beside a player."
+                      : "No results. Try another name, club, price or position."}
                   </td>
                 </tr>
               )}

@@ -5,12 +5,14 @@ import { PAGE_SIZE_SCRIPT } from "@/components/features/players/players-table-ro
 import { getOpinions, getSnapshot } from "@/lib/data";
 import { buildPlayerRows } from "@/lib/fpl";
 import { playersMetadata } from "@/lib/metadata";
+import { seasonOf } from "@/lib/recap/context";
 import { buildClubs } from "@/lib/stats/teams";
 
 export const metadata: Metadata = playersMetadata;
 
 export default function PlayersPage() {
-  const { bootstrap } = getSnapshot();
+  const snapshot = getSnapshot();
+  const { bootstrap } = snapshot;
   const packed = packPlayers(buildPlayerRows(bootstrap));
   // Club names for the club filter and slugs for the links to club pages; the rows carry only the codes.
   const slugs = new Map(buildClubs(bootstrap.teams).map((c) => [c.id, c.slug]));
@@ -20,7 +22,7 @@ export default function PlayersPage() {
     <>
       {/* Holds the room for a saved rows-per-page choice before the first paint (see players-table-rows.ts). */}
       <script dangerouslySetInnerHTML={{ __html: PAGE_SIZE_SCRIPT }} />
-      <PlayersDataTable packed={packed} clubs={clubs} opinions={getOpinions() !== null} />
+      <PlayersDataTable packed={packed} clubs={clubs} opinions={getOpinions() !== null} season={seasonOf(snapshot)} />
     </>
   );
 }
