@@ -1,6 +1,6 @@
 # Minutes model: the evidence
 
-The test of a better start-chance and minutes model, run on 24 December 2026 to the plan in [minutes-model-plan.md](minutes-model-plan.md). The Python is in `/home/claude/research/minutes/` (`features.py`, `wf.py`, `dev1.py` to `dev3.py`, `final.py`, `export.py`); it reads the backtest's tables and isn't in this repository.
+The test of a better start-chance and minutes model, run on 24 December 2026 to the plan in [minutes-model-plan.md](minutes-model-plan.md). The Python is in [`evals/minutes-model/`](../evals/minutes-model/README.md); it reads the original backtest's tables, which are not in this repository.
 
 ## Development (2023/24 and 2024/25, 76 gameweeks)
 
