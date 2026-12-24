@@ -55,8 +55,11 @@ function Runs({ title, runs, clubs }: Readonly<{ title: string; runs: RankedRun[
         {runs.map((r) => (
           <li key={r.team}>
             <Shirt club={r.team} size={26} />
-            <RunClub team={r.team} clubs={clubs} />
-            {(r.blanks > 0 || r.doubles > 0) && <small>{oddWeeks(r)}</small>}
+            {/* On a phone the two lists share the width, so the note goes under the code. */}
+            <div className="flex flex-col leading-tight md:flex-row md:items-baseline md:gap-2.5">
+              <RunClub team={r.team} clubs={clubs} />
+              {(r.blanks > 0 || r.doubles > 0) && <small className="whitespace-nowrap">{oddWeeks(r)}</small>}
+            </div>
             <span>{r.average.toFixed(1)}</span>
           </li>
         ))}

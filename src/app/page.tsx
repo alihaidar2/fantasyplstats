@@ -74,7 +74,7 @@ export default function Home() {
         <SectionHead
           id="plan"
           title={deadline ? `Plan for Gameweek ${deadline.gameweek}` : "Fixtures and prices"}
-          note={expected.length > 0 ? "Kind runs, expected points and price moves" : "Who has a kind run, and whose price just moved"}
+          note={expected.length > 0 ? "Kind runs, expected points and price moves" : deadline ? "Who has a kind run, and whose price just moved" : "Whose price just moved"}
         />
         <div className="grid gap-3 md:gap-[18px]">
           <FixturesPanel data={thisWeek} />

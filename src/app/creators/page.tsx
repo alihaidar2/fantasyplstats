@@ -43,7 +43,7 @@ export default function CreatorsPage() {
           latest ? (
             <>
               What {latest.calls.length} well-known FPL {latest.calls.length === 1 ? "manager" : "managers"}{" "}
-              {latest.deadline.passed ? "said they were doing" : "say they're doing"} {latest.lastSeason ? "that gameweek" : "this gameweek"}, taken from their
+              {latest.deadline.passed ? "said they were doing" : "say they're doing"} {latest.lastSeason ? "that gameweek" : `for Gameweek ${latest.gameweek}`}, taken from their
               free podcasts: {latest.finalCount} final {latest.finalCount === 1 ? "team" : "teams"}
               {latest.provisionalCount > 0 && <>, {latest.provisionalCount} still early thoughts</>}. Plans change up to
               the deadline, so early thoughts are a guide, not a team sheet.
