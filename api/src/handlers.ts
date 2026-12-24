@@ -1,4 +1,4 @@
-// The rival analysis API, without Azure: plain functions from a request's
+// The API for the Mini-league hub and the planner's team import, without Azure: plain functions from a request's
 // parts to an answer, so the tests and scripts/serve-with-api.ts can call
 // them. index.ts connects them to Azure Functions.
 //
@@ -6,8 +6,9 @@
 // the site's not-found page, which could replace our JSON.
 
 import { FplRequestError, type FplEntryClient, type FplLeagueClient } from "../../src/lib/fpl/client";
-import { STANDINGS_PAGE_SIZE, type EntryLeague, type EntryPicks, type LeagueStandings } from "../../src/lib/fpl/entry";
+import { STANDINGS_PAGE_SIZE, type EntryHistory, type EntryLeague, type EntryPicks, type LeagueStandings } from "../../src/lib/fpl/entry";
 import { MAX_TEAMS, parseId, type ApiErrorCode, type EntryAnswer, type RivalsAnswer, type RivalTeam } from "../../src/lib/stats/rivals";
+import type { LeagueHistoryAnswer, TeamHistoryFile } from "../../src/lib/stats/league-history";
 import { isFreeHit, teamAnswer, type TeamAnswer } from "../../src/lib/stats/team-import";
 import { createCache, createRateLimiter, type Cache, type RateLimiter } from "./memory";
 
@@ -17,7 +18,7 @@ export interface Answer {
   body: unknown;
 }
 
-export type Client = FplLeagueClient & Pick<FplEntryClient, "getEntryPicks">;
+export type Client = FplLeagueClient & Pick<FplEntryClient, "getEntryPicks" | "getEntryHistory">;
 
 export interface HandlerOptions {
   client: Client;
@@ -31,6 +32,14 @@ export interface HandlerOptions {
 
 /** How long FPL's answers are reused. FPL itself serves teams up to about 10 minutes old. */
 export const CACHE_TTL_MS = 10 * 60_000;
+/**
+ * How long a team's season is reused. It only changes while a gameweek is
+ * played and settled, and the key has the gameweek in it, so a new one is
+ * always asked for. The page marks figures that may still move.
+ */
+export const HISTORY_TTL_MS = 60 * 60_000;
+/** The share of the time limit a league's histories may take: teams not read by then are left out rather than failing the rest. */
+const HISTORY_SHARE = 0.8;
 /** How long a browser may reuse an answer. */
 const MAX_AGE_SECONDS = 300;
 
@@ -67,6 +76,7 @@ const isPrivate = (league: EntryLeague) => league.league_type !== "s";
 export const cacheKeys = {
   entry: (entry: number) => `entry:${entry}`,
   standings: (league: number, page: number, gameweek: number) => `league:${league}:page:${page}:gw:${gameweek}`,
+  history: (entry: number, gameweek: number) => `history:${entry}:gw:${gameweek}`,
   picks: (entry: number, gameweek: number) => `picks:${entry}:gw:${gameweek}`,
 };
 
@@ -96,6 +106,13 @@ const toTeam = (row: Pick<StandingsRow, "entry" | "entry_name" | "rank" | "total
   picks: picks.picks.map((p) => [p.element, p.multiplier]),
 });
 
+/** A season as the page needs it: earlier seasons and the money are dropped before it is kept. */
+const toHistory = (entry: number, { current, chips }: EntryHistory): TeamHistoryFile => ({
+  entry,
+  weeks: current.map((w) => [w.event, w.points, w.event_transfers_cost, w.total_points, w.points_on_bench, w.event_transfers, w.overall_rank]),
+  chips: chips.map((c) => [c.name, c.event]),
+});
+
 export function createHandlers(options: HandlerOptions) {
   const { client, cache = createCache(), limiter = createRateLimiter(), timeoutMs = 25_000, log = () => {} } = options;
 
@@ -123,7 +140,8 @@ export function createHandlers(options: HandlerOptions) {
     };
   }
 
-  async function rivals(entryText: string | null | undefined, leagueText: string | null | undefined): Promise<RivalsAnswer> {
+  /** The visitor's league and the rivals nearest them in its table: two FPL requests, or none when they are cached. */
+  async function findRivals(entryText: string | null | undefined, leagueText: string | null | undefined) {
     const entryId = parseId(entryText);
     const leagueId = parseId(leagueText);
     if (entryId === null || leagueId === null) throw new ApiError("bad_request");
@@ -142,7 +160,11 @@ export function createHandlers(options: HandlerOptions) {
     const rows = table.standings.results;
     const nearest = nearestRivals(rows, entryId, league.entry_rank);
     if (nearest.length === 0) throw new ApiError("no_rivals");
+    return { entryId, leagueId, me, league, rank: league.entry_rank, gameweek, table, rows, nearest };
+  }
 
+  async function rivals(entryText: string | null | undefined, leagueText: string | null | undefined): Promise<RivalsAnswer> {
+    const { entryId, leagueId, me, league, rank, gameweek, rows, nearest } = await findRivals(entryText, leagueText);
     const getPicks = (id: number) => cache.get(cacheKeys.picks(id, gameweek), CACHE_TTL_MS, () => client.getEntryPicks(id, gameweek));
     // The visitor's first: without their team there is nothing to compare.
     let mine: EntryPicks;
@@ -161,7 +183,7 @@ export function createHandlers(options: HandlerOptions) {
     const myRow = rows.find((r) => r.entry === entryId) ?? {
       entry: entryId,
       entry_name: me.name,
-      rank: league.entry_rank,
+      rank,
       total: mine.entry_history.total_points,
     };
     return {
@@ -171,6 +193,36 @@ export function createHandlers(options: HandlerOptions) {
       rivals: teams,
       missing: nearest.length - teams.length,
     };
+  }
+
+  /**
+   * The season of each team `rivals` compares, one FPL request a team. The
+   * page asks for it after the comparison is on screen. A team FPL fails on,
+   * or doesn't answer for in time, is left out and counted; its request goes
+   * on, so trying again finds it in the cache.
+   */
+  async function leagueHistory(entryText: string | null | undefined, leagueText: string | null | undefined): Promise<LeagueHistoryAnswer> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new ApiError("fpl_unavailable")), timeoutMs * HISTORY_SHARE);
+    });
+    // Not waited for until the rivals are known, so a rejection before then isn't an unhandled one.
+    late.catch(() => {});
+    try {
+      const { entryId, gameweek, table, nearest } = await findRivals(entryText, leagueText);
+      const ids = [entryId, ...nearest.map((r) => r.entry)];
+      const results = await Promise.allSettled(
+        ids.map((id) =>
+          Promise.race([cache.get(cacheKeys.history(id, gameweek), HISTORY_TTL_MS, async () => toHistory(id, await client.getEntryHistory(id))), late]),
+        ),
+      );
+      const teams = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      const failure = results.find((r) => r.status === "rejected");
+      if (teams.length === 0 && failure) throw isNotFound(failure.reason) ? new ApiError("fpl_unavailable") : failure.reason;
+      return { gameweek, from: table.league.start_event ?? 1, teams, missing: ids.length - teams.length };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -209,7 +261,7 @@ export function createHandlers(options: HandlerOptions) {
       });
       const body = await Promise.race([run(), late]);
       // An answer with teams missing may be complete a moment later.
-      const complete = (body as Partial<RivalsAnswer>).missing ? "no-store" : `public, max-age=${MAX_AGE_SECONDS}`;
+      const complete = (body as { missing?: number }).missing ? "no-store" : `public, max-age=${MAX_AGE_SECONDS}`;
       return { status: 200, headers: { ...headers, "Cache-Control": complete }, body };
     } catch (error) {
       const code = errorCode(error);
@@ -229,5 +281,7 @@ export function createHandlers(options: HandlerOptions) {
     team: (caller: string, id: string | null | undefined) => answer(caller, () => team(id)),
     rivals: (caller: string, entryId: string | null | undefined, league: string | null | undefined) =>
       answer(caller, () => rivals(entryId, league)),
+    leagueHistory: (caller: string, entryId: string | null | undefined, league: string | null | undefined) =>
+      answer(caller, () => leagueHistory(entryId, league)),
   };
 }

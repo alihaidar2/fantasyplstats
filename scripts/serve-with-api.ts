@@ -48,5 +48,7 @@ createServer((req, res) => {
   else if (url.pathname === "/api/live") void service.live().then((a) => sendAnswer(res, a));
   else if (url.pathname === "/api/rivals") {
     void service.rivals("local", url.searchParams.get("entry"), url.searchParams.get("league")).then((a) => sendAnswer(res, a));
+  } else if (url.pathname === "/api/league-history") {
+    void service.leagueHistory("local", url.searchParams.get("entry"), url.searchParams.get("league")).then((a) => sendAnswer(res, a));
   } else sendFile(res, url.pathname);
 }).listen(port, "127.0.0.1", () => console.log(`http://localhost:${port}/tools/rivals/`));
