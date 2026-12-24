@@ -35,7 +35,7 @@ export function HubNav({ current, opinions }: Readonly<{ current: string; /** Wh
     <nav
       ref={track}
       aria-label="Player tools"
-      className="seg seg-page relative mb-4 self-start overflow-x-auto [scrollbar-width:none] md:mb-5"
+      className="seg seg-page relative mb-4 self-start overflow-x-auto [scrollbar-width:none] md:mb-5 xl:[&>a]:px-[13px]"
     >
       {HUB_LINKS.filter((l) => opinions || l.href !== PATHS.opinions).map((l) => (
         <Link key={l.href} href={l.href} prefetch={false} aria-current={l.href === current ? "page" : undefined}>

@@ -2,7 +2,6 @@
 
 import type { AvailabilityStatus } from "@/lib/fpl/transforms";
 import type { WatchablePlayer } from "@/lib/stats/watchlist";
-import { cn } from "@/lib/utils";
 import { toggleWatched, useIsWatched } from "./watch-store";
 
 /** Outlined, or filled inside a pressed button (`.star` in globals.css). */
@@ -28,7 +27,7 @@ export function WatchButton({
   return (
     <button
       type="button"
-      className={cn("watch", className)}
+      className={className ? `watch ${className}` : "watch"}
       aria-pressed={useIsWatched(player.code)}
       aria-label={`Watch ${player.name}`}
       onClick={onToggle ?? (() => toggleWatched(player, season))}

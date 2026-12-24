@@ -132,7 +132,7 @@ function Cards({ list, data, onRemove }: Readonly<{ list: readonly Watched[]; da
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-subtle">
           Watching {list.length} {list.length === 1 ? "player" : "players"}
-          {rows.length > 0 && (changed > 0 ? `. ${changed} changed since you added them, shown first.` : ". Nothing has changed since you added them.")}
+          {rows.length > 0 && (changed > 0 ? `. ${changed} changed since you added them${changed < rows.length ? ", shown first" : ""}.` : ". Nothing has changed since you added them.")}
         </p>
         {compared.length > 1 && (
           <Link href={`${PATHS.compare}?${encodeCompareIds(compared.map((r) => r.player.id), data.season)}`} prefetch={false} className="btn">
@@ -214,7 +214,7 @@ function Card({ row: { watched, player: p, changes }, data, onRemove }: Readonly
         <WatchButton player={watchable(p)} season={data.season} onToggle={() => onRemove(watched)} className="-mr-2.5" />
       </div>
 
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(74px,1fr))] gap-3">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Figure label="Price" note={`${formatTenths(watched.season === data.season ? watched.price : p.price)} when added`}>
           {formatTenths(p.price)}
         </Figure>
