@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 458" width="768" height="458" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title id="t">League simulator calibration</title>
+<desc id="d">Stated chance against how often it happened on the test half. Points on the diagonal are perfectly calibrated.</desc>
+<rect width="768" height="458" rx="12" fill="#ffffff"/>
+<text x="56" y="28" font-size="16" font-weight="650" fill="#191919">When the simulator says 30%, does it happen 30% of the time?</text>
+<circle cx="61.0" cy="46.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="72" y="50" font-size="12" fill="#666666">Winning the league</text>
+<rect x="205.3" y="41.5" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="220.8" y="50" font-size="12" fill="#666666">Finishing above a rival</text>
+<line x1="386.6" y1="46" x2="408.6" y2="46" stroke="#666666" stroke-dasharray="4 4"/>
+<text x="414.6" y="50" font-size="12" fill="#666666">Perfect</text>
+<text x="56" y="84" font-size="13" font-weight="600" fill="#191919">Leagues with squads (92 test teams)</text>
+<line x1="56" y1="396" x2="356" y2="396" stroke="#e6e6e6"/>
+<line x1="56" y1="396" x2="56" y2="96" stroke="#e6e6e6"/>
+<text x="48" y="400" font-size="12" text-anchor="end" fill="#666666">0%</text>
+<text x="56" y="414" font-size="12" text-anchor="middle" fill="#666666">0%</text>
+<line x1="56" y1="321" x2="356" y2="321" stroke="#e6e6e6"/>
+<line x1="131" y1="396" x2="131" y2="96" stroke="#e6e6e6"/>
+<text x="48" y="325" font-size="12" text-anchor="end" fill="#666666">25%</text>
+<text x="131" y="414" font-size="12" text-anchor="middle" fill="#666666">25%</text>
+<line x1="56" y1="246" x2="356" y2="246" stroke="#e6e6e6"/>
+<line x1="206" y1="396" x2="206" y2="96" stroke="#e6e6e6"/>
+<text x="48" y="250" font-size="12" text-anchor="end" fill="#666666">50%</text>
+<text x="206" y="414" font-size="12" text-anchor="middle" fill="#666666">50%</text>
+<line x1="56" y1="171" x2="356" y2="171" stroke="#e6e6e6"/>
+<line x1="281" y1="396" x2="281" y2="96" stroke="#e6e6e6"/>
+<text x="48" y="175" font-size="12" text-anchor="end" fill="#666666">75%</text>
+<text x="281" y="414" font-size="12" text-anchor="middle" fill="#666666">75%</text>
+<line x1="56" y1="96" x2="356" y2="96" stroke="#e6e6e6"/>
+<line x1="356" y1="396" x2="356" y2="96" stroke="#e6e6e6"/>
+<text x="48" y="100" font-size="12" text-anchor="end" fill="#666666">100%</text>
+<text x="356" y="414" font-size="12" text-anchor="middle" fill="#666666">100%</text>
+<line x1="56" y1="396" x2="356" y2="96" stroke="#666666" stroke-dasharray="4 4"/>
+<text x="206" y="436" font-size="12" text-anchor="middle" fill="#666666">Stated chance</text>
+<text transform="translate(14 246) rotate(-90)" font-size="12" text-anchor="middle" fill="#666666">How often it happened</text>
+<polyline fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" points="62.5,390.7 98.9,353.8 130.0,323.8 159.3,293.7 190.5,259.1 219.6,219.8 250.3,188.9 280.2,155.8 310.1,117.6 343.1,99.9"/>
+<g><title>Winning the league: said 2%, happened 2% (22,007 forecasts)</title><circle cx="62.5" cy="390.7" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 14%, happened 14% (3,563 forecasts)</title><circle cx="98.9" cy="353.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 25%, happened 24% (1,875 forecasts)</title><circle cx="130.0" cy="323.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 34%, happened 34% (1,149 forecasts)</title><circle cx="159.3" cy="293.7" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 45%, happened 46% (780 forecasts)</title><circle cx="190.5" cy="259.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 55%, happened 59% (676 forecasts)</title><circle cx="219.6" cy="219.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 65%, happened 69% (465 forecasts)</title><circle cx="250.3" cy="188.9" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 75%, happened 80% (346 forecasts)</title><circle cx="280.2" cy="155.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 85%, happened 93% (319 forecasts)</title><circle cx="310.1" cy="117.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 96%, happened 99% (380 forecasts)</title><circle cx="343.1" cy="99.9" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<polyline fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" points="66.7,387.1 100.8,351.3 131.0,317.3 161.0,283.5 190.7,255.5 220.9,234.5 251.0,204.5 281.0,170.9 310.7,141.3 345.0,104.2"/>
+<g><title>Finishing above a rival: said 4%, happened 3% (22,427 forecasts)</title><rect x="62.2" y="382.6" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 15%, happened 15% (14,174 forecasts)</title><rect x="96.3" y="346.8" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 25%, happened 26% (14,659 forecasts)</title><rect x="126.5" y="312.8" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 35%, happened 38% (14,690 forecasts)</title><rect x="156.5" y="279.0" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 45%, happened 47% (15,584 forecasts)</title><rect x="186.2" y="251.0" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 55%, happened 54% (15,081 forecasts)</title><rect x="216.4" y="230.0" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 65%, happened 64% (14,433 forecasts)</title><rect x="246.5" y="200.0" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 75%, happened 75% (14,743 forecasts)</title><rect x="276.5" y="166.4" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 85%, happened 85% (14,625 forecasts)</title><rect x="306.2" y="136.8" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 96%, happened 97% (22,604 forecasts)</title><rect x="340.5" y="99.7" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<text x="440" y="84" font-size="13" font-weight="600" fill="#191919">Points only (1,250 test teams)</text>
+<line x1="440" y1="396" x2="740" y2="396" stroke="#e6e6e6"/>
+<line x1="440" y1="396" x2="440" y2="96" stroke="#e6e6e6"/>
+<text x="432" y="400" font-size="12" text-anchor="end" fill="#666666">0%</text>
+<text x="440" y="414" font-size="12" text-anchor="middle" fill="#666666">0%</text>
+<line x1="440" y1="321" x2="740" y2="321" stroke="#e6e6e6"/>
+<line x1="515" y1="396" x2="515" y2="96" stroke="#e6e6e6"/>
+<text x="432" y="325" font-size="12" text-anchor="end" fill="#666666">25%</text>
+<text x="515" y="414" font-size="12" text-anchor="middle" fill="#666666">25%</text>
+<line x1="440" y1="246" x2="740" y2="246" stroke="#e6e6e6"/>
+<line x1="590" y1="396" x2="590" y2="96" stroke="#e6e6e6"/>
+<text x="432" y="250" font-size="12" text-anchor="end" fill="#666666">50%</text>
+<text x="590" y="414" font-size="12" text-anchor="middle" fill="#666666">50%</text>
+<line x1="440" y1="171" x2="740" y2="171" stroke="#e6e6e6"/>
+<line x1="665" y1="396" x2="665" y2="96" stroke="#e6e6e6"/>
+<text x="432" y="175" font-size="12" text-anchor="end" fill="#666666">75%</text>
+<text x="665" y="414" font-size="12" text-anchor="middle" fill="#666666">75%</text>
+<line x1="440" y1="96" x2="740" y2="96" stroke="#e6e6e6"/>
+<line x1="740" y1="396" x2="740" y2="96" stroke="#e6e6e6"/>
+<text x="432" y="100" font-size="12" text-anchor="end" fill="#666666">100%</text>
+<text x="740" y="414" font-size="12" text-anchor="middle" fill="#666666">100%</text>
+<line x1="440" y1="396" x2="740" y2="96" stroke="#666666" stroke-dasharray="4 4"/>
+<text x="590" y="436" font-size="12" text-anchor="middle" fill="#666666">Stated chance</text>
+<polyline fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" points="446.1,390.1 483.1,352.6 513.7,321.2 543.9,290.6 574.0,261.9 604.1,230.5 634.3,201.5 664.1,169.9 694.4,146.6 725.6,113.5"/>
+<g><title>Winning the league: said 2%, happened 2% (312,692 forecasts)</title><circle cx="446.1" cy="390.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 14%, happened 14% (52,567 forecasts)</title><circle cx="483.1" cy="352.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 25%, happened 25% (28,659 forecasts)</title><circle cx="513.7" cy="321.2" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 35%, happened 35% (18,711 forecasts)</title><circle cx="543.9" cy="290.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 45%, happened 45% (12,789 forecasts)</title><circle cx="574.0" cy="261.9" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 55%, happened 55% (9,264 forecasts)</title><circle cx="604.1" cy="230.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 65%, happened 65% (6,733 forecasts)</title><circle cx="634.3" cy="201.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 75%, happened 75% (5,075 forecasts)</title><circle cx="664.1" cy="169.9" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 85%, happened 83% (3,816 forecasts)</title><circle cx="694.4" cy="146.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Winning the league: said 95%, happened 94% (3,494 forecasts)</title><circle cx="725.6" cy="113.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/></g>
+<polyline fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" points="449.7,385.5 484.5,350.0 514.8,319.6 544.9,290.0 575.0,260.6 604.8,231.4 635.0,202.8 665.0,172.8 695.3,142.4 730.2,106.4"/>
+<g><title>Finishing above a rival: said 3%, happened 3% (425,963 forecasts)</title><rect x="445.2" y="381.0" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 15%, happened 15% (212,397 forecasts)</title><rect x="480.0" y="345.5" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 25%, happened 25% (192,560 forecasts)</title><rect x="510.3" y="315.1" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 35%, happened 35% (185,187 forecasts)</title><rect x="540.4" y="285.5" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 45%, happened 45% (189,446 forecasts)</title><rect x="570.5" y="256.1" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 55%, happened 55% (189,453 forecasts)</title><rect x="600.3" y="226.9" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 65%, happened 64% (185,950 forecasts)</title><rect x="630.5" y="198.3" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 75%, happened 74% (191,857 forecasts)</title><rect x="660.5" y="168.3" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 85%, happened 85% (210,523 forecasts)</title><rect x="690.8" y="137.9" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+<g><title>Finishing above a rival: said 97%, happened 97% (427,764 forecasts)</title><rect x="725.7" y="101.9" width="9" height="9" rx="1.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/></g>
+</svg>
