@@ -364,6 +364,28 @@ test("the mini-league hub follows a league: the table, a rival, the season and t
   await expect(page.getByLabel("Choose a rival")).toHaveValue("3");
 });
 
+// ─── Season leaders ─────────────────────────────────────────────────────────
+
+test("the season leaders change with the position and per 90, and keep their view in the address", async ({ page }) => {
+  await page.goto(PATHS.leaders);
+  const points = page.getByRole("region", { name: "Points", exact: true });
+  await expect(points.getByRole("listitem")).toHaveCount(5);
+  await page.getByRole("button", { name: "Top 10" }).click();
+  await expect(points.getByRole("listitem")).toHaveCount(10);
+
+  await page.getByRole("button", { name: "Goalkeepers" }).click();
+  await expect(page).toHaveURL(/\?pos=gk$/);
+  await expect(page.getByRole("region", { name: "Saves", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Goals", exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Per 90" }).click();
+  await expect(page).toHaveURL(/\?per=90&pos=gk$/);
+  await expect(page.getByRole("status").filter({ hasText: "goalkeepers only, per 90 minutes" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Saves per 90" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Minutes", exact: true })).toHaveCount(0);
+});
+
 // ─── Players table ──────────────────────────────────────────────────────────
 
 test.describe("the players table", () => {

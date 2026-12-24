@@ -161,6 +161,7 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   [PATHS.swings]: "runs easier harder",
   [PATHS.rotation]: "rotate planners goalkeepers keepers defenders bench cheap clean sheets",
   [PATHS.players]: "table stats search",
+  [PATHS.leaders]: "top scorers most goals assists golden boot xg clean sheets bonus saves per 90",
   [PATHS.availability]: "injured doubtful doubts availability fitness news flags",
   [PATHS.suspensions]: "suspended yellow red cards bans banned bookings",
   [PATHS.prices]: "risers fallers rises falls",

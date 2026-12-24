@@ -6,6 +6,7 @@ import { PATHS } from "@/lib/site";
 
 const HUB_LINKS = [
   { href: PATHS.players, label: "All players" },
+  { href: PATHS.leaders, label: "Season leaders" },
   { href: PATHS.watchlist, label: "Watchlist" },
   { href: PATHS.availability, label: "Injuries" },
   { href: PATHS.suspensions, label: "Suspension watch" },
