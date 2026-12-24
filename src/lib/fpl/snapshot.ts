@@ -355,6 +355,24 @@ export function planDreamTeams(args: {
   return { fetch, reuse };
 }
 
+/**
+ * When each gameweek's deadline was first seen at its present time: carried
+ * over while the previous snapshot has the same deadline, and now for one that
+ * is new or has moved (or when there is no previous snapshot to ask).
+ */
+export function deadlinesSeen(
+  events: Bootstrap["events"],
+  previous: Pick<Snapshot, "bootstrap" | "deadlineSeen"> | null,
+  now: Date,
+): Record<string, string> {
+  const before = new Map(previous?.bootstrap.events.map((e) => [e.id, e.deadline_time]));
+  return Object.fromEntries(
+    events
+      .filter((e) => e.deadline_time !== null)
+      .map((e) => [e.id, (before.get(e.id) === e.deadline_time && previous?.deadlineSeen?.[e.id]) || now.toISOString()]),
+  );
+}
+
 export interface BuildSnapshotOptions {
   client: SnapshotClient;
   previous?: Snapshot | null;
@@ -449,6 +467,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Buil
       dreamTeams,
       live,
       ...(previousLive ? { previousLive } : {}),
+      deadlineSeen: deadlinesSeen(bootstrap.events, previous, now),
     },
     warn,
   );

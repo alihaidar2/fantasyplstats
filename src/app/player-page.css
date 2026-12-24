@@ -96,6 +96,15 @@
     flex: 1;
     padding-inline: 12px;
   }
+  /* On a phone the star stands alone; its word is still read out. */
+  .band .actions .watch-btn {
+    flex: none;
+    width: 50px;
+    padding: 0;
+  }
+  .watch-btn span {
+    @apply sr-only;
+  }
 
   /* The next fixtures: a card on the grass. */
   .nx {
@@ -192,6 +201,13 @@
     .band .actions .btn {
       flex: none;
       padding-inline: 24px;
+    }
+    .band .actions .watch-btn {
+      width: auto;
+      padding-inline: 20px;
+    }
+    .watch-btn span {
+      @apply not-sr-only;
     }
     .nx {
       padding: 20px 22px 22px;

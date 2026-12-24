@@ -247,6 +247,16 @@ export function opinionsMetadata(gameweek: number | null): Metadata {
   return gameweek ? metadata : { ...metadata, robots: { index: false } };
 }
 
+/** The visitor's own watchlist: it is built empty, so it stays out of search results and the sitemap. */
+export const watchlistMetadata: Metadata = {
+  ...pageMetadata({
+    title: "Your FPL watchlist",
+    description: "The Fantasy Premier League players you've starred: price and availability changes since, form, expected points and next fixtures.",
+    path: PATHS.watchlist,
+  }),
+  robots: { index: false },
+};
+
 /** A tracked manager's page: their name and gameweek in the title. */
 export function managerMetadata(manager: { id: string; name: string; gameweek: number }): Metadata {
   return pageMetadata({
