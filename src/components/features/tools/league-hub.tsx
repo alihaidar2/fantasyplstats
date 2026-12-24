@@ -9,12 +9,14 @@ import * as React from "react";
 import { CHIP_RULES_SEASON } from "@/lib/creators/chips";
 import { nextRival } from "@/lib/stats/head-to-head";
 import { decodeHistories, type LeagueHistoryAnswer } from "@/lib/stats/league-history";
+import type { LiveFeed } from "@/lib/stats/live-feed";
 import { API_ERRORS, compareRivals, MAX_TEAMS, type ApiErrorCode, type RivalsAnswer } from "@/lib/stats/rivals";
 import { LeagueChips } from "./league-chips";
 import { LeagueDuel } from "./league-duel";
+import { LeagueLive, useHubLive } from "./league-live";
 import { LeaguePlayers } from "./league-players";
 import { LeagueSeason, type SeasonTeam } from "./league-season";
-import { GameweekPoints, LeagueTable } from "./league-table";
+import { LeagueTable } from "./league-table";
 import { nameOf, number, plural, STACK, type LeagueData } from "./league-ui";
 import styles from "./rivals.module.css";
 
@@ -100,6 +102,7 @@ export function LeagueHub({
   onRival,
   onRetryHistory,
   example = false,
+  liveExample,
 }: Readonly<{
   answer: RivalsAnswer;
   history: HistoryState;
@@ -111,6 +114,8 @@ export function LeagueHub({
   onRival: (entry: number) => void;
   onRetryHistory?: () => void;
   example?: boolean;
+  /** The example's made-up gameweek in play, in place of the live feed. */
+  liveExample?: LiveFeed | null;
 }>) {
   const comparison = React.useMemo(() => compareRivals(answer), [answer]);
   const rival = answer.rivals.some((r) => r.entry === wanted) ? wanted : nextRival(answer.you, answer.rivals);
@@ -147,6 +152,10 @@ export function LeagueHub({
     return { teams, from: history.data.from, gameweek: history.data.gameweek, settled: Math.min(settled, history.data.gameweek), missing: answer.rivals.length + 1 - teams.length };
   }, [history, answer, settled]);
 
+  // The gameweek as it is being played: above everything during it, in the League part otherwise.
+  const live = useHubLive(answer, data, seasons, liveExample);
+  const liveNow = <LeagueLive live={live} answer={answer} data={data} seasonStatus={history.status} example={example} />;
+
   const captain = comparison.captains.find((c) => c.yours);
   const threat = comparison.theyHave[0];
   const figures = [
@@ -182,6 +191,8 @@ export function LeagueHub({
         )}
       </div>
 
+      {live.top && liveNow}
+
       <dl className="strip">
         {figures.map((f) => (
           <div key={f.label}>
@@ -210,7 +221,7 @@ export function LeagueHub({
         {part === "league" && (
           <div className={example ? STACK : "grid items-start gap-3 md:gap-[18px] lg:grid-cols-2"}>
             <LeagueTable comparison={comparison} answer={answer} data={data} selected={rival} onCompare={compare} />
-            {!example && <GameweekPoints answer={answer} data={data} />}
+            {!example && !live.top && liveNow}
           </div>
         )}
         {part === "head-to-head" && (

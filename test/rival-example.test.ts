@@ -3,11 +3,15 @@ import { buildRivalExample, EXAMPLE_RIVALS } from "../src/lib/rival-example";
 import { parseSnapshot } from "../src/lib/fpl";
 import { decodeHistories, isLeagueHistoryAnswer } from "../src/lib/stats/league-history";
 import { compareRivals, isRivalsAnswer } from "../src/lib/stats/rivals";
+import { gameweekFacts } from "../src/lib/stats/auto-subs";
+import { cheerFor, liveLeague } from "../src/lib/stats/league-live";
+import { projectedPoints } from "../src/lib/stats/live";
+import { isLiveFeed, unpackLiveFeed } from "../src/lib/stats/live-feed";
 import { loadRecapRaw } from "./recap/helpers";
 
 describe("the mini-league hub's example", () => {
   // The recorded snapshot with full player data.
-  const { bootstrap } = parseSnapshot(loadRecapRaw("snapshot.json"));
+  const { bootstrap, fixtures } = parseSnapshot(loadRecapRaw("snapshot.json"));
   const { answer, history, players, next } = buildRivalExample(bootstrap)!;
   const teams = [answer.you, ...answer.rivals];
 
@@ -45,7 +49,32 @@ describe("the mini-league hub's example", () => {
     expect(comparison.theyHave.length).toBeGreaterThan(2);
     expect(comparison.youHave.length).toBeGreaterThan(0);
     expect(comparison.captains.length).toBeGreaterThan(1);
-    expect(buildRivalExample(bootstrap)).toEqual({ answer, history, players, next });
+    expect(buildRivalExample(bootstrap)).toEqual({ answer, history, players, next, live: null });
+  });
+
+  it("has a gameweek in play for the live table, with a substitution and an armband to project", () => {
+    const example = buildRivalExample(bootstrap, undefined, fixtures)!;
+    expect(example.answer).toEqual(answer);
+    expect(isLiveFeed(example.live)).toBe(true);
+    const data = unpackLiveFeed(example.live!);
+    expect(data.live.gameweek).toBe(answer.gameweek);
+    const byId = new Map(example.players.map((p) => [p.id, p]));
+    const facts = gameweekFacts(data, (id) => byId.get(id)?.teamId);
+    expect(facts.inPlay).toBe(true);
+    expect(facts.over).toBe(false);
+    const position = (id: number) => byId.get(id)?.position;
+    const seasons = { teams: [...decodeHistories(history).values()].map((h) => ({ history: h })), from: history.from };
+    const { rows, totals } = liveLeague(answer, projectedPoints(data), facts, position, seasons);
+    expect(totals).toBe(true);
+    expect(rows).toHaveLength(EXAMPLE_RIVALS + 1);
+    expect(rows.some((r) => r.subs.length > 0 && !r.subs[0].waiting)).toBe(true);
+    expect(rows.some((r) => r.armband !== null)).toBe(true);
+    expect(rows.some((r) => r.left > 0)).toBe(true);
+    expect(rows.every((r) => r.points > 0)).toBe(true);
+    const cheer = cheerFor(answer, facts, position);
+    expect(cheer.cheer.length).toBeGreaterThan(0);
+    expect(cheer.fear.length).toBeGreaterThan(0);
+    expect(buildRivalExample(bootstrap, undefined, fixtures)).toEqual(example);
   });
 
   it("carries expected points only when there are some", () => {

@@ -144,6 +144,19 @@ describe("GET /api/rivals", () => {
     expect(client.getEntryPicks).toHaveBeenCalledTimes(MAX_TEAMS);
   });
 
+  it("sends each team's vice-captain, and FPL's own substitutions once it has made them", async () => {
+    const made: EntryPicks = { ...picksOf(1), automatic_subs: [{ element_in: 12, element_out: 3 }] };
+    const { api } = setup({ getEntryPicks: async (id) => (id === ME ? made : picksOf(id * 100)) });
+    const body = (await ask(api)).body as RivalsAnswer;
+    expect(isRivalsAnswer(body)).toBe(true);
+    expect(body.you).toMatchObject({ vice: 2, subs: [[12, 3]] });
+    expect(body.you.picks.map(([id]) => id)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    expect(body.rivals[0].vice).toBe(body.rivals[0].picks[1][0]);
+    expect(body.rivals[0].subs).toBeUndefined();
+    expect(isRivalsAnswer({ ...body, you: { ...body.you, vice: "2" } })).toBe(false);
+    expect(isRivalsAnswer({ ...body, you: { ...body.you, subs: [[1]] } })).toBe(false);
+  });
+
   it("asks for the page the visitor is on in a huge league", async () => {
     const { api, client } = setup({
       getEntry: async () => entryOf({ leagues: { classic: [league(100, { rank_count: 90_000, entry_rank: 151 })] } }),
@@ -158,7 +171,7 @@ describe("GET /api/rivals", () => {
 
   it("returns only what the page needs: no managers' names", async () => {
     const body = (await ask(setup().api)).body as RivalsAnswer;
-    expect(Object.keys(body.rivals[0]).sort()).toEqual(["chip", "cost", "entry", "picks", "rank", "team", "total"]);
+    expect(Object.keys(body.rivals[0]).sort()).toEqual(["chip", "cost", "entry", "picks", "rank", "team", "total", "vice"]);
     expect(JSON.stringify(body)).not.toContain("Sample");
   });
 

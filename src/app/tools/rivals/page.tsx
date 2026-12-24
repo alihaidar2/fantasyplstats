@@ -25,7 +25,7 @@ export default function RivalsPage() {
       version={snapshot.generatedAt}
       season={seasonOf(snapshot)}
       settled={settledGameweeks(snapshot.bootstrap.events).at(-1) ?? 0}
-      example={buildRivalExample(snapshot.bootstrap, playerExpected(snapshot))}
+      example={buildRivalExample(snapshot.bootstrap, playerExpected(snapshot), snapshot.fixtures)}
     />
   );
 }

@@ -122,7 +122,7 @@ export function liveLeague(
   });
   const order = (r: LiveRow) => (r.total === null && totals.length ? Infinity : r.place!);
   return {
-    rows: ranked.sort((a, b) => order(a) - order(b) || b.points - a.points || Number(b.yours) - Number(a.yours) || a.entry - b.entry),
+    rows: ranked.sort((a, b) => order(a) - order(b) || (a.total === null ? b.points - a.points : 0) || Number(b.yours) - Number(a.yours) || b.points - a.points || a.entry - b.entry),
     totals: totals.length > 0,
     unread: rows.length - totals.length,
   };
