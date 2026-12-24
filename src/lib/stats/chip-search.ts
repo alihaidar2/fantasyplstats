@@ -117,7 +117,7 @@ export function solveFreeHit(input: SolveInput, week: number): FreeHitValue {
   const { problem: search, ids } = freeFirstWeek(one, [[]]);
   const [found] = searchPlans(search, 1, 100 * stay.value - 0.01);
   const best = found ? planFrom(one, [found.squads[0].map((k) => ids[k])]) : stay;
-  return { week, value: Math.round((best.value - stay.value) * 100) / 100, stay: stay.value, best: best.value, squad: best.weeks[0] };
+  return { week, value: Math.round((best.value - stay.value) * 100_000) / 100_000, stay: stay.value, best: best.value, squad: best.weeks[0] };
 }
 
 // ─── Wildcard ───────────────────────────────────────────────────────────────
@@ -182,7 +182,7 @@ export function solveWildcard(input: SolveInput, later: number = WILDCARD_LATER_
   const { problem: search, ids } = freeFirstWeek(base, laterTransfers(Math.min(base.freeTransfers, MAX_FREE_TRANSFERS), base.weights.length - 1, later));
   const [found] = searchPlans(search, 1, 100 * stay.value - 0.01);
   const best = found ? wildcardPlan(base, found.squads.map((squad) => squad.map((k) => ids[k]))) : stay;
-  return { value: Math.round((best.value - without.value) * 100) / 100, without, with: best };
+  return { value: Math.round((best.value - without.value) * 100_000) / 100_000, without, with: best };
 }
 
 // ─── Both ───────────────────────────────────────────────────────────────────

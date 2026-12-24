@@ -16,6 +16,8 @@ import {
   type ToolPlayer,
 } from "../src/lib/stats/tools";
 import { DEFAULT_PLAN_OPTIONS, planInput } from "../src/lib/stats/best-plan";
+import { quickValues } from "../src/lib/stats/chip-planner";
+import { solveFreeHit } from "../src/lib/stats/chip-search";
 import { solvePlans } from "../src/lib/stats/transfer-solver";
 import { applyViews, canHaveView } from "../src/lib/stats/your-view";
 import { gameweek, loadTools, matchId, player, season } from "./site";
@@ -693,6 +695,80 @@ test("a squad or link from another season is explained, not loaded", async ({ pa
   await page.evaluate(() => localStorage.setItem("fplstats-team-id", "123@2025-26"));
   await page.goto(PATHS.rivals);
   await expect(page.getByLabel("FPL team id")).toHaveValue("");
+});
+
+test("the chip planner values a squad's chips, remembers the ones played and searches only when asked", async ({ page }) => {
+  const start: PlannerState = { ...startTransfers(cheapest.state, tools.byId), bank: 100, freeTransfers: 1 };
+  const state = decodePlannerState(encodePlannerState(start, tools.season), tools.byId).state;
+  const input = planInput({ ...state, chip: "none" }, tools)!;
+  const quick = quickValues(input);
+  const gameweeks = tools.projections!.gameweeks;
+  const loaded: string[] = [];
+  page.on("request", (request) => loaded.push(request.url()));
+  await page.goto(`${PATHS.chips}?${encodePlannerState(start, tools.season)}`);
+
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText("The squad in this page's link");
+  const boost = page.getByRole("region", { name: "Bench Boost", exact: true });
+  const tiles = boost.getByRole("listitem").filter({ hasText: /^Gameweek \d+/ });
+  // The page's sums are the test's own: the bench's expected points, gameweek by gameweek.
+  for (const q of quick) await expect(tiles.nth(q.week)).toContainText(`Gameweek ${gameweeks[q.week]}+${q.bench.toFixed(1)}`);
+  const triple = page.getByRole("region", { name: "Triple Captain", exact: true });
+  await expect(triple).toContainText(`+${quick[0].captain.toFixed(1)}${tools.byId.get(quick[0].lineup.captain)!.name}`);
+
+  // A chip that has been played has no figure in its set's gameweeks, and the tick is kept in the browser.
+  const left = page.getByRole("region", { name: "Chips you have left" });
+  await left.getByRole("checkbox", { name: /^Bench Boost/ }).check();
+  await expect(tiles.first()).toContainText("Played");
+  await expect(boost).toContainText("Played");
+  await page.reload();
+  await expect(left.getByRole("checkbox", { name: /^Bench Boost/ })).toBeChecked();
+  await expect(left.getByRole("checkbox", { name: /^Free Hit/ })).not.toBeChecked();
+
+  // The search is only loaded when it is asked for, and it runs in a worker. Its answer is the test's own.
+  await page.waitForLoadState("networkidle");
+  expect(loaded.filter((url) => /worker/.test(url))).toEqual([]);
+  const hit = page.getByRole("region", { name: "Free Hit", exact: true });
+  await expect(hit).toContainText("not worked out yet");
+  const found = solveFreeHit(input, 0);
+  const worker = page.waitForEvent("worker");
+  await hit.getByRole("button", { name: "Work out Free Hit and Wildcard" }).click();
+  await worker;
+  await expect(hit.getByRole("listitem").filter({ hasText: /^Gameweek \d+/ }).first()).toContainText(
+    `+${found.value.toFixed(1)}${found.squad.in.length} change${found.squad.in.length === 1 ? "" : "s"}`,
+  );
+  const wildcard = page.getByRole("region", { name: "Wildcard", exact: true });
+  await expect(wildcard.getByRole("listitem").filter({ hasText: /^Gameweek \d+/ }).first()).toContainText(/changes?, over gameweeks/);
+  await expect(wildcard).toContainText("no figure: too few gameweeks to count");
+
+  // Later gameweeks are compared on what FPL's list says, and a gameweek with nothing announced says so.
+  const ahead = page.getByRole("group", { name: "Every gameweek still to come for your squad" });
+  await expect(ahead.getByRole("row").filter({ hasText: `Gameweek ${gameweeks[0]}` }).first()).toBeVisible();
+  await expect(ahead).toContainText("None announced. Not yet known");
+});
+
+test("the chip planner shows a labelled example without a squad, and takes a team's chips from an import", async ({ page }) => {
+  const { state } = cheapest;
+  const order = [...state.starters, ...state.squad.filter((id) => !state.starters.includes(id))];
+  const answer = { id: 42, team: "Sample United", season: tools.season, gameweek: 3, squadGameweek: 3, freeHit: false, chip: null, picks: order, captain: order[3], vice: order[4], bank: 17, value: 1000, transfers: 0, cost: 0 };
+  await page.route("**/api/team/42", (route) => route.fulfill({ json: { ...answer, chips: [["bboost", 1], ["wildcard", 3]] } }));
+
+  await page.goto(PATHS.chips);
+  await expect(page.getByRole("region", { name: "No squad yet." })).toContainText("Everything below is worked out for the 15 most-owned players");
+  await expect(page.getByRole("heading", { name: /in expected points/ })).toContainText("Example squad");
+  await expect(page.getByRole("region", { name: "Bench Boost", exact: true }).getByRole("listitem").filter({ hasText: /^Gameweek \d+/ }).first()).toContainText(/\+\d+\.\d/);
+
+  const box = page.getByRole("region", { name: "Import your team" });
+  await box.getByLabel("FPL team id or team link").fill("42");
+  await box.getByRole("button", { name: "Load my team" }).click();
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText("Sample United, as it was at the last deadline");
+  await expect(page.getByRole("heading", { name: /in expected points/ })).not.toContainText("Example squad");
+  const left = page.getByRole("region", { name: "Chips you have left" });
+  await expect(left.getByRole("checkbox", { name: /^Bench Boost/ })).toBeChecked();
+  await expect(left.getByRole("checkbox", { name: /^Wildcard/ })).toBeChecked();
+  await expect(left.getByRole("checkbox", { name: /^Triple Captain/ })).not.toBeChecked();
+  await expect(left).toContainText("Ticked from Sample United's history on FPL");
+  // The planner had no squad, so the import is kept for it too.
+  expect(await page.evaluate(() => localStorage.getItem("fplstats-planner"))).toContain(String(order[0]));
 });
 
 // ─── Charts, 404 and XML ────────────────────────────────────────────────────

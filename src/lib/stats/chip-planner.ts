@@ -191,7 +191,7 @@ export function chipStatus(nextGameweek: number, played: ChipsPlayed): ChipStatu
  */
 export interface ChipCalendar {
   season: string;
-  /** `[gameweek, deadline]`, oldest first; the deadline is FPL's ISO time. */
+  /** `[gameweek, deadline]`, oldest first; the deadline is FPL's ISO time, "" when FPL hasn't set one. */
   gameweeks: [gameweek: number, deadline: string][];
   /** Club id (as a string key) to one entry per gameweek in `gameweeks`: none in a blank, two in a double. */
   fixtures: Record<string, FixtureTuple[][]>;

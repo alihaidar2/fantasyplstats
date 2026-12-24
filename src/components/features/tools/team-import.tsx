@@ -18,8 +18,8 @@ interface Props {
   season: string;
   players: PlayerLookup;
   plan: PlannerState;
-  /** Replaces the squad. `team` is the FPL team's name, for the planner's own note and its Undo. */
-  onImport: (next: PlannerState, team: string) => void;
+  /** Replaces the squad. `team` is the FPL team's name, for the planner's own note and its Undo; `answer` is all the API said (the chip planner reads its chips). */
+  onImport: (next: PlannerState, team: string, answer: TeamAnswer) => void;
 }
 
 export function TeamImport({ season, players, plan, onImport }: Readonly<Props>) {
@@ -66,7 +66,7 @@ export function TeamImport({ season, players, plan, onImport }: Readonly<Props>)
     }
     saveTeamId(teamId, season);
     setText(String(teamId));
-    onImport(next.state, answer.data.team);
+    onImport(next.state, answer.data.team, answer.data);
     setStatus({ kind: "loaded", answer: answer.data });
     setOpen(false);
   };

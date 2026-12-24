@@ -17,7 +17,8 @@ export interface Answer {
   body: unknown;
 }
 
-export type Client = FplLeagueClient & Pick<FplEntryClient, "getEntryPicks">;
+/** `getEntryHistory` is optional: the team import adds the chips played when the client has it. */
+export type Client = FplLeagueClient & Pick<FplEntryClient, "getEntryPicks"> & Partial<Pick<FplEntryClient, "getEntryHistory">>;
 
 export interface HandlerOptions {
   client: Client;
@@ -68,6 +69,7 @@ export const cacheKeys = {
   entry: (entry: number) => `entry:${entry}`,
   standings: (league: number, page: number, gameweek: number) => `league:${league}:page:${page}:gw:${gameweek}`,
   picks: (entry: number, gameweek: number) => `picks:${entry}:gw:${gameweek}`,
+  history: (entry: number) => `history:${entry}`,
 };
 
 type StandingsRow = LeagueStandings["standings"]["results"][number];
@@ -176,7 +178,9 @@ export function createHandlers(options: HandlerOptions) {
   /**
    * A team for the squad planner. Two FPL requests (the team, then its newest
    * gameweek's picks), sharing rival analysis's cache; a third only when that
-   * gameweek was a Free Hit, whose squad FPL has since undone.
+   * gameweek was a Free Hit, whose squad FPL has since undone. One more for
+   * the chips the team has played (its history), which the chip planner
+   * reads: if that one fails the team is still answered, without them.
    */
   async function team(idText: string | null | undefined): Promise<TeamAnswer> {
     const id = parseId(idText);
@@ -191,11 +195,24 @@ export function createHandlers(options: HandlerOptions) {
         throw isNotFound(error) ? new ApiError("no_team_yet") : error;
       }
     };
+    const getChips = async (): Promise<Pick<TeamAnswer, "chips">> => {
+      const read = client.getEntryHistory?.bind(client);
+      if (!read) return {};
+      try {
+        const history = await cache.get(cacheKeys.history(id), CACHE_TTL_MS, () => read(id));
+        return { chips: history.chips.map((c): [string, number] => [c.name, c.event]) };
+      } catch (error) {
+        log(`chips left out: ${errorCode(error)}`);
+        return {};
+      }
+    };
+    // Asked for beside the picks, so the answer takes no longer. It never rejects.
+    const chips = getChips();
     const latest = await getPicks(gameweek);
-    if (!isFreeHit(latest)) return teamAnswer(found, gameweek, latest);
+    if (!isFreeHit(latest)) return { ...teamAnswer(found, gameweek, latest), ...(await chips) };
     // A Free Hit in the team's first gameweek has no squad before it to go back to.
     if (gameweek <= 1) throw new ApiError("no_team_yet");
-    return teamAnswer(found, gameweek, latest, await getPicks(gameweek - 1));
+    return { ...teamAnswer(found, gameweek, latest, await getPicks(gameweek - 1)), ...(await chips) };
   }
 
   /** Runs one endpoint behind the rate limit and the time limit, and turns a failure into an answer. */

@@ -1,0 +1,129 @@
+# The chip planner
+
+`/tools/chips/` shows what each chip (Bench Boost, Triple Captain, Free Hit, Wildcard) is worth to a visitor's own squad, and what is known about the gameweeks ahead. It gives figures, what they leave out and how they have done. It never says when to play a chip.
+
+```mermaid
+flowchart LR
+  P["Squad planner's squad<br>(link or this browser)"] --> I["planInput<br>best-plan.ts"]
+  T["Team import<br>GET /api/team/{id}"] --> I
+  E["Example: most-owned 15"] -.->|"no squad"| I
+  D["/tools/data.json<br>expected points, 3 gameweeks"] --> I
+  I --> Q["chip-planner.ts<br>Bench Boost, Triple Captain"]
+  I -->|"on 'Work out'"| W["Web Worker<br>chip-search.ts"]
+  W --> F["Free Hit, Wildcard"]
+  C["The page's calendar<br>every gameweek left"] --> O["chipOutlook<br>doubles, blanks, difficulty"]
+  M[".data/managers.json"] --> R["chip-record.ts<br>tracked managers' chips"]
+```
+
+| File | What it does |
+| --- | --- |
+| `src/lib/stats/chip-planner.ts` | The two sums, which chips are left, and the gameweeks ahead. Loaded with the page. |
+| `src/lib/stats/chip-search.ts` | Free Hit and Wildcard, found exactly with the transfer solver's search. Only the Web Worker loads it. |
+| `src/lib/stats/chip-benchmarks.ts` | The figures on the page that come from recorded data: `CHIP_VALUE_TEST` and `CHIP_BENCHMARKS`. |
+| `src/lib/creators/chip-record.ts` | What the tracked managers got from the chips they played. |
+| `src/lib/chip-pages.ts` | What the build hands the page: the calendar, the example squad, the managers' record. |
+| `src/components/features/tools/chip-planner.tsx`, `chip-context.tsx`, `chips.worker.ts` | The page. |
+| `scripts/eval-chip-planner.ts` | The test of the values. |
+
+## What can be known
+
+| | Known | Not known |
+| --- | --- | --- |
+| Expected points | The next three gameweeks ([projections.md](projections.md)) | Anything later. No value in points is given past the third gameweek. |
+| Doubles and blanks | Those in FPL's fixture list today, and matches with no gameweek yet | Any FPL hasn't announced. A gameweek with none reads "None announced. Not yet known", never "none". |
+| Chip rules | This season's two sets and their last gameweeks (`CHIP_SETS`, `CHIP_RULES_SEASON` in `src/lib/creators/chips.ts`) | Another season's. Then chips left, deadlines and sets are all hidden, and the values stay. |
+| The visitor's chips | Played chips, when the team was imported (FPL's history lists them) | Otherwise the visitor ticks them; ticks are kept in the browser with the season. |
+
+## The values
+
+All four are for the squad as it stands, each gameweek on its own, in the site's expected points.
+
+| Chip | Figure | Gameweeks |
+| --- | --- | --- |
+| Bench Boost | The four substitutes' expected points, with the line-up that expects the most | Each of the three |
+| Triple Captain | The expected points of the starter who expects the most | Each of the three |
+| Free Hit | The best squad the budget allows for that gameweek, minus the present squad, both counted as the transfer solver counts a gameweek: the XI, the captain again, a tenth of each outfield substitute | Each of the three |
+| Wildcard | The best squad the budget allows, held for all three gameweeks, minus the best plan without a chip (the visitor's free transfers, none paid for). Later gameweeks count ×0.85 and ×0.8, as in Best plan | The next deadline only |
+
+Decisions worth knowing:
+
+- **A Wildcard has a figure for the next deadline only.** Played a gameweek later it would be judged on two gameweeks, then one, and look worse for no reason but the horizon. The page says so in the empty tiles.
+- **Nothing is planned after a Wildcard** (`WILDCARD_LATER_TRANSFERS = 0`). Letting its plan use the free transfers that follow took over a minute on some squads. On the tracked managers' squads it would have added WILDCARD_LATER to the Wildcard's sum, so the figure is slightly low, never high. Free transfers are kept through a Wildcard or Free Hit and none is added for that gameweek (FPL's rule since 2024/25); `solveWildcard(input, later)` follows that when `later` is raised.
+- **The comparison differs by chip.** A Free Hit is set against the squad unchanged; a Wildcard against the best plan with normal transfers, because the squad it leaves behind stays.
+- **Prices are list prices**, as everywhere in the planner. The budget is the squad's value today plus the bank.
+- **Nobody FPL has flagged is bought.** He can be kept.
+- **The squad** is the planner's after the transfers planned there, which count as made.
+- **A played chip** has no figure in the gameweeks of its set. Its second-set twin does from Gameweek 20.
+- **Bench Boost's figure is the whole bench.** Without the chip about a tenth of it arrives anyway through automatic substitutions ([transfer-solver.md](transfer-solver.md)); the card says so and the figure is left plain.
+- **No captaincy claim.** Triple Captain's figure is the highest expected points in the XI. The site's test found no evidence that it picks a better captain than the most-captained player.
+
+## Is the search right?
+
+Free Hit and Wildcard reuse `transfer-search.ts` with the first gameweek's transfers free and unlimited. Checked on 24 December 2026 against an independent model in Python (its own formulation, every player in the game, solved by HiGHS; not kept in the repository). EXACT_CASES random cases from the live data: a third the tracked managers' real squads, a third drawn by ownership, a third at random; £0.0m to £4.5m in the bank, 0 to 5 free transfers, one to three gameweeks, players made unbuyable, and made-up doubles and blanks.
+
+| Check | Result |
+| --- | --- |
+| Free Hit's best squad, every gameweek | EXACT_FH |
+| Wildcard's best squad | EXACT_WC |
+| The plan without a chip | EXACT_WITHOUT |
+| Every squad returned, through a rules checker written separately | all legal, all values right |
+
+`test/chip-planner.test.ts` adds cases worked out by hand and 105 small random worlds solved by trying every squad.
+
+## How long it takes
+
+Processor time on a shared two-core server, the same cases:
+
+| | Median | 90% within | Slowest |
+| --- | --- | --- | --- |
+| Free Hit, all three gameweeks | SPEED_FH |
+| Wildcard and the plan without it | SPEED_WC |
+
+A mid-range phone is perhaps four times slower (not measured). The search runs in a Web Worker loaded only when the button is pressed, answers a gameweek at a time and can be cancelled. The worker is WORKER_SIZE; the page's own script is PAGE_SIZE.
+
+## Do the figures hold up?
+
+The test (`npx tsx scripts/eval-chip-planner.ts`): before each deadline from Gameweek 5 to 16 of 2026/27, each chip was valued for the 28 tracked managers' real squads from only what was known then (the expected points worked out walk-forward, £0.5m in the bank, one free transfer). "Happened" is what the same players then scored: the bench's points, the best starter's points, and for the two searches the found squad's XI and captain minus the comparison's, with no automatic substitutions. Brackets are 95% intervals from resampling gameweeks.
+
+TEST_TABLE
+
+What the test can't say:
+
+- One season, twelve gameweeks, no doubles or blanks, and 28 good managers whose squads are alike. Chips are usually saved for doubles and blanks, which the test has none of.
+- FPL keeps no history of injury flags, so the walk-forward searches could buy a player everyone knew was injured. The live page doesn't.
+- The Wildcard is scored over three gameweeks, which is most of what the page counts and little of what a Wildcard is for.
+- The bank and free transfers are assumed.
+
+The figures are `CHIP_VALUE_TEST` in `src/lib/stats/chip-benchmarks.ts`. Update them when the test is run again.
+
+## What a chip has usually been worth
+
+A yardstick beside the visitor's own figures. From FPL's public histories of the first 2,500 teams registered in 2026/27 (entry ids 1 to 2,500, read on 23 December 2026 for [top-managers.md](top-managers.md)), Gameweeks 1 to 16, so the first set of chips only. **These managers registered within a minute or so of the game opening: keener than most, not the average manager.** "Proven" are the 148 of them with three or more top-10,000 finishes, whose teams were read for every gameweek, so their benches and captains can be added up. No names or ids are kept.
+
+| Chip | Measure | Group | Plays | Average (95% interval by gameweek) | By manager only | Mostly played |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bench Boost | Points the four substitutes scored | Proven | 143 | 14.8 (13.8 to 18.9) | 13.9 to 15.8 | Gameweek 1 (102), Gameweek 2 (21) |
+| Triple Captain | The tripled player's points | Proven | 144 | 9.0 (6.3 to 13.0) | 8.5 to 9.5 | Gameweeks 3 (58), 4 (42), 7 (23), 16 (19) |
+| Free Hit | Gameweek's points against the pool's no-chip managers that week, less the manager's usual margin over them | First 2,500 | 1,680 | +4.9 (−3.8 to +10.4) | +4.2 to +5.5 | Gameweeks 14 (450), 3 (377), 15 (201) |
+| Wildcard | The same, over the three gameweeks from the Wildcard (no other chip in them) | First 2,500 | 1,614 | +1.1 (−3.4 to +5.5) | +0.3 to +2.0 | Gameweeks 4 (646), 6 (581), 3 (491) |
+
+For comparison, the proven managers' bench scored 10.5 in their other gameweeks and their captain 7.3.
+
+How to read it:
+
+- **The interval by gameweek is the honest one.** Everyone who played a chip in the same gameweek got the same matches, so 1,680 Free Hits are nearer 9 gameweeks than 1,680 trials. Free Hits in Gameweek 14 beat the no-chip managers by 13.9 on average; those in Gameweek 15 lost by 15.6.
+- **Only Bench Boost and Triple Captain are measured directly.** What a manager would have scored without a Free Hit or Wildcard isn't recorded, so those rows compare with other managers and can't separate the chip from the week.
+- **The Wildcard row is hardly a measure at all**: its squad lasts for months and three gameweeks are counted.
+- How often each chip was played in the pool by Gameweek 16: Bench Boost 93%, Triple Captain 94%, Wildcard 91%, Free Hit 67%.
+
+The figures are `CHIP_BENCHMARKS` in `src/lib/stats/chip-benchmarks.ts`, with the season and the day they were read. They were worked out offline from the recorded histories and teams; redo them when a set of chips has run its course.
+
+## The tracked managers' chips
+
+Worked out at build time from `.data/managers.json` (`chipRecords`), so it follows the season: who has played each chip of each set and in which gameweek, the bench's points for a Bench Boost and the tripled player's for a Triple Captain, and for every chip the gameweek against the tracked managers who played no chip that week, less the manager's usual margin. A chip counts from its deadline; what it brought is added up once the gameweek has settled. With 28 managers these are small samples, and the page gives the count and the lowest and highest beside every average.
+
+## Each summer
+
+- Check FPL's chip rules and update `CHIP_SETS` and `CHIP_RULES_SEASON` (`src/lib/creators/chips.ts`). Until then the page hides chips left, deadlines and the tracked managers' record.
+- Check that free transfers are still kept through a Wildcard and Free Hit (`chip-search.ts`).
+- Run the test again once a dozen gameweeks are settled, and redo the yardstick.

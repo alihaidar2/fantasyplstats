@@ -95,6 +95,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
         { label: "Squad planner", href: PATHS.planner },
         { label: "Compare players", href: PATHS.compare },
         { label: "Rival analysis", href: PATHS.rivals },
+        { label: "Chip planner", href: PATHS.chips },
         { label: "All tools", href: PATHS.tools },
       ],
     },
