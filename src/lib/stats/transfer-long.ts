@@ -64,8 +64,14 @@ export interface LongOptions {
   holdAfterWildcard?: boolean;
 }
 
-/** Unfinished plans kept after each transfer added. Wider found nothing better on the tracked managers' squads (docs/transfer-solver.md). */
+/**
+ * Unfinished plans kept after each transfer added, when the market is as big as the real one (about 150
+ * players worth buying or more). With fewer players to try, each plan costs less to extend, so more are
+ * kept for the same work: up to MAX_BEAM.
+ */
 export const BEAM = 10;
+const MAX_BEAM = 300;
+const BEAM_MARKET = 150;
 
 const hundredths = (points: number) => Math.round(points * 100);
 const LINES = 4;
@@ -74,9 +80,9 @@ const PLACES: readonly number[] = POSITION_RULES.map((r) => r.squad);
 
 /** Why this input can't be planned for, or null when it can. */
 export function longInputProblem(input: LongInput): string | null {
+  if (input.weights.length > MAX_PLAN_GAMEWEEKS) return `A plan covers ${MAX_PLAN_GAMEWEEKS} gameweeks at most.`;
   const problem = inputProblem(input);
   if (problem) return problem;
-  if (input.weights.length > MAX_PLAN_GAMEWEEKS) return `A plan covers ${MAX_PLAN_GAMEWEEKS} gameweeks at most.`;
   const k = input.wildcard;
   if (k != null && (!Number.isInteger(k) || k < 0 || k >= input.weights.length)) return "The Wildcard's gameweek isn't one of the plan's.";
   if (k != null && (input.chip ?? "none") !== "none" && k === 0) return "Two chips can't be played in one gameweek.";
@@ -238,6 +244,108 @@ function worthIn(m: Model, squad: ArrayLike<number>, w: number): number {
 const SORTED = new Float64Array(LINES * 5);
 const COUNT = new Int8Array(LINES);
 
+/** How many a line can start, at most (five), plus one: the width of a line's row in the tables below. */
+const STARTS = 6;
+
+/**
+ * A squad in one gameweek, kept so that "what if this player were that one" costs a line's sums and no
+ * more: `swapWorth` is `worthIn` for the changed squad, about ten times quicker.
+ */
+interface View {
+  worth: number;
+  /** Everyone's `hold`, added up. */
+  sum: number;
+  /** Each line's starting values, highest first. */
+  top: Float64Array;
+  count: Int8Array;
+  /** `rest[line * STARTS + c]`: the most the other three lines add in a formation that starts c of this line; -Infinity when none does. */
+  rest: Float64Array;
+  /** The two highest armband values and who has the highest. */
+  armband: number;
+  armbandOf: number;
+  second: number;
+}
+
+function viewOf(m: Model, squad: ArrayLike<number>, w: number): View {
+  const { horizon } = m;
+  const top = new Float64Array(LINES * 5);
+  const count = new Int8Array(LINES);
+  let sum = 0;
+  let armband = -Infinity;
+  let armbandOf = -1;
+  let second = -Infinity;
+  for (let i = 0; i < squad.length; i++) {
+    const at = squad[i] * horizon + w;
+    sum += m.hold[at];
+    if (m.armband[at] > armband) {
+      second = armband;
+      armband = m.armband[at];
+      armbandOf = squad[i];
+    } else if (m.armband[at] > second) second = m.armband[at];
+    const line = m.line[squad[i]];
+    const x = m.start[at];
+    let j = count[line]++;
+    const base = line * 5;
+    while (j > 0 && top[base + j - 1] < x) {
+      top[base + j] = top[base + j - 1];
+      j--;
+    }
+    top[base + j] = x;
+  }
+  // Each line's best 0 to 5 starters added up.
+  const sums = new Float64Array(LINES * STARTS);
+  for (let l = 0; l < LINES; l++) for (let c = 1; c <= count[l]; c++) sums[l * STARTS + c] = sums[l * STARTS + c - 1] + top[l * 5 + c - 1];
+  const rest = new Float64Array(LINES * STARTS).fill(-Infinity);
+  let best = -Infinity;
+  for (const f of FORMATIONS) {
+    let xi = 0;
+    for (let l = 0; l < LINES; l++) xi += sums[l * STARTS + f[l]];
+    if (xi > best) best = xi;
+    for (let l = 0; l < LINES; l++) {
+      const others = xi - sums[l * STARTS + f[l]];
+      if (others > rest[l * STARTS + f[l]]) rest[l * STARTS + f[l]] = others;
+    }
+  }
+  return { worth: sum + best + Math.max(0, armband), sum, top, count, rest, armband, armbandOf, second };
+}
+
+const LINE = new Float64Array(5);
+
+/** What the view's squad would be worth in gameweek `w` with `k` in `leaving`'s place (the same line). */
+function swapWorth(m: Model, view: View, w: number, leaving: number, k: number): number {
+  const { horizon } = m;
+  const line = m.line[leaving];
+  const n = view.count[line];
+  const gone = m.start[leaving * horizon + w];
+  const come = m.start[k * horizon + w];
+  // The line's values without his and with the new one, still highest first.
+  let j = 0;
+  let dropped = false;
+  let placed = false;
+  for (let i = 0; i < n; i++) {
+    const x = view.top[line * 5 + i];
+    if (!dropped && x === gone) {
+      dropped = true;
+      continue;
+    }
+    if (!placed && come >= x) {
+      LINE[j++] = come;
+      placed = true;
+    }
+    LINE[j++] = x;
+  }
+  if (!placed) LINE[j++] = come;
+  let best = -Infinity;
+  let sum = 0;
+  for (let c = 0; c <= n; c++) {
+    if (c > 0) sum += LINE[c - 1];
+    const others = view.rest[line * STARTS + c];
+    if (others + sum > best) best = others + sum;
+  }
+  const other = view.armbandOf === leaving ? view.second : view.armband;
+  return view.sum - m.hold[leaving * horizon + w] + m.hold[k * horizon + w] + best + Math.max(0, other, m.armband[k * horizon + w]);
+}
+
 /** FPL's count for these transfers by gameweek: how many are paid for. The Wildcard's gameweek costs nothing and leaves the free transfers as they were. */
 function paidFor(made: ArrayLike<number>, free: number, wildcard: number | null): number {
   let paid = 0;
@@ -323,15 +431,16 @@ function heldSquad(m: Model, from: number, current: readonly number[]): number[]
       // What each swap of one adds, whatever it costs.
       const swaps: { seat: number; k: number; gain: number; cost: number }[][] = squad.map(() => []);
       let best: { seats: number[]; ins: number[]; value: number } | null = null;
+      const views: View[] = [];
+      for (let w = from; w < horizon; w++) views.push(viewOf(m, squad, w));
       for (let seat = 0; seat < SQUAD_SIZE; seat++) {
         const out = squad[seat];
         if (fixed.includes(out)) continue;
         for (let k = 0; k < n; k++) {
           if (m.line[k] !== m.line[out] || inSquad.has(k) || !allowed(k)) continue;
           if (m.club[k] !== m.club[out] && (clubCount.get(m.club[k]) ?? 0) >= MAX_PER_CLUB) continue;
-          squad[seat] = k;
-          const now = total(squad);
-          squad[seat] = out;
+          let now = 0;
+          for (let w = from; w < horizon; w++) now += swapWorth(m, views[w - from], w, out, k);
           const cost = m.price[k] - m.price[out];
           swaps[seat].push({ seat, k, gain: now - value, cost });
           if (cost <= slack && now > (best?.value ?? value) + 1e-9) best = { seats: [seat], ins: [k], value: now };
@@ -435,6 +544,8 @@ interface Search {
   /** The plan every draft starts from: the squad now, and from the Wildcard on the squad it picks. */
   base: Draft;
   price: number;
+  /** The players of each line. */
+  byLine: number[][];
   tie: (w: number) => number;
   beam: number;
   /** A gameweek no transfer may be made in, on top of the Wildcard's: 0 for the plan that rolls the first transfer. */
@@ -497,34 +608,34 @@ function movesFrom(s: Search, draft: Draft, out: Move[]): void {
     return counts;
   });
   const held = squads.map((squad) => new Set(squad));
-  const n = m.ids.length;
-  const scratch = new Array<number>(SQUAD_SIZE);
+  const views = squads.map((squad, w) => viewOf(m, squad, w));
   for (let from = 0; from < horizon; from++) {
-    if (from === m.wildcard || s.closed(from)) continue;
-    const made = draft.made.map((x, w) => (w === from ? x + 1 : x));
+    if (s.closed(from)) continue;
+    // In the Wildcard's own gameweek a change is no transfer: it only changes which squad the Wildcard picks.
+    const wild = from === m.wildcard;
+    const made = wild ? draft.made : draft.made.map((x, w) => (w === from ? x + 1 : x));
     const cost = transferCost(s, made);
     if (cost === Infinity) continue;
     for (let seat = 0; seat < SQUAD_SIZE; seat++) {
       const leaving = draft.seats[seat * horizon + from];
       // One transfer is one place changing hands, so the seller has to have held it the gameweek before.
-      if (leaving !== (from === 0 ? s.base.seats[seat * horizon] : draft.seats[seat * horizon + from - 1])) continue;
-      // A place that already changes hands in this gameweek would be two transfers counted as one.
-      if (from > 0 && from - 1 !== m.wildcard && s.base.seats[seat * horizon + from] !== s.base.seats[seat * horizon + from - 1]) continue;
-      if (from === 0 && leaving !== s.base.seats[seat * horizon]) continue;
+      if (!wild && leaving !== (from === 0 ? seat : draft.seats[seat * horizon + from - 1])) continue;
       if (!m.maySell(leaving, from)) continue;
       let to = from;
-      while (to < horizon && to !== m.wildcard && draft.seats[seat * horizon + to] === leaving) to++;
+      while (to < horizon && (to === from || to !== m.wildcard) && draft.seats[seat * horizon + to] === leaving) to++;
       if (to === from) continue;
-      for (let k = 0; k < n; k++) {
-        if (k === leaving || m.line[k] !== m.line[leaving] || !m.mayBuy(k, from)) continue;
+      for (const k of s.byLine[m.line[leaving]]) {
+        if (k === leaving || !m.mayBuy(k, from)) continue;
         let legal = true;
         let better = m.price[k] < m.price[leaving];
         for (let w = from; w < to && legal; w++) {
           if (held[w].has(k)) legal = false;
           else if (m.club[k] !== m.club[leaving] && (clubs[w].get(m.club[k]) ?? 0) >= MAX_PER_CLUB) legal = false;
           if (m.full[k * horizon + w] > m.full[leaving * horizon + w]) better = true;
+          // Or he makes room in a full club for someone else.
+          else if (m.club[k] !== m.club[leaving] && (clubs[w].get(m.club[leaving]) ?? 0) >= MAX_PER_CLUB) better = true;
         }
-        // Dearer and no better in any gameweek he would be held: never part of a good plan.
+        // Dearer, no better in any gameweek he would be held and no room made: never part of a good plan.
         if (!legal || !better) continue;
         let value = draft.value - before - cost;
         let over = 0;
@@ -532,9 +643,7 @@ function movesFrom(s: Search, draft: Draft, out: Move[]): void {
         for (let w = 0; w < horizon; w++) {
           let spent = draft.cost[w];
           if (w >= from && w < to) {
-            for (let i = 0; i < SQUAD_SIZE; i++) scratch[i] = squads[w][i];
-            scratch[seat] = k;
-            value += worthIn(m, scratch, w) - draft.worth[w];
+            value += swapWorth(m, views[w], w, leaving, k) - draft.worth[w];
             spent += step;
           }
           if (spent > m.money) over += spent - m.money;
@@ -551,6 +660,82 @@ function take(s: Search, move: Move): Draft {
   for (let w = move.from; w < move.to; w++) seats[move.seat * horizon + w] = move.k;
   return draftOf(s, seats, move.made);
 }
+
+/** How many of a gameweek's dearer buys are tried with each cheaper one, and how many of the pairs are then worked out in full, for each unfinished plan. */
+const DOUBLE_BUYS = 20;
+const DOUBLES_KEPT = 3;
+
+/**
+ * "Sell two, buy two": the best pairs of transfers in one gameweek in which one frees the money the other
+ * needs. Neither is good alone (one is over budget, the other loses points), so a search that adds one
+ * transfer at a time walks past them. A pair is first valued as its two halves added up, then the few
+ * best are worked out properly.
+ */
+function doublesFrom(s: Search, draft: Draft, moves: readonly Move[]): Draft[] {
+  const { m } = s;
+  const before = -transferCost(s, draft.made);
+  const guesses: { a: Move; b: Move; guess: number }[] = [];
+  for (let from = 0; from < m.horizon; from++) {
+    if (from === m.wildcard) continue;
+    const made = draft.made.map((x, w) => (w === from ? x + 2 : x));
+    const cost = transferCost(s, made);
+    if (cost === Infinity) continue;
+    const single = transferCost(s, draft.made.map((x, w) => (w === from ? x + 1 : x)));
+    const here = moves.filter((move) => move.from === from);
+    // What each adds in points alone, whatever it costs.
+    const gain = (move: Move) => move.value - draft.value - before + single;
+    const step = (move: Move) => m.price[move.k] - m.price[draft.seats[move.seat * m.horizon + from]];
+    const dear = here.filter((move) => !move.affordable).sort((a, b) => gain(b) - gain(a)).slice(0, DOUBLE_BUYS);
+    // The cheaper buys nothing beats: more money freed, or more points.
+    const cheap: Move[] = [];
+    for (const move of here.filter((x) => step(x) < 0).sort((a, b) => step(a) - step(b) || gain(b) - gain(a))) {
+      if (cheap.length === 0 || gain(move) > gain(cheap[cheap.length - 1])) cheap.push(move);
+    }
+    for (const a of dear) {
+      for (const b of cheap) {
+        if (a.seat === b.seat || a.k === b.k) continue;
+        let fits = true;
+        for (let w = from; w < m.horizon && fits; w++) {
+          const spent = draft.cost[w] + (w < a.to ? step(a) : 0) + (w < b.to ? step(b) : 0);
+          if (spent > m.money) fits = false;
+        }
+        if (fits) guesses.push({ a, b, guess: draft.value - before + gain(a) + gain(b) - cost });
+      }
+    }
+  }
+  guesses.sort((x, y) => y.guess - x.guess);
+  const found: Draft[] = [];
+  for (const { a, b } of guesses.slice(0, DOUBLES_KEPT)) {
+    const seats = Int16Array.from(draft.seats);
+    for (let w = a.from; w < a.to; w++) seats[a.seat * m.horizon + w] = a.k;
+    for (let w = b.from; w < b.to; w++) seats[b.seat * m.horizon + w] = b.k;
+    const made = draft.made.map((x, w) => (w === a.from ? x + 2 : x));
+    const both = draftOf(s, seats, made);
+    // The halves were checked one at a time: together they can still fill a club.
+    if (both.affordable && legalSquads(m, both)) found.push(both);
+  }
+  return found;
+}
+
+/** Nobody twice in a squad, and no club with more than three. */
+function legalSquads(m: Model, draft: Draft): boolean {
+  for (let w = 0; w < m.horizon; w++) {
+    const counts = new Map<number, number>();
+    const held = new Set<number>();
+    for (let seat = 0; seat < SQUAD_SIZE; seat++) {
+      const k = draft.seats[seat * m.horizon + w];
+      if (held.has(k)) return false;
+      held.add(k);
+      const club = m.club[k];
+      counts.set(club, (counts.get(club) ?? 0) + 1);
+      if (counts.get(club)! > MAX_PER_CLUB) return false;
+    }
+  }
+  return true;
+}
+
+/** Steps of the build spent on the Wildcard's own squad, beyond those for transfers. */
+const WILDCARD_STEPS = 4;
 
 /** A found plan's place among the best: by its first gameweek's squad, the best of each. */
 class Found {
@@ -573,13 +758,25 @@ function build(s: Search, found: Found): void {
   const most = Math.min(m.maxTransfers, Math.min(m.free, MAX_FREE_TRANSFERS) + m.horizon - 1 + m.maxHits);
   let drafts: Draft[] = [s.base];
   found.add(s.base);
-  for (let step = 0; step < most && drafts.length > 0; step++) {
+  // With a Wildcard, a few steps more: changes to the squad it picks are steps too.
+  const steps = most + (m.wildcard === null ? 0 : WILDCARD_STEPS);
+  for (let step = 0; step < steps && drafts.length > 0; step++) {
     const moves: Move[] = [];
-    for (const draft of drafts) movesFrom(s, draft, moves);
+    const doubles: Draft[] = [];
+    for (const draft of drafts) {
+      const from = moves.length;
+      movesFrom(s, draft, moves);
+      doubles.push(...doublesFrom(s, draft, moves.slice(from)));
+    }
     moves.sort((a, b) => b.score - a.score);
     const next = new Map<string, Draft>();
+    // Every pair found counts as a plan; the best few go on beside the single transfers.
+    doubles.sort((a, b) => b.value - a.value);
+    for (const draft of doubles) found.add(draft);
+    for (const draft of doubles.slice(0, Math.ceil(s.beam / 2))) next.set(keyOf(draft, m.horizon), draft);
+    const pairs = next.size;
     for (const move of moves) {
-      if (next.size >= s.beam) break;
+      if (next.size >= s.beam + pairs) break;
       const draft = take(s, move);
       const key = keyOf(draft, m.horizon);
       if (next.has(key)) continue;
@@ -626,7 +823,8 @@ function polish(s: Search, start: Draft, found: Found): Draft {
       // Taking one out can leave a later one of the same place buying the player it now already has.
       if (t.to < horizon && t.to !== s.m.wildcard && seats[t.seat * horizon + t.to] === before) made[t.to]--;
       const without = draftOf(s, seats, made);
-      if (without.value === -Infinity) continue;
+      // Whoever takes the place back may have been bought again elsewhere since, or his club filled.
+      if (without.value === -Infinity || !legalSquads(s.m, without)) continue;
       found.add(without);
       const moves: Move[] = [];
       movesFrom(s, without, moves);
@@ -670,9 +868,10 @@ function searchOf(input: LongInput, m: Model, options: LongOptions, rollFirst: b
     m,
     base: null as unknown as Draft,
     price: moneyPrice(m),
+    byLine: Array.from({ length: LINES }, (_, line) => Array.from({ length: m.ids.length }, (_x, k) => k).filter((k) => m.line[k] === line)),
     // Only separates equal plans: the fewest transfers, then the later ones (tieCost in transfer-solver.ts).
     tie: (w) => (0.004 / most) * (1 + 0.1 * (horizon - 1 - w)),
-    beam: options.beam ?? BEAM,
+    beam: options.beam ?? Math.max(BEAM, Math.min(MAX_BEAM, Math.floor((BEAM * BEAM_MARKET) / Math.max(1, m.ids.length - SQUAD_SIZE)))),
     closed: (w) => (rollFirst && w === 0) || (options.holdAfterWildcard === true && wildcard !== null && w > wildcard),
   };
   search.base = draftOf(search, seats, made);
