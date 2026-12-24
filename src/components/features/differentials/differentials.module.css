@@ -252,7 +252,10 @@
     display: none;
   }
   .wrap thead th:global(.on) {
-    width: 56px;
+    width: 51px;
+  }
+  .wrap :global(.pn) {
+    gap: 8px;
   }
   .wrap thead button {
     padding: 0 4px;
@@ -281,7 +284,7 @@
   .wrap :global(.fxs) {
     position: absolute;
     bottom: 9px;
-    left: 46px;
+    left: 44px;
     display: flex;
     gap: 14px;
     color: var(--fg2);
