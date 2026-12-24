@@ -124,7 +124,7 @@ export function sharedQuoteConflicts(calls: readonly CreatorCall[]): string[] {
  * Labels belong to one download of an episode: its adverts can change, and the
  * voices in them are numbered too. Calls read weeks or a lost cache apart
  * could therefore clash by accident, which drops good calls but never keeps a
- * bad one; reading the episode's creators again together (--force) settles it.
+ * bad one; reading the episode's creators again together (the force option) settles it.
  */
 export function sharedSpeakerConflicts(calls: readonly CreatorCall[]): string[] {
   const owners = new Map<string, Set<string>>();
