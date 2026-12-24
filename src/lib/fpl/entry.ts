@@ -82,7 +82,13 @@ export const STANDINGS_PAGE_SIZE = 50;
 
 /** One page of a classic league's table: leagues-classic/{league_id}/standings/. Managers' real names are dropped. */
 export const leagueStandingsSchema = z.object({
-  league: z.object({ id: z.number().int().positive(), name: z.string(), league_type: z.string() }),
+  league: z.object({
+    id: z.number().int().positive(),
+    name: z.string(),
+    league_type: z.string(),
+    /** The first gameweek whose points count in the table. */
+    start_event: z.number().int().nullish(),
+  }),
   standings: z.object({
     has_next: z.boolean(),
     page: z.number().int(),

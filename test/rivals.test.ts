@@ -74,6 +74,7 @@ function setup(over: Partial<Client> = {}, options: Partial<HandlerOptions> = {}
   const client = {
     getEntry: vi.fn(over.getEntry ?? (async () => entryOf())),
     getLeagueStandings: vi.fn(over.getLeagueStandings ?? (async () => standings(rowsOf(1, 50)))),
+    getEntryHistory: vi.fn(over.getEntryHistory ?? (async () => ({ current: [], past: [], chips: [] }))),
     getEntryPicks: vi.fn(over.getEntryPicks ?? (async (id: number) => picksOf(id === ME ? 1 : 5))),
   };
   return { client, api: createHandlers({ client, ...options }) };

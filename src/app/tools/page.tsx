@@ -11,7 +11,7 @@ import styles from "./tools-index.module.css";
 export const metadata: Metadata = pageMetadata({
   title: "FPL tools",
   description:
-    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, a mini-league rival analysis and a chip planner.",
+    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, a mini-league hub and a chip planner.",
   path: TOOLS_PATHS.hub,
 });
 
@@ -159,9 +159,9 @@ export default function ToolsPage() {
     {
       href: TOOLS_PATHS.rivals,
       kicker: "Mini-league",
-      open: "Analyse my rivals",
-      title: "Rival analysis",
-      body: "Enter your team id and pick a mini-league: who your rivals own that you don't, your differentials, ownership in the league and the captain split.",
+      open: "Open my league",
+      title: "Mini-league hub",
+      body: "Enter your team id and pick a mini-league: the title race, a head to head with any rival, the chips everyone has left, and who your rivals own that you don't.",
       picture: <RivalsPicture players={owned} />,
     },
     {

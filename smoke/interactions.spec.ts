@@ -161,6 +161,26 @@ test("the search closes on Escape, gives focus back and leaves typing alone", as
   await expect(searchBox(page)).toBeHidden();
 });
 
+test("the marked result stays marked when the names load above it", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/search.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(PATHS.points);
+  // The button's role comes from the script that also listens for "/".
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(searchBox(page)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const marked = page.getByRole("option", { selected: true });
+  const text = await marked.innerText();
+  release();
+  await expect(page.getByRole("group", { name: "Most owned players" }).getByRole("option")).toHaveCount(4);
+  await expect(marked).toHaveCount(1);
+  expect(await marked.innerText()).toBe(text);
+});
+
 test("the search says when nothing is found", async ({ page }) => {
   await page.goto(PATHS.points);
   await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -242,11 +262,77 @@ test("the home page lists the highest expected points and links to how they have
   await expect(card.getByRole("link", { name: "See the top 50" })).toHaveAttribute("href", PATHS.projections);
 });
 
-test("rival analysis shows a labelled example until a team is looked up", async ({ page }) => {
+test("the mini-league hub shows a labelled example until a team is looked up", async ({ page }) => {
   await page.goto(PATHS.rivals);
   const example = page.getByRole("region", { name: "What you'll get" });
   await expect(example).toContainText("Real players, but a made-up league");
-  await expect(example.getByRole("heading", { name: "They have, you don't" })).toBeVisible();
+  await expect(example.getByRole("region", { name: "The table" })).toBeVisible();
+  // Every part works on the example, with no API.
+  for (const [tab, region] of [["Season", "The title race"], ["Season", "Where points were gained and lost"], ["Chips", /set of chips/i], ["Players", "They have, you don't"]] as const) {
+    await example.getByRole("tab", { name: tab }).click();
+    await expect(example.getByRole("region", { name: region })).toBeVisible();
+  }
+});
+
+test("the mini-league hub follows a league: the table, a rival, the season and the chips, and remembers them", async ({ page }) => {
+  const { gameweek: GW, picks } = { gameweek, picks: loadTools().players.slice(0, 45).map((p) => p.id) };
+  const league = { id: 5, name: "Sample league", size: 3, rank: 2 };
+  const team = (entry: number, rank: number, total: number) => ({ entry, team: `Team ${entry}`, rank, total, chip: null, cost: 0, picks: picks.slice(entry * 5, entry * 5 + 15).map((id, i) => [id, i === 0 ? 2 : i < 11 ? 1 : 0]) });
+  const weeks = (points: number[], from = 1) => points.map((p, i) => [from + i, p, 0, points.slice(0, i + 1).reduce((a, b) => a + b, 0), 6, 0, 1000]);
+  await page.route("**/api/entry/1", (route) => route.fulfill({ json: { id: 1, team: "Team 1", manager: "Sam Sample", leagues: [league], publicLeagues: 0 } }));
+  await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek: GW, league, you: team(1, 2, 150), rivals: [team(2, 1, 170), team(3, 3, 60)], missing: 0 } }));
+  // The first answer about the teams' seasons fails: the rest of the hub doesn't wait for it.
+  let asked = 0;
+  await page.route("**/api/league-history?*", (route) =>
+    route.fulfill({
+      json:
+        asked++ === 0
+          ? { error: "fpl_unavailable" }
+          : {
+              gameweek: GW,
+              from: 1,
+              missing: 0,
+              teams: [
+                { entry: 1, weeks: weeks([60, 50, 40]), chips: [["wildcard", 2]] },
+                { entry: 2, weeks: weeks([50, 60, 60]), chips: [] },
+                { entry: 3, weeks: weeks([60], 3), chips: [] },
+              ],
+            },
+    }),
+  );
+  await page.goto(PATHS.rivals);
+  await page.getByLabel("FPL team id").fill("1");
+  await page.getByRole("button", { name: /find my leagues/i }).click();
+  await page.getByRole("button", { name: /Sample league/ }).click();
+  const table = page.getByRole("region", { name: "The table" });
+  await expect(table.getByRole("listitem")).toHaveCount(3);
+
+  // By keyboard along the tabs, then the failed part is asked for again.
+  await page.getByRole("tab", { name: "League" }).press("End");
+  await expect(page.getByRole("tab", { name: "Players" })).toBeFocused();
+  await page.getByRole("tab", { name: "Season" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
+  const race = page.getByRole("region", { name: "The title race" });
+  const slider = race.getByRole("slider");
+  await expect(slider).toHaveAttribute("aria-valuetext", /Gameweek 3: You 20 behind/);
+  await slider.press("ArrowLeft");
+  await slider.press("ArrowLeft");
+  await expect(slider).toHaveAttribute("aria-valuetext", /Gameweek 1: You leading/);
+  await race.getByRole("button", { name: "Position" }).click();
+  await race.getByText("Show as a table").click();
+  await expect(race.getByRole("row", { name: /Team 3/ })).toContainText("–");
+
+  await page.getByRole("tab", { name: "Chips" }).click();
+  await expect(page.getByRole("region", { name: /set of chips/i }).getByRole("row", { name: /^You/ })).toContainText("GW2");
+
+  // A rival from the table, who is still there after a reload, with nothing typed.
+  await page.getByRole("tab", { name: "League" }).click();
+  await page.getByRole("button", { name: "Compare with Team 3" }).click();
+  await expect(page.getByRole("region", { name: "You against Team 3" })).toContainText("90 points ahead");
+  await page.reload();
+  await expect(page.getByRole("region", { name: "You against Team 3" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Who has the edge in Gameweek 4/ })).toContainText("expected points");
+  await expect(page.getByLabel("Choose a rival")).toHaveValue("3");
 });
 
 // ─── Players table ──────────────────────────────────────────────────────────
