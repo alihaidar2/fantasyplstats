@@ -55,7 +55,7 @@ Each of the four forecasts is the sum of 60 small decision trees (15 leaves each
 
 Because the trees know the gameweek and whether it is a double, each of the three gameweeks projected has its own minutes forecast from the same match rows. **The snapshot's history rows don't say whether a player started**, so a start is read as 46 minutes or more (`START_MINUTES`). Where the truth is known that agrees on 96.6% of appearances.
 
-When FPL has flagged a player, every part of his forecast is multiplied by FPL's `chance_of_playing_next_round`. This is untested: FPL keeps no history of flags (the deadline archive now does). For the two later gameweeks the doubt is halved each time (50% becomes 75%, then 87.5%), except for a player with status `u` (gone), who stays at FPL's figure. That rule is a judgement, not a measurement.
+When FPL has flagged a player, every part of his forecast is multiplied by FPL's `chance_of_playing_next_round`. This is untested: FPL keeps no history of flags (the deadline archive now does). For the two later gameweeks the doubt is halved each time (50% becomes 75%, then 87.5%), except for a player with status `u` (gone), who stays at FPL's figure. That rule is a judgement, not a measurement. A ban is not a doubt: when FPL's news says "Suspended until 30 Dec", he is out of his club's matches before that day and fully available from it.
 
 What was tried and left out: days of rest and matches in a fortnight, teammates competing for the place, the ramp back after an absence, and the club's rotation rate. None improved the start forecast once the trees had the player's own record.
 

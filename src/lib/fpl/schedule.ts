@@ -163,7 +163,8 @@ export function planScheduledRun(
         ? { run: true, reason: "price-change run (BST)" }
         : { run: false, reason: "BST price-change slot, but the UK is on GMT" };
     case "price-change-gmt":
-      return bst
+      // The night the clocks go forward it is already BST by this slot, and was still GMT at the other: one of them must run.
+      return bst && ukOffsetMinutes(startOfUkDay(now)) !== 0
         ? { run: false, reason: "GMT price-change slot, but the UK is on BST" }
         : { run: true, reason: "price-change run (GMT)" };
     case "match-day":

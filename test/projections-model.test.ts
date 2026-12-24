@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ASSIST_FACTOR,
   availabilityFactor,
+  banEnds,
   BAND_PRIORS,
   blendedOutput,
   cleanSheetChance,
@@ -576,6 +577,19 @@ describe("the whole model", () => {
     expect(availabilityFactor({}, 2)).toBe(1);
     expect(availabilityFactor({ chance: 75, status: "d" }, 0)).toBe(0.75);
     expect(availabilityFactor({ chance: 0, status: "u" }, 2)).toBe(0);
+  });
+
+  it("treats a ban with a date as over when it is over, not as a fading doubt", () => {
+    const factors = (backFrom?: number) => [0, 1, 2].map((ahead) => availabilityFactor({ chance: 0, status: "s", backFrom }, ahead));
+    expect(factors(1)).toEqual([0, 1, 1]);
+    expect(factors(2)).toEqual([0, 0, 1]);
+    expect(factors(Infinity)).toEqual([0, 0, 0]);
+    expect(factors()).toEqual([0, 0.5, 0.75]);
+    const now = Date.parse("2026-12-26T11:00:00Z");
+    expect(banEnds("Suspended until 30 Dec", now)).toBe("2026-12-30");
+    expect(banEnds("Suspended until 2 Jan", now)).toBe("2027-01-02");
+    expect(banEnds("Suspended", now)).toBeNull();
+    expect(banEnds("Knee injury - Expected back 2 Jan", now)).toBeNull();
   });
 
   it("uses the fitted team model once there are enough matches", () => {

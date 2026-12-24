@@ -109,7 +109,9 @@ test("the planner takes new flags and prices, and says the expected points are f
   await expect(page.getByText(`New from FPL on ${well.web_name}: tap him to see it.`)).toBeVisible();
   await page.getByRole("button", { name: new RegExp(`^${well.web_name},.*Doubtful`) }).click();
   const bar = page.getByRole("group", { name: `Actions for ${well.web_name}` });
-  await expect(bar).toContainText(`Now doubtful, 50%: Knock. Now £${((well.now_cost + 1) / 10).toFixed(1)}m, was £${(well.now_cost / 10).toFixed(1)}m. Updated 6 minutes ago.`);
+  await expect(bar).toContainText(`Now doubtful, 50%: Knock. Now £${((well.now_cost + 1) / 10).toFixed(1)}m, was £${(well.now_cost / 10).toFixed(1)}m.`);
+  // The page's clock runs, so a slow load can be a minute on.
+  await expect(bar).toContainText(/Updated [67] minutes ago\./);
   await expect(bar).toContainText("His expected points are from before this news.");
 });
 
