@@ -9,7 +9,7 @@ import { FplRequestError, type FplEntryClient, type FplLeagueClient } from "../.
 import { STANDINGS_PAGE_SIZE, type EntryHistory, type EntryLeague, type EntryPicks, type LeagueStandings } from "../../src/lib/fpl/entry";
 import { MAX_TEAMS, parseId, type ApiErrorCode, type EntryAnswer, type RivalsAnswer, type RivalTeam } from "../../src/lib/stats/rivals";
 import type { LeagueHistoryAnswer, TeamHistoryFile } from "../../src/lib/stats/league-history";
-import { isFreeHit, teamAnswer, type TeamAnswer } from "../../src/lib/stats/team-import";
+import { deadlineOrder, isFreeHit, teamAnswer, type TeamAnswer } from "../../src/lib/stats/team-import";
 import { createCache, createRateLimiter, type Cache, type RateLimiter } from "./memory";
 
 export interface Answer {
@@ -104,7 +104,17 @@ const toTeam = (row: Pick<StandingsRow, "entry" | "entry_name" | "rank" | "total
   chip: picks.active_chip,
   cost: picks.entry_history.event_transfers_cost,
   picks: picks.picks.map((p) => [p.element, p.multiplier]),
+  // Only after an automatic substitution or a captain who didn't play: otherwise the picks say it already.
+  ...deadlineEleven(picks),
 });
+
+/** The eleven and captain named at the deadline, when what counted was different. */
+function deadlineEleven(picks: EntryPicks): Pick<RivalTeam, "named"> {
+  const xi = deadlineOrder(picks).slice(0, 11).map((p) => p.element);
+  const captain = picks.picks.find((p) => p.is_captain)?.element ?? null;
+  const counted = picks.picks.find((p) => p.multiplier >= 2)?.element ?? null;
+  return (picks.automatic_subs ?? []).length === 0 && captain === counted ? {} : { named: { xi, captain } };
+}
 
 /** A season as the page needs it: earlier seasons and the money are dropped before it is kept. */
 const toHistory = (entry: number, { current, chips }: EntryHistory): TeamHistoryFile => ({
@@ -140,7 +150,7 @@ export function createHandlers(options: HandlerOptions) {
     };
   }
 
-  /** The visitor's league and the rivals nearest them in its table: two FPL requests, or none when they are cached. */
+  /** The visitor's league and the rivals nearest them in its table: two FPL requests (three near the end of a page of it), or none when they are cached. */
   async function findRivals(entryText: string | null | undefined, leagueText: string | null | undefined) {
     const entryId = parseId(entryText);
     const leagueId = parseId(leagueText);
@@ -156,8 +166,14 @@ export function createHandlers(options: HandlerOptions) {
 
     // One page of the table: the one the visitor is on, however big the league is.
     const page = Math.ceil(league.entry_rank / STANDINGS_PAGE_SIZE);
-    const table = await cache.get(cacheKeys.standings(leagueId, page, gameweek), CACHE_TTL_MS, () => client.getLeagueStandings(leagueId, page));
-    const rows = table.standings.results;
+    const getPage = (n: number) => cache.get(cacheKeys.standings(leagueId, n, gameweek), CACHE_TTL_MS, () => client.getLeagueStandings(leagueId, n));
+    const table = await getPage(page);
+    // The nearest rivals can be over the page's edge: 51st's are 32nd to 50th too.
+    const place = (league.entry_rank - 1) % STANDINGS_PAGE_SIZE;
+    const reach = MAX_TEAMS - 1;
+    const beside =
+      place < reach && page > 1 ? page - 1 : STANDINGS_PAGE_SIZE - 1 - place < reach && table.standings.has_next ? page + 1 : null;
+    const rows = [...table.standings.results, ...(beside === null ? [] : (await getPage(beside)).standings.results)];
     const nearest = nearestRivals(rows, entryId, league.entry_rank);
     if (nearest.length === 0) throw new ApiError("no_rivals");
     return { entryId, leagueId, me, league, rank: league.entry_rank, gameweek, table, rows, nearest };

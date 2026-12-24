@@ -620,6 +620,8 @@ export interface PlannerState {
   bank: number;
   freeTransfers: number;
   chip: Chip;
+  /** While building: the squad `bank` belongs to, so going back to transfers with the same 15 keeps the money. Not in links or storage. */
+  bankFor?: readonly number[];
 }
 
 export const EMPTY_STATE: PlannerState = {
@@ -633,6 +635,9 @@ export const EMPTY_STATE: PlannerState = {
   freeTransfers: 1,
   chip: "none",
 };
+
+/** The squad that lasts: after a Free Hit, the one from before it. */
+export const lastingSquad = (state: Pick<PlannerState, "squad" | "transfers" | "chip">): number[] => (state.chip === "freehit" ? state.squad : resultingSquad(state));
 
 /** The squad after transfers: each player out is replaced by his replacement, or left out until one is picked. */
 export function resultingSquad(state: Pick<PlannerState, "squad" | "transfers">): number[] {
@@ -820,21 +825,30 @@ export function setVice(state: PlannerState, id: number): PlannerState {
   return { ...state, vice: id, captain: state.captain === id ? state.vice : state.captain };
 }
 
-/** Starts transfers mode on the current squad, with the money left from £100.0m in the bank. */
+/** Starts transfers mode on the current squad, with its own bank if it had one, or the money left from £100.0m. */
 export function startTransfers(state: PlannerState, players: PlayerLookup): PlannerState {
   if (state.mode === "transfers") return state;
+  const { bankFor, ...rest } = state;
+  const same = bankFor !== undefined && bankFor.length === state.squad.length && bankFor.every((id) => state.squad.includes(id));
   return {
-    ...state,
+    ...rest,
     mode: "transfers",
     transfers: [],
-    bank: Math.max(0, BUDGET - squadCost(state.squad, players)),
+    bank: same ? state.bank : Math.max(0, BUDGET - squadCost(state.squad, players)),
   };
 }
 
 /** Back to building, allowed only once the transfers are kept or reset. */
 export function startSquadMode(state: PlannerState): PlannerState {
   if (state.mode === "squad" || state.transfers.length > 0) return state;
-  return { ...state, mode: "squad" };
+  return { ...state, mode: "squad", bankFor: state.squad };
+}
+
+/** Why the planned transfers can't become the squad yet; null when they can. */
+export function keepBlockReason(state: PlannerState, players: PlayerLookup): string | null {
+  if (state.chip === "freehit") return "A Free Hit squad lasts one gameweek: FPL gives this one back after it, so there is nothing to keep.";
+  if (transferSummary(state, players).bankAfter < 0) return "These transfers cost more than you have, so FPL wouldn't confirm them.";
+  return null;
 }
 
 /**
@@ -844,6 +858,7 @@ export function startSquadMode(state: PlannerState): PlannerState {
  * dropped, so their players stay.
  */
 export function keepTransfers(state: PlannerState, players: PlayerLookup): PlannerState {
+  if (keepBlockReason(state, players) !== null) return state;
   const done = state.transfers.filter((t) => t.in !== null);
   const summary = transferSummary(state, players);
   const kept: PlannerState = { ...state, transfers: done };

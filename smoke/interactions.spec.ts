@@ -12,6 +12,7 @@ import {
   SQUAD_SIZE,
   startTransfers,
   swapBlockReason,
+  transferOut,
   type PlannerState,
   type ToolPlayer,
 } from "../src/lib/stats/tools";
@@ -732,6 +733,35 @@ test("a visitor's own figures replace the site's in the planner, and can be take
   await expect(list).toHaveCount(0);
   await expect(total(siteTotal)).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("fplstats-planner-views"))).toBeNull();
+});
+
+test("the squad planner knows the visitor's own link, and a plan from before a deadline", async ({ page }) => {
+  const [out, incoming] = [cheapest.players[0], named.find((p) => p.position === cheapest.players[0].position && !cheapest.state.squad.includes(p.id))!];
+  const plan = addPlayer(transferOut({ ...startTransfers(cheapest.state, tools.byId), bank: 500 }, out.id), incoming.id, tools.byId);
+  const freeHit = encodePlannerState({ ...plan, chip: "freehit" }, tools.season);
+  await page.goto(PATHS.home);
+  const save = (at: string) => page.evaluate((text) => localStorage.setItem("fplstats-planner", text), JSON.stringify({ season: tools.season, search: freeHit, at }));
+
+  // Saved now: the plan and its chip stand, and a Free Hit's squad can't be kept.
+  await save(new Date().toISOString());
+  await page.goto(`${PATHS.planner}?${freeHit}`);
+  await expect(page.getByRole("button", { name: "Keep this transfer" })).toBeDisabled();
+  await expect(page.getByText("A Free Hit squad lasts one gameweek")).toBeVisible();
+  await expect(page.getByText("This squad is from a link")).toHaveCount(0);
+
+  // Saved before the last deadline: it says so, on a reload too, until the plan is changed.
+  await save("2026-08-01T10:00:00Z");
+  for (const go of [() => page.goto(PATHS.planner), () => page.reload()]) {
+    await go();
+    await expect(page.getByText(/You planned this before the Gameweek \d+ deadline/)).toBeVisible();
+    await expect(page.getByText("This squad is from a link")).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Keep this transfer" }).click();
+  await expect(page.getByText(/You planned this before/)).toHaveCount(0);
+
+  // Somebody else's link still says what it is.
+  await page.goto(`${PATHS.planner}?${encodePlannerState(dearest.state, tools.season)}`);
+  await expect(page.getByText("This squad is from a link")).toBeVisible();
 });
 
 test("the squad planner enforces the budget and the club limit", async ({ page }) => {
