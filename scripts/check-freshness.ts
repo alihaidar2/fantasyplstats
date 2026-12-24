@@ -34,6 +34,7 @@ import {
   failureReason,
   findAlertIssue,
   planRebuild,
+  REBUILD_WINDOW_MS,
   type AlertAction,
 } from "./freshness-alert";
 import { applyAlertAction, githubApi } from "./github-api";
@@ -116,7 +117,7 @@ async function applyAlert(result: FreshnessResult): Promise<AlertOutcome> {
     const plan = planRebuild(
       failureReason(result.message),
       openIssue !== null,
-      await github.latestDispatchRun(workflow),
+      await github.firstDispatchSince(workflow, new Date(now.getTime() - REBUILD_WINDOW_MS)),
       now,
     );
     if (plan === "dispatch") {
