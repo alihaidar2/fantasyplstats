@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 17,
   "deadline": "2026-12-26T11:00:00.000Z",
-  "updatedAt": "2026-12-24T14:29:37.541Z",
+  "updatedAt": "2026-12-24T20:00:56.976Z",
   "model": "claude-sonnet-5-5",
   "calls": [
     {
@@ -131,9 +131,9 @@
       "creatorId": "fpl-harry",
       "status": "provisional",
       "episode": {
-        "title": "MY FPL GW17 TRANSFER PLANS! 📝 4 TRANSFERS AVAILABLE OR FREE HIT? 🤔 | Fantasy Premier League 2026/27",
-        "url": "https://traffic.megaphone.fm/COMG3183531822.mp3",
-        "published": "2026-12-21T19:45:00.000Z"
+        "title": "SELL JACKSON TO THIAGO? 🥊 MY FPL GW17 TEAM SELECTION 📝 | Fantasy Premier League 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG5404158937.mp3",
+        "published": "2026-12-24T17:09:00.000Z"
       },
       "transfersOut": [
         {
@@ -147,18 +147,21 @@
           "name": "Jacquet"
         }
       ],
-      "captain": null,
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
       "viceCaptain": null,
       "chip": "none",
-      "notes": "Calafiori to Jacquet is 60-70% likely; may wait a week. Free hit under 25%. Other options each under 50%: Tavernier to Odegaard/Ouattara, Gibbs-White to Palmer, Jackson to Barry/Tiago/Joao Pedro. No captain named. Depends on Chelsea v Villa and prices.",
+      "notes": "Calafiori to Jacquet is very likely but not officially confirmed; he has four transfers banked and will likely roll the rest. Other options weighed but not favoured: Jackson to Thiago, Joao Pedro or Barry; Tavernier to Odegaard, Barnes or Ampadu-type midfielders; Gibbs-White to Palmer. Free Hit is planned for GW18 or GW19, not this week.",
       "evidence": [
         {
-          "at": "10:25",
-          "text": "taking out Califuri bajake of Liverpool"
+          "at": "13:49",
+          "text": "I do think I will sell Califuri to Jackie."
         },
         {
-          "at": "11:49",
-          "text": "But Jake feels like the most likely replacement for Califuri."
+          "at": "15:27",
+          "text": "Captain Sea for me is on early Harland."
         }
       ]
     },
@@ -220,20 +223,34 @@
       "creatorId": "fpl-focal",
       "status": "provisional",
       "episode": {
-        "title": "FPL GW17 TRANSFER PLANS ✅ MY GAMEWEEK 17 TEAM 🎯 BIG ANNOUNCEMENT 📢",
-        "url": "https://traffic.megaphone.fm/COMG5821161487.mp3",
-        "published": "2026-12-20T19:49:00.000Z"
+        "title": "MY FPL GW17 TEAM SELECTION! 💥 GAMEWEEK 17 🎄",
+        "url": "https://traffic.megaphone.fm/COMG8912583518.mp3",
+        "published": "2026-12-24T17:17:00.000Z"
       },
-      "transfersOut": [],
-      "transfersIn": [],
+      "transfersOut": [
+        {
+          "id": 368,
+          "name": "Szoboszlai"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 154,
+          "name": "Palmer"
+        }
+      ],
       "captain": null,
       "viceCaptain": null,
-      "chip": "none",
-      "notes": "One free transfer, 2.9m in the bank. Undecided between Szoboszlai to Palmer and Vuskovic to Diaby/Dicabrio (Arsenal defender; exact money). A third option (Rogers) is one he doesn't expect to take. He will confirm in the team selection video. No captain stated.",
+      "chip": null,
+      "notes": "Uses his one free transfer. The transcript garbles the Liverpool midfielder as \"Boselighter\" and \"bodge like\". I read it as Szoboszlai, who would be sold for Palmer. The alternative was Gabriel (Arsenal defender) in place of Van Hecke, but he leans Palmer. No captain was named. Silva vs Van Hecke is a starting-XI dilemma, with a slight lean to Silva away at Spurs.",
       "evidence": [
         {
-          "at": "16:42",
-          "text": "In the team selection video I will confirm which one it will be it's really tight I need to think about it some more."
+          "at": "12:22",
+          "text": "Option one is the Boselighter Palmer."
+        },
+        {
+          "at": "13:48",
+          "text": "So yeah the plan is to boss light a Palmerle and attack these really good fixtures."
         }
       ]
     },
