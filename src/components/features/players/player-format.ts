@@ -50,10 +50,3 @@ export function formatCompact(n: number): string {
   if (abs >= 1_000) return `${compactFormat.format(n / 1_000)}k`;
   return compactWhole.format(n);
 }
-
-/** 1 -> "1st", 2 -> "2nd", 3 -> "3rd", 4 -> "4th". */
-export function ordinal(n: number): string {
-  const teen = n % 100 >= 11 && n % 100 <= 13;
-  const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
-  return `${n}${suffix}`;
-}

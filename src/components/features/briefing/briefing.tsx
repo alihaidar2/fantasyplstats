@@ -40,7 +40,7 @@ import type {
   BriefingSide,
 } from "@/lib/briefing";
 import type { PageCount } from "@/lib/creator-pages";
-import { AVAILABILITY_LABELS } from "@/lib/fpl/transforms";
+import { AVAILABILITY_LABELS, AVERAGE_RULE } from "@/lib/fpl/transforms";
 import type { KitLookup } from "@/lib/home";
 import type { OwnershipShift } from "@/lib/manager-pages";
 import { FEED_PATH, PATHS, playerPath } from "@/lib/site";
@@ -450,7 +450,7 @@ export function FixturesBlock({ fixtures, gameweek }: { fixtures: BriefingFixtur
                   <More href={PATHS.swings}>Fixture swings</More>
                 </CardHead>
                 <p className="text-sm text-subtle">
-                  Average difficulty in {span(windows.now)}, then {span(windows.later)}.
+                  Average difficulty in {span(windows.now)}, then {span(windows.later)}. {AVERAGE_RULE}.
                 </p>
                 <div className="mt-3 flex flex-col gap-4">
                   <Swings title="Getting easier" swings={fixtures.easier} empty="No club's fixtures get clearly easier." />

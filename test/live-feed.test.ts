@@ -94,6 +94,20 @@ describe("the live feed", () => {
     const line = double.live.elements.find((e) => e.id === both.id)!;
     expect(both.projected).toBe(line.stats.total_points + both.provisionalBonus);
     expect(both.bonus).toBe(line.stats.bonus + both.provisionalBonus);
+    // Each match's own figures come through the feed as well.
+    expect(twice.filter((p) => p.perMatch).length).toBe(twice.length);
+    expect(both.perMatch!.map((m) => m.provisionalBonus)).toEqual([0, both.provisionalBonus]);
+
+    // A feed from before those figures still reads: the totals, and no split.
+    const older = feedOf(double);
+    for (const p of older.players) p.length = 9;
+    expect(isLiveFeed(older)).toBe(true);
+    const totals = buildLivePage({ bootstrap: names(), ...unpackLiveFeed(older) })!;
+    expect(totals.players.map((p) => p.projected)).toEqual(page.players.map((p) => p.projected));
+    expect(totals.players.some((p) => p.perMatch)).toBe(false);
+    const broken = feedOf(double);
+    broken.players.find((p) => p[9])![9] = [1];
+    expect(isLiveFeed(broken)).toBe(false);
   });
 
   it("drops a match that was postponed after the build, and keeps one with no date", () => {

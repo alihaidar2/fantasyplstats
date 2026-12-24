@@ -8,6 +8,7 @@ import { fixturesInGameweek } from "../fpl/accessors";
 import { isSettled } from "../fpl/transforms";
 import { matchPath } from "../site";
 import { matchState, type LiveFixture, type MatchState } from "./live";
+import { matchStageLabel } from "./words";
 
 /** A gameweek's scores come up this long before its first match: longer than the gap between two builds. */
 export const SCORES_LEAD_MS = 48 * 60 * 60_000;
@@ -42,12 +43,11 @@ export interface ScoreTile {
   path: string | null;
 }
 
-const whenOf = (f: LiveFixture, state: MatchState): string => {
-  if (state === "live") return f.minutes > 0 ? `${f.minutes}′` : "Live";
-  if (state === "finished") return "Full time";
-  if (state === "confirmed") return "Confirmed";
-  return f.kickoff_time ? formatShortDeadline(f.kickoff_time) : "Date to come";
-};
+const whenOf = (f: LiveFixture, state: MatchState): string =>
+  matchStageLabel(state === "finished" ? "full-time" : state, "tile", {
+    minutes: f.minutes,
+    kickoff: f.kickoff_time && formatShortDeadline(f.kickoff_time),
+  });
 
 /** `clubs` gives each club's code by id; `pages` holds the matches the site has a page for. */
 export function scoreTiles(

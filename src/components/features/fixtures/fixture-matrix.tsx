@@ -8,7 +8,7 @@ import { Shirt } from "@/components/common/shirt";
 import { Club, Fx, FxKey, md } from "@/components/features/matches/md";
 import { Band } from "@/components/layout/band";
 import { useFixtureMatrix, type MatrixFixture } from "@/hooks/use-fixture-matrix";
-import { averageDifficulty, type FixtureMatrix as FixtureMatrixData, type MatrixRow } from "@/lib/fpl/transforms";
+import { AVERAGE_RULE, rankRuns, type FixtureMatrix as FixtureMatrixData, type MatrixRow, type RankedRun } from "@/lib/fpl/transforms";
 import { PATHS } from "@/lib/site";
 
 /** A club's full name and page, by its short name. */
@@ -30,8 +30,24 @@ function SortButton({ header, index }: Readonly<{ header: Header<MatrixRow, unkn
   );
 }
 
+/** "1 blank, 1 double": what an average alone doesn't show. */
+const oddWeeks = ({ blanks, doubles }: Pick<RankedRun, "blanks" | "doubles">) =>
+  [blanks && `${blanks} ${blanks === 1 ? "blank" : "blanks"}`, doubles && `${doubles} ${doubles === 1 ? "double" : "doubles"}`].filter(Boolean).join(", ");
+
+/** A club's code, linked to its page. */
+function RunClub({ team, clubs }: Readonly<{ team: string; clubs: MatrixClubs }>) {
+  const [name, path] = clubs[team] ?? [];
+  return path ? (
+    <Link href={path} prefetch={false} title={name} className="hover:underline">
+      {team}
+    </Link>
+  ) : (
+    team
+  );
+}
+
 /** The clubs with the easiest, or the hardest, average in the chosen gameweeks. */
-function Runs({ title, runs }: Readonly<{ title: string; runs: { team: string; average: number }[] }>) {
+function Runs({ title, runs, clubs }: Readonly<{ title: string; runs: RankedRun[]; clubs: MatrixClubs }>) {
   return (
     <div>
       <h3>{title}</h3>
@@ -39,7 +55,8 @@ function Runs({ title, runs }: Readonly<{ title: string; runs: { team: string; a
         {runs.map((r) => (
           <li key={r.team}>
             <Shirt club={r.team} size={26} />
-            {r.team}
+            <RunClub team={r.team} clubs={clubs} />
+            {(r.blanks > 0 || r.doubles > 0) && <small>{oddWeeks(r)}</small>}
             <span>{r.average.toFixed(1)}</span>
           </li>
         ))}
@@ -52,16 +69,7 @@ export default function FixtureMatrix({ matrix, clubs }: Readonly<{ matrix: Fixt
   const { range, setRange, table } = useFixtureMatrix(matrix);
   const [from, to] = range;
 
-  const ranked = useMemo(
-    () =>
-      matrix.rows
-        .flatMap((row) => {
-          const average = averageDifficulty(row, from, to);
-          return average === undefined ? [] : [{ team: row.team, average }];
-        })
-        .sort((a, b) => a.average - b.average || a.team.localeCompare(b.team)),
-    [matrix.rows, from, to],
-  );
+  const ranked = useMemo(() => rankRuns(matrix.rows, from, to), [matrix.rows, from, to]);
 
   const handleSlider = (vals: number[]) => {
     const [first, last] = vals.map((v) => Math.round(v)) as [number, number];
@@ -100,11 +108,15 @@ export default function FixtureMatrix({ matrix, clubs }: Readonly<{ matrix: Fixt
               <Slider.Thumb className="radix-slider-thumb" aria-label="First gameweek" />
               <Slider.Thumb className="radix-slider-thumb" aria-label="Last gameweek" />
             </Slider.Root>
-            {ranked.length > 0 && (
-              <div className={md.runs}>
-                <Runs title="Easiest runs" runs={ranked.slice(0, RUNS)} />
-                <Runs title="Hardest runs" runs={ranked.slice(-RUNS).reverse()} />
-              </div>
+            {matrix.next === null ? (
+              <p>The season&apos;s last deadline has passed, so there are no runs of fixtures left to plan for.</p>
+            ) : (
+              ranked.length > 0 && (
+                <div className={md.runs}>
+                  <Runs title="Easiest runs" runs={ranked.slice(0, RUNS)} clubs={clubs} />
+                  <Runs title="Hardest runs" runs={ranked.slice(-RUNS).reverse()} clubs={clubs} />
+                </div>
+              )
             )}
           </div>
         }
@@ -115,7 +127,7 @@ export default function FixtureMatrix({ matrix, clubs }: Readonly<{ matrix: Fixt
           <h2 id="matrix" className="kicker">
             {from === to ? `Gameweek ${from}` : `Gameweeks ${from} to ${to}`}, club by club
           </h2>
-          <p>Select a heading to sort by it: the club, its average difficulty or one gameweek.</p>
+          <p>Select a heading to sort by it: the club, its average difficulty or one gameweek. {AVERAGE_RULE}.</p>
         </header>
         <div className="scroll-x" role="region" aria-label="Fixture difficulty by club and gameweek">
           <table

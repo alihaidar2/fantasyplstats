@@ -11,6 +11,7 @@ import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { formatNumber, formatPrice, formatSigned } from "@/components/features/players/player-format";
 import { FormGuide } from "@/components/features/teams/team-bits";
 import { getSnapshot } from "@/lib/data";
+import { AVERAGE_RULE } from "@/lib/fpl/transforms";
 import { seasonOf } from "@/lib/recap/context";
 import { pageMetadata } from "@/lib/metadata";
 import { gameweekPath, matchPath, PATHS, playerPath } from "@/lib/site";
@@ -240,6 +241,7 @@ function NextFixtures({ page }: Readonly<{ page: ClubPage }>) {
             <FxKey>
               {page.nextWeeksDifficulty !== null && <span>Average {formatNumber(page.nextWeeksDifficulty, 1)}</span>}
             </FxKey>
+            {page.nextWeeksDifficulty !== null && <p className={md.note}>{AVERAGE_RULE}.</p>}
           </div>
         </>
       ) : page.upcoming.length > 0 ? (

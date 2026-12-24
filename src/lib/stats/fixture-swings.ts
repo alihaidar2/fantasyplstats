@@ -6,9 +6,8 @@
 // - Two windows of WINDOW_LENGTH gameweeks from the next deadline: "now" and
 //   "later". Each window's figure is the mean of FPL's difficulty (1-5) over
 //   its matches, so both matches of a double count.
-// - A blank counts as one match of BLANK_DIFFICULTY, the hardest rating: a
-//   player with no match can't score, so leaving blanks out (as the fixture
-//   matrix's average does) would make a run with a blank look easier than it is.
+// - A blank counts as one match of BLANK_DIFFICULTY, the hardest rating: the
+//   site's one rule for averages (runDifficulties in ../fpl/transforms.ts).
 // - The swing is now minus later: positive means the fixtures get easier. From
 //   MIN_SWING up a club is improving or worsening; below it, steady.
 // - The averages are rounded to two decimals before they are compared, so the
@@ -17,7 +16,7 @@
 //   (the later one takes the odd one), down to MIN_WINDOW each. With fewer
 //   gameweeks than that there are no swings.
 
-import { buildFixtureMatrix, type MatrixFixture, type Snapshot } from "../fpl";
+import { buildFixtureMatrix, runDifficulties, type MatrixFixture, type Snapshot } from "../fpl";
 import { buildClubs, type Club } from "./teams";
 
 /** Gameweeks in each window. */
@@ -26,8 +25,6 @@ export const WINDOW_LENGTH = 4;
 export const MIN_WINDOW = 2;
 /** The smallest swing listed: two difficulty points over a four-match window. */
 export const MIN_SWING = 0.5;
-/** What a blank gameweek counts as: FPL's hardest rating. */
-export const BLANK_DIFFICULTY = 5;
 /** The shortest stretch that counts as a run. */
 export const MIN_RUN = 3;
 
@@ -78,12 +75,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const mean = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 const matchCount = (weeks: Weeks) => weeks.reduce((n, w) => n + w.length, 0);
 
-/** The difficulties a stretch of gameweeks counts: every match, and BLANK_DIFFICULTY for each blank. */
-const difficulties = (weeks: Weeks): number[] =>
-  weeks.flatMap((w) => (w.length ? w.map((f) => f.difficulty) : [BLANK_DIFFICULTY]));
-
 /** Average difficulty of a stretch of gameweeks, to two decimals. */
-export const stretchDifficulty = (weeks: Weeks): number => round2(mean(difficulties(weeks)));
+export const stretchDifficulty = (weeks: Weeks): number => round2(mean(runDifficulties(weeks)));
 
 /**
  * Where the fixtures turn, as an index into `weeks`: the split that best
@@ -99,8 +92,8 @@ function turningPoint(weeks: Weeks, boundary: number, sign: 1 | -1): number {
     (a, b) => Math.abs(a - boundary) - Math.abs(b - boundary) || a - b,
   );
   for (const index of candidates) {
-    const before = difficulties(weeks.slice(0, index));
-    const after = difficulties(weeks.slice(index));
+    const before = runDifficulties(weeks.slice(0, index));
+    const after = runDifficulties(weeks.slice(index));
     const weight = Math.sqrt((before.length * after.length) / (before.length + after.length));
     const score = sign * (mean(before) - mean(after)) * weight;
     // The margin keeps floating-point noise from breaking a tie.

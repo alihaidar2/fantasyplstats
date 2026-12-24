@@ -16,13 +16,13 @@ import {
   isInProgress,
   isResult,
   isUpcoming,
-  ordinal,
   positionLabel,
   slugify,
   summarise,
   teamXgc,
   TOP_PLAYERS_LENGTH,
 } from "../src/lib/stats/teams";
+import { ordinal } from "../src/lib/stats/words";
 import { buildFixtureSnapshot, loadRecordedGameweek } from "./fixture-client";
 
 // The CI fixture snapshot: 20 clubs, all 60 fixtures of GW1–6 finished (the
@@ -391,8 +391,9 @@ describe("buildClubPage", () => {
       [5, 0],
       [6, 2],
     ]);
-    const difficulties = page.upcoming.slice(0, 3).map((f) => f.difficulty);
-    expect(page.nextWeeksDifficulty).toBeCloseTo(difficulties.reduce((a, b) => a + b, 0) / 3, 2);
+    // The blank counts as a 5.
+    const difficulties = [...page.upcoming.slice(0, 3).map((f) => f.difficulty), 5];
+    expect(page.nextWeeksDifficulty).toBeCloseTo(difficulties.reduce((a, b) => a + b, 0) / difficulties.length, 2);
     expect(averageFixtureDifficulty([{ gameweek: 1, fixtures: [] }])).toBeNull();
     expect(clubDescription(page)).toMatch(/^Arsenal are (joint )?\d+(st|nd|rd|th) in the Premier League with 6 points from 2 games \(W2 D0 L0\)\. Next: .+ \([HA]\) in GW4\./);
   });

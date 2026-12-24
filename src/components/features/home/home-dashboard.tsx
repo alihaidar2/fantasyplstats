@@ -29,6 +29,7 @@ import type {
 } from "@/lib/home";
 import type { EliteMoves } from "@/lib/manager-pages";
 import type { ProjectionRow } from "@/lib/projection-pages";
+import { AVERAGE_RULE } from "@/lib/fpl/transforms";
 import { PATHS, playerPath } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Countdown } from "./countdown";
@@ -606,7 +607,9 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
             </tbody>
           </table>
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-            <FxKey />
+            <FxKey>
+              <span>{AVERAGE_RULE}.</span>
+            </FxKey>
             <IntentLink href={PATHS.swings} className={MORE}>
               Fixture swings
             </IntentLink>

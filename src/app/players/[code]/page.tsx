@@ -7,19 +7,18 @@ import { JsonLd } from "@/components/common/json-ld";
 import { Shirt } from "@/components/common/shirt";
 import PlayerCharts from "@/components/features/players/player-charts";
 import { PlayerFixtures, PlayerKpis, PlayerStatGroups } from "@/components/features/players/player-figures";
-import { packPlayerStats, type PlayerFixture, type PlayerKpi } from "@/components/features/players/player-stat-groups";
+import { nextFixtures, packPlayerStats, type PlayerKpi } from "@/components/features/players/player-stat-groups";
 import {
   formatNumber,
   formatPrice,
-  ordinal,
 } from "@/components/features/players/player-format";
 import { getEliteStandings, getOpinions, getProvenOwnership, getSnapshot } from "@/lib/data";
 import { AVAILABILITY_LABELS, buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
-import type { Snapshot } from "@/lib/fpl/snapshot-schema";
 import { seasonOf } from "@/lib/recap/context";
 import { PATHS, playerPath } from "@/lib/site";
 import { encodeAddLink, encodeCompareIds } from "@/lib/stats/tools";
 import { buildClubs } from "@/lib/stats/teams";
+import { ordinal } from "@/lib/stats/words";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 import { playerMetadata, playerNotFoundMetadata } from "@/lib/metadata";
 import { playerExpected } from "@/lib/projection-pages";
@@ -65,34 +64,6 @@ const SET_PIECE_CHIPS: Record<SetPieceKind, string> = {
 const POSITION_PLURALS: Record<number, string> = { 1: "goalkeepers", 2: "defenders", 3: "midfielders", 4: "forwards" };
 
 /** The pos-* class (globals.css) by FPL's element_type; none for a manager (type 5). */
-
-const FIXTURE_DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
-
-/**
- * A club's next six fixtures from the next deadline on, in kickoff order: a
- * double gameweek gives two of them, a blank none. Empty once the season's
- * last deadline has passed.
- */
-function nextFixtures({ bootstrap, fixtures }: Snapshot, teamId: number): PlayerFixture[] {
-  const next = bootstrap.events.find((e) => e.is_next)?.id;
-  if (next === undefined) return [];
-  const short = new Map(bootstrap.teams.map((t) => [t.id, t.short_name]));
-  return fixtures
-    .filter((f) => f.event !== null && f.event >= next && !f.finished && (f.team_h === teamId || f.team_a === teamId))
-    .sort((a, b) => a.event! - b.event! || (a.kickoff_time ?? "").localeCompare(b.kickoff_time ?? "") || a.id - b.id)
-    .slice(0, 6)
-    .map((f): PlayerFixture => {
-      const home = f.team_h === teamId;
-      const fixture: PlayerFixture = [
-        f.event!,
-        short.get(home ? f.team_a : f.team_h) ?? "?",
-        home ? 1 : 0,
-        home ? f.team_h_difficulty : f.team_a_difficulty,
-      ];
-      if (f.kickoff_time) fixture.push(FIXTURE_DATE.format(new Date(f.kickoff_time)));
-      return fixture;
-    });
-}
 
 export default async function PlayerPage({ params }: PageProps<"/players/[code]">) {
   const player = findPlayer((await params).code);

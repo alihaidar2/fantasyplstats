@@ -3,19 +3,15 @@
 import type { GameweekState, MatchState } from "@/lib/stats/matches";
 // Not the index: a page that updates in the browser uses this file, and the index reads recaps from disk.
 import { GAMEWEEK_STATE_LABELS } from "@/lib/stats/matches/shared";
+import { matchStageLabel, type MatchStage } from "@/lib/stats/words";
 import { md } from "./md";
 
-const MATCH_STATE: Record<MatchState, string> = {
-  finished: "Full time",
-  provisional: "Provisional",
-  live: "Live",
-  upcoming: "Not started",
-  postponed: "Postponed",
-};
+/** The match pages' states as stages (words.ts). */
+const STAGE = { finished: "confirmed", provisional: "full-time", live: "live", upcoming: "upcoming", postponed: "postponed" } as const satisfies Record<MatchState, MatchStage>;
 
 /** A match's state as a pill. The words carry it: no state has a colour of its own. */
 export function MatchStateBadge({ state, minutes }: Readonly<{ state: MatchState; minutes?: number }>) {
-  return <span className="pill">{state === "live" && minutes ? `Live, ${minutes}'` : MATCH_STATE[state]}</span>;
+  return <span className="pill">{matchStageLabel(STAGE[state], "page", { minutes })}</span>;
 }
 
 export function GameweekStateBadge({ state }: Readonly<{ state: GameweekState }>) {

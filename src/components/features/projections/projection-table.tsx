@@ -12,17 +12,28 @@ import css from "./projection-table.module.css";
 
 type SortKey = "points" | "points3" | "startChance" | "minutes" | "price";
 
-const COLUMNS: readonly { key: SortKey; label: string; title: string }[] = [
+interface Column {
+  key: SortKey;
+  label: string;
+  title: string;
+}
+
+/** `weeks`: how many gameweeks the weighted figure covers, three until the season's last two. With one it would only repeat the first column. */
+const columnsFor = (weeks: number): readonly Column[] => [
   { key: "points", label: "Exp. points", title: "Expected points in the gameweek" },
   { key: "startChance", label: "Start chance", title: "Chance he starts his club's next match" },
-  { key: "points3", label: "Next 3", title: "Expected points over the next three gameweeks, later ones counting less" },
+  ...(weeks > 1
+    ? [{ key: "points3" as const, label: `Next ${weeks}`, title: `Expected points over the next ${weeks === 2 ? "two" : "three"} gameweeks, later ones counting less` }]
+    : []),
   { key: "minutes", label: "Exp. mins", title: "Expected minutes in the gameweek" },
   { key: "price", label: "Price", title: "Price now" },
 ];
 
 /** The three figures a phone shows beside the player; the sorted column takes the last place when it isn't one of them. */
-const ON_PHONES: readonly SortKey[] = ["points", "startChance", "points3"];
-const phoneColumns = (sorted: SortKey): readonly SortKey[] => (ON_PHONES.includes(sorted) ? ON_PHONES : [ON_PHONES[0], ON_PHONES[1], sorted]);
+const phoneColumns = (columns: readonly Column[], sorted: SortKey): readonly SortKey[] => {
+  const usual = columns.slice(0, 3).map((c) => c.key);
+  return usual.includes(sorted) ? usual : [...usual.slice(0, 2), sorted];
+};
 
 const percent = (share: number | null) => (share === null ? "–" : `${Math.round(share * 100)}%`);
 
@@ -62,14 +73,15 @@ function ChanceFlag({ chance }: Readonly<{ chance: number }>) {
 }
 
 /** The next gameweek's projections, sortable by any figure. Sorting happens in the browser on the rows it is given. */
-export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly ProjectionRow[]; gameweek: number }>) {
+export function ProjectionTable({ rows, gameweek, weeks }: Readonly<{ rows: readonly ProjectionRow[]; gameweek: number; weeks: number }>) {
+  const columns = columnsFor(weeks);
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "points", desc: true });
   const sorted = useMemo(() => {
     const value = (row: ProjectionRow) => row[sort.key] ?? -1;
     return [...rows].sort((a, b) => (sort.desc ? value(b) - value(a) : value(a) - value(b)) || b.points - a.points || a.id - b.id);
   }, [rows, sort]);
   const toggle = (key: SortKey) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }));
-  const onPhones = phoneColumns(sort.key);
+  const onPhones = phoneColumns(columns, sort.key);
   const cellClass = (key: SortKey) => [onPhones.includes(key) && "on", key === sort.key && "sorted"].filter(Boolean).join(" ") || undefined;
 
   return (
@@ -85,7 +97,7 @@ export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly Pr
             setSort({ key: key as SortKey, desc: direction === "desc" });
           }}
         >
-          {COLUMNS.flatMap((column) => [
+          {columns.flatMap((column) => [
             <option key={`${column.key}:desc`} value={`${column.key}:desc`}>
               {column.label}, highest first
             </option>,
@@ -115,7 +127,7 @@ export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly Pr
               <th scope="col" className="tx">
                 Club
               </th>
-              {COLUMNS.map((column) => {
+              {columns.map((column) => {
                 const active = sort.key === column.key;
                 return (
                   <th
@@ -158,7 +170,7 @@ export function ProjectionTable({ rows, gameweek }: Readonly<{ rows: readonly Pr
                   <span className="pos">{row.position}</span>
                 </td>
                 <td className="tx">{row.team}</td>
-                {COLUMNS.map((column) => (
+                {columns.map((column) => (
                   <td key={column.key} className={cellClass(column.key)}>
                     {figure(row, column.key)}
                   </td>

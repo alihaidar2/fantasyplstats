@@ -14,10 +14,10 @@ import {
   formatPriceChange,
   formatSignedDecimal,
   formatSignedInteger,
-  ordinal,
   signOf,
   type Sign,
 } from "./players-table-format";
+import { ordinal } from "@/lib/stats/words";
 import type { PlayerColumnId } from "./players-table-views";
 
 // One column list for every view; players-table-views picks which are visible.
