@@ -32,6 +32,9 @@ const ordinal = (n: number) => {
 };
 const leadWords = (lead: number) => (lead === 0 ? "Level" : `${number(Math.abs(lead))} ${lead > 0 ? "ahead" : "behind"}`);
 
+/** A range of points is eleven characters: on a phone both figures step down so it fits its half of the card. */
+const FIGURE = "max-sm:text-[23px]";
+
 const Line = ({ children, status }: Readonly<{ children: React.ReactNode; status?: boolean }>) => (
   <p role={status ? "status" : undefined} className="panel px-[18px] py-6 text-[15px] leading-normal text-fg2 md:px-6">
     {children}
@@ -57,7 +60,7 @@ function Figures({ outlook, input }: Readonly<{ outlook: Outlook; input: Outlook
       {outlook.win !== null ? (
         <div>
           <dt>Chance you win the league</dt>
-          <dd>{capital(chanceText(outlook.win))}</dd>
+          <dd className={FIGURE}>{capital(chanceText(outlook.win))}</dd>
           <dd>
             {ordinal(outlook.place)} of {teams} now, {outlook.remaining === 1 ? "1 gameweek" : `${outlook.remaining} gameweeks`} left
           </dd>
@@ -65,7 +68,7 @@ function Figures({ outlook, input }: Readonly<{ outlook: Outlook; input: Outlook
       ) : (
         <div>
           <dt>Teams compared</dt>
-          <dd>
+          <dd className={FIGURE}>
             {teams}
             {input.leagueSize !== null && input.leagueSize > teams && ` of ${number(input.leagueSize)}`}
           </dd>
@@ -74,7 +77,7 @@ function Figures({ outlook, input }: Readonly<{ outlook: Outlook; input: Outlook
       )}
       <div>
         <dt>Your likely final points</dt>
-        <dd>
+        <dd className={FIGURE}>
           <span aria-hidden>
             {number(outlook.low)}–{number(outlook.high)}
           </span>
@@ -113,7 +116,8 @@ function Rivals({ outlook }: Readonly<{ outlook: Outlook }>) {
               </th>
             )}
             <th scope="col" className="num">
-              You finish above
+              <span className="max-sm:hidden">You finish above</span>
+              <span className="sm:hidden">Finish above</span>
             </th>
             <td className={styles.bars} />
           </tr>
@@ -122,7 +126,8 @@ function Rivals({ outlook }: Readonly<{ outlook: Outlook }>) {
           {outlook.rivals.map((r) => (
             <tr key={r.id}>
               <td>
-                <span className="block truncate font-[650]">{r.name}</span>
+                {/* A long name takes two lines on a phone rather than losing its end. */}
+                <span className="block font-[650] max-sm:line-clamp-2 max-sm:leading-tight sm:truncate">{r.name}</span>
               </td>
               <td className="num whitespace-nowrap">{leadWords(r.lead)}</td>
               {withWins && <td className={`num whitespace-nowrap ${styles.wide}`}>{r.win === null ? "" : capital(chanceText(r.win))}</td>}
