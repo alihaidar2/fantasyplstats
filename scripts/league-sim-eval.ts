@@ -42,6 +42,8 @@ export interface EvalOptions {
   repeats: number;
   resamples: number;
   seed: number;
+  /** Parts of the model to switch off, to see what each adds. Not part of the test. */
+  without?: readonly ("skill" | "chips" | "squads")[];
 }
 
 export const DEFAULT_OPTIONS: EvalOptions = { runs: 4000, repeats: 30, resamples: 1000, seed: 20261224 };
@@ -250,7 +252,8 @@ export function evaluate(recorded: Recorded, options: EvalOptions = DEFAULT_OPTI
     .filter((t) => t.set === "tune")
     .map((t) => ({ ...t, net: t.net.slice(0, TUNE_GAMEWEEKS), chips: t.chips.filter(([, event]) => event <= TUNE_GAMEWEEKS), squads: t.squads?.slice(0, TUNE_GAMEWEEKS) }));
   const fit = fitParams(tune, TUNE_GAMEWEEKS);
-  const params = fit.params;
+  const without = options.without ?? [];
+  const params = without.includes("skill") ? { ...fit.params, skillSpread: 0 } : fit.params;
   const walkParams: LeagueSimParams = { ...params, weeklySpread: fit.randomWalkSpread, skillSpread: 0 };
 
   const random = uniform(options.seed);
@@ -277,7 +280,9 @@ export function evaluate(recorded: Recorded, options: EvalOptions = DEFAULT_OPTI
   let seed = options.seed;
 
   const forecast = (set: LeagueSet, league: number[], start: number, kind: Kind, into: Record<LeagueSet, Record<Target, Rows>>, rangeInto: Record<LeagueSet, RangeRows>) => {
-    const teams = league.map((i) => teamAt(recorded.teams[i], i, start, set === "squads"));
+    const teams = league
+      .map((i) => teamAt(recorded.teams[i], i, start, set === "squads" && !without.includes("squads")))
+      .map((t) => (without.includes("chips") ? { ...t, chipsPlayed: null, chipsLeft: null } : t));
     const base = { gameweek: start, lastGameweek: end, runs: options.runs };
     const model = simulateLeague({ ...base, teams, seed: ++seed }, params);
     const walk = simulateLeague({ ...base, teams: teams.map((t) => ({ ...t, squad: null, chipsPlayed: null, chipsLeft: null })), seed: ++seed }, walkParams);

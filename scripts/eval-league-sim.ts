@@ -5,6 +5,7 @@
 //   --quick        fewer leagues and resamples (a plumbing check)
 //   --json         print the whole report as JSON
 //   --chart <file> write the calibration chart (SVG)
+//   --parts        also score the model with each part switched off (not part of the test)
 //   --data <file>  another recorded file (default evals/league-sim/recorded.json)
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -64,6 +65,15 @@ function text(r: EvalReport): string {
 
 if (flag("--json")) console.log(JSON.stringify(report, null, 1));
 else console.log(text(report));
+if (flag("--parts")) {
+  console.log("\nThe model with one part switched off (Brier / log; fewer leagues, so compare the rows with each other only):");
+  const options = { ...DEFAULT_OPTIONS, repeats: 5, resamples: 1 };
+  for (const without of [[], ["skill"], ["chips"], ["squads"], ["skill", "chips"], ["skill", "chips", "squads"]] as const) {
+    const r = evaluate(recorded, { ...options, without });
+    const cells = (["squads", "histories"] as const).flatMap((set) => (["win", "above"] as const).map((target) => `${set} ${target} ${scores(r.results[set][target].model)}`));
+    console.log(`  without ${without.join(", ") || "nothing"}: ${cells.join("; ")}; walk: ${scores(r.results.squads.above.walk)} / ${scores(r.results.histories.above.walk)}`);
+  }
+}
 const chart = value("--chart");
 if (chart) {
   mkdirSync(dirname(chart), { recursive: true });
