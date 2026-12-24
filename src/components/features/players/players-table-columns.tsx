@@ -33,7 +33,7 @@ const SIGN_CLASS: Record<Sign, string | undefined> = {
 };
 
 /** Width of the player column on a wide screen, in px; it takes up any room left over. */
-export const PLAYER_COLUMN_SIZE = 200;
+export const PLAYER_COLUMN_SIZE = 236;
 /** Default width of a stat column; long labels or values set their own. */
 const STAT_COLUMN_SIZE = 72;
 

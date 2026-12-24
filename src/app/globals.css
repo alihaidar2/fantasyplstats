@@ -460,6 +460,23 @@
   .btn-brand {
     @apply bg-brand px-6 font-bold text-on-brand shadow-[0_3px_0_var(--brand-edge)] hover:brightness-105 active:translate-y-[3px] active:shadow-none;
   }
+  /* The watchlist's star (src/components/features/watchlist/watch-button.tsx): an outline, filled in once the player is watched. */
+  .watch {
+    @apply inline-grid size-11 shrink-0 place-items-center rounded-full text-subtle hover:text-fg;
+  }
+  .star {
+    @apply block size-5 shrink-0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .watch[aria-pressed="true"] {
+    color: var(--gold);
+  }
+  [aria-pressed="true"] > .star {
+    fill: currentColor;
+  }
   /* A labelled list of figures: <dl class="stats"><div><dt/><dd/></div>... */
   .stats > div {
     @apply flex items-baseline justify-between gap-3 border-t border-row-line py-2 text-sm;
