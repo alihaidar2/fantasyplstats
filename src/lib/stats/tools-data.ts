@@ -146,6 +146,7 @@ export function buildToolsData(
 ): ToolsDataFile {
   const { bootstrap, fixtures } = snapshot;
   const gameweeks = upcomingGameweeks(bootstrap.events);
+  const playing = gameweeks.length === 0 ? bootstrap.events.find((e) => e.is_current && !e.finished) : undefined;
 
   // Reuse the fixture matrix (it handles doubles, blanks and kickoff order),
   // then map its short names back to ids, which are shorter in the file.
@@ -216,6 +217,7 @@ export function buildToolsData(
     generatedAt: snapshot.generatedAt,
     season: seasonOf(snapshot),
     gameweeks,
+    ...(playing ? { playing: playing.id } : {}),
     teams: [...bootstrap.teams]
       .sort((a, b) => a.short_name.localeCompare(b.short_name))
       .map((t) => [t.id, t.short_name, t.name, played.get(t.id) ?? 0]),

@@ -31,6 +31,7 @@ import {
   type View,
 } from "./stats/opinions";
 import { BACKTEST, publish } from "./stats/projections";
+import { ordinal } from "./stats/words";
 
 const DOCS = "https://github.com/alihaidar2/fantasyplstats/blob/master/docs";
 
@@ -127,8 +128,6 @@ const NONE: Reading = { view: null, strength: null, figure: "–", detail: "", f
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const signed = (n: number, format: (n: number) => string) => (n === 0 ? "0" : `${n > 0 ? "+" : "−"}${format(Math.abs(n))}`);
-const ORDINALS = new Intl.PluralRules("en-GB", { type: "ordinal" });
-const ordinal = (n: number) => `${n}${{ zero: "th", one: "st", two: "nd", few: "rd", many: "th", other: "th" }[ORDINALS.select(n)]}`;
 const list = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 
 /** A forecast (expected points by player) read by its place in the position. */

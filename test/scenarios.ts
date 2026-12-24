@@ -181,6 +181,16 @@ const afterDeadline: Change = (s) => {
   for (const e of s.bootstrap.elements) Object.assign(e, { transfers_in_event: 0, transfers_out_event: 0, cost_change_event: 0 });
 };
 
+/** The same moment a gameweek later: 5's deadline has passed, so the season's last gameweek is the only one ahead. */
+const oneLeft: Change = (s) => {
+  s.generatedAt = "2026-09-18T18:00:00.000Z";
+  moveTo(s, 5);
+  addHistory(s, 4);
+  s.previousLive = trimLive(4, loadRecordedGameweek(4).live, { status: [], leagues: "" });
+  s.live = { gameweek: 5, elements: [], status: statusFor(s, 5, "") };
+  for (const e of s.bootstrap.elements) Object.assign(e, { transfers_in_event: 0, transfers_out_event: 0, cost_change_event: 0 });
+};
+
 /** The last gameweek's results as recorded, with everything before it settled. */
 const lastGameweek: Change = (s) => {
   moveTo(s, 6);
@@ -222,6 +232,7 @@ export const SCENARIOS = {
   "live-match": { about: "one match in progress and one at full time, both without FPL's bonus", changes: [liveSunday] },
   "double-in-play": { about: "Arsenal and Sunderland are playing their second match of the gameweek", changes: [doubleInPlay] },
   "after-deadline": { about: "gameweek 4's deadline has passed and nobody has kicked off", changes: [afterDeadline] },
+  "one-gameweek-left": { about: "gameweek 5's deadline has passed and only the last gameweek is ahead", playedTo: 4, changes: [oneLeft] },
   "last-gameweek": { about: "the last gameweek is being played, so none is next", playedTo: 6, changes: [lastGameweekInPlay] },
   "season-over": { about: "every gameweek is settled and none is next", playedTo: 6, changes: [seasonOver] },
   /** What CI builds the site from: the ones that can be true at once. */

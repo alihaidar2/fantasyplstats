@@ -2,9 +2,12 @@
 // (about a third of the size of objects with named keys), since every player
 // who has played is in the page. The server packs them; the table unpacks.
 
-import type { LivePlayerRow } from "@/lib/stats/live";
+import type { LiveMatchFigures, LivePlayerRow } from "@/lib/stats/live";
 
-/** [id, name, fullName, team, positionId, points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps, matches, code] */
+/** One match's figures: [points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps] */
+type PackedFigures = [number, number, number, number, number, number, number | null, number];
+
+/** [id, name, fullName, team, positionId, points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps, matches, code], then each match's figures for a player with more than one */
 export type PackedLiveRow = [
   number,
   string,
@@ -21,6 +24,7 @@ export type PackedLiveRow = [
   number,
   number[],
   number,
+  PackedFigures[]?,
 ];
 
 export interface LiveTableRow {
@@ -36,14 +40,51 @@ export interface LiveTableRow {
   minutes: number;
   goals: number;
   assists: number;
-  cleanSheets: number;
+  /** Null only for one match of several, where FPL's breakdown doesn't say. */
+  cleanSheets: number | null;
   bps: number;
   matches: number[];
   code: number;
+  /** The figures match by match, in the order of `matches`: only for a player with more than one. */
+  perMatch?: LiveMatchFigures[];
+}
+
+const packFigures = (f: LiveMatchFigures): PackedFigures => [f.points, f.provisionalBonus, f.bonus, f.minutes, f.goals, f.assists, f.cleanSheets, f.bps];
+
+const unpackFigures = ([points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps]: PackedFigures): LiveMatchFigures => ({
+  points,
+  provisionalBonus,
+  bonus,
+  minutes,
+  goals,
+  assists,
+  cleanSheets,
+  bps,
+});
+
+/**
+ * The rows of the players in one match, each with his figures in that match
+ * alone. A player whose double can't be split keeps his gameweek totals, and
+ * `totals` counts them, so the page can say so.
+ */
+export function rowsInMatch(rows: readonly LiveTableRow[], match: number): { rows: LiveTableRow[]; totals: number } {
+  let totals = 0;
+  const inMatch = rows.flatMap((row): LiveTableRow[] => {
+    const at = row.matches.indexOf(match);
+    if (at < 0) return [];
+    if (row.matches.length < 2) return [row];
+    const figures = row.perMatch?.[at];
+    if (!figures) {
+      totals++;
+      return [row];
+    }
+    return [{ ...row, ...figures, projected: figures.points + figures.provisionalBonus }];
+  });
+  return { rows: inMatch, totals };
 }
 
 export function packLiveRows(rows: readonly LivePlayerRow[]): PackedLiveRow[] {
-  return rows.map((r) => [
+  return rows.map((r): PackedLiveRow => [
     r.id,
     r.name,
     // Only needed for search when it adds something to the short name.
@@ -60,11 +101,12 @@ export function packLiveRows(rows: readonly LivePlayerRow[]): PackedLiveRow[] {
     r.bps,
     r.matches,
     r.code,
+    ...(r.perMatch ? ([r.perMatch.map(packFigures)] as const) : ([] as const)),
   ]);
 }
 
 export function unpackLiveRows(rows: readonly PackedLiveRow[]): LiveTableRow[] {
-  return rows.map(([id, name, fullName, team, positionId, points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps, matches, code]) => ({
+  return rows.map(([id, name, fullName, team, positionId, points, provisionalBonus, bonus, minutes, goals, assists, cleanSheets, bps, matches, code, perMatch]) => ({
     id,
     name,
     fullName: fullName || name,
@@ -81,6 +123,7 @@ export function unpackLiveRows(rows: readonly PackedLiveRow[]): LiveTableRow[] {
     bps,
     matches,
     code,
+    ...(perMatch ? { perMatch: perMatch.map(unpackFigures) } : {}),
   }));
 }
 

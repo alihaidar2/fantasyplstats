@@ -6,7 +6,7 @@
 // this file.
 
 import {
-  averageDifficulty,
+  rankRuns,
   buildFixtureMatrix,
   currentGameweek,
   type MatrixFixture,
@@ -494,8 +494,9 @@ export function nextDeadline(events: SnapshotParts["bootstrap"]["events"]): Dead
 /**
  * The teams with the lowest average difficulty over the Fixtures page's
  * default range (from the next gameweek), using the same matrix and average.
- * Ties go to the team with more fixtures (a double), then by name. Teams with
- * no fixtures in the range are left out. Empty once the season's last deadline
+ * A blank counts as the hardest rating, so it never makes a run easy; ties go
+ * to the team with more fixtures (a double), then by name (rankRuns). Teams
+ * with no fixtures in the range are left out. Empty once the season's last deadline
  * has passed: the matrix then shows the last gameweek, which isn't a run to plan for.
  */
 export function easiestFixtures(
@@ -507,21 +508,9 @@ export function easiestFixtures(
   const [from, to] = matrix.defaultRange;
   const fullName = new Map(snapshot.bootstrap.teams.map((t) => [t.short_name, t.name]));
 
-  const teams = matrix.rows
-    .map((row) => {
-      const weeks = row.weeks.slice(from - 1, to);
-      return {
-        team: row.team,
-        name: fullName.get(row.team) ?? row.team,
-        average: averageDifficulty(row, from, to),
-        weeks,
-        count: weeks.reduce((n, w) => n + w.length, 0),
-      };
-    })
-    .filter((t): t is typeof t & { average: number } => t.average !== undefined)
-    .sort((a, b) => a.average - b.average || b.count - a.count || a.team.localeCompare(b.team))
+  const teams = rankRuns(matrix.rows, from, to)
     .slice(0, limit)
-    .map(({ team, name, average, weeks }) => ({ team, name, average, weeks }));
+    .map(({ team, average, weeks }) => ({ team, name: fullName.get(team) ?? team, average, weeks }));
 
   return { range: teams.length ? [from, to] : null, teams };
 }

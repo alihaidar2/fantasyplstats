@@ -7,6 +7,7 @@ import {
   notFoundMetadata,
   playerMetadata,
   playersMetadata,
+  rotationMetadata,
   swingsMetadata,
   rootMetadata,
 } from "../src/lib/metadata";
@@ -34,6 +35,7 @@ const pages: [string, Metadata, string][] = [
   ["home", homeMetadata, PATHS.home],
   ["fixtures", fixturesMetadata, PATHS.fixtures],
   ["swings", swingsMetadata, PATHS.swings],
+  ["rotation", rotationMetadata, PATHS.rotation],
   ["players", playersMetadata, PATHS.players],
   ...bootstrap.elements.slice(0, 25).map((e): [string, Metadata, string] => [
     `player ${e.id}`,

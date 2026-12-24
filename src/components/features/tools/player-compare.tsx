@@ -17,6 +17,7 @@ import {
   encodeCompareIds,
   isOtherSeason,
   formatTenths,
+  horizonLabel,
   MAX_COMPARE,
   MIN_COMPARE,
   MIN_MINUTES_PER_90,
@@ -215,7 +216,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                 <tr role="row" className="group">
                   <th role="columnheader" scope="colgroup" colSpan={players.length + 1}>
                     {group === "Fixtures" && data.gameweeks.length > 0
-                      ? `Fixtures, next ${data.gameweeks.length} gameweeks`
+                      ? `Fixtures, ${horizonLabel(data.gameweeks).replace("the ", "")}`
                       : group}
                   </th>
                 </tr>
@@ -226,7 +227,7 @@ function Compare({ data }: Readonly<{ data: ToolsData }>) {
                     </th>
                     {players.map((p) => (
                       <td key={p.id} role="cell">
-                        None left this season
+                        None left to plan for
                       </td>
                     ))}
                   </tr>

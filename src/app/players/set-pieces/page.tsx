@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Shirt } from "@/components/common/shirt";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
-import { ordinal } from "@/components/features/players/player-format";
 import { EmptyState, HubPage, hubCss } from "@/components/features/players-hub/hub-ui";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
 import { playerPath } from "@/lib/site";
 import { buildSetPieces, hasSetPieceData, PLAYERS_HUB_PATHS, type ClubSetPieces } from "@/lib/stats/players-hub";
+import { ordinal } from "@/lib/stats/words";
 
 const PATH = PLAYERS_HUB_PATHS.setPieces;
 

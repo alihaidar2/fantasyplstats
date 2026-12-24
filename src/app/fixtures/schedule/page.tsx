@@ -39,8 +39,8 @@ export default function SchedulePage() {
         </Message>
       ) : !hasDoublesOrBlanks ? (
         <Message title="No double or blank gameweeks yet.">
-          In FPL&apos;s current fixture list every club plays exactly once in each of the {gameweeks.length} gameweek
-          {gameweeks.length === 1 ? "" : "s"} still to come (GW{gameweeks[0]}
+          In FPL&apos;s current fixture list every club plays exactly once in{" "}
+          {gameweeks.length === 1 ? "the one gameweek" : `each of the ${gameweeks.length} gameweeks`} still to come (GW{gameweeks[0]}
           {gameweeks.length > 1 ? `–${gameweeks.at(-1)}` : ""}). Doubles and blanks usually appear when cup ties move
           league matches; they&apos;ll show up here as soon as FPL reschedules a fixture.
         </Message>

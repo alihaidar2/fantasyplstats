@@ -10,7 +10,8 @@
 import {
   AVAILABILITY_LABELS,
   availabilityOf,
-  averageDifficulty,
+  BLANK_DIFFICULTY,
+  runAverage,
   type Availability,
   type MatrixFixture,
 } from "../fpl/transforms";
@@ -147,8 +148,10 @@ export interface ToolsDataFile {
   generatedAt: string;
   /** "2026-27": player ids are only stable within a season, so saved squads are kept per season. */
   season: string;
-  /** The gameweeks `fixtures` covers, from the next deadline on; empty once the season is over. */
+  /** The gameweeks `fixtures` covers, from the next deadline on; empty once the season's last deadline has passed. */
   gameweeks: number[];
+  /** With no gameweek left to plan for, the last one while it is still being played; left out once it has finished. */
+  playing?: number;
   /** [id, short name, name, matches played so far (missing in older files)]. */
   teams: [id: number, short: string, name: string, played?: number][];
   /** Team id (as a string key) to one entry per gameweek in `gameweeks`: none in a blank, two in a double. */
@@ -292,6 +295,8 @@ export interface ToolsData {
   generatedAt: string;
   season: string;
   gameweeks: number[];
+  /** The season's last gameweek while it is being played (its deadline has passed); otherwise null. Optional for data built before it existed. */
+  playing?: number | null;
   teams: ReadonlyMap<number, ToolTeam>;
   players: ToolPlayer[];
   byId: ReadonlyMap<number, ToolPlayer>;
@@ -441,6 +446,7 @@ export function decodeToolsData(raw: unknown): ToolsData {
     generatedAt: String(file.generatedAt ?? ""),
     season: String(file.season ?? ""),
     gameweeks: file.gameweeks,
+    playing: isNumber(file.playing) ? file.playing : null,
     teams,
     players,
     byId: new Map(players.map((p) => [p.id, p])),
@@ -1515,6 +1521,14 @@ export function expectedTotal(
 export const horizonLabel = (gameweeks: readonly number[]): string =>
   gameweeks.length > 1 ? `the next ${gameweeks.length} gameweeks` : "the next gameweek";
 
+/** Why the planner has no gameweek to plan for: the last one is still being played, or the season is over. Null when it has one. */
+export function nothingToPlanNote({ gameweeks, playing }: Pick<ToolsData, "gameweeks" | "playing">): string | null {
+  if (gameweeks.length > 0) return null;
+  return playing
+    ? `Gameweek ${playing} is the season's last and its deadline has passed, so there are no transfers left to plan. The planner still checks squads against FPL's rules at today's prices.`
+    : "The season is over, so there are no fixtures left to plan for. The planner still checks squads against FPL's rules at this season's final prices.";
+}
+
 // ─── Search and filters ─────────────────────────────────────────────────────
 
 /** `xp` and `xp3` (expected points next gameweek and over the next three) only sort a file that has projections. */
@@ -1569,15 +1583,15 @@ export function pointsPerMillion(points: number, priceTenths: number): number | 
 export interface FixtureOutlook {
   /** Matches in the window: a blank counts 0, a double 2. */
   matches: number;
-  /** Mean difficulty of those matches, to 2 decimals; null with none. */
+  /** Average difficulty by the site's rule (runAverage: a blank counts as 5), to 2 decimals; null with no match. */
   averageDifficulty: number | null;
 }
 
-/** Matches and average difficulty over a team's next gameweeks. Reuses the fixture matrix's average (a double counts twice). */
+/** Matches and average difficulty over a team's next gameweeks. The average is the fixture matrix's: a double counts both matches, a blank as 5. */
 export function fixtureOutlook(team: Pick<ToolTeam, "short" | "fixtures"> | undefined): FixtureOutlook {
   if (!team) return { matches: 0, averageDifficulty: null };
   const weeks = team.fixtures;
-  const avg = averageDifficulty({ team: team.short, weeks }, 1, weeks.length);
+  const avg = runAverage(weeks);
   return {
     matches: weeks.reduce((n, w) => n + w.length, 0),
     averageDifficulty: avg === undefined ? null : Math.round(avg * 100) / 100,
@@ -1718,7 +1732,7 @@ export const COMPARE_METRICS: readonly CompareMetric[] = [
     group: "Fixtures",
     better: "lower",
     format: "dec2",
-    hint: "FPL's rating: 1 easiest, 5 hardest",
+    hint: `FPL's rating: 1 easiest, 5 hardest. A blank counts as ${BLANK_DIFFICULTY}`,
     value: (_, t) => fixtureOutlook(t).averageDifficulty,
   },
 ];
