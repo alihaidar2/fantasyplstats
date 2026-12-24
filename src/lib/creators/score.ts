@@ -74,7 +74,7 @@ export function consensusCaptain(calls: readonly CreatorCall[]): PlayerRef | nul
   return top ? { id: top.id, name: top.name } : null;
 }
 
-function sumPoints(players: readonly PlayerRef[], gameweeks: readonly number[], inputs: ScoreInputs): number | null {
+function sumPoints(players: readonly Pick<PlayerRef, "id">[], gameweeks: readonly number[], inputs: ScoreInputs): number | null {
   let total = 0;
   for (const p of players) {
     for (const gw of gameweeks) {
@@ -86,11 +86,35 @@ function sumPoints(players: readonly PlayerRef[], gameweeks: readonly number[], 
   return total;
 }
 
-function skippedReason(call: CreatorCall): TransfersSkipped | null {
-  if (call.chip === "wildcard" || call.chip === "freehit") return "chip";
-  if (call.transfersIn.length === 0 && call.transfersOut.length === 0) return "none";
-  if (call.transfersIn.length !== call.transfersOut.length) return "uneven";
+/** Why a set of moves isn't graded; null when it is. The one rule for creators' calls and for real teams' transfers. */
+export function movesSkipped(move: { chip: string | null; in: readonly unknown[]; out: readonly unknown[] }): TransfersSkipped | null {
+  if (move.chip === "wildcard" || move.chip === "freehit") return "chip";
+  if (move.in.length === 0 && move.out.length === 0) return "none";
+  if (move.in.length !== move.out.length) return "uneven";
   return null;
+}
+
+/**
+ * The points of the players bought minus the players sold over each horizon
+ * from `gameweek`, the first the moves counted in. A horizon is graded only
+ * once every gameweek in it is settled. Null when even the first can't be:
+ * the gameweek isn't settled, or a player has no history.
+ */
+export function gradeMoves(
+  gameweek: number,
+  bought: readonly Pick<PlayerRef, "id">[],
+  sold: readonly Pick<PlayerRef, "id">[],
+  inputs: ScoreInputs,
+): TransferScore | null {
+  const gains = {} as Record<Horizon, number | null>;
+  for (const horizon of HORIZONS) {
+    const gameweeks = Array.from({ length: horizon }, (_, i) => gameweek + i);
+    const inPoints = gameweeks.every((gw) => inputs.settled.has(gw)) ? sumPoints(bought, gameweeks, inputs) : null;
+    const outPoints = inPoints === null ? null : sumPoints(sold, gameweeks, inputs);
+    gains[horizon] = inPoints === null || outPoints === null ? null : inPoints - outPoints;
+  }
+  // An unknown player leaves even the first horizon ungraded: no score at all.
+  return gains[1] === null ? null : { moves: bought.length, gains };
 }
 
 /** Grades one gameweek's calls. Nothing is graded before the gameweek settles. */
@@ -101,7 +125,7 @@ export function scoreFile(file: CreatorCallsFile, inputs: ScoreInputs): CallScor
 
   return file.calls.map((call): CallScore => {
     const base = { creatorId: call.creatorId, season: file.season, gameweek: file.gameweek, status: call.status };
-    const skipped = skippedReason(call);
+    const skipped = movesSkipped({ chip: call.chip, in: call.transfersIn, out: call.transfersOut });
     if (!settled) return { ...base, captain: null, transfers: null, skipped };
 
     const captainPoints = call.captain ? inputs.points(call.captain.id, file.gameweek) : null;
@@ -115,18 +139,7 @@ export function scoreFile(file: CreatorCallsFile, inputs: ScoreInputs): CallScor
           }
         : null;
 
-    let transfers: TransferScore | null = null;
-    if (!skipped) {
-      const gains = {} as Record<Horizon, number | null>;
-      for (const horizon of HORIZONS) {
-        const gameweeks = Array.from({ length: horizon }, (_, i) => file.gameweek + i);
-        const bought = gameweeks.every((gw) => inputs.settled.has(gw)) ? sumPoints(call.transfersIn, gameweeks, inputs) : null;
-        const sold = bought === null ? null : sumPoints(call.transfersOut, gameweeks, inputs);
-        gains[horizon] = bought === null || sold === null ? null : bought - sold;
-      }
-      // An unknown player leaves even the first horizon ungraded: no score at all.
-      if (gains[1] !== null) transfers = { moves: call.transfersIn.length, gains };
-    }
+    const transfers = skipped ? null : gradeMoves(file.gameweek, call.transfersIn, call.transfersOut, inputs);
     return { ...base, captain, transfers, skipped };
   });
 }

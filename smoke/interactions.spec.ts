@@ -306,6 +306,53 @@ test("the mini-league hub shows a labelled example until a team is looked up", a
   }
 });
 
+test("your season shows a labelled example, then a team's own season from the API", async ({ page }) => {
+  await page.goto(PATHS.season);
+  const example = page.getByRole("region", { name: "What you'll get" });
+  await expect(example).toContainText("A made-up team");
+  await expect(example.getByRole("region", { name: "Where the points went" })).toBeVisible();
+  await expect(example.getByRole("region", { name: "Your captains" })).toBeVisible();
+
+  // A made-up team of the sample's players: the same fifteen in gameweeks 1 and 2, one swapped in gameweek 3.
+  const ids = loadTools().players.slice(0, 16).map((p) => p.id);
+  const picks = (squad: number[]) => squad.map((id, i) => [id, i === 1 ? 2 : i < 11 ? 1 : 0, i === 1 ? 1 : i === 2 ? 2 : 0]);
+  const swapped = ids.slice(0, 15).map((id, i) => (i === 5 ? ids[15] : id));
+  const answer = {
+    id: 1,
+    team: "Sample Team",
+    season,
+    gameweek: 3,
+    weeks: [1, 2, 3].map((gw) => [gw, 50 + gw, gw === 2 ? 4 : 0, 50 * gw, 6, 0, 1000 * gw]),
+    chips: [],
+    teams: [[1, null, picks(ids.slice(0, 15))], [2, null, picks(swapped)], [3, null, picks(swapped)]],
+    missing: 1,
+  };
+  let asked = 0;
+  await page.route("**/api/season/1", (route) => route.fulfill({ json: asked++ === 0 ? { error: "fpl_unavailable" } : answer }));
+  await page.getByLabel("FPL team id").fill("not a number");
+  await page.getByRole("button", { name: "Review my season" }).click();
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("That isn't a team id");
+  await page.getByLabel("FPL team id").fill("1");
+  await page.getByLabel("FPL team id").press("Enter");
+  // The first answer fails: the page says so and offers another go, and the example stays.
+  await expect(alert).toContainText("FPL didn't answer in time");
+  await page.getByRole("button", { name: "Try again" }).click();
+  const review = page.getByRole("region", { name: "Sample Team", exact: true });
+  await expect(review).toContainText("2 gameweeks are counted, up to Gameweek 2.");
+  await expect(review).toContainText("Gameweek 3 isn't final yet");
+  await expect(review).toContainText("FPL didn't give one gameweek's team in time");
+  await expect(review.getByRole("region", { name: "Your captains" }).getByRole("row")).toHaveCount(3);
+  await expect(review.getByRole("region", { name: "Your transfers" })).toContainText("hit");
+  await expect(review.getByRole("region", { name: "Hits: 4 points spent" })).toBeVisible();
+  await expect(page.getByText("A made-up team")).toHaveCount(0);
+  // The id is remembered, and the next visit opens on the team.
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Sample Team", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Change team" }).click();
+  await expect(page.getByLabel("FPL team id")).toHaveValue("1");
+});
+
 test("the mini-league hub follows a league: the table, a rival, the season and the chips, and remembers them", async ({ page }) => {
   const { gameweek: GW, picks } = { gameweek, picks: loadTools().players.slice(0, 45).map((p) => p.id) };
   const league = { id: 5, name: "Sample league", size: 3, rank: 2 };
@@ -371,6 +418,58 @@ test("the mini-league hub follows a league: the table, a rival, the season and t
   await expect(page.getByRole("region", { name: "You against Team 3" })).toBeVisible();
   await expect(page.getByRole("region", { name: /Who has the edge in Gameweek 4/ })).toContainText("expected points");
   await expect(page.getByLabel("Choose a rival")).toHaveValue("3");
+});
+
+test("the mini-league hub's catch-up plan: the gap, both teams' chips and the transfers with the most expected points", async ({ page }) => {
+  // The example first: nothing is asked of the API.
+  const asked: string[] = [];
+  page.on("request", (r) => r.url().includes("/api/") && !/\/api\/(live|news)$/.test(r.url()) && asked.push(r.url()));
+  await page.goto(`${PATHS.rivals}#head-to-head`);
+  const card = page.getByRole("region", { name: /^(Closing the gap|Keeping your lead|Getting in front)$/ });
+  await expect(card).toContainText("Example");
+  await page.getByRole("button", { name: "What to do next" }).press("Enter");
+  await expect(card.getByRole("heading").first()).toBeFocused();
+  await card.getByRole("button", { name: "Find transfers" }).press("Enter");
+  const plan = card.getByRole("group", { name: "The plan" });
+  await expect(plan).toBeFocused();
+  await expect(plan).toContainText("If neither of you makes a transfer");
+  await expect(plan).not.toContainText(/Player \d/);
+  expect(asked).toEqual([]);
+
+  // A real league: the visitor's cheap squad, 30 points behind a team that played its Free Hit.
+  const tools = loadTools();
+  const squad = cheapest.state.squad;
+  const picks = squad.map((id, i) => [id, i === 0 ? 2 : i < 11 ? 1 : 0]);
+  const league = { id: 5, name: "Sample league", size: 2, rank: 2 };
+  const team = (entry: number, rank: number, total: number, chip: string | null) => ({ entry, team: `Team ${entry}`, rank, total, chip, cost: 0, picks });
+  const lasting = (id: number, freeHit: boolean, bank: number) => ({
+    id, team: `Team ${id}`, season: tools.season, gameweek, squadGameweek: freeHit ? gameweek - 1 : gameweek, freeHit, chip: freeHit ? "freehit" : null,
+    picks: squad, captain: squad[0], vice: squad[1], bank, value: 700 + bank, transfers: 0, cost: 0,
+  });
+  await page.route("**/api/entry/1", (route) => route.fulfill({ json: { id: 1, team: "Team 1", manager: "Sam Sample", leagues: [league], publicLeagues: 0 } }));
+  await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek, league, you: team(1, 2, 120, null), rivals: [team(2, 1, 150, "freehit")], missing: 0 } }));
+  await page.route("**/api/team/1", (route) => route.fulfill({ json: lasting(1, false, 200) }));
+  await page.route("**/api/team/2", (route) => route.fulfill({ json: lasting(2, true, 0) }));
+  const week = (points: number) => Array.from({ length: gameweek }, (_, i) => [i + 1, points, 0, points * (i + 1), 0, 0, null]);
+  await page.route("**/api/league-history?*", (route) =>
+    route.fulfill({ json: { gameweek, from: 1, missing: 0, teams: [{ entry: 1, weeks: week(40), chips: [["wildcard", 2]] }, { entry: 2, weeks: week(50), chips: [["freehit", gameweek]] }] } }),
+  );
+  await page.getByLabel("FPL team id").fill("1");
+  await page.getByRole("button", { name: /find my leagues/i }).click();
+  await page.getByRole("button", { name: /Sample league/ }).click();
+  await expect(card).toContainText(`30 points behind, ${38 - gameweek} gameweeks left`);
+  await expect(card).toContainText("You: Free Hit, Bench Boost, Triple Captain");
+  await expect(card).toContainText("Team 2: Wildcard, Bench Boost, Triple Captain");
+  await card.getByRole("button", { name: "Find transfers" }).click();
+  await expect(plan).toContainText("£20.0m in the bank");
+  await expect(plan).toContainText("Who else has him doesn't change the expected gap");
+  // Both have the same squad, so every player bought is one they don't have.
+  await expect(plan.getByRole("heading", { name: "Most expected points" })).toBeVisible();
+  await expect(plan).toContainText("being different costs nothing");
+  await expect(plan).toContainText("goes by the 1 set above");
+  await card.getByLabel("Free transfers").selectOption("2");
+  await expect(plan).toContainText("goes by the 2 set above");
+  await expect(card).not.toContainText(/% chance|chance of|will catch/i);
 });
 
 // ─── Season leaders ─────────────────────────────────────────────────────────

@@ -26,6 +26,13 @@ app.http("team", {
   handler: async (request) => respond(await service.team(caller(request), request.params.id)),
 });
 
+app.http("season", {
+  route: "season/{id}",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  handler: async (request) => respond(await service.season(caller(request), request.params.id)),
+});
+
 app.http("live", {
   route: "live",
   methods: ["GET"],

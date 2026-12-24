@@ -25,6 +25,7 @@ export const TOOLS_PATHS = {
   compare: PATHS.compare,
   rivals: PATHS.rivals,
   chips: PATHS.chips,
+  season: PATHS.season,
 } as const;
 
 /** Where the build writes the compact data file the tools fetch. */
