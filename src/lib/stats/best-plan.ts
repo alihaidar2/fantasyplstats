@@ -18,6 +18,52 @@ import {
 } from "./tools";
 import { inputProblem, MAX_PAID, type PlanWeek, type SolveInput, type TransferPlan } from "./transfer-plan";
 
+/**
+ * The solver's input with the one thing the longer search adds (transfer-long.ts, which only the Web
+ * Worker loads): a Wildcard in one of the plan's gameweeks.
+ */
+export interface PlanInput extends SolveInput {
+  /** The gameweek of the plan (0 = the next one) a Wildcard is played in. Left out for none. */
+  wildcard?: number | null;
+}
+
+/**
+ * Whether plans beyond three gameweeks are offered. Decided by the test in docs/transfer-solver.md
+ * ("Six gameweeks and a Wildcard"): six gameweeks didn't match three (rule 2), so they are offered as a
+ * labelled longer look and three stays the default. Had six been clearly worse, this would be false.
+ */
+export const LONG_PLAN_SHOWN: boolean = true;
+
+/**
+ * Whether a Wildcard can be asked for in the plan. The same test: it made no difference that could be
+ * told from zero, so it is shown as a squad and a plan, with no figure for what the chip is worth.
+ */
+export const WILDCARD_PLAN_SHOWN: boolean = true;
+
+/**
+ * The test's figures as the panel gives them (evals/long-plan/summary.json; test/transfer-long.test.ts
+ * fails when they differ). Change them only with a new run of scripts/eval-long-plan.ts.
+ */
+export const LONG_EVIDENCE = {
+  managers: 28,
+  season: "2026/27",
+  /** Starting gameweeks, and the last gameweek scored. */
+  from: 5,
+  to: 11,
+  until: 16,
+  squadWindows: 196,
+  /** Points over six gameweeks, with the 95% interval. */
+  sixMinusThree: { value: -2.2, low: -5.8, high: 0.6 },
+  sixMinusNone: { value: 10.1, low: 6.4, high: 13.2 },
+  threeMinusNone: { value: 12.3, low: 7.0, high: 18.4 },
+  oneMinusThree: { value: 5.6, low: 0.5, high: 10.8 },
+  sixMinusManager: { value: -7.5, low: -13.1, high: -2.5 },
+  wildcardMinusSix: { value: -0.3, low: -15.7, high: 14.8 },
+} as const;
+
+/** The most gameweeks the exact search plans for (HORIZON in projections/constants.ts). Beyond it, and with a Wildcard, the longer search answers. */
+export const EXACT_GAMEWEEKS = 3;
+
 /** Each player's expected points in the gameweeks planned for, unweighted. A player who isn't in it counts as 0. */
 export type PointsByWeek = ReadonlyMap<number, readonly number[]>;
 
@@ -31,6 +77,8 @@ export interface BestPlanOptions {
   /** Players never to sell, and never to buy. */
   keep: readonly number[];
   avoid: readonly number[];
+  /** The gameweek of the plan (0 = the next one) to play a Wildcard in; null or left out for none. */
+  wildcard?: number | null;
 }
 
 /** No paid transfers unless asked for: in the test, plans allowed one did slightly worse (docs/transfer-solver.md). */
@@ -41,8 +89,28 @@ export const DEFAULT_PLAN_OPTIONS: BestPlanOptions = { horizon: 3, maxTransfers:
  * overruled the site (`data` from applyViews, your-view.ts); null when the data has none, or only the weighted figure (an older file). */
 export function publishedPoints(data: Pick<ToolsData, "players" | "projections">): PointsByWeek | null {
   if (!data.projections?.weights) return null;
-  return new Map(data.players.map((p) => [p.id, p.xpWeeks ?? []]));
+  // The further gameweeks follow the three of the published figure, when the data has them.
+  const further = !!data.projections.further;
+  return new Map(data.players.map((p) => [p.id, further && p.xpWeeks && p.xpFurther ? [...p.xpWeeks, ...p.xpFurther] : (p.xpWeeks ?? [])]));
 }
+
+/**
+ * The gameweeks a plan can cover, in order: those of the three-gameweek figure, then the further ones the
+ * data has (to the sixth), when the longer look is on the page (LONG_PLAN_SHOWN).
+ */
+export function planGameweeks(data: Pick<ToolsData, "projections">, long: boolean = LONG_PLAN_SHOWN): number[] {
+  if (!data.projections?.weights) return [];
+  return [...data.projections.gameweeks, ...(long ? (data.projections.further?.gameweeks ?? []) : [])];
+}
+
+/** How much each of those gameweeks counts. */
+function planWeights(data: Pick<ToolsData, "projections">): readonly number[] {
+  const weights = data.projections?.weights ?? [];
+  return [...weights, ...(data.projections?.further?.weights ?? [])];
+}
+
+/** Whether this input is one for the longer search: more gameweeks than the exact search plans, or a Wildcard. */
+export const needsLongSearch = (input: PlanInput): boolean => input.weights.length > EXACT_GAMEWEEKS || input.wildcard != null;
 
 /**
  * The solver's input for the planner's squad as it stands: after the transfers already planned, which
@@ -54,9 +122,9 @@ export function planInput(
   data: Pick<ToolsData, "players" | "byId" | "projections">,
   options: BestPlanOptions = DEFAULT_PLAN_OPTIONS,
   points: PointsByWeek | null = publishedPoints(data),
-): SolveInput | null {
-  const all = data.projections?.weights;
-  if (!all || !points) return null;
+): PlanInput | null {
+  if (!data.projections?.weights || !points) return null;
+  const all = planWeights(data);
   const plan = startTransfers(state, data.byId);
   const { made, bankAfter } = transferSummary(plan, data.byId);
   const weights = all.slice(0, Math.max(1, options.horizon));
@@ -81,6 +149,7 @@ export function planInput(
     avoid: options.avoid,
     justBought: done.map((t) => t.in!),
     justSold: done.map((t) => t.out),
+    ...(options.wildcard != null && options.wildcard >= 0 && options.wildcard < weights.length ? { wildcard: options.wildcard } : {}),
   };
 }
 
@@ -93,7 +162,9 @@ export function planBlock(state: PlannerState, data: Pick<ToolsData, "players" |
     return "A plan needs a full squad, with a replacement picked for everyone you've sold.";
   }
   if (chipFreesTransfers(state.chip)) {
-    return `A ${state.chip === "wildcard" ? "Wildcard" : "Free Hit"} makes every transfer free, and this doesn't plan for that. Set the chip to None to see a plan without it.`;
+    return state.chip === "wildcard" && WILDCARD_PLAN_SHOWN
+      ? "The planner's chip is set to Wildcard, which makes every transfer on the pitch free. Set the chip to None, then ask for a Wildcard in the plan here."
+      : `A ${state.chip === "wildcard" ? "Wildcard" : "Free Hit"} makes every transfer free, and this doesn't plan for that. Set the chip to None to see a plan without it.`;
   }
   return inputProblem(planInput(state, data)!);
 }

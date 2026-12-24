@@ -1,15 +1,15 @@
 "use client";
 
 import * as React from "react";
-import type { SolvedPlans, SolveInput } from "@/lib/stats/transfer-plan";
-import type { WorkerReply } from "./best-plan.worker";
+import type { PlanInput } from "@/lib/stats/best-plan";
+import type { PlanAnswer, WorkerReply } from "./best-plan.worker";
 
 export type Search =
   | { status: "idle" }
   | { status: "searching"; since: number }
   | { status: "failed"; message: string }
   /** `key` names what was asked, so an answer to an older question can be told apart. */
-  | { status: "done"; plans: SolvedPlans; input: SolveInput; key: string };
+  | ({ status: "done"; input: PlanInput; key: string } & PlanAnswer);
 
 const FAILED = "The search didn't finish. Try again, or allow fewer transfers.";
 
@@ -25,7 +25,7 @@ export function useBestPlan() {
   React.useEffect(() => stop, [stop]);
 
   const solve = React.useCallback(
-    (input: SolveInput, key: string) => {
+    (input: PlanInput, key: string) => {
       stop();
       setSearch({ status: "searching", since: Date.now() });
       const fail = () => {
@@ -40,7 +40,7 @@ export function useBestPlan() {
           if (worker.current !== running) return;
           if ("error" in event.data) return fail();
           stop();
-          setSearch({ status: "done", plans: event.data.plans, input, key });
+          setSearch({ status: "done", ...event.data, input, key });
         };
         running.postMessage(input);
       } catch {

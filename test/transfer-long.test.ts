@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { PositionId } from "../src/lib/stats/tools";
+import { DEFAULT_PLAN_OPTIONS, needsLongSearch, planBlock, planGameweeks, planInput, publishedPoints } from "../src/lib/stats/best-plan";
+import { decodeToolsData, EMPTY_STATE, type PlannerState, type PositionId, type ToolsData } from "../src/lib/stats/tools";
+import { applyViews } from "../src/lib/stats/your-view";
 import { inputProblem, type SolverPlayer, type TransferPlan } from "../src/lib/stats/transfer-plan";
 import { longInputProblem, longPlanFrom, MAX_PLAN_GAMEWEEKS, solveLongPlans, type LongInput } from "../src/lib/stats/transfer-long";
 import { planFrom, solvePlans } from "../src/lib/stats/transfer-solver";
@@ -362,4 +364,87 @@ describe("the longer search against the exact one, on one to three gameweeks", (
     }
     expect(same / cases).toBeGreaterThanOrEqual(0.8);
   }, 240_000);
+});
+
+// ─── In the planner ─────────────────────────────────────────────────────────
+
+const world = (extra: SolverPlayer[], further = true): ToolsData => {
+  const players = [...own(), ...extra];
+  return decodeToolsData({
+    v: 1,
+    generatedAt: "2026-12-23T00:00:00Z",
+    season: "2026-27",
+    gameweeks: [18, 19, 20, 21, 22, 23],
+    teams: Array.from({ length: 20 }, (_, i) => [i + 1, `T${i + 1}`, `Team ${i + 1}`]),
+    fixtures: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [String(i + 1), Array.from({ length: 6 }, () => [[((i + 1) % 20) + 1, 1, 3]])])),
+    fields: [],
+    players: players.map((p) => [p.id, `P${p.id}`, "", p.teamId, p.position, p.price, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, p.buyable ? "a" : "i"]),
+    codes: players.map((p) => 1000 + p.id),
+    projections: {
+      model: "test",
+      gameweek: 18,
+      gameweeks: [18, 19, 20],
+      weights: [1, 0.85, 0.8],
+      ...(further ? { further: { gameweeks: [21, 22, 23], weights: [0.7, 0.7, 0.65] } } : {}),
+      players: players.map((p) => [p.id, 1, p.points[0], 0, p.points[1], p.points[2], ...(further ? p.points.slice(3, 6) : [])]),
+    },
+  });
+};
+const starters = SQUAD.filter((id) => ![102, 205, 305, 403].includes(id));
+const state = (over: Partial<PlannerState> = {}): PlannerState => ({ ...EMPTY_STATE, mode: "transfers", squad: SQUAD, starters, captain: 301, vice: 302, bank: 0, freeTransfers: 1, ...over });
+
+describe("a longer plan in the planner", () => {
+  const late = market(311, [0, 0, 0, 9, 9, 9]);
+
+  it("offers the further gameweeks only when the data has them", () => {
+    expect(planGameweeks(world([late]), true)).toEqual([18, 19, 20, 21, 22, 23]);
+    expect(planGameweeks(world([late]), false)).toEqual([18, 19, 20]);
+    expect(planGameweeks(world([late], false), true)).toEqual([18, 19, 20]);
+    expect(publishedPoints(world([late]))!.get(311)).toEqual([0, 0, 0, 9, 9, 9]);
+    expect(publishedPoints(world([late], false))!.get(311)).toEqual([0, 0, 0]);
+  });
+
+  it("asks for three gameweeks exactly as before, and for six with the further weights", () => {
+    const data = world([late]);
+    const three = planInput(state(), data, { ...DEFAULT_PLAN_OPTIONS, horizon: 3 })!;
+    expect(three.weights).toEqual([1, 0.85, 0.8]);
+    expect(three.players.find((p) => p.id === 311)!.points).toEqual([0, 0, 0]);
+    expect("wildcard" in three).toBe(false);
+    expect(needsLongSearch(three)).toBe(false);
+    // The same input a file without the further gameweeks gives.
+    expect(three).toEqual(planInput(state(), world([late], false), { ...DEFAULT_PLAN_OPTIONS, horizon: 3 }));
+
+    const six = planInput(state(), data, { ...DEFAULT_PLAN_OPTIONS, horizon: 6 })!;
+    expect(six.weights).toEqual([...WEIGHTS]);
+    expect(six.players.find((p) => p.id === 311)!.points).toEqual([0, 0, 0, 9, 9, 9]);
+    expect(needsLongSearch(six)).toBe(true);
+    // Six gameweeks see the player three can't.
+    expect(solveLongPlans(six).best.weeks[3].in).toEqual([311]);
+    expect(solvePlans(three).best.transfers).toBe(0);
+    // A file that stops at three gameweeks plans three, whatever is asked.
+    expect(planInput(state(), world([late], false), { ...DEFAULT_PLAN_OPTIONS, horizon: 6 })!.weights).toHaveLength(3);
+  });
+
+  it("puts a Wildcard in the gameweek asked for, and nowhere when that gameweek isn't planned", () => {
+    const data = world([late]);
+    const wild = planInput(state(), data, { ...DEFAULT_PLAN_OPTIONS, horizon: 3, wildcard: 1 })!;
+    expect(wild.wildcard).toBe(1);
+    expect(needsLongSearch(wild)).toBe(true);
+    expect("wildcard" in planInput(state(), data, { ...DEFAULT_PLAN_OPTIONS, horizon: 2, wildcard: 2 })!).toBe(false);
+    expect("wildcard" in planInput(state(), data, { ...DEFAULT_PLAN_OPTIONS, wildcard: null })!).toBe(false);
+    expect(planBlock(state({ chip: "wildcard" }), data)).toMatch(/Wildcard/);
+  });
+
+  it("carries a visitor's own figures into the further gameweeks, and leaves the first three as they were", () => {
+    const data = world([market(311, [4, 4, 4, 4, 4, 4])]);
+    const code = 1000 + 311;
+    const before = applyViews(world([market(311, [4, 4, 4, 4, 4, 4])], false), new Map([[code, { points: 8, all: true }]]));
+    const after = applyViews(data, new Map([[code, { points: 8, all: true }]]));
+    expect(after.byId.get(311)!.xpWeeks).toEqual(before.byId.get(311)!.xpWeeks);
+    expect(after.byId.get(311)!.xp3).toBe(before.byId.get(311)!.xp3);
+    // Twice the site's figure now, so twice it in every later gameweek too.
+    expect(after.byId.get(311)!.xpFurther).toEqual([8, 8, 8]);
+    expect(applyViews(data, new Map([[code, { points: 8, all: false }]])).byId.get(311)!.xpFurther).toEqual([4, 4, 4]);
+    expect(publishedPoints(after)!.get(311)).toEqual([8, 8, 8, 8, 8, 8]);
+  });
 });

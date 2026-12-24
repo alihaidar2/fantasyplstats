@@ -1,6 +1,6 @@
 # Best plan: the transfer solver
 
-The squad planner's "Best plan" panel finds the transfers, line-ups and captains over the next one to three gameweeks with the most expected points for your squad, bank and free transfers. The search is exact. The expected points it searches over are estimates ([projections.md](projections.md)), and **following its plans hasn't been shown to help** (see "Does following it help?"). The panel says both.
+The squad planner's "Best plan" panel finds the transfers, line-ups and captains over the next one to six gameweeks with the most expected points for your squad, bank and free transfers, and can put a Wildcard in one of those gameweeks. For one to three gameweeks without a Wildcard the search is exact. Beyond three, or with a Wildcard, it is a search that isn't proven best ("Beyond three gameweeks"). The expected points it searches over are estimates ([projections.md](projections.md)). Whether following the plans helps has been tested twice, and the panel says what the tests found: the first, of one move then nothing, showed nothing ("Does following it help?"); the second, of planning again every week for six gameweeks, found the plans ahead of never making a transfer and behind the managers' own transfers, with three gameweeks ahead of six and one ahead of both ("Six gameweeks and a Wildcard: what happened").
 
 ```mermaid
 flowchart LR
@@ -8,7 +8,9 @@ flowchart LR
   D["/tools/data.json<br>expected points by gameweek"] --> I
   I -->|"on 'Find the best plan'"| W["Web Worker"]
   W --> S["transfer-solver.ts<br>the problem and the plan"]
-  S <--> X["transfer-search.ts<br>the exact search"]
+  S <--> X["transfer-search.ts<br>the exact search:<br>1 to 3 gameweeks"]
+  W --> L["transfer-long.ts<br>4 to 6 gameweeks,<br>or a Wildcard"]
+  L --> S
   W --> R["Plan, other first moves,<br>rolling the transfer"]
   R -->|"Apply"| P
 ```
@@ -18,7 +20,8 @@ flowchart LR
 | `transfer-plan.ts` | What a plan and an input are, and which inputs can't be planned for. Loaded with the page. |
 | `transfer-solver.ts` | The problem written out in full, who is worth buying, and a plan worked out from its squads by FPL's rules. |
 | `transfer-search.ts` | The search. |
-| `best-plan.ts` | From the planner's state to the solver's input, and from a plan back to the planner. |
+| `transfer-long.ts` | The search for four to six gameweeks and for a plan with a Wildcard. Not exact. |
+| `best-plan.ts` | From the planner's state to the solver's input, and from a plan back to the planner. `LONG_PLAN_SHOWN`, `WILDCARD_PLAN_SHOWN` and `LONG_EVIDENCE` (the second test's figures on the page). |
 
 The expected points are an argument (`PointsByWeek` in `planInput`), so other figures can be planned with: a changed start chance, or someone's own numbers.
 
@@ -35,7 +38,7 @@ Decisions worth knowing:
 - **Nobody FPL has flagged is bought**, unless the visitor has raised his figures in Your view. He can be kept.
 - **Nothing is saved for later.** Free transfers and money left at the end are worth nothing to the plan, so it spends a free transfer on any gain, however small. That is why rolling the transfer is always shown beside it.
 - **Transfers already made in the planner count as made.** The plan carries on from them.
-- **Chips.** A Triple Captain or Bench Boost set in the planner counts in the first gameweek. A Wildcard or Free Hit isn't planned for, and the panel says so.
+- **Chips.** A Triple Captain or Bench Boost set in the planner counts in the first gameweek. A Wildcard can be asked for in any gameweek of the plan ("Beyond three gameweeks"). A Free Hit isn't planned for, and the panel says so.
 - **Equal plans.** The fewest transfers win, then the later ones.
 - **Other plans** are the best ones with different transfers in the first gameweek, within a point of the best plan, among the players worth buying: a player whom enough others beat on points and price in every gameweek isn't one (`worthBuying` has the proof that the best plan never needs him).
 
@@ -117,6 +120,46 @@ What the test can't say:
 
 The figures in the panel are `EVIDENCE` in `src/components/features/tools/best-plan.tsx`. Update them when the test is run again.
 
+## Beyond three gameweeks
+
+`transfer-long.ts` answers when a plan covers four to six gameweeks or has a Wildcard in it. The sum is the exact search's, with the later gameweeks counting 0.7, 0.7 and 0.65 ([projections.md](projections.md#six-gameweeks-for-the-planner-only)). **It is not exact**: every plan it returns obeys the rules and is worth what it says, but a better one can exist.
+
+Why not the exact search: at six gameweeks it didn't finish in two minutes on the first squad tried, and at five it took 2.5 seconds typically and 11 at worst on this server, which is too slow for a phone.
+
+How it works. A plan is fifteen places, each with whoever holds it in each gameweek.
+
+1. **Build.** From the squad as it is, add one transfer at a time (a place changing hands in some gameweek), keep the ten best unfinished plans after each step, and remember the best plan seen that keeps to the money. Unfinished plans may be over budget, at a price. The few best "sell two, buy two" pairs in one gameweek are added whole, because neither half looks good alone.
+2. **Polish.** Take each transfer out in turn and put the best single transfer back, while that improves the plan.
+3. The same again with the first gameweek closed, for the plan that rolls the transfer.
+
+**A Wildcard** in gameweek k of the plan: every transfer in that gameweek is free, the free transfers held before it are kept and none is added for it (FPL's rule since 2024/25, as `chip-search.ts` and `src/lib/creators/chips.ts` record it for 2026/27; check each August). Prices are list prices both ways, so the money a Wildcard has doesn't depend on what was bought before it. The squad it picks is found first, as the fifteen worth most held from that gameweek to the plan's end (a start by price, then swaps of one and of two players until none helps); then transfers before and after are built as above, and the squad itself can still change. Which of a season's two Wildcards it would be, and whether the visitor still has it, the planner can't know: the panel says so. A Free Hit isn't planned.
+
+How close it gets, on the 28 tracked managers' squads and the live data of 24 December 2026 (one free transfer, no paid transfers unless said):
+
+| Against | Cases | Same value | Short by, on average | At worst |
+| --- | --- | --- | --- | --- |
+| The exact search, three gameweeks | 28 | 28 | 0.00 | 0.00 |
+| The exact search, three gameweeks, two free transfers and up to one paid | 28 | 13 | 0.10 | 1.14 |
+| The exact search, four gameweeks | 14 | 11 | 0.03 | 0.30 |
+| The exact search, five gameweeks | 8 | 4 | 0.01 | 0.06 |
+| The exact Wildcard squad of `chip-search.ts`, held for three gameweeks | 28 | 20 | 0.03 | 0.19 |
+
+Fewer squads at four and five gameweeks because the exact search takes up to 13 seconds a squad there. At six gameweeks there is nothing exact to compare with. It is weakest when paid transfers are allowed: three or more transfers that only pay together in one gameweek aren't looked for as a set.
+
+`test/transfer-long.test.ts` has cases worked out by hand, 36 small random worlds solved by trying every squad in every gameweek (two to six gameweeks, a third of them with a Wildcard: the same value in 34, 0.53 short at worst), and 30 bigger ones against the exact search. In those made-up worlds a player's points swing wildly from week to week, which is harder than real figures.
+
+Time for the whole answer (the best plan, the one that rolls and the others), processor time on a shared two-core server, six gameweeks, the 28 squads:
+
+| | Median | 90% within | Slowest |
+| --- | --- | --- | --- |
+| 1 free transfer | 0.2 s | 0.3 s | 0.4 s |
+| 2 free transfers | 0.3 s | 0.4 s | 0.6 s |
+| 5 free transfers | 0.7 s | 0.9 s | 1.0 s |
+| 1 free transfer, up to 2 paid | 0.8 s | 0.9 s | 1.0 s |
+| A Wildcard in the first, third or fifth gameweek | 0.5 to 0.8 s | 0.7 to 0.9 s | 0.9 s |
+
+On the page it also works out the exact plan over three gameweeks to set beside it (0.1 to 0.3 s, seconds on a hard squad), and with a Wildcard the plan without it. A mid-range phone is perhaps four times slower (not measured): one to three seconds for most. It runs in the same Web Worker and can be cancelled.
+
 ## Six gameweeks and a Wildcard: the test, written before it was run
 
 This section was committed on 24 December 2026 before the replay below existed. The results are in the section after it, whatever they turned out to be. Nothing was tuned after looking: the weights for gameweeks four to six ([projections.md](projections.md#six-gameweeks-for-the-planner-only)), the search's settings and this rule were all fixed first.
@@ -151,3 +194,49 @@ This section was committed on 24 December 2026 before the replay below existed. 
 **Also reported**, without a rule attached: each policy against None and against the manager; Three and One over the same windows; the same comparisons over the first gameweek and the first three of each window; how often Six and Three made a different first move; and what the plans promised beside what happened.
 
 **What the test can't say** is listed with the results.
+
+## Six gameweeks and a Wildcard: what happened
+
+Run on 24 December 2026, after the section above was committed: `scripts/eval-long-plan.ts`, 196 squad-windows (28 managers, starting Gameweeks 5 to 11 of 2026/27), about 6.9 transfers a window for each planning policy. Points over the six gameweeks, on average: Six 320.6, Three 322.8, One 328.4, None 310.5, Six with a Wildcard 320.3; the managers themselves 329.8 over the 114 windows in which they played no Wildcard or Free Hit. Brackets are 95% intervals from resampling starting gameweeks.
+
+| Comparison | Squad-windows | First gameweek | First three | All six |
+| --- | --- | --- | --- | --- |
+| **Six minus Three** | 196 | −0.5 (−1.5 to 0.7) | −1.0 (−3.3 to 1.2) | **−2.2 (−5.8 to 0.6)** |
+| Six minus None | 196 | +0.7 (−1.0 to 2.3) | +4.8 (0.1 to 9.2) | +10.1 (6.4 to 13.2) |
+| Three minus None | 196 | +1.1 (−0.6 to 2.9) | +5.7 (−0.8 to 12.2) | +12.3 (7.0 to 18.4) |
+| One minus None | 196 | +2.0 (−0.3 to 4.1) | +7.3 (0.4 to 13.9) | +17.9 (11.3 to 24.5) |
+| Six minus One | 196 | −1.3 (−2.9 to 0.4) | −2.5 (−5.5 to 0.4) | −7.9 (−13.6 to −2.0) |
+| One minus Three | 196 | +0.8 (0.0 to 1.7) | +1.6 (−0.1 to 3.2) | +5.6 (0.5 to 10.8) |
+| The manager minus None | 114 | +0.7 (−0.6 to 3.0) | +8.1 (2.6 to 13.1) | +14.5 (7.4 to 19.9) |
+| Six minus the manager | 114 | −0.9 (−3.7 to 1.5) | −4.8 (−8.6 to 0.2) | −7.5 (−13.1 to −2.5) |
+| Three minus the manager | 114 | −0.2 (−2.6 to 2.3) | −3.8 (−10.1 to 3.2) | −5.0 (−11.3 to 0.2) |
+| One minus the manager | 114 | +0.4 (−1.8 to 2.9) | −2.3 (−8.5 to 5.5) | −0.2 (−10.6 to 8.8) |
+| **Six with a Wildcard minus Six** | 196 | +0.1 (−7.9 to 7.9) | −2.9 (−16.4 to 11.2) | **−0.3 (−15.7 to 14.8)** |
+| Six with a Wildcard minus None | 196 | +0.7 (−8.6 to 9.3) | +1.8 (−15.8 to 20.0) | +9.8 (−5.6 to 24.2) |
+
+- Six minus Three by starting gameweek: +1.3, −1.5, +1.0, −5.4, −12.0, −0.9, +1.9. Six scored more than Three in 68 squad-windows, the same in 29 and less in 99. The two made a different first move in 47% of them.
+- Six with a Wildcard minus Six by starting gameweek: −26.5, −30.0, −0.3, +2.9, +17.1, +32.7, +2.1. Whether a Wildcard squad picked from these estimates paid depended almost entirely on the week it was played.
+- At the first deadline the plans expected to add, over making no transfer (the weighted sum the search maximises): Six 16.6, Three 7.8, Six with a Wildcard 25.2. Those are for the first plan held to, not for planning again each week, so they aren't the same thing as the table's columns; still, the Wildcard's promise of 8.6 more than Six came to −0.3.
+
+**What the rule decided.**
+
+1. **Six gameweeks doesn't match three** (−2.2, and the interval includes zero): rule 2. Three stays the default (`DEFAULT_PLAN_OPTIONS.horizon`), and four to six gameweeks are offered as a longer look, labelled as that (`LONG_PLAN_SHOWN = true`). Nothing was changed after seeing this to make six look better.
+2. **Words.** Six, Three and One each beat never making a transfer over six gameweeks, with intervals clear of zero, so the page may say that, and does, in those words: against making no transfer for six gameweeks, which is a low bar. It says in the same breath that the managers' own transfers did better than the six-gameweek plans (−7.5, clear of zero) and that looking further ahead did worse, not better.
+3. **The Wildcard** made no difference that could be told from zero (−0.3, between −15.7 and +14.8): shown as a squad and a plan (`WILDCARD_PLAN_SHOWN = true`), with that result beside it and no figure for what the chip is worth. The panel leaves the totals off the two plans' buttons when one of them has a Wildcard.
+
+**What else it found.**
+
+- **Looking one gameweek ahead did best again**: 5.6 more than Three over six gameweeks (0.5 to 10.8) and 7.9 more than Six. The first test found the same on the same season, with another design. Two tests on one set of gameweeks are not two pieces of evidence, so the default stays at three here, but the next test should be set up to decide this, with the rule written first: if one gameweek wins again on gameweeks neither test has seen, make it the default.
+- **Why would looking further do worse?** The test can't say. What fits: the estimates for later gameweeks are worth less than the weights give them credit for when they are used to choose (the players a search picks are the ones whose figures are most likely too high), and a plan made again every week never gets to the later gameweeks it planned for anyway.
+- **Planning again every week is not the first test.** There, one move was made and the squad left alone, and nothing was shown against making no transfer. Here every policy gets about seven transfers in six gameweeks and None gets none; that any sensible use of seven free transfers beats none is no surprise.
+
+**What the test can't say.**
+
+- One season, seven starting gameweeks whose windows overlap, no doubles or blanks, and 28 good managers whose squads are alike. The intervals are probably too narrow.
+- FPL keeps no history of injury flags: the plans could keep an injured player the managers knew about, which is one reason the managers' own transfers may look better than they would against the live site.
+- The bank is assumed (£0.5m), prices are each deadline's list prices both ways, and the minutes model was fitted on earlier seasons while the priors are from before 2026/27.
+- The line-up is the expected points' pick for everyone, managers included, so the managers' own captains and benches aren't in it.
+- The longer search isn't exact, so "Six" is the plan the site would show, not the best six-gameweek plan there is.
+- Six gameweeks is little of what a Wildcard is for, and a Wildcard here is always played at the window's first deadline.
+
+Run it again: `npx tsx scripts/eval-long-plan.ts --start <gameweek> --rows <file>` for each starting gameweek (about two minutes each), then `--summarise <files> --json evals/long-plan/summary.json`. The figures on the page are `LONG_EVIDENCE` in `src/lib/stats/best-plan.ts`; a unit test fails when they differ from that file.
