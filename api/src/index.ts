@@ -40,3 +40,10 @@ app.http("rivals", {
   authLevel: "anonymous",
   handler: async (request) => respond(await service.rivals(caller(request), request.query.get("entry"), request.query.get("league"))),
 });
+
+app.http("league-history", {
+  route: "league-history",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  handler: async (request) => respond(await service.leagueHistory(caller(request), request.query.get("entry"), request.query.get("league"))),
+});

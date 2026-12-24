@@ -102,8 +102,11 @@ export function SearchDialog({ sections, standIn, opener, onClose }: Readonly<Se
   const [query, setQuery] = React.useState(standIn.value);
   const [index, setIndex] = React.useState(loaded);
   const [failed, setFailed] = React.useState(false);
-  /** The marked result; null leaves it to the query: the best one, or none before typing. */
-  const [marked, setMarked] = React.useState<number | null>(null);
+  /**
+   * The marked result, by group and entry, so it stays on the same one when the
+   * names load above it; null leaves it to the query: the best one, or none before typing.
+   */
+  const [marked, setMarked] = React.useState<string | null>(null);
   const [recent, setRecent] = React.useState(() => (loaded ? readRecent(loaded.season) : []));
   const dialog = React.useRef<HTMLDialogElement>(null);
   const input = React.useRef<HTMLInputElement>(null);
@@ -179,7 +182,9 @@ export function SearchDialog({ sections, standIn, opener, onClose }: Readonly<Se
         { id: "pages", label: "Pages and tools", entries: suggestedPages(entries) },
       ].filter((g) => g.entries.length > 0);
   const options = groups.flatMap((g) => g.entries);
-  const at = marked !== null && marked < options.length ? marked : typed && options.length > 0 ? 0 : null;
+  const ids = groups.flatMap((g) => g.entries.map((e) => `${g.id}:${e.key}`));
+  const markedAt = marked === null ? -1 : ids.indexOf(marked);
+  const at = markedAt >= 0 ? markedAt : typed && options.length > 0 ? 0 : null;
 
   const players = hits.groups.find((g) => g.group === "players");
   const nothing = typed && options.length === 0;
@@ -198,7 +203,7 @@ export function SearchDialog({ sections, standIn, opener, onClose }: Readonly<Se
               : `${options.length} ${options.length === 1 ? "result" : "results"}`;
 
   const mark = (next: number) => {
-    setMarked(next);
+    setMarked(ids[next]);
     list.current?.querySelectorAll('[role="option"]')[next]?.scrollIntoView({ block: "nearest" });
   };
 
@@ -308,7 +313,7 @@ export function SearchDialog({ sections, standIn, opener, onClose }: Readonly<Se
                       className={`${styles.option} ${POS_CLASS[entry.pos ?? 0]}`}
                       // Keep the focus, and a phone's keyboard, where they are.
                       onMouseDown={(event) => event.preventDefault()}
-                      onMouseMove={() => i !== at && setMarked(i)}
+                      onMouseMove={() => i !== at && setMarked(ids[i])}
                       onClick={(event) => onPick(event, entry)}
                     >
                       <Picture entry={entry} />

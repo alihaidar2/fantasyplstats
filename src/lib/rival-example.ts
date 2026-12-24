@@ -1,60 +1,155 @@
-// The example the rival analysis shows before a team id is entered: real
-// players, chosen from FPL's ownership figures, in a made-up mini-league. It is
-// built with the page, so the example names players people own this week.
+// The example the Mini-league hub shows before a team id is entered: real
+// players in a made-up league. It has the API's own two answers, so the page
+// draws it with the same parts as a real league. Squads are picked from FPL's
+// ownership figures, so they are players people own this week; the teams'
+// points are invented around each gameweek's real average. The same data
+// always makes the same example.
 
+import { settledGameweeks } from "./fpl/accessors";
 import type { Bootstrap } from "./fpl/schemas";
-import { buildTemplateTeam, hubPlayers } from "./stats/players-hub";
+import type { LeagueHistoryAnswer, WeekTuple } from "./stats/league-history";
+import { hubPlayers, type HubPlayer } from "./stats/players-hub";
+import type { RivalPick, RivalsAnswer, RivalTeam } from "./stats/rivals";
+import { MAX_PER_CLUB, POSITION_RULES, type PositionId } from "./stats/tools";
 
 /** How many made-up rivals the example has. */
 export const EXAMPLE_RIVALS = 6;
+
+const NAMES = ["Example Rovers", "Example Albion", "Example City", "Example Athletic", "Example Wanderers", "Example Town"];
+/** The visitor's place in the made-up league: in the middle, so there is someone to chase and someone chasing. */
+const YOUR_PLACE = 3;
+/** The starting formation: 1-4-4-2. */
+const STARTING: Record<PositionId, number> = { 1: 1, 2: 4, 3: 4, 4: 2 };
+/** How many of the most-owned players of a position the squads are picked from, for each place in the squad. */
+const POOL = 2.2;
 
 export interface ExamplePlayer {
   id: number;
   code: number;
   name: string;
   team: string;
-  position: 1 | 2 | 3 | 4;
-  /** How many of the made-up rivals own him, or captained him. */
-  count: number;
+  position: PositionId;
+  /** The site's expected points for the next gameweek, when there are any. */
+  xp?: number;
 }
 
 export interface RivalExample {
-  /** Popular players the visitor "doesn't have". */
-  theyHave: ExamplePlayer[];
-  /** Players few managers own, that the visitor "has". */
-  youHave: ExamplePlayer[];
-  /** The most-captained player first, who is the visitor's captain too. */
-  captains: ExamplePlayer[];
+  answer: RivalsAnswer;
+  history: LeagueHistoryAnswer;
+  /** Every player in the made-up squads. */
+  players: ExamplePlayer[];
+  /** The gameweek the players' expected points are for. */
+  next: number | null;
 }
 
-/** Null when there are too few owned players to make one (before a season starts). */
-export function buildRivalExample(bootstrap: Pick<Bootstrap, "events" | "elements" | "teams" | "element_types">): RivalExample | null {
-  const template = buildTemplateTeam(bootstrap);
-  if (!template) return null;
-  const toPlayer = hubPlayers(bootstrap);
-  const xi = template.lines.flatMap((line) => line.players).sort((a, b) => b.ownership - a.ownership || a.id - b.id);
-  const captain = xi.find((p) => p.id === template.captain?.id) ?? xi[0];
-  const others = xi.filter((p) => p.id !== captain.id);
-  const inTemplate = new Set([...xi, ...template.bench].map((p) => p.id));
-  // Under one manager in ten has them, and they have the points to show for it.
-  const rare = bootstrap.elements
-    .filter((e) => e.status === "a" && !inTemplate.has(e.id) && Number(e.selected_by_percent) > 0 && Number(e.selected_by_percent) < 10)
-    .sort((a, b) => b.total_points - a.total_points || a.id - b.id)
-    .slice(0, 3)
-    .map(toPlayer);
-  if (others.length < 4 || rare.length < 3) return null;
+/** Numbers from 0 to 1 that look random and are always the same for a seed. */
+function numbers(seed: number) {
+  let state = (seed * 2654435761) >>> 0;
+  return () => {
+    state = (Math.imul(state ^ (state >>> 15), 2246822519) + 0x9e3779b9) >>> 0;
+    return ((state ^ (state >>> 13)) >>> 0) / 2 ** 32;
+  };
+}
 
-  const example = (p: ReturnType<typeof toPlayer>, count: number): ExamplePlayer => ({
-    id: p.id,
-    code: p.code,
-    name: p.name,
-    team: p.team,
-    position: p.positionId as ExamplePlayer["position"],
-    count,
+/** Fifteen players within FPL's squad rules, or null when the pool is too small. Prices aren't checked. */
+function squadOf(pools: ReadonlyMap<PositionId, HubPlayer[]>, random: () => number): { starters: HubPlayer[]; bench: HubPlayer[] } | null {
+  const clubs = new Map<string, number>();
+  const starters: HubPlayer[] = [];
+  const bench: HubPlayer[] = [];
+  for (const { id, squad } of POSITION_RULES) {
+    // The more owned a player is, the likelier he is to be picked.
+    const ranked = pools
+      .get(id)!
+      .map((player, i) => ({ player, order: i + random() * squad * POOL }))
+      .sort((a, b) => a.order - b.order);
+    const chosen: HubPlayer[] = [];
+    for (const { player } of ranked) {
+      if (chosen.length === squad || (clubs.get(player.team) ?? 0) >= MAX_PER_CLUB) continue;
+      chosen.push(player);
+      clubs.set(player.team, (clubs.get(player.team) ?? 0) + 1);
+    }
+    if (chosen.length < squad) return null;
+    chosen.sort((a, b) => b.ownership - a.ownership || a.id - b.id);
+    starters.push(...chosen.slice(0, STARTING[id]));
+    bench.push(...chosen.slice(STARTING[id]));
+  }
+  return { starters, bench };
+}
+
+/**
+ * Null until a gameweek has settled, and when too few players are owned to
+ * pick squads from. `expected` is each player's expected points for the next
+ * gameweek, by id (playerExpected in projection-pages.ts).
+ */
+export function buildRivalExample(
+  bootstrap: Pick<Bootstrap, "events" | "elements" | "teams" | "element_types">,
+  expected: ReadonlyMap<number, readonly [gameweek: number, points: number, ...rest: unknown[]]> = new Map(),
+): RivalExample | null {
+  const gameweek = settledGameweeks(bootstrap.events).at(-1);
+  if (gameweek === undefined) return null;
+  const averages = new Map(bootstrap.events.map((e) => [e.id, e.average_entry_score ?? 50]));
+  const toPlayer = hubPlayers(bootstrap);
+  const owned = bootstrap.elements.filter((e) => e.status === "a" && Number(e.selected_by_percent) > 0);
+  const pools = new Map(
+    POSITION_RULES.map(({ id, squad }) => [
+      id,
+      owned
+        .filter((e) => e.element_type === id)
+        .sort((a, b) => Number(b.selected_by_percent) - Number(a.selected_by_percent) || a.id - b.id)
+        .slice(0, Math.ceil(squad * (POOL + 1)))
+        .map(toPlayer),
+    ]),
+  );
+
+  const made = Array.from({ length: EXAMPLE_RIVALS + 1 }, (_, i) => {
+    const random = numbers(i + 1);
+    const squad = squadOf(pools, random);
+    // The chips played so far, a few gameweeks apart: team i has played i of them, up to three.
+    const chips = (["wildcard", "bboost", "3xc"] as const).slice(0, i % 4).map((name, c): [string, number] => [name, 2 + c * 4 + (i % 3)]);
+    let total = 0;
+    const weeks = Array.from({ length: gameweek }, (_, w): WeekTuple => {
+      const gw = w + 1;
+      // Most gameweeks land within 15 points or so of the average, a few much higher.
+      const points = Math.max(18, Math.round((averages.get(gw) || 50) + 4 + (random() + random() - 1) * 26 + (random() > 0.92 ? 16 : 0)));
+      const cost = gw > 1 && random() > 0.86 ? 4 : 0;
+      total += points - cost;
+      const boosted = chips.some(([name, at]) => name === "bboost" && at === gw);
+      return [gw, points, cost, total, boosted ? 0 : Math.round(random() * random() * 26), gw === 1 ? 0 : 1 + cost / 4, null];
+    });
+    return { squad, weeks, total, chips: chips.filter(([, at]) => at <= gameweek) };
   });
+  if (made.some((t) => t.squad === null)) return null;
+
+  const ranked = [...made].sort((a, b) => b.total - a.total);
+  let name = 0;
+  const teams = ranked.map((team, i): RivalTeam => {
+    const { starters, bench } = team.squad!;
+    // Every third team goes its own way with the armband.
+    const byOwnership = [...starters].sort((a, b) => b.ownership - a.ownership || a.id - b.id);
+    const captain = byOwnership[i % 3 === 0 ? 1 : 0].id;
+    const chip = team.chips.find(([, at]) => at === gameweek)?.[0] ?? null;
+    const times = (p: HubPlayer): number => (p.id === captain ? (chip === "3xc" ? 3 : 2) : 1);
+    return {
+      entry: i + 1,
+      team: i + 1 === YOUR_PLACE ? "Your team" : NAMES[name++],
+      rank: 1 + ranked.filter((t) => t.total > team.total).length,
+      total: team.total,
+      chip,
+      cost: team.weeks[gameweek - 1][2],
+      picks: [...starters.map((p): RivalPick => [p.id, times(p)]), ...bench.map((p): RivalPick => [p.id, chip === "bboost" ? 1 : 0])],
+    };
+  });
+
+  const you = teams[YOUR_PLACE - 1];
+  const used = new Set(teams.flatMap((t) => t.picks.map(([id]) => id)));
+  const next = expected.values().next().value?.[0] ?? null;
   return {
-    theyHave: [others[1], others[2], others[3]].map((p, i) => example(p, EXAMPLE_RIVALS - 1 - i)),
-    youHave: rare.map((p, i) => example(p, i === 2 ? 0 : 1)),
-    captains: [example(captain, 4), example(others[0], 2)],
+    answer: { gameweek, league: { id: 1, name: "Example league", size: teams.length }, you, rivals: teams.filter((t) => t !== you), missing: 0 },
+    history: { gameweek, from: 1, teams: ranked.map((t, i) => ({ entry: i + 1, weeks: t.weeks, chips: t.chips })), missing: 0 },
+    players: [...pools.values()]
+      .flat()
+      .filter((p) => used.has(p.id))
+      .map((p) => ({ id: p.id, code: p.code, name: p.name, team: p.team, position: p.positionId as PositionId, ...(next === null ? {} : { xp: expected.get(p.id)?.[1] ?? 0 }) })),
+    next,
   };
 }
