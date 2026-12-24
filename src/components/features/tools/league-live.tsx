@@ -74,7 +74,7 @@ function Moved({ moved }: Readonly<{ moved: number | null }>) {
   );
 }
 
-const Projected = () => <span className="mr-1.5 rounded-full bg-sunk px-2 py-0.5 text-xs font-[650] text-fg2">Projected</span>;
+const Projected = () => <span className="mr-0.5 rounded-full bg-sunk px-2 py-0.5 text-xs font-[650] text-fg2">Projected</span>;
 
 function Row({ row, data, started }: Readonly<{ row: LiveRow; data: LeagueData; started: boolean }>) {
   const { captain, armband } = row;
@@ -101,9 +101,10 @@ function Row({ row, data, started }: Readonly<{ row: LiveRow; data: LeagueData; 
           {row.cost > 0 && `, ${row.cost}-point hit`}
         </span>
         {changes.length > 0 && (
-          <span className="mt-1 block text-sm leading-snug text-fg2">
+          <span className="mt-1 block text-sm leading-snug wrap-anywhere text-fg2">
+            {/* A space the line can break at: without it a long name runs into the next column. */}
             <Projected />
-            <span className="sr-only">: </span>
+            <span className="sr-only">: </span>{" "}
             {changes.join("; ")}
           </span>
         )}
