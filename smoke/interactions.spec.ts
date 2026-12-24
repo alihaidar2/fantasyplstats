@@ -838,3 +838,71 @@ test("Second opinions narrows to the players its sources disagree on, and sorts 
   const owned = (await rows.locator("td:last-child").allTextContents()).map(parseFloat);
   expect(owned).toEqual([...owned].sort((a, b) => b - a));
 });
+
+test.describe("the watchlist", () => {
+  const { web_name: name } = player;
+  const star = (page: Page) => page.getByRole("button", { name: "Watch", exact: true });
+
+  test("keeps a player starred on his page, shows what changed, and offers a way back", async ({ page }) => {
+    await page.goto(PATHS.watchlist);
+    await expect(page.getByText("No players on your watchlist yet.")).toBeVisible();
+
+    await page.goto(playerPath(player));
+    await expect(star(page)).toHaveAttribute("aria-pressed", "false");
+    await star(page).click();
+    await expect(star(page)).toHaveAttribute("aria-pressed", "true");
+    await page.reload();
+    await expect(star(page)).toHaveAttribute("aria-pressed", "true");
+
+    // As if he had been added when he cost £0.2m less and was injured.
+    await page.evaluate(() => {
+      const [key] = Object.keys(localStorage).filter((k) => k.endsWith("watchlist"));
+      const saved = JSON.parse(localStorage.getItem(key)!);
+      saved.players[0][4] -= 2;
+      saved.players[0][5] = "injured";
+      localStorage.setItem(key, JSON.stringify(saved));
+    });
+    await page.goto(PATHS.watchlist);
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByText("+£0.2m")).toBeVisible();
+    await expect(page.getByText("was injured")).toBeVisible();
+    expect(await page.getByRole("link", { name: `Compare ${name}` }).getAttribute("href")).toContain(`ids=${player.id}`);
+
+    await page.getByRole("button", { name: `Watch ${name}` }).click();
+    await expect(page.getByRole("heading", { name })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText("+£0.2m")).toBeVisible();
+  });
+
+  test("filters the players table, and works when the browser blocks storage", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(window, "localStorage", { get: () => { throw new Error("blocked"); } }));
+    await page.goto(PATHS.players);
+    const only = page.getByRole("button", { name: "Watched only" });
+    await only.click();
+    await expect(page.getByText("You aren't watching anyone yet.")).toBeVisible();
+    await only.click();
+    const first = page.getByRole("row").nth(1).getByRole("button", { name: /^Watch / });
+    const label = await first.getAttribute("aria-label");
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    await only.click();
+    await expect(page.getByRole("row")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: label!, exact: true })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("stars a player from the planner's list", async ({ page }) => {
+    await page.goto(PATHS.planner);
+    const button = page.getByRole("button", { name: /^Watch / }).first();
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("has 44 px stars on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(PATHS.players);
+    const box = await page.getByRole("button", { name: /^Watch / }).first().boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  });
+});
