@@ -100,6 +100,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
         { label: "Compare players", href: PATHS.compare },
         { label: "Mini-league hub", href: PATHS.rivals },
         { label: "Chip planner", href: PATHS.chips },
+        { label: "Your season", href: PATHS.season },
         { label: "All tools", href: PATHS.tools },
       ],
     },

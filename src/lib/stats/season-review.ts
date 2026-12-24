@@ -20,6 +20,7 @@ import { CHIP_NAMES, type ChipName } from "../creators/chips";
 import { gradeMoves, HORIZONS, movesSkipped, type Horizon } from "../creators/score";
 import { movesOf, seasonStats } from "../creators/team-stats";
 import type { ManagerGameweek, ManagerTeams } from "../creators/teams";
+import { API_ERRORS, type ApiErrorCode } from "./rivals";
 
 // ─── What the API answers with ──────────────────────────────────────────────
 
@@ -375,7 +376,8 @@ export interface Headline {
   /**
    * The figure against its benchmark, which the four are ranked by: the
    * most-captained player, making no transfer, taking no hit, and the tracked
-   * managers' bench. Null when it has none.
+   * managers' bench (which can only count against: a quiet bench isn't points
+   * won). Null when it has none.
    */
   against: number | null;
   text: string;
@@ -440,6 +442,13 @@ const weeksText = (n: number) => `${n} gameweek${n === 1 ? "" : "s"}`;
 const pointsText = (n: number) => `${Math.abs(n)} point${Math.abs(n) === 1 ? "" : "s"}`;
 const rate = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 const signedRate = (n: number) => (Math.round(n * 10) === 0 ? "0.0" : `${n > 0 ? "+" : "−"}${rate(Math.abs(n))}`);
+
+/** The API's error texts, reworded where the Mini-league hub's wording doesn't fit. */
+export const SEASON_ERRORS: Record<ApiErrorCode, string> = {
+  ...API_ERRORS,
+  no_team_yet: "This team hasn't played a gameweek yet, so there is no season to review.",
+  unavailable: "The season review can't be reached right now. The rest of the site works without it. Try again later.",
+};
 
 export type ReviewProblem =
   /** The team is from another season than the build's file: its player ids name other players. */
@@ -572,7 +581,7 @@ export function buildSeasonReview(answer: SeasonAnswer, context: SeasonContext, 
     return [
       `The players you bought scored ${pointsText(t.total)} ${t.total >= 0 ? "more" : "fewer"} than the ones you sold ${span}, across ${weeksText(t.n)} of moves.`,
       hits > 0 ? `Those moves cost ${pointsText(hits)} in hits, which leaves ${signed(t.total - hits)}.` : "",
-      "These are the players' own points whether or not you kept or started them, so it measures the choice, not your score.",
+      "These are the players' own points whether or not you kept or started them, so it measures the choice, not your score. A player is often sold because he is injured or dropped, so a figure above zero is normal: the tracked managers' is too.",
     ]
       .filter(Boolean)
       .join(" ");
@@ -614,7 +623,12 @@ export function buildSeasonReview(answer: SeasonAnswer, context: SeasonContext, 
         : [
             `You spent ${pointsText(hitTotal)} on extra transfers in ${weeksText(hitWeeks.length)}.`,
             hitGraded.length
-              ? `In ${hitGraded.length === hitWeeks.length ? "those weeks" : `the ${hitGraded.length} of them that can be graded`}, everything you bought outscored what you sold by ${signed(hitGraded.reduce((sum, r) => sum + r.gains![shown]!, 0))} ${shown === 1 ? "in the first gameweek" : `over ${shown} gameweeks`}, against ${hitGraded.reduce((sum, r) => sum + r.cost, 0)} paid. FPL doesn't say which transfer was the extra one.`
+              ? (() => {
+                  const gain = hitGraded.reduce((sum, r) => sum + r.gains![shown]!, 0);
+                  const span = shown === 1 ? "in their first gameweek" : `over their first ${shown} gameweeks`;
+                  const where = hitGraded.length === hitWeeks.length ? (hitWeeks.length === 1 ? "That week" : "In those weeks") : `In the ${hitGraded.length} of them that can be graded`;
+                  return `${where}, the players you bought scored ${pointsText(gain)} ${gain >= 0 ? "more" : "fewer"} than the ones you sold ${span}, against ${hitGraded.reduce((sum, r) => sum + r.cost, 0)} paid. FPL doesn't say which transfer was the extra one.`;
+                })()
               : "",
           ]
             .filter(Boolean)
@@ -699,7 +713,9 @@ export function buildSeasonReview(answer: SeasonAnswer, context: SeasonContext, 
   }
 
   // ── The headline ──
-  const benchAgainst = bench && benchLine !== null ? benchLine - bench.total : null;
+  // A quiet bench isn't points won: against the tracked managers' it can only have cost.
+  const benchGap = bench && benchLine !== null ? benchLine - bench.total : null;
+  const benchAgainst = benchGap === null ? null : Math.min(0, benchGap);
   const transferTotal = totals[shown].n ? totals[shown].total : null;
   const headline: Headline[] = [
     {
@@ -735,9 +751,11 @@ export function buildSeasonReview(answer: SeasonAnswer, context: SeasonContext, 
         ? "FPL's record of your bench didn't arrive."
         : benchAgainst === null
           ? `Your bench scored ${pointsText(bench.total)}. There is no fair benchmark for it here, so it isn't ranked with the others.`
-          : benchAgainst === 0
+          : benchGap === 0
             ? `Your bench scored ${pointsText(bench.total)}, the same as the tracked managers' average over as many gameweeks.`
-            : `Your bench scored ${pointsText(bench.total)}, ${Math.abs(benchAgainst)} ${benchAgainst < 0 ? "more" : "fewer"} than the tracked managers' average over as many gameweeks (${benchLine}).`,
+            : benchGap! < 0
+              ? `Your bench scored ${pointsText(bench.total)}, ${-benchGap!} more than the tracked managers' average over as many gameweeks (${benchLine}).`
+              : `Your bench scored ${pointsText(bench.total)}, ${benchGap} fewer than the tracked managers' average over as many gameweeks (${benchLine}): nothing was left behind that they don't leave too.`,
     },
     {
       key: "hits",
@@ -757,10 +775,11 @@ export function buildSeasonReview(answer: SeasonAnswer, context: SeasonContext, 
     bench: "against the tracked managers' bench",
     hits: "against taking none",
   };
+  const nameOf: Record<HeadlineKey, string> = { captaincy: "captaincy", transfers: "transfers", bench: "the bench", hits: "hits" };
   const small = counted < SMALL_SAMPLE;
   const verdict = [
-    worst ? `Your biggest loss is ${worst.label.toLowerCase()}: ${signed(worst.against)} ${benchmarkOf[worst.key]}.` : "None of the four cost you points against its benchmark.",
-    bestOf ? `Your biggest gain is ${bestOf.label.toLowerCase()}: ${signed(bestOf.against)} ${benchmarkOf[bestOf.key]}.` : "",
+    worst ? `Your biggest loss is ${nameOf[worst.key]}: ${signed(worst.against)} ${benchmarkOf[worst.key]}.` : "None of the four cost you points against its benchmark.",
+    bestOf ? `Your biggest gain is ${nameOf[bestOf.key]}: ${signed(bestOf.against)} ${benchmarkOf[bestOf.key]}.` : "",
     small ? `Only ${weeksText(counted)} ${counted === 1 ? "is" : "are"} counted, which is too few to call any of this a habit.` : "",
   ]
     .filter(Boolean)
