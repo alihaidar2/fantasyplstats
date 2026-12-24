@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildRivalExample, gameweekScores } from "../src/lib/rival-example";
-import { parseSnapshot } from "../src/lib/fpl";
+import { parseSnapshot, type ElementSummary } from "../src/lib/fpl";
 import { decodeHistories, type WeekTuple } from "../src/lib/stats/league-history";
 import { chatName, knowsLeaders, leagueRecap, recapArmbands, recapScope, recapText, type RecapArmband, type RecapInput, type RecapTeam } from "../src/lib/stats/league-recap";
 import type { RivalPick, RivalsAnswer, RivalTeam } from "../src/lib/stats/rivals";
@@ -243,11 +243,16 @@ https://fantasyplstats.com/tools/rivals/`,
 });
 
 describe("the example's recap", () => {
-  const { bootstrap, summaries } = parseSnapshot(loadRecapRaw("snapshot.json"));
-  const { gameweek } = buildRivalExample(bootstrap)!.answer;
-  const example = buildRivalExample(bootstrap, undefined, gameweekScores(summaries, gameweek))!;
+  const { bootstrap } = parseSnapshot(loadRecapRaw("snapshot.json"));
+  // The recording has no players' histories, so everyone's points are made up here.
+  const example = buildRivalExample(bootstrap, undefined, new Map(bootstrap.elements.map((e) => [e.id, (e.id * 7) % 13])))!;
 
-  it("adds up from the players' real points, captains included", () => {
+  it("adds up a player's points over a double gameweek", () => {
+    const match = (round: number, total_points: number) => ({ round, total_points }) as ElementSummary["history"][number];
+    expect([...gameweekScores({ 4: { history: [match(1, 9), match(2, 6), match(2, 5)] }, 5: { history: [match(1, 3)] } }, 2)]).toEqual([[4, 11]]);
+  });
+
+  it("adds up from the players' points, captains included", () => {
     const { answer, history, points } = example;
     const byEntry = decodeHistories(history);
     const teams = [answer.you, ...answer.rivals].map((t) => ({ entry: t.entry, team: t.team, history: byEntry.get(t.entry)! }));

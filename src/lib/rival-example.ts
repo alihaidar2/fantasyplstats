@@ -124,8 +124,8 @@ export function buildRivalExample(
     // The chips played so far, a few gameweeks apart: team i has played i of them, up to three.
     const chips = (["wildcard", "bboost", "3xc"] as const).slice(0, i % 4).map((name, c): [string, number] => [name, 2 + c * 4 + (i % 3)]);
     const chip = chips.find(([, at]) => at === gameweek)?.[0] ?? null;
-    // Every third team goes its own way with the armband.
-    const byOwnership = squad ? [...squad.starters].sort((a, b) => b.ownership - a.ownership || a.id - b.id) : [];
+    // Every third team goes its own way with the armband, which goes to an outfield player.
+    const byOwnership = squad ? squad.starters.filter((p) => p.positionId !== 1).sort((a, b) => b.ownership - a.ownership || a.id - b.id) : [];
     const captain = byOwnership[i % 3 === 0 ? 1 : 0]?.id;
     const times = (p: HubPlayer): number => (p.id === captain ? (chip === "3xc" ? 3 : 2) : 1);
     const picks = squad ? [...squad.starters.map((p): RivalPick => [p.id, times(p)]), ...squad.bench.map((p): RivalPick => [p.id, chip === "bboost" ? 1 : 0])] : [];

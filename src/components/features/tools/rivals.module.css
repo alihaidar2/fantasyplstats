@@ -75,6 +75,17 @@
   }
 }
 
+/* The narrowest phones: all six still fit. */
+@media (width < 23.5rem) {
+  .tabs {
+    gap: 0;
+  }
+  .tabs > * {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+}
+
 /* ─── Line charts (league-chart.tsx) ─── */
 
 .axis {
@@ -230,7 +241,7 @@ li:first-child > .recapLine {
   accent-color: var(--brand);
 }
 .recapLine:has(input:not(:checked)) > span {
-  opacity: 0.6;
+  color: var(--subtle);
 }
 .recapText {
   overflow-wrap: anywhere;

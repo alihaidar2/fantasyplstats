@@ -169,3 +169,84 @@ test("the mini-league hub adds up this gameweek's points", async ({ page }) => {
   await expect(mine).toContainText(`${total} points`);
   await expect(mine).toContainText("4-point hit taken off");
 });
+
+test("the mini-league hub's recap: a settled gameweek in lines to copy, share or select", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // The phone's share sheet, which this browser doesn't have.
+  await page.addInitScript(() => {
+    navigator.share = async (data) => void ((window as unknown as { shared?: string }).shared = data?.text);
+  });
+  // The newest gameweek that was final when the site was built, before the next deadline.
+  const FINAL = gameweek - 1;
+  const settled = sampleGameweek(FINAL, []);
+  const feed: LiveFeed = { ...packLiveFeed({ ...settled, fetchedAt: Date.now() }), season, sentAt: Date.now() };
+  let asked = 0;
+  await page.route("**/api/live", (route) => {
+    asked++;
+    return route.fulfill({ json: feed });
+  });
+  const { fixtures, live } = unpackLiveFeed(feed);
+  const points = projectedPoints({ fixtures, live });
+  const known = loadTools().byId;
+  const ids = [...points.keys()].filter((id) => known.has(id)).sort((a, b) => points.get(b)! - points.get(a)!);
+  // Each team's captain scored less than the one before's, and so did the rest of it.
+  const names = ["Red Rovers", "نجوم الملعب", "A <b>very</b> long name"];
+  const teams = names.map((team, i) => {
+    const picks = ids.slice(i * 40, i * 40 + 15).map((id, n): [number, number] => [id, n === 0 ? 2 : n < 11 ? 1 : 0]);
+    const sum = (from: number, to: number) => picks.slice(from, to).reduce((n, [id, m]) => n + points.get(id)! * Math.max(1, m), 0);
+    const [scored, bench] = [sum(0, 11), sum(11, 15)];
+    const before = Array.from({ length: FINAL - 1 }, (_, w) => [w + 1, 50 + i, 0, (50 + i) * (w + 1), 0, 0, null]);
+    const total = (50 + i) * (FINAL - 1) + scored;
+    return { entry: i + 1, team, rank: i + 1, total, chip: null, cost: 0, picks, scored, weeks: [...before, [FINAL, scored, 0, total, bench, 0, null]] };
+  });
+  const league = { id: 5, name: "Sample league", size: 3, rank: 1 };
+  const [you, ...rivals] = teams;
+  await page.route("**/api/entry/1", (route) => route.fulfill({ json: { id: 1, team: names[0], manager: "Sam Sample", leagues: [league], publicLeagues: 0 } }));
+  await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek: FINAL, league, you, rivals, missing: 0 } }));
+  await page.route("**/api/league-history?*", (route) =>
+    route.fulfill({ json: { gameweek: FINAL, from: 1, missing: 0, teams: teams.map(({ entry, weeks }) => ({ entry, weeks, chips: entry === 1 ? [["wildcard", 1]] : [] })) } }),
+  );
+  await page.goto(PATHS.rivals);
+  await page.getByLabel("FPL team id").fill("1");
+  await page.getByRole("button", { name: /find my leagues/i }).click();
+  await page.getByRole("button", { name: /Sample league/ }).click();
+  await page.getByRole("tab", { name: "Recap" }).click();
+
+  const recap = page.getByRole("region", { name: `Gameweek ${FINAL} recap` });
+  const line = (name: RegExp) => recap.getByRole("checkbox", { name });
+  await expect(line(/^Best captain /)).toBeVisible();
+  const captain = `${known.get(you.picks[0][0])!.name} scored ${points.get(you.picks[0][0])} (Red Rovers)`;
+  await recap.getByRole("button", { name: "Copy recap" }).click();
+  await expect(recap.getByRole("status")).toContainText("Copied");
+  const read = () => page.evaluate(() => navigator.clipboard.readText());
+  const text = await read();
+  expect(text.split("\n")[0]).toBe(`Gameweek ${FINAL} recap: Sample league`);
+  expect(text).toContain(`🏆 Top score: Red Rovers, ${you.scored} points`);
+  expect(text).toContain(`🥄 Lowest score: ${names[2]}, `);
+  expect(text).toContain(`🎯 Best captain: ${captain}`);
+  expect(text).toMatch(/\nhttps:\/\/fantasyplstats\.com\/tools\/rivals\/$/);
+
+  // A line left out by keyboard: what was copied is out of date, so it no longer says so.
+  await line(/^Lowest score /).press("Space");
+  await expect(recap.getByRole("status")).toHaveText("");
+  await recap.getByRole("button", { name: "Share…" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { shared?: string }).shared)).toBe(text.replace(/🥄.*\n/, ""));
+
+  // Without permission the text is there to copy by hand, selected.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException("No", "NotAllowedError"));
+  });
+  await recap.getByRole("button", { name: "Copy recap" }).click();
+  const box = recap.getByRole("textbox", { name: "The recap as text" });
+  await expect(box).toBeFocused();
+  expect(await box.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe(text.replace(/🥄.*\n/, ""));
+
+  // An earlier gameweek has its chip, and no captains.
+  await recap.getByLabel("Gameweek", { exact: true }).selectOption("1");
+  const first = page.getByRole("region", { name: "Gameweek 1 recap" });
+  await expect(first).toContainText("Captains are left out");
+  await expect(first.getByRole("checkbox", { name: /^Wildcard Red Rovers scored 50/ })).toBeVisible();
+  await expect(first.getByRole("checkbox", { name: /captain / })).toHaveCount(0);
+  // The League part had asked for the points already.
+  expect(asked).toBe(1);
+});

@@ -146,7 +146,7 @@ export function LeagueRecap({
                     {line.emoji}
                   </span>
                   <span className={styles.recapText}>
-                    <span className="text-subtle">{line.label}: </span>
+                    <span className="text-subtle">{line.label} </span>
                     <span className="font-[650]">{line.text}</span>
                   </span>
                 </label>
