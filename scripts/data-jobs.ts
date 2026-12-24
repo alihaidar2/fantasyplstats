@@ -1,6 +1,7 @@
 // Decides whether the scheduled data jobs have done their work, so that none
 // of them can fail quietly: the deadline archive, the daily price record,
-// creator calls and recaps. check-data-jobs.ts reads FPL, the data branch and
+// creator calls, recaps, and the clock that starts them on time
+// (docs/clock.md). check-data-jobs.ts reads FPL, the data branch and
 // GitHub and passes them in; everything here is a pure function of them and
 // the time. Each check that fails becomes one GitHub issue, by the freshness
 // check's rules (freshness-alert.ts).
@@ -21,7 +22,9 @@ import {
   type DeadlineArchive,
   type FplEvent,
 } from "../src/lib/fpl";
+import { RUNNER_LIMITS } from "./clock-runner";
 import type { AlertSpec } from "./freshness-alert";
+import type { WorkflowRun } from "./github-api";
 
 /**
  * When a job counts as late. GitHub starts an hourly schedule every three to
@@ -49,6 +52,12 @@ export const DATA_JOB_LIMITS = {
   priceUkHour: 15,
   /** A workflow this new has nothing to answer for yet. */
   newWorkflowHours: 36,
+  /** Clock: a stopped one is started again, unless this many runs of it have failed ... */
+  clockFailures: 3,
+  /** ... in this many hours. Then it is left alone and reported. */
+  clockFailureHours: 6,
+  /** ... and not this soon after its last run ended by itself. */
+  clockRestMinutes: 10,
 } as const;
 
 /** The first gameweek the archive could have kept, by season; from gameweek 1 in any other. */
@@ -287,6 +296,62 @@ export async function checkRecap({ events, now, published, openPulls, lastKickof
   );
 }
 
+// ─── The clock ──────────────────────────────────────────────────────────────
+
+export interface ClockCheckArgs {
+  now: Date;
+  /** The clock should be up now (clockNeeded). */
+  needed: boolean;
+  /** Why it is meant to be off, or null: the CLOCK variable, or its workflow is disabled or not on master yet. */
+  off: string | null;
+  /** Its newest runs, newest first. */
+  runs: readonly Pick<WorkflowRun, "status" | "conclusion" | "created_at" | "updated_at">[];
+  /** Runs requested in the last 24 hours. */
+  dispatches: number;
+}
+
+/**
+ * The clock is only up around deadlines and matches, so not running is no problem
+ * in itself. When it is needed and isn't running, this check starts it again
+ * (`restart`) and says nothing; the issue opens only when that can't help. The
+ * site updates without it, just later, so nothing here is urgent.
+ */
+export function checkClock({ now, needed, off, runs, dispatches }: ClockCheckArgs): JobCheck & { restart: boolean } {
+  const quiet = (message: string, lapsed = false) => ({ ...fine(message, lapsed), restart: false });
+  if (off) return quiet(`The clock is off: ${off}.`, true);
+  if (runs.some((r) => r.status !== "completed")) return quiet("The clock is running.");
+  const ago = (iso: string) => now.getTime() - Date.parse(iso);
+  const limits = DATA_JOB_LIMITS;
+  // Runs replaced in the queue end as "cancelled": they say nothing about the clock.
+  const failed = runs.filter((r) => ["failure", "timed_out", "startup_failure"].includes(r.conclusion ?? "") && ago(r.updated_at) < limits.clockFailureHours * HOUR);
+  const latest = runs.find((r) => r.conclusion !== "cancelled");
+  if (failed.length >= limits.clockFailures && latest?.conclusion !== "success") {
+    return {
+      ...problem(
+        "clock failing",
+        `The clock has failed ${failed.length} times in ${limits.clockFailureHours} hours, so it is no longer started again.`,
+        `Open the newest failed run under Actions → Clock: its log says why. The cron schedules carry on without it, hours later than planned. To leave it off, set the repository variable CLOCK to off.`,
+      ),
+      restart: false,
+    };
+  }
+  if (!needed) return quiet("It isn't a deadline's or matches' hours, or nothing more is due in them.", latest?.conclusion !== "success");
+  if (dispatches >= RUNNER_LIMITS.dispatchesPerDay) {
+    return {
+      ...problem(
+        "daily limit",
+        `The clock has stopped at its daily limit: ${dispatches} runs were requested in 24 hours (limit ${RUNNER_LIMITS.dispatchesPerDay}).`,
+        `A normal day needs fewer than that. Look under Actions for the workflow that ran most, and why. The clock may start again by itself as the 24 hours pass, and the cron schedules carry on meanwhile.`,
+      ),
+      restart: false,
+    };
+  }
+  // Someone pressed "Cancel workflow": leave it to the next scheduled run.
+  if (runs[0]?.conclusion === "cancelled") return quiet("The clock was cancelled; its next scheduled run starts it.", true);
+  if (latest?.conclusion === "success" && ago(latest.updated_at) < limits.clockRestMinutes * MINUTE) return quiet("The clock has only just ended.");
+  return { ...fine("The clock is needed and wasn't running."), restart: true };
+}
+
 // ─── What is due next, for the run's summary ───────────────────────────────
 
 export interface NextDue {
@@ -314,7 +379,7 @@ export function nextDue(events: readonly JobEvent[], now: Date, lastDay: string 
 
 // ─── The issues ─────────────────────────────────────────────────────────────
 
-export type DataJob = "archive" | "prices" | "creators" | "recap";
+export type DataJob = "archive" | "prices" | "creators" | "recap" | "clock";
 
 /** Each job's issue title: one open issue per job at most, found by its title. */
 export const DATA_JOB_TITLES: Record<DataJob, string> = {
@@ -322,6 +387,7 @@ export const DATA_JOB_TITLES: Record<DataJob, string> = {
   prices: "Daily price record is missing",
   creators: "Creator calls are missing before a deadline",
   recap: "Gameweek recap is overdue",
+  clock: "The clock has stopped",
 };
 
 /** How a job's issue opens, changes and closes: the freshness check's rules, with this check's words. */

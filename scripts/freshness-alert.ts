@@ -145,12 +145,13 @@ export type RebuildPlan = "dispatch" | "wait" | "alert";
 export function planRebuild(
   reason: string,
   alertOpen: boolean,
-  latestDispatchAt: string | null,
+  /** The first rebuild requested in the last REBUILD_WINDOW_MS, by anyone. */
+  firstDispatchAt: string | null,
   now: Date,
 ): RebuildPlan {
   if (reason !== "stale" || alertOpen) return "alert";
-  if (latestDispatchAt === null) return "dispatch";
-  const age = now.getTime() - Date.parse(latestDispatchAt);
+  if (firstDispatchAt === null) return "dispatch";
+  const age = now.getTime() - Date.parse(firstDispatchAt);
   if (!Number.isFinite(age) || age >= REBUILD_WINDOW_MS) return "dispatch";
   return age < REBUILD_GRACE_MS ? "wait" : "alert";
 }

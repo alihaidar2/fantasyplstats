@@ -130,3 +130,8 @@ jobs:
             gh api -X PUT "repos/$REPO/actions/workflows/$workflow/enable"
             echo "Enabled $workflow"
           done
+          # Disabling the clock by hand is how it is switched off: leave that alone.
+          if [ "$(gh api "repos/$REPO/actions/workflows/clock.yml" --jq .state)" != "disabled_manually" ]; then
+            gh api -X PUT "repos/$REPO/actions/workflows/clock.yml/enable"
+            echo "Enabled clock.yml"
+          fi

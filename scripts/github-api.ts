@@ -7,6 +7,9 @@ import type { AlertAction, IssueSummary } from "./freshness-alert";
 const TIMEOUT_MS = 15_000;
 
 export interface WorkflowRun {
+  id: number;
+  /** "schedule", "workflow_dispatch", "push" ... */
+  event: string;
   /** "queued", "in_progress", "completed" ... */
   status: string;
   conclusion: string | null;
@@ -53,14 +56,27 @@ export function githubApi(repo: string, token: string) {
     edit: (issue: number, body: string) => call<{ html_url: string }>("PATCH", `/issues/${issue}`, { body }),
     close: (issue: number) =>
       call<{ html_url: string }>("PATCH", `/issues/${issue}`, { state: "closed", state_reason: "completed" }),
-    /** ISO time of the newest manually or automatically dispatched run of a workflow, or null. */
-    async latestDispatchRun(workflowFile: string): Promise<string | null> {
+    /**
+     * ISO time of the first run of a workflow requested by dispatch since
+     * `since`, or null. The first and not the newest, because the clock may
+     * keep requesting deploys that keep failing (docs/clock.md).
+     */
+    async firstDispatchSince(workflowFile: string, since: Date): Promise<string | null> {
       const { workflow_runs } = await call<{ workflow_runs: { created_at: string }[] }>(
         "GET",
-        `/actions/workflows/${workflowFile}/runs?event=workflow_dispatch&per_page=5`,
+        `/actions/workflows/${workflowFile}/runs?event=workflow_dispatch&per_page=30`,
       );
-      const times = workflow_runs.map((r) => Date.parse(r.created_at)).filter((t) => Number.isFinite(t));
-      return times.length ? new Date(Math.max(...times)).toISOString() : null;
+      const times = workflow_runs.map((r) => Date.parse(r.created_at)).filter((t) => t >= since.getTime());
+      return times.length ? new Date(Math.min(...times)).toISOString() : null;
+    },
+    /** How many runs of a workflow were requested by dispatch on a branch since `since`, by anyone. */
+    async countDispatches(workflowFile: string, branch: string, since: Date): Promise<number> {
+      const created = encodeURIComponent(`>=${since.toISOString().slice(0, 19)}Z`);
+      const { total_count } = await call<{ total_count: number }>(
+        "GET",
+        `/actions/workflows/${workflowFile}/runs?event=workflow_dispatch&branch=${encodeURIComponent(branch)}&created=${created}&per_page=1`,
+      );
+      return total_count;
     },
     /** A workflow's newest runs on a branch, newest first. */
     async runs(workflowFile: string, branch: string): Promise<WorkflowRun[]> {
@@ -73,8 +89,11 @@ export function githubApi(repo: string, token: string) {
     /** ISO time a workflow was first seen on the default branch. */
     workflowCreatedAt: async (workflowFile: string) =>
       (await call<{ created_at: string }>("GET", `/actions/workflows/${workflowFile}`)).created_at,
-    dispatch: (workflowFile: string, ref: string) =>
-      call<void>("POST", `/actions/workflows/${workflowFile}/dispatches`, { ref }),
+    /** "active", "disabled_manually", "disabled_inactivity" ... */
+    workflowState: async (workflowFile: string) =>
+      (await call<{ state: string }>("GET", `/actions/workflows/${workflowFile}`)).state,
+    dispatch: (workflowFile: string, ref: string, inputs?: Record<string, string>) =>
+      call<void>("POST", `/actions/workflows/${workflowFile}/dispatches`, { ref, ...(inputs ? { inputs } : {}) }),
   };
 }
 
