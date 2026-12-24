@@ -7,6 +7,8 @@ import type { ApiErrorCode, RivalsAnswer, RivalTeam } from "@/lib/stats/rivals";
 import { API_ERRORS } from "@/lib/stats/rivals";
 import { captainOf, elevenFromTeam, elevenOf, elevenPoints, isSquadBefore, playedFreeHit, splitSquads, type Eleven } from "@/lib/stats/head-to-head";
 import { duel, titleRace, type Duel } from "@/lib/stats/league-history";
+import { scrollBehavior } from "./keep-focus";
+import { CATCH_UP_ID, LeagueCatchUp } from "./league-catch-up";
 import { LeagueChart, WeeksTable, type LeagueLine } from "./league-chart";
 import type { SeasonTeam } from "./league-season";
 import { CHIP_LABELS, EMPTY, nameOf, number, ordinal, Player, plural, Section, Squad, STACK, type LeagueData } from "./league-ui";
@@ -261,6 +263,19 @@ export function LeagueDuel({
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          className="more"
+          onClick={() => {
+            const heading = document.getElementById(CATCH_UP_ID);
+            if (!heading) return;
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+            heading.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+          }}
+        >
+          What to do next ↓
+        </button>
       </div>
       <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-2">
         <Sides you={you} them={them} answer={answer} data={data} season={season} />
@@ -279,6 +294,7 @@ export function LeagueDuel({
           <Players ids={split.theirs} data={data} team={them} showPoints={showPoints} empty="Nobody: you own everyone they do." />
         </Section>
       </div>
+      <LeagueCatchUp answer={answer} them={them} data={data} season={season} />
     </div>
   );
 }
