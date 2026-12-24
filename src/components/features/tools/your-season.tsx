@@ -345,7 +345,7 @@ function Review({ review, example = false, onRetry }: Readonly<{ review: SeasonR
                     Over their {HORIZON_WORDS[horizon]}
                     {transfers.totals[horizon].n > 0 && `, ${transfers.totals[horizon].n} gameweek${transfers.totals[horizon].n === 1 ? "" : "s"} of moves`}
                   </dt>
-                  <dd>
+                  <dd className="whitespace-nowrap">
                     <Gain value={transfers.totals[horizon].n ? transfers.totals[horizon].total : null} />
                     {transfers.totals[horizon].n > 0 && transfers.hits[horizon] > 0 && (
                       <span className="font-normal text-subtle"> ({signed(transfers.totals[horizon].total - transfers.hits[horizon])} after hits)</span>
@@ -626,7 +626,7 @@ function Transfers({ rows }: Readonly<{ rows: readonly TransferRow[] }>) {
               </span>
             ) : (
               <>
-                <span className="min-w-0">
+                <span className="min-w-0 wrap-anywhere">
                   <Names players={row.in} />
                 </span>
                 <span className="flex gap-2.5">

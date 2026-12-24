@@ -110,6 +110,7 @@ export function buildSeasonExample(snapshot: SeasonSnapshot, data: SeasonData = 
   }
   if (starters.length + bench.length !== 15) return null;
   let squad = [...starters, ...bench];
+  const keep = new Set(elements.filter((e) => squad.indexOf(e.id) > 0 && squad.indexOf(e.id) < 11).slice(0, 3).map((e) => e.id));
 
   const random = numbers(data.gameweeks.length * 97 + 11);
   const last = context.latest;
@@ -120,8 +121,9 @@ export function buildSeasonExample(snapshot: SeasonSnapshot, data: SeasonData = 
 
   /** Sells one outfield player for the most-owned player of his position the squad doesn't have. */
   const transfer = () => {
-    const place = 1 + Math.floor(random() * 10);
-    const out = byId.get(squad[place]);
+    // Never one of the three most-owned: nobody sells those every other week.
+    const sellable = squad.slice(1, 11).filter((id) => !keep.has(id));
+    const out = byId.get(sellable[Math.floor(random() * sellable.length)]);
     if (!out) return;
     const counts = new Map<number, number>();
     for (const id of squad) if (id !== out.id) counts.set(byId.get(id)!.team, (counts.get(byId.get(id)!.team) ?? 0) + 1);

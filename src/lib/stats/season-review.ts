@@ -603,7 +603,7 @@ export function buildSeasonReview(answer: SeasonAnswer, context: SeasonContext, 
           `Your unused players scored ${pointsText(benchTotal)} over ${weeksText(benchWeeks.length)}, ${rate(benchTotal / benchWeeks.length)} a gameweek.`,
           worstBench ? `The most in one week was ${worstBench.points}, in Gameweek ${worstBench.gameweek}.` : "",
           benchLine !== null
-            ? `A bench always scores something: the tracked managers left ${rate(benchmark!.bench!)} a gameweek, which would be ${benchLine} over yours.`
+            ? `A bench always scores something: the tracked managers left ${rate(benchmark!.bench!)} a gameweek, or ${benchLine} over as many gameweeks.`
             : "A bench always scores something, so not all of this could have been had.",
         ]
           .filter(Boolean)

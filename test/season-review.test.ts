@@ -330,8 +330,11 @@ describe("the tracked managers' figures", () => {
     expect(r.compare!.rows[2]).toMatchObject({ you: "5.6", them: "7.8" });
     // 7.8 a gameweek over five is 39; the visitor left 28.
     const bench = r.headline.find((h) => h.key === "bench")!;
-    expect(bench).toMatchObject({ value: -28, against: 11 });
+    // A quieter bench than theirs isn't a gain: it counts as nothing lost.
+    expect(bench).toMatchObject({ value: -28, against: 0 });
     expect(bench.text).toContain("11 fewer than the tracked managers' average");
+    const b2 = { ...b, bench: 2 };
+    expect(review(answer(), data(5), b2).headline.find((h) => h.key === "bench")).toMatchObject({ value: -28, against: -18 });
   });
 });
 

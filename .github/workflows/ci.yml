@@ -110,6 +110,11 @@ jobs:
           grep -q 'href="webcal://' out/briefing/index.html || { echo "::error::The briefing has no link to subscribe to the deadlines"; exit 1; }
           grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
           grep -q '/tools/rivals/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rival analysis page"; exit 1; }
+          grep -q 'Review my season' out/tools/season/index.html || { echo "::error::Your season has no team id form"; exit 1; }
+          grep -q 'A made-up team' out/tools/season/index.html || { echo "::error::Your season has no example"; exit 1; }
+          grep -q '/tools/season/' out/sitemap.xml || { echo "::error::The sitemap doesn't list Your season"; exit 1; }
+          python3 -c 'import json, sys; d = json.load(open("out/tools/season/data.json")); sys.exit(not (d["gameweeks"] and d["players"] and all(len(p) == 4 + len(d["gameweeks"]) for p in d["players"])))' || { echo "::error::out/tools/season/data.json doesn't have every player's points by gameweek"; exit 1; }
+          if grep -q 'id="tracked"' out/tools/season/index.html; then echo "::error::Your season compares with the tracked managers with no manager teams"; exit 1; fi
           grep -q 'Chip planner</h1>' out/tools/chips/index.html || { echo "::error::Missing the Chip planner page"; exit 1; }
           grep -q '/tools/chips/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Chip planner"; exit 1; }
           grep -q 'What a chip has usually been worth' out/tools/chips/index.html || { echo "::error::The Chip planner has no yardstick table"; exit 1; }
@@ -201,6 +206,7 @@ jobs:
           grep -q 'id="captaincy"' out/creators/teams/fpl-harry/index.html || { echo "::error::The manager page has no captaincy record"; exit 1; }
           grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
           grep -q '"elite":' out/tools/data.json || { echo "::error::The tools data has no elite ownership"; exit 1; }
+          grep -q 'id="tracked"' out/tools/season/index.html || { echo "::error::Your season doesn't compare with the tracked managers"; exit 1; }
           grep -q 'id="chips-elite-0"' out/tools/chips/index.html || { echo "::error::The Chip planner doesn't show how the tracked managers played their chips"; exit 1; }
           grep -q 'Elite moves' out/index.html || { echo "::error::The home page has no elite moves panel"; exit 1; }
           grep -q 'of <!-- -->3<!-- --> elite teams\|of 3 elite teams' out/players/154561/index.html || { echo "::error::Player 1's page doesn't show elite ownership"; exit 1; }

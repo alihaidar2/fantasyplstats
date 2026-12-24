@@ -52,7 +52,7 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 2px;
-  height: 148px;
+  height: 120px;
 }
 .chart > span {
   display: grid;

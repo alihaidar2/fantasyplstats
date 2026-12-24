@@ -306,6 +306,52 @@ test("the mini-league hub shows a labelled example until a team is looked up", a
   }
 });
 
+test("your season shows a labelled example, then a team's own season from the API", async ({ page }) => {
+  await page.goto(PATHS.season);
+  const example = page.getByRole("region", { name: "What you'll get" });
+  await expect(example).toContainText("A made-up team");
+  await expect(example.getByRole("region", { name: "Where the points went" })).toBeVisible();
+  await expect(example.getByRole("region", { name: "Your captains" })).toBeVisible();
+
+  // A made-up team of the sample's players: the same fifteen in gameweeks 1 and 2, one swapped in gameweek 3.
+  const ids = loadTools().players.slice(0, 16).map((p) => p.id);
+  const picks = (squad: number[]) => squad.map((id, i) => [id, i === 1 ? 2 : i < 11 ? 1 : 0, i === 1 ? 1 : i === 2 ? 2 : 0]);
+  const swapped = ids.slice(0, 15).map((id, i) => (i === 5 ? ids[15] : id));
+  const answer = {
+    id: 1,
+    team: "Sample Team",
+    season,
+    gameweek: 3,
+    weeks: [1, 2, 3].map((gw) => [gw, 50 + gw, gw === 2 ? 4 : 0, 50 * gw, 6, 0, 1000 * gw]),
+    chips: [],
+    teams: [[1, null, picks(ids.slice(0, 15))], [2, null, picks(swapped)], [3, null, picks(swapped)]],
+    missing: 1,
+  };
+  let asked = 0;
+  await page.route("**/api/season/1", (route) => route.fulfill(asked++ === 0 ? { status: 502, json: { error: "fpl_unavailable" } } : { json: answer }));
+  await page.getByLabel("FPL team id").fill("not a number");
+  await page.getByRole("button", { name: "Review my season" }).click();
+  await expect(page.getByRole("alert")).toContainText("That isn't a team id");
+  await page.getByLabel("FPL team id").fill("1");
+  await page.getByLabel("FPL team id").press("Enter");
+  // The first answer fails: the page says so and offers another go, and the example stays.
+  await expect(page.getByRole("alert")).toContainText("FPL didn't answer in time");
+  await page.getByRole("button", { name: "Try again" }).click();
+  const review = page.getByRole("region", { name: "Sample Team", exact: true });
+  await expect(review).toContainText("2 gameweeks are counted, up to Gameweek 2.");
+  await expect(review).toContainText("Gameweek 3 isn't final yet");
+  await expect(review).toContainText("FPL didn't give one gameweek's team in time");
+  await expect(review.getByRole("region", { name: "Your captains" }).getByRole("row")).toHaveCount(3);
+  await expect(review.getByRole("region", { name: "Your transfers" })).toContainText("hit");
+  await expect(review.getByRole("region", { name: "Hits: 4 points spent" })).toBeVisible();
+  await expect(page.getByText("A made-up team")).toHaveCount(0);
+  // The id is remembered, and the next visit opens on the team.
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Sample Team", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Change team" }).click();
+  await expect(page.getByLabel("FPL team id")).toHaveValue("1");
+});
+
 test("the mini-league hub follows a league: the table, a rival, the season and the chips, and remembers them", async ({ page }) => {
   const { gameweek: GW, picks } = { gameweek, picks: loadTools().players.slice(0, 45).map((p) => p.id) };
   const league = { id: 5, name: "Sample league", size: 3, rank: 2 };
