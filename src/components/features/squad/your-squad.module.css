@@ -1,0 +1,143 @@
+/*
+ * "Your squad" on the home page and the live page. The card and the quiet line
+ * are both in the static HTML; data-squad on <html>, set before the first
+ * paint (squadScript in planner-storage.ts), shows one of them. The card's
+ * cells and its note have fixed heights, so nothing moves when the figures
+ * arrive.
+ */
+.card,
+.filter {
+  display: none;
+}
+:global(html[data-squad="full"]) :is(.card, .filter) {
+  display: block;
+}
+/* Over the live table. In a card a chip has no shadow to stand out by, so it sits on the sunk fill. */
+.filter {
+  margin-bottom: 12px;
+}
+.filter button {
+  background: var(--sunk);
+  box-shadow: none;
+}
+.filter button[aria-pressed="true"] {
+  background: var(--fg);
+}
+
+.line > :global([data-for]) {
+  display: none;
+}
+:global(html[data-squad="full"]) .line,
+:global(html:is([data-squad="part"], [data-squad="old"])) .line > p {
+  display: none;
+}
+:global(html[data-squad="part"]) .line > :global([data-for="part"]),
+:global(html[data-squad="old"]) .line > :global([data-for="old"]) {
+  display: block;
+}
+
+/* ─── The figures ─── */
+
+.cells {
+  --cell: 104px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+.cells > div {
+  min-width: 0;
+  height: var(--cell);
+}
+.cells dt {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cells dd:nth-of-type(1) {
+  overflow: hidden;
+  font-size: 28px;
+  line-height: 38px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cells dd:nth-of-type(1)[data-none] {
+  color: var(--subtle);
+}
+.cells dd:nth-of-type(1)[data-word] {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+/* Two lines at most; the planner has the rest. */
+.cells dd:nth-of-type(2) {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.note {
+  min-height: 63px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--subtle);
+}
+.wait {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+}
+
+@media (width < 48rem) {
+  .six .cells,
+  .six .wait {
+    min-height: calc(3 * 104px + 2 * 14px);
+  }
+  .four .cells,
+  .four .wait {
+    min-height: calc(2 * 104px + 14px);
+  }
+}
+@media (width >= 48rem) and (width < 64rem) {
+  .six .cells {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .six .cells,
+  .six .wait {
+    min-height: calc(2 * 104px + 14px);
+  }
+}
+@media (width >= 48rem) {
+  .note {
+    min-height: 42px;
+  }
+  .four .cells {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .four .cells,
+  .four .wait {
+    min-height: 104px;
+  }
+}
+@media (width >= 64rem) {
+  .six .cells {
+    grid-template-columns: 1.15fr repeat(5, minmax(0, 1fr));
+  }
+  .six .cells,
+  .six .wait {
+    min-height: 104px;
+  }
+  .note {
+    min-height: 21px;
+  }
+}

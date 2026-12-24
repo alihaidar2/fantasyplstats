@@ -10,6 +10,7 @@
 
 import type { Entry, EntryPicks } from "../fpl/entry";
 import { API_ERRORS, type ApiErrorCode } from "./rivals";
+import type { FieldedTeam } from "./saved-squad";
 import { POSITION_RULES, SQUAD_SIZE, positionCounts, type PlannerState, type PlayerLookup } from "./tools";
 
 /** GET /api/team/{id} */
@@ -170,6 +171,16 @@ export function planFromTeam(answer: TeamAnswer, players: PlayerLookup, season: 
     },
   };
 }
+
+/** The team as FPL showed it, for the browser to keep with the squad: the live page counts its points from this (saved-squad.ts). */
+export const fieldedTeam = (answer: TeamAnswer): FieldedTeam & { picks: number[] } => ({
+  gameweek: answer.gameweek,
+  freeHit: answer.freeHit,
+  chip: answer.chip,
+  cost: answer.cost,
+  picks: [...answer.picks],
+  captain: answer.captain,
+});
 
 // ─── What the page says ─────────────────────────────────────────────────────
 

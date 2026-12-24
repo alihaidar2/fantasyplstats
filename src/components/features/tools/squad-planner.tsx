@@ -34,6 +34,7 @@ import {
   positionRule,
   removePlayer,
   replacementBudget,
+  resultingSquad,
   setCaptain,
   setVice,
   SQUAD_SIZE,
@@ -68,16 +69,8 @@ import { SquadFixtures } from "./squad-fixtures";
 import { TransferIdeas } from "./transfer-ideas";
 import { readViews, saveViews } from "./view-storage";
 import { YourViewDialog, YourViews } from "./your-view";
-import { PLANNER_STORAGE_KEY, readSavedPlan as readSaved, savedPlanFromOtherSeason, type SavedPlan } from "./planner-storage";
+import { readSavedPlan as readSaved, savedPlanFromOtherSeason, savePlan, type SavedTeam } from "./planner-storage";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
-
-function writeSaved(saved: SavedPlan) {
-  try {
-    window.localStorage.setItem(PLANNER_STORAGE_KEY, JSON.stringify(saved));
-  } catch {
-    // Private mode or full storage: the URL still holds the squad.
-  }
-}
 
 const quiet = "btn disabled:cursor-not-allowed disabled:opacity-50";
 const primary = "btn btn-brand disabled:cursor-not-allowed disabled:opacity-50";
@@ -152,6 +145,8 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
   const searchRef = React.useRef<HTMLInputElement>(null);
   const pickerRef = React.useRef<HTMLDivElement>(null);
   const pitch = React.useRef<PitchHandle>(null);
+  /** An imported team as FPL showed it, to be saved with the squad it became. */
+  const imported = React.useRef<SavedTeam | undefined>(undefined);
   /** The slot the keyboard should be on once the next lineup is drawn. */
   const focusNext = React.useRef<string | null>(null);
 
@@ -170,8 +165,12 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
     const { pathname, hash } = window.location;
     window.history.replaceState(window.history.state, "", `${pathname}${search ? `?${search}` : ""}${hash}`);
     // Nor must opening the page wipe a squad saved last season, until there is a new one.
-    if ((!initial.fromUrl && (initial.savedSeason === null || initial.add?.blocked === null)) || plan !== initial.state) writeSaved({ season: data.season, search });
-  }, [plan, data.season, initial]);
+    if ((!initial.fromUrl && (initial.savedSeason === null || initial.add?.blocked === null)) || plan !== initial.state) {
+      // Without storage (private mode), the URL still holds the squad.
+      savePlan({ season: data.season, search, players: resultingSquad(plan).map((id) => [id, data.byId.get(id)?.price ?? 0]), team: imported.current });
+      imported.current = undefined;
+    }
+  }, [plan, data.season, data.byId, initial]);
 
   // A player who changes line is a new button, so the keyboard is put back on
   // him here. While the sheet is open it waits: the sheet hands focus back.
@@ -847,7 +846,8 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
               season={data.season}
               players={data.byId}
               plan={plan}
-              onImport={(next, team) => {
+              onImport={(next, team, fielded) => {
+                imported.current = fielded;
                 change(next, { text: `${team} is loaded.`, undo: plan.squad.length > 0 ? plan : undefined });
                 setSelected(null);
               }}

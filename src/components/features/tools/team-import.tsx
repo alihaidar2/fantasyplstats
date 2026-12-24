@@ -3,12 +3,14 @@
 // "Import your team" in the squad planner: an FPL team id (or the team's
 // address on the FPL site) loads that squad from the site's own API
 // (GET /api/team/{id}; FPL is never called from the browser). Open as a card
-// while the squad is empty, one button otherwise.
+// while the squad is empty, one button otherwise. Other pages that compare a
+// saved squad show the same form (`place="page"`), without the planner's advice.
 
 import * as React from "react";
 import { parseTeamInput } from "@/lib/stats/rivals";
-import { IMPORT_ERRORS, importedLines, planFromTeam, problemText, type TeamAnswer } from "@/lib/stats/team-import";
+import { fieldedTeam, IMPORT_ERRORS, importedLines, planFromTeam, problemText, type TeamAnswer } from "@/lib/stats/team-import";
 import type { PlannerState, PlayerLookup } from "@/lib/stats/tools";
+import type { SavedTeam } from "./planner-storage";
 import { fetchTeam } from "./rivals-api";
 import { readTeamId, saveTeamId } from "./rivals-storage";
 
@@ -18,11 +20,13 @@ interface Props {
   season: string;
   players: PlayerLookup;
   plan: PlannerState;
-  /** Replaces the squad. `team` is the FPL team's name, for the planner's own note and its Undo. */
-  onImport: (next: PlannerState, team: string) => void;
+  /** Replaces the squad. `team` is the FPL team's name, for the planner's own note and its Undo; `fielded` is the team as FPL showed it, to save with the squad. */
+  onImport: (next: PlannerState, team: string, fielded: SavedTeam) => void;
+  /** Where it is: in the planner, or inside a card on another page, which reads the squad the planner saves. */
+  place?: "planner" | "page";
 }
 
-export function TeamImport({ season, players, plan, onImport }: Readonly<Props>) {
+export function TeamImport({ season, players, plan, onImport, place = "planner" }: Readonly<Props>) {
   const empty = plan.squad.length === 0;
   // The planner is mounted only in the browser, so storage can be read here.
   const [text, setText] = React.useState(() => readTeamId(season));
@@ -66,20 +70,24 @@ export function TeamImport({ season, players, plan, onImport }: Readonly<Props>)
     }
     saveTeamId(teamId, season);
     setText(String(teamId));
-    onImport(next.state, answer.data.team);
+    onImport(next.state, answer.data.team, fieldedTeam(answer.data));
     setStatus({ kind: "loaded", answer: answer.data });
     setOpen(false);
   };
 
   const error = status.kind === "error" ? status : null;
-  const lines = loaded ? importedLines(loaded) : [];
+  const inPlanner = place === "planner";
+  // The last two lines are about the planner's budget and free transfers.
+  const lines = loaded ? importedLines(loaded).slice(0, inPlanner ? undefined : -2) : [];
+  const Title = inPlanner ? "h2" : "h3";
+  const Loaded = inPlanner ? "h3" : "h4";
 
   return (
-    <section aria-labelledby={`${id}-h`} className="panel flex flex-col gap-3 px-4 py-3.5 md:px-5 md:py-4">
+    <section aria-labelledby={`${id}-h`} className={`${inPlanner ? "panel" : "well"} flex flex-col gap-3 px-4 py-3.5 md:px-5 md:py-4`}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 id={`${id}-h`} className="kicker">
+        <Title id={`${id}-h`} className="kicker">
           Import your team
-        </h2>
+        </Title>
         {!open && (
           <button
             type="button"
@@ -98,9 +106,11 @@ export function TeamImport({ season, players, plan, onImport }: Readonly<Props>)
       {open && (
         <>
           <p className="max-w-prose text-[15px] text-fg2">
-            {empty
-              ? "Skip picking 15 players by hand: enter your FPL team id and the planner loads your squad, lineup, captain and bank."
-              : "Loading a team replaces the squad on the pitch. You can undo it straight after."}
+            {!inPlanner
+              ? `Enter your FPL team id to load your squad here${empty ? "" : " in place of the one saved now"}. The squad planner, the home page and the live page use it too.`
+              : empty
+                ? "Skip picking 15 players by hand: enter your FPL team id and the planner loads your squad, lineup, captain and bank."
+                : "Loading a team replaces the squad on the pitch. You can undo it straight after."}
           </p>
           <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2.5">
             <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5 text-[15px] font-[650]">
@@ -153,15 +163,17 @@ export function TeamImport({ season, players, plan, onImport }: Readonly<Props>)
 
       {loaded && (
         <div className="flex flex-col gap-1.5 text-[15px]">
-          <h3 ref={result} tabIndex={-1} className="font-bold text-fg">
+          <Loaded ref={result} tabIndex={-1} className="font-bold text-fg">
             {loaded.team} is loaded
-          </h3>
+          </Loaded>
           <p className="max-w-prose font-[650] text-fg">{lines[0]}</p>
-          <ul className="flex max-w-prose list-disc flex-col gap-1 pl-5 text-fg2">
-            {lines.slice(1).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+          {lines.length > 1 && (
+            <ul className="flex max-w-prose list-disc flex-col gap-1 pl-5 text-fg2">
+              {lines.slice(1).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </section>

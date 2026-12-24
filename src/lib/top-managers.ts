@@ -24,6 +24,7 @@ import type { Snapshot } from "./fpl";
 import { AVOIDED_MIN_OVERALL, type OwnedPlayer } from "./manager-pages";
 import { projectionArchiveDir } from "./projection-pages";
 import { seasonOf } from "./recap/context";
+import type { EliteOwnership } from "./stats/squad-vs-elite";
 import { playerPath } from "./site";
 
 /**
@@ -81,6 +82,8 @@ export interface GroupView {
   movers: number;
   backed: OwnedPlayer[];
   avoided: OwnedPlayer[];
+  /** For the browser's "your squad" comparison: everyone at least one in 200 of them owns. */
+  ownership: EliteOwnership;
 }
 
 export interface TopTableRow extends PagePlayer {
@@ -181,6 +184,14 @@ export function buildTopManagersPage(snapshot: Pick<Snapshot, "bootstrap" | "gen
         .filter((p) => p.overall >= AVOIDED_MIN_OVERALL && gapOf(p) <= -1)
         .sort((a, b) => gapOf(a) - gapOf(b))
         .slice(0, TOP_LIST_LENGTH),
+      ownership: {
+        gameweek: file.gameweek,
+        managers: group.teams,
+        owned: [...rows.values()]
+          .filter((r) => share(r.owned, group.teams) >= 0.5)
+          .sort((a, b) => b.owned - a.owned || a.id - b.id)
+          .map((r) => [r.id, r.owned, r.captained] as const),
+      },
     };
   });
 

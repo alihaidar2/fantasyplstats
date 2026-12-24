@@ -168,6 +168,8 @@ export interface ToolsDataFile {
   fixtureRecord?: FixtureRecordTuple[];
   /** The site's expected points (docs/projections.md); left out when no gameweek is next, and in older files. */
   projections?: ToolsProjectionsFile;
+  /** Regulars one yellow card from a ban (suspensions.ts). Optional: older files don't have it. */
+  oneBooking?: number[];
 }
 
 /**
@@ -301,6 +303,8 @@ export interface ToolsData {
   fixtureRecord: FixtureRecord[];
   /** What the players' expected points are for; null when the file has none. Optional so data built before the figures existed still fits. */
   projections?: ToolsProjections | null;
+  /** Players one yellow card from a ban; undefined when the file doesn't say. */
+  oneBooking?: ReadonlySet<number>;
 }
 
 export interface ToolsElite {
@@ -444,6 +448,7 @@ export function decodeToolsData(raw: unknown): ToolsData {
     recentMatches,
     fixtureRecord: decodeFixtureRecord(file.fixtureRecord),
     projections: projections?.info ?? null,
+    ...(Array.isArray(file.oneBooking) ? { oneBooking: new Set(file.oneBooking.filter(isNumber)) } : {}),
   };
 }
 
