@@ -15,7 +15,7 @@ export const LONG_LIST = 10;
 /** What is added up for each player, in this order in a packed row. xG and xA are in hundredths. */
 export const SUMS = ["minutes", "points", "goals", "assists", "xg", "xa", "bonus", "defensive", "saves", "cleanSheets"] as const;
 export type Sum = (typeof SUMS)[number];
-/** The recent sums: the same without the clean sheets, which FPL's match rows in the snapshot don't have. */
+/** The recent sums: the same without the clean sheets, which the snapshot's match rows don't have. */
 export const RECENT_SUMS = SUMS.slice(0, -1);
 
 /** One player who has played this season. */

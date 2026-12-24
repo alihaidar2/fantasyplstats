@@ -47,7 +47,7 @@ export default function LeadersPage() {
     <HubPage
       path={PATHS.leaders}
       title="Season leaders"
-      intro={<p>Who has the most of everything FPL counts: over the season or lately, in total or per 90 minutes, by position.</p>}
+      intro={<p>The top of every list: over the season or the last few gameweeks, in total or per 90 minutes, by position.</p>}
       note={
         <>
           As of <time dateTime={snapshot.generatedAt}>{formatUpdatedAt(snapshot.generatedAt)}</time>.

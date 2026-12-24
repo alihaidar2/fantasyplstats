@@ -185,7 +185,7 @@ export function LeadersBoard({ data }: Readonly<{ data: LeadersData }>) {
         {view.recent && data.recent ? `Gameweeks ${data.recent.from} to ${data.recent.to}` : "The season so far"}
         {view.position !== null && `, ${POSITION_FILTERS[view.position].toLowerCase()} only`}
         {view.per90 && `, per 90 minutes, for players with at least ${data.floors[view.recent ? "recent" : "season"].toLocaleString("en-GB")} minutes`}.
-        {view.recent && " FPL's match figures don't include clean sheets, so they are in the season's lists only."}
+        {view.recent && " Clean sheets are kept as season totals, so they aren't listed here."}
       </p>
       {groups.length === 0 && <p className="panel p-5 text-[15px] text-fg2">Nobody has played enough minutes for these lists yet.</p>}
       {groups.map((g) => (
