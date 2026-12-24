@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { IntentLink } from "@/components/common/intent-link";
 import { ThemeToggle } from "@/components/common/theme-toggle";
+import { SearchButton } from "@/components/layout/search-button";
 import { activeTab, buildNav, currentTopLink, navState, normalisePath, TAB_BAR, TOP_LINKS, type NavGameweeks, type NavSection } from "@/lib/nav";
 import { PATHS, SITE_NAME } from "@/lib/site";
 
@@ -20,7 +21,8 @@ import { PATHS, SITE_NAME } from "@/lib/site";
 // Below that: the logo, the deadline and a Menu button, and a floating tab
 // bar (Home, Fixtures, Players, Live, More). Menu and More open the same
 // panel with every section's links and the theme choice (the disclosure
-// pattern: ordinary links, with aria-expanded on the buttons). Escape closes
+// pattern: ordinary links, with aria-expanded on the buttons), under a button
+// for the site-wide search (search-button.tsx), which the bar has too. Escape closes
 // it and puts focus back on the button that opened it; clicking outside it,
 // moving focus out of it or following a link closes it too. Opening it from
 // More moves focus into it. It is only in the DOM while open, so it adds
@@ -182,6 +184,7 @@ export default function SiteNav({
   const menuButton = React.useRef<HTMLButtonElement>(null);
   const moreButton = React.useRef<HTMLButtonElement>(null);
   const themeButton = React.useRef<HTMLButtonElement>(null);
+  const search = React.useRef<HTMLAnchorElement>(null);
   const opener = React.useRef<HTMLButtonElement | null>(null);
   const panel = React.useRef<HTMLElement>(null);
   const themePanel = React.useRef<HTMLDivElement>(null);
@@ -277,6 +280,7 @@ export default function SiteNav({
               "Briefing"
             )}
           </IntentLink>
+          <SearchButton ref={search} sections={sections} />
           <div className="max-nav:hidden relative">
             <button
               ref={themeButton}
@@ -305,6 +309,9 @@ export default function SiteNav({
         </div>
         {menuOpen && (
           <nav ref={panel} id={`${id}-menu`} aria-label="Main" tabIndex={-1} className="nav-panel">
+            <button type="button" className="menu-search" onClick={() => search.current?.click()}>
+              Search players, clubs and pages
+            </button>
             <Groups
               sections={sections}
               active={active}

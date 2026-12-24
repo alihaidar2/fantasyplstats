@@ -708,7 +708,7 @@
     @apply relative;
   }
   .nav-item {
-    @apply flex h-11 cursor-pointer list-none items-center gap-1.5 rounded-full px-[13px] text-[15px] font-semibold whitespace-nowrap;
+    @apply flex h-11 cursor-pointer list-none items-center gap-1.5 rounded-full px-[11px] text-[15px] font-semibold whitespace-nowrap;
   }
   .nav-item::-webkit-details-marker {
     display: none;
@@ -725,6 +725,7 @@
   summary.nav-item::after,
   .deadline::before,
   .icon-btn::before,
+  .menu-search::before,
   .tab::before {
     @apply shrink-0 bg-current content-[''];
     mask: var(--icon) center / contain no-repeat;
@@ -777,15 +778,58 @@
     @apply size-5;
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z'/%3E%3C/svg%3E");
   }
+  .search::before,
+  .menu-search::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");
+  }
   .icon-btn.menu::before {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E");
   }
   .icon-btn.menu[aria-expanded="true"]::before {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E");
   }
+  /*
+   * Where the bar is tightest: phones, and just past the breakpoint, where all
+   * the menus have to fit beside a scrollbar. The deadline loses its clock
+   * first, then the smallest phones keep only the logo's mark.
+   */
+  @media (width < 30rem) or (77.5rem <= width < 80rem) {
+    .deadline {
+      @apply px-2.5;
+    }
+    .deadline::before {
+      display: none;
+    }
+    .nav-item {
+      @apply px-2.5;
+    }
+  }
+  @media (width < 30rem) {
+    .logo {
+      @apply gap-2 text-lg;
+    }
+    .deadline {
+      @apply px-2;
+    }
+    .icon-btn {
+      margin-left: 0;
+    }
+  }
+  @media (width < 24.375rem) {
+    .logo {
+      font-size: 0;
+    }
+  }
   /* The phone menu: every section's links, 48 px rows. */
   .nav-panel {
     @apply absolute inset-x-0 top-full h-[calc(100dvh-4rem)] overflow-y-auto bg-canvas px-4 pt-4 pb-32 text-fg md:h-[calc(100dvh-76px)] md:px-8;
+  }
+  /* The site-wide search in the menu: a button that looks like the field it opens. */
+  .menu-search {
+    @apply mx-auto mb-3 flex h-12 w-full max-w-2xl items-center gap-2.5 rounded-[14px] border-[1.5px] border-field-line bg-field px-3.5 text-left text-base text-subtle;
+  }
+  .menu-search::before {
+    @apply size-5;
   }
   .nav-group {
     @apply px-3.5 pt-2 pb-1 text-sm font-[650] text-subtle;
