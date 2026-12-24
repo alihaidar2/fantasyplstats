@@ -127,7 +127,7 @@ function Rivals({ outlook }: Readonly<{ outlook: Outlook }>) {
             <tr key={r.id}>
               <td>
                 {/* A long name takes two lines on a phone rather than losing its end. */}
-                <span className="block font-[650] max-sm:line-clamp-2 max-sm:leading-tight sm:truncate">{r.name}</span>
+                <span className="block font-[650] max-sm:line-clamp-2 max-sm:leading-tight max-sm:whitespace-normal sm:truncate">{r.name}</span>
               </td>
               <td className="num whitespace-nowrap">{leadWords(r.lead)}</td>
               {withWins && <td className={`num whitespace-nowrap ${styles.wide}`}>{r.win === null ? "" : capital(chanceText(r.win))}</td>}
