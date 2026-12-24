@@ -27,3 +27,32 @@ export function saveTeamId(id: number, season: string): void {
     // Private browsing or storage turned off: they type it again next time.
   }
 }
+
+// The league and rival last looked at, so the hub opens on them next time.
+// Kept with the team they were chosen for and the season, like the id above.
+
+const LEAGUE_KEY = "fplstats-league";
+
+export interface SavedLeague {
+  entry: number;
+  league: number;
+  rival: number | null;
+}
+
+export function readLeague(season: string): SavedLeague | null {
+  try {
+    const [ids, savedSeason] = (window.localStorage.getItem(LEAGUE_KEY) ?? "").split("@");
+    const [entry, league, rival] = ids.split(":").map(parseId);
+    return savedSeason === season && entry && league ? { entry, league, rival: rival ?? null } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLeague({ entry, league, rival }: SavedLeague, season: string): void {
+  try {
+    window.localStorage.setItem(LEAGUE_KEY, `${entry}:${league}${rival === null ? "" : `:${rival}`}@${season}`);
+  } catch {
+    // As above: they choose again next time.
+  }
+}
