@@ -139,22 +139,25 @@ async function load(answer: RivalsAnswer, them: RivalTeam, tools: ToolsData, exa
 
 const TITLES: Record<CatchUpOption["kind"], string> = { open: "Most expected points", different: "Only players they don't have", cover: "Only players they have" };
 
-function MoveSide({ side, coming, them, data }: Readonly<{ side: Move["in"]; coming: boolean; them: string; data: LeagueData }>) {
+function MoveSide({ side, coming, data }: Readonly<{ side: Move["in"]; coming: boolean; data: LeagueData }>) {
   return (
-    <div className="min-w-0">
-      <p className={`mb-1 text-sm font-[650] ${coming ? "text-brand" : "text-danger"}`}>
-        <span aria-hidden>{coming ? "▲" : "▼"}</span> {coming ? "In" : "Out"}
+    // A row on a phone, so names have room; a column beside the other side from sm.
+    <div className="flex min-w-0 items-center gap-x-3 sm:block">
+      <p className={`flex-none text-sm font-[650] max-sm:w-9 sm:mb-1 ${coming ? "text-brand" : "text-danger"}`}>
+        <span aria-hidden className="max-sm:hidden">
+          {coming ? "▲" : "▼"}{" "}
+        </span>
+        {coming ? "In" : "Out"}
       </p>
-      <Player id={side.id} data={data} />
-      <p className="mt-1 text-sm leading-snug text-subtle">
-        {side.shared ? "They have him" : "They don't have him"}
-        <span className="sr-only"> ({them})</span>
-      </p>
+      <div className="min-w-0 max-sm:flex-1">
+        <Player id={side.id} data={data} />
+      </div>
+      <p className="text-sm leading-snug text-subtle max-sm:w-[74px] max-sm:flex-none max-sm:text-right sm:mt-1">{side.shared ? "They have him" : "They don't have him"}</p>
     </div>
   );
 }
 
-function OptionCard({ option, view, them, data, note }: Readonly<{ option: CatchUpOption; view: CatchUp; them: string; data: LeagueData; note: string }>) {
+function OptionCard({ option, view, data, note }: Readonly<{ option: CatchUpOption; view: CatchUp; data: LeagueData; note: string }>) {
   const id = React.useId();
   const weeks = [...new Set(option.moves.map((m) => m.gameweek))];
   return (
@@ -185,9 +188,9 @@ function OptionCard({ option, view, them, data, note }: Readonly<{ option: Catch
                 {option.moves
                   .filter((m) => m.gameweek === gw)
                   .map((m) => (
-                    <li key={m.out.id} className="grid grid-cols-2 gap-3 border-t border-row-line py-3 first:border-t-0 last:pb-0">
-                      <MoveSide side={m.out} coming={false} them={them} data={data} />
-                      <MoveSide side={m.in} coming them={them} data={data} />
+                    <li key={m.out.id} className="grid gap-3 border-t border-row-line py-3 sm:grid-cols-2 first:border-t-0 last:pb-0">
+                      <MoveSide side={m.out} coming={false} data={data} />
+                      <MoveSide side={m.in} coming data={data} />
                     </li>
                   ))}
               </ul>
@@ -203,11 +206,12 @@ function OptionCard({ option, view, them, data, note }: Readonly<{ option: Catch
 }
 
 /** What choosing by the rival's squad gives up and brings, against the plan that ignores it. */
-function angleNote({ kind, moves, cost }: CatchUp["angles"][number]): string {
+function angleNote({ kind, moves, cost, onlyYours }: CatchUp["angles"][number], open: CatchUpOption): string {
   const who = (kind as Angle) === "different" ? "they don't have" : "they have";
   if (moves.length === 0) return `No player ${who} is expected to add points within your budget and free transfers.`;
   const price = cost < 0.05 ? "It expects as many points as the first plan." : `It expects ${one(cost)} fewer points than the first plan${cost < CLOSE_TO_EVEN ? ", which is too close to tell apart" : ""}.`;
-  return `${price} ${kind === "different" ? "In return the gap can swing further, either way." : "In return the gap swings less, either way."}`;
+  const swing = onlyYours - open.onlyYours;
+  return `${price}${swing > 0 ? " In return the gap can swing further, either way." : swing < 0 ? " In return the gap swings less, either way." : ""}`;
 }
 
 function sourceLines(loaded: Loaded, free: number): string[] {
@@ -224,13 +228,13 @@ function sourceLines(loaded: Loaded, free: number): string[] {
       ];
     case "fpl":
       return [
-        `Uses your squad and ${bank} in the bank from the Gameweek ${source.gameweek} deadline. FPL doesn't publish free transfers: ${free} is assumed, and you can change it above. Transfers you have made since aren't public either.`,
+        `Uses your squad and ${bank} in the bank from the Gameweek ${source.gameweek} deadline. FPL doesn't publish free transfers, so it goes by the ${free} set above: check it. Transfers you have made since aren't public either.`,
         source.shortfall > 0
           ? `${list}. At that deadline FPL valued your 15 at ${formatTenths(source.shortfall)} less than today's list prices, so you may have up to about that much less to spend.`
           : `${list}. Check them before you buy.`,
       ];
     case "no-bank":
-      return [`Your bank couldn't be read, so it counts as £0.0m, with ${plural(free, "free transfer")} assumed.`, `${list}. Check them before you buy.`];
+      return [`Your bank couldn't be read, so it counts as £0.0m and players you can afford may be missing. It goes by the ${plural(free, "free transfer")} set above: check it.`, `${list}. Check them before you buy.`];
   }
 }
 
@@ -265,12 +269,11 @@ function Result({ outcome, them, data, lead }: Readonly<{ outcome: Extract<Outco
             <OptionCard
               option={open}
               view={view}
-              them={them}
               data={data}
               note={same.length > 0 ? `Every player it buys is one ${same[0].kind === "different" ? "they don't have" : "they have"}, so ${same[0].kind === "different" ? "being different" : "covering them"} costs nothing.` : `Ignores who ${them} has.`}
             />
             {shown.map((a) => (
-              <OptionCard key={a.kind} option={a} view={view} them={them} data={data} note={angleNote(a)} />
+              <OptionCard key={a.kind} option={a} view={view} data={data} note={angleNote(a, open)} />
             ))}
           </div>
           <p className="mt-4 max-w-prose text-[15px] leading-normal text-fg2">
@@ -285,6 +288,7 @@ function Result({ outcome, them, data, lead }: Readonly<{ outcome: Extract<Outco
           <li key={line}>{line}</li>
         ))}
         <li>Both teams field the line-up and captain with the most expected points, and play no chip. {them} may be making transfers too, which FPL keeps private until the deadline.</li>
+        {open.moves.some((m) => m.gameweek !== gameweeks[0]) && <li>Transfers for later gameweeks will change as the figures do: look again before each deadline.</li>}
         <li>
           Later gameweeks count a little less and the bench a tenth, as in the planner&apos;s{" "}
           <IntentLink href={TOOLS_PATHS.planner} className={PROSE_LINK_CLASS}>
@@ -351,6 +355,8 @@ function Plan({ answer, them, data, lead }: Readonly<{ answer: RivalsAnswer; the
     setOutcome(next);
     if (focus) requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
   };
+  // The plan can buy anyone, and the example knows only its own teams' players.
+  const known = ready ? { ...data, byId: ready.byId } : data;
   // Once there is an answer, a changed setting asks again.
   const again = (chosen: number | null, withPaid: boolean) => {
     if (working || outcome.status !== "idle") void run(chosen, withPaid, false);
@@ -402,7 +408,7 @@ function Plan({ answer, them, data, lead }: Readonly<{ answer: RivalsAnswer; the
             {outcome.message}
           </p>
         )}
-        {outcome.status === "done" && <Result outcome={outcome} them={them.team} data={data} lead={lead} />}
+        {outcome.status === "done" && <Result outcome={outcome} them={them.team} data={known} lead={lead} />}
       </div>
     </div>
   );

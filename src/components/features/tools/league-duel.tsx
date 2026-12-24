@@ -271,7 +271,7 @@ export function LeagueDuel({
             if (!heading) return;
             heading.tabIndex = -1;
             heading.focus({ preventScroll: true });
-            heading.scrollIntoView({ block: "center", behavior: scrollBehavior() });
+            heading.scrollIntoView({ block: "start", behavior: scrollBehavior() });
           }}
         >
           What to do next ↓
