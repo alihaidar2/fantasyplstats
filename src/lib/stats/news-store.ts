@@ -43,7 +43,7 @@ export const newsAge = (state: NewsState, now: number) => state.age + Math.max(0
 
 export function createNewsStore(env: NewsEnv) {
   let state: NewsState | null = null;
-  let asking = false;
+  let asking: Promise<void> | null = null;
   let askedAt = -Infinity;
   let wait = 0;
   let stopListening: (() => void) | null = null;
@@ -51,25 +51,28 @@ export function createNewsStore(env: NewsEnv) {
   const open = new Set<{ builtAt: number }>();
   const listeners = new Set<() => void>();
 
-  async function ask() {
+  async function request(): Promise<void> {
+    try {
+      const feed = await env.load();
+      // Another of the API's instances can be behind the last one.
+      if (state && feed.season === state.data.season && feed.fetchedAt <= state.data.fetchedAt) return;
+      state = { data: unpackNewsFeed(feed), age: Math.max(0, feed.sentAt - feed.fetchedAt), receivedAt: env.now() };
+      for (const listener of listeners) listener();
+    } catch {
+      wait = RETRY_MS;
+    }
+  }
+
+  function ask() {
     const now = env.now();
     if (asking || !env.isVisible() || now - askedAt < wait) return;
     // Nothing can be newer than a page built a moment ago.
     if ([...open].every(({ builtAt }) => now >= builtAt && now - builtAt < NEWER_BY_MS)) return;
-    asking = true;
     askedAt = now;
     wait = ASK_AGAIN_MS;
-    try {
-      const feed = await env.load();
-      // Another of the API's instances can be behind the last one.
-      if (!state || feed.season !== state.data.season || feed.fetchedAt > state.data.fetchedAt) {
-        state = { data: unpackNewsFeed(feed), age: Math.max(0, feed.sentAt - feed.fetchedAt), receivedAt: env.now() };
-        for (const listener of listeners) listener();
-      }
-    } catch {
-      wait = RETRY_MS;
-    }
-    asking = false;
+    asking = request().finally(() => {
+      asking = null;
+    });
   }
 
   return {
@@ -78,12 +81,14 @@ export function createNewsStore(env: NewsEnv) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    /** Resolves when no request is under way. */
+    settled: () => asking ?? Promise.resolve(),
     /** A page is open until the function it returns is called. */
     open(builtAt: string): () => void {
       const page = { builtAt: Date.parse(builtAt) };
       open.add(page);
-      stopListening ??= env.onVisibility(() => void ask());
-      void ask();
+      stopListening ??= env.onVisibility(ask);
+      ask();
       return () => {
         open.delete(page);
         if (open.size > 0) return;

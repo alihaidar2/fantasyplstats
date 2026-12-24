@@ -16,8 +16,9 @@ const DAY = 24 * 60 * MINUTE;
 
 /** A player who left his club this long ago is only an id in the feed: every build since has the rest. */
 export const OLD_NEWS_MS = 14 * DAY;
-/** FPL's news is a line. More than this isn't sent. */
+/** FPL's news is a line. More than this isn't sent, or compared. */
 const MAX_NEWS_LENGTH = 200;
+const newsText = (news: string) => news.trim().slice(0, MAX_NEWS_LENGTH);
 const MAX_NAME_LENGTH = 60;
 
 /**
@@ -76,7 +77,7 @@ export function newsRows({ teams, elements }: RowSource): NewsRow[] {
         Number(e.selected_by_percent),
         e.status,
         e.chance_of_playing_next_round,
-        e.news.trim().slice(0, MAX_NEWS_LENGTH),
+        newsText(e.news),
         Number.isNaN(added) ? null : Math.floor(added / MINUTE),
       ];
     });
@@ -163,7 +164,7 @@ export interface NewsChange {
 const chanceOf = (a: Availability) => a.chance ?? (a.status === "doubtful" ? null : 0);
 
 const same = (a: Availability | null, b: Availability | null) =>
-  a === b || (a !== null && b !== null && a.status === b.status && chanceOf(a) === chanceOf(b) && a.news.trim() === b.news.trim());
+  a === b || (a !== null && b !== null && a.status === b.status && chanceOf(a) === chanceOf(b) && newsText(a.news) === newsText(b.news));
 
 /** Null when nothing about him has changed, or the feed doesn't have him. */
 export function newsChange(before: Availability | null, data: NewsData, id: number): NewsChange | null {
@@ -214,4 +215,21 @@ export function mergeNews(built: readonly NewsPlayer[], data: NewsData | null): 
     return { ...p, availability: change.now, added: change.now ? (data.flagged.get(p.id)?.added ?? null) : null, changed: true };
   });
   return [...listed, ...[...data.flagged.values()].filter((p) => !before.has(p.id)).map((p) => ({ ...p, changed: true }))];
+}
+
+/** Flags that are news for a deadline. A player who has left his club, or can't play in FPL, isn't. */
+const MIGHT_MISS: readonly Availability["status"][] = ["injured", "doubtful", "suspended"];
+export const mightMiss = (p: Pick<NewsPlayer, "availability">) => MIGHT_MISS.includes(p.availability.status);
+
+/**
+ * The `count` most-owned players who might miss the next match, or whose flag
+ * has changed since the page was built with `built` (every player it knew might
+ * miss it).
+ */
+export function mostOwnedNews(built: readonly NewsPlayer[], data: NewsData | null, count: number): ListedNews[] {
+  const known = new Set(built.map((p) => p.id));
+  return mergeNews(built, data)
+    .filter((p) => known.has(p.id) || (p.availability !== null && MIGHT_MISS.includes(p.availability.status)))
+    .sort((a, b) => b.owned - a.owned || a.id - b.id)
+    .slice(0, count);
 }

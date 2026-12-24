@@ -18,6 +18,7 @@ import { buildTeamsPage, type OwnershipShift } from "./manager-pages";
 import { seasonOf } from "./recap/context";
 import { latestRecap, type PublishedRecap } from "./recaps";
 import { buildFixtureSwings, type ClubSwing, type FixtureSwings } from "./stats/fixture-swings";
+import { mightMiss, newsRows, readRows, type NewsRow } from "./stats/news-feed";
 import { buildSchedulePlanner, type PlannerWeek } from "./stats/matches/schedule";
 import { teamRefs, type TeamRef } from "./stats/matches/shared";
 import { buildAvailability, buildSuspensionWatch, type AvailabilityRow, type BookingRow } from "./stats/players-hub";
@@ -77,6 +78,8 @@ export interface BriefingFixtures {
 export interface BriefingAbsences {
   /** Most-owned injured, doubtful and suspended players. */
   flagged: (AvailabilityRow & { status: AvailabilityStatus })[];
+  /** Every one of them, as /api/news sends them, for the page to compare with newer news. */
+  mightMiss: NewsRow[];
   /** Most-owned regulars one yellow card from a ban. */
   oneBooking: BookingRow[];
 }
@@ -182,7 +185,7 @@ function absencesBlock({ bootstrap, fixtures }: BriefingSnapshot): BriefingAbsen
     .sort((a, b) => b.ownership - a.ownership || a.id - b.id)
     .slice(0, BRIEFING_LIST);
   const oneBooking = buildSuspensionWatch(bootstrap, fixtures).oneAway.slice(0, BRIEFING_LIST);
-  return flagged.length || oneBooking.length ? { flagged, oneBooking } : null;
+  return flagged.length || oneBooking.length ? { flagged, mightMiss: newsRows(bootstrap).filter((r) => readRows([r]).some(mightMiss)), oneBooking } : null;
 }
 
 function pricesBlock({ bootstrap }: BriefingSnapshot): BriefingPrices | null {

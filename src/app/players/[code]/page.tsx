@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/common/json-ld";
 import { Shirt } from "@/components/common/shirt";
 import PlayerCharts from "@/components/features/players/player-charts";
 import { PlayerFixtures, PlayerKpis, PlayerStatGroups } from "@/components/features/players/player-figures";
+import { PlayerStatus, type PlayerNow } from "@/components/features/players/player-news";
 import { packPlayerStats, type PlayerFixture, type PlayerKpi } from "@/components/features/players/player-stat-groups";
 import {
   formatNumber,
@@ -14,7 +15,7 @@ import {
   ordinal,
 } from "@/components/features/players/player-format";
 import { getEliteStandings, getOpinions, getProvenOwnership, getSnapshot } from "@/lib/data";
-import { AVAILABILITY_LABELS, buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
+import { buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
 import type { Snapshot } from "@/lib/fpl/snapshot-schema";
 import { seasonOf } from "@/lib/recap/context";
 import { PATHS, playerPath } from "@/lib/site";
@@ -140,7 +141,15 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
     ["xGI", s.expected_goal_involvements, `${formatNumber(goalsAndAssists)} ${goalsAndAssists === 1 ? "goal or assist" : "goals and assists"}`],
   ];
   const fixtures = club ? nextFixtures(snapshot, club.id) : [];
-  const availability = player.availability;
+  const { availability } = player;
+  // One object for the parts that keep up with FPL's news, so it is written into the page once.
+  const now: PlayerNow = {
+    id: player.id,
+    season: season ?? "",
+    at: snapshot.generatedAt,
+    price: Math.round(player.price * 10),
+    ...(availability && { flag: [availability.status, availability.chance, availability.news.trim()] }),
+  };
   // The model's figures for the next gameweek (docs/projections.md), from the run the build already makes; absent for a player it didn't project.
   const xp = playerExpected(snapshot).get(player.id);
 
@@ -179,7 +188,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
             </Link>
           </>
         }
-        aside={(fixtures.length > 0 || xp) && <PlayerFixtures fixtures={fixtures} xp={xp} opinions={getOpinions()?.lines.get(player.id)} />}
+        aside={(fixtures.length > 0 || xp) && <PlayerFixtures fixtures={fixtures} now={now} xp={xp} opinions={getOpinions()?.lines.get(player.id)} />}
       >
         {/* The shirt is decoration: the club is named in the breadcrumb and the chips. */}
         <span className={`tile ${POS_CLASS[player.positionId] ?? ""}`}>
@@ -188,26 +197,13 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
           </abbr>
           {club && <Shirt club={club.shortName} size={112} />}
         </span>
-        <ul aria-label="Club, set pieces and availability" className="tags">
-          <li className="chip">{player.teamName}</li>
-          {player.setPieces.map((d) => (
-            <li key={d.kind} className="chip">
-              {`${SET_PIECE_CHIPS[d.kind]} ${ordinal(d.order)}`}
-            </li>
-          ))}
-          {availability && (
-            <li className="chip">
-              {/* Never colour alone: "?" while there's a chance of playing, "!" when ruled out. */}
-              <b aria-hidden>{availability.status === "doubtful" || (availability.chance ?? 0) > 0 ? "?" : "!"}</b>
-              {AVAILABILITY_LABELS[availability.status]}
-              {availability.chance !== null && `, ${availability.chance}% chance of playing`}
-            </li>
-          )}
-        </ul>
-        {availability?.news && <p className="lead">{availability.news}</p>}
+        <PlayerStatus
+          chips={[player.teamName, ...player.setPieces.map((d) => `${SET_PIECE_CHIPS[d.kind]} ${ordinal(d.order)}`)]}
+          now={now}
+        />
       </Band>
 
-      <PlayerKpis kpis={kpis} />
+      <PlayerKpis kpis={kpis} now={now} />
 
       {/* The history goes to this one client component, so it's serialized once. */}
       {player.history.length > 0 && (

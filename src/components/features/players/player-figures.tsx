@@ -10,13 +10,14 @@
 import { Fx, FxKey } from "@/components/common/fx";
 import { IntentLink } from "@/components/common/intent-link";
 import { PATHS } from "@/lib/site";
+import { ExpectedNote, usePriceKpi, type PlayerNow } from "./player-news";
 import { STAT_GROUPS, type PlayerFixture, type PlayerKpi, type PlayerXp, type StatRow, type StatValue } from "./player-stat-groups";
 
 /** The six key figures: the figure strip, which overlaps the band (`<Band overlap>`). */
-export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
+export function PlayerKpis({ kpis, now }: Readonly<{ kpis: PlayerKpi[]; now: PlayerNow }>) {
   return (
     <dl className="strip">
-      {kpis.map(([label, value, note, lead, tone]) => (
+      {usePriceKpi(kpis, now).map(([label, value, note, lead, tone]) => (
         <div key={label}>
           <dt>{label}</dt>
           <dd>{value}</dd>
@@ -35,7 +36,7 @@ export function PlayerKpis({ kpis }: Readonly<{ kpis: PlayerKpi[] }>) {
  * away, and under them the model's estimate for the next gameweek (styles: .xp in player-page.css).
  * Either can be missing: the card is drawn when there is one of them.
  */
-export function PlayerFixtures({ fixtures, xp, opinions }: Readonly<{ fixtures: PlayerFixture[]; xp?: PlayerXp; /** His place and the creators' calls ("2nd of 80 forwards; creators: 3 buying"), linking to Second opinions. */ opinions?: string }>) {
+export function PlayerFixtures({ fixtures, now, xp, opinions }: Readonly<{ fixtures: PlayerFixture[]; now: PlayerNow; xp?: PlayerXp; /** His place and the creators' calls ("2nd of 80 forwards; creators: 3 buying"), linking to Second opinions. */ opinions?: string }>) {
   const listed = fixtures.length > 0;
   const Title = listed ? "h3" : "h2";
   return (
@@ -79,7 +80,8 @@ export function PlayerFixtures({ fixtures, xp, opinions }: Readonly<{ fixtures: 
             </div>
           </dl>
           <p>
-            Estimates, later gameweeks counting less. <IntentLink href={PATHS.projections}>How these are made and how they have done</IntentLink>
+            <ExpectedNote now={now}>Estimates, later gameweeks counting less.</ExpectedNote>{" "}
+            <IntentLink href={PATHS.projections}>How these are made and how they have done</IntentLink>
           </p>
           {opinions && (
             <p>

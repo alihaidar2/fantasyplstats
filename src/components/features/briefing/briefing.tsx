@@ -6,11 +6,11 @@
 // countdown aside): they ship no client JavaScript.
 
 import Link from "next/link";
-import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { EmptyCard, EmptyLine } from "@/components/common/empty-card";
 import { fdr, FxKey } from "@/components/common/fx";
 import { IntentLink } from "@/components/common/intent-link";
 import { Shirt } from "@/components/common/shirt";
+import { FlaggedPlayers, PriceNow, type Built } from "./briefing-news";
 import { Countdown } from "@/components/features/home/countdown";
 import {
   CARD,
@@ -28,7 +28,6 @@ import {
 } from "@/components/features/home/home-dashboard";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import { Band } from "@/components/layout/band";
-import type { Availability } from "@/lib/fpl/transforms";
 import type {
   Briefing,
   BriefingAbsences,
@@ -40,7 +39,6 @@ import type {
   BriefingSide,
 } from "@/lib/briefing";
 import type { PageCount } from "@/lib/creator-pages";
-import { AVAILABILITY_LABELS } from "@/lib/fpl/transforms";
 import type { KitLookup } from "@/lib/home";
 import type { OwnershipShift } from "@/lib/manager-pages";
 import { FEED_PATH, PATHS, playerPath, REMINDERS_ID } from "@/lib/site";
@@ -470,8 +468,8 @@ export function FixturesBlock({ fixtures, gameweek }: { fixtures: BriefingFixtur
   );
 }
 
-/** A flagged or booked player: shirt, name, a line of news, and how many own them as a figure and a bar. */
-function AbsenceRow({ player, flag, children }: { player: HubPlayer; flag?: Availability; children: React.ReactNode }) {
+/** A booked player: shirt, name, a line about his bookings, and how many own him as a figure and a bar. Flagged players look the same (briefing-news.tsx). */
+function AbsenceRow({ player, children }: { player: HubPlayer; children: React.ReactNode }) {
   return (
     <li className={cn("flex gap-3 border-t border-row-line py-2.5 first:border-t-0", posClass(player.position))}>
       <Tile club={player.team} position={player.position} />
@@ -481,7 +479,6 @@ function AbsenceRow({ player, flag, children }: { player: HubPlayer; flag?: Avai
             <Link href={playerPath(player)} prefetch={false} title={player.fullName} className={cn(NAME, UNDERLINE)}>
               {player.name}
             </Link>
-            <AvailabilityFlag availability={flag} />
           </span>
           <span className={FIGURE}>
             {formatOwnership(player.ownership)} <span className="text-sm font-normal tracking-normal text-subtle">own</span>
@@ -497,8 +494,8 @@ function AbsenceRow({ player, flag, children }: { player: HubPlayer; flag?: Avai
 }
 
 /** The most-owned players who might miss out now, and those a yellow card from a ban. */
-export function AbsencesBlock({ absences }: { absences: BriefingAbsences }) {
-  const { flagged, oneBooking } = absences;
+export function AbsencesBlock({ absences, built }: { absences: BriefingAbsences; built: Built }) {
+  const { flagged, mightMiss, oneBooking } = absences;
   return (
     <section aria-labelledby="absences" className={SECTION}>
       <SectionHead
@@ -512,17 +509,7 @@ export function AbsencesBlock({ absences }: { absences: BriefingAbsences }) {
             <CardHead title="Flagged">
               <More href={PATHS.availability}>Injuries</More>
             </CardHead>
-            <ul>
-              {flagged.map((p) => {
-                const status = AVAILABILITY_LABELS[p.status];
-                const label = p.status === "doubtful" && p.chance != null ? `${status}, ${p.chance}% chance of playing` : status;
-                return (
-                  <AbsenceRow key={p.id} player={p} flag={{ status: p.status, chance: p.chance ?? null, news: p.news ?? "" }}>
-                    {p.team} · {p.news ? `${status}. ${p.news}` : label}
-                  </AbsenceRow>
-                );
-              })}
-            </ul>
+            <FlaggedPlayers rows={mightMiss} count={flagged.length} built={built} />
           </div>
         )}
         {oneBooking.length > 0 && (
@@ -545,7 +532,7 @@ export function AbsencesBlock({ absences }: { absences: BriefingAbsences }) {
 }
 
 /** Price rises and falls since the last deadline: the home page's two cards under their own section title. */
-export function PricesBlock({ prices }: { prices: BriefingPrices }) {
+export function PricesBlock({ prices, built }: { prices: BriefingPrices; built: Built }) {
   return (
     <section aria-labelledby="prices" className={SECTION}>
       <SectionHead
@@ -553,7 +540,7 @@ export function PricesBlock({ prices }: { prices: BriefingPrices }) {
         title="Prices on the move"
         note={prices.sinceGameweek ? `Since the Gameweek ${prices.sinceGameweek} deadline` : "Since the last deadline"}
       />
-      <PricesPanel data={prices} />
+      <PricesPanel data={prices} figure={(m) => <PriceNow id={m.id} price={m.price} change={m.change} built={built} />} />
     </section>
   );
 }

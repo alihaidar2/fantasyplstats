@@ -92,6 +92,10 @@
   .band .lead {
     font-size: 16px;
   }
+  /* His availability: two lines high whatever it says, so news arriving after the page moves nothing. */
+  .band .now {
+    min-height: 2lh;
+  }
   .band .actions .btn {
     flex: 1;
     padding-inline: 12px;
@@ -144,6 +148,10 @@
     font-size: 13px;
     line-height: 1.4;
     color: var(--subtle);
+  }
+  .xp p b {
+    font-weight: 650;
+    color: var(--fg);
   }
   .xp a {
     color: var(--brand);
