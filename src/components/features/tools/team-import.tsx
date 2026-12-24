@@ -8,9 +8,8 @@
 
 import * as React from "react";
 import { parseTeamInput } from "@/lib/stats/rivals";
-import { fieldedTeam, IMPORT_ERRORS, importedLines, planFromTeam, problemText, type TeamAnswer } from "@/lib/stats/team-import";
+import { IMPORT_ERRORS, importedLines, planFromTeam, problemText, type TeamAnswer } from "@/lib/stats/team-import";
 import type { PlannerState, PlayerLookup } from "@/lib/stats/tools";
-import type { SavedTeam } from "./planner-storage";
 import { fetchTeam } from "./rivals-api";
 import { readTeamId, saveTeamId } from "./rivals-storage";
 
@@ -20,8 +19,8 @@ interface Props {
   season: string;
   players: PlayerLookup;
   plan: PlannerState;
-  /** Replaces the squad. `team` is the FPL team's name, for the planner's own note and its Undo; `fielded` is the team as FPL showed it, to save with the squad. */
-  onImport: (next: PlannerState, team: string, fielded: SavedTeam) => void;
+  /** Replaces the squad. `team` is the FPL team's name, for the planner's own note and its Undo; `answer` is all the API said (the chip planner reads its chips). */
+  onImport: (next: PlannerState, team: string, answer: TeamAnswer) => void;
   /** Where it is: in the planner, or inside a card on another page, which reads the squad the planner saves. */
   place?: "planner" | "page";
 }
@@ -70,7 +69,7 @@ export function TeamImport({ season, players, plan, onImport, place = "planner" 
     }
     saveTeamId(teamId, season);
     setText(String(teamId));
-    onImport(next.state, answer.data.team, fieldedTeam(answer.data));
+    onImport(next.state, answer.data.team, answer.data);
     setStatus({ kind: "loaded", answer: answer.data });
     setOpen(false);
   };

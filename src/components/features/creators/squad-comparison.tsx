@@ -10,11 +10,12 @@ import { Shirt } from "@/components/common/shirt";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { savedLine } from "@/components/features/squad/squad-words";
 import { useSavedPlan } from "@/components/features/squad/use-saved-plan";
-import { nextSavedPlan, putPlan, type SavedPlan, type SavedTeam } from "@/components/features/tools/planner-storage";
+import { nextSavedPlan, putPlan, type SavedPlan } from "@/components/features/tools/planner-storage";
 import { TeamImport } from "@/components/features/tools/team-import";
 import { useToolsData } from "@/components/features/tools/use-tools-data";
 import { playerPath } from "@/lib/site";
 import { compareWithElite, rarelyOwned, type ComparedPlayer } from "@/lib/stats/squad-vs-elite";
+import { fieldedTeam, type TeamAnswer } from "@/lib/stats/team-import";
 import { decodePlannerState, encodePlannerState, resultingSquad, SQUAD_SIZE, TOOLS_PATHS, type PlannerState, type ToolsData } from "@/lib/stats/tools";
 import type { ComparisonGroup, SquadVsEliteProps } from "./squad-vs-elite";
 
@@ -122,10 +123,10 @@ function Comparison({ data, season, deadlines, groups }: { data: ToolsData } & O
   const group = groups.find((g) => g.id === groupId) ?? groups[0];
 
   const keep = (next: SavedPlan | null) => setHeld(putPlan(next) ? null : next);
-  const onImport = (next: PlannerState, team: string, fielded: SavedTeam) => {
+  const onImport = (next: PlannerState, team: string, answer: TeamAnswer) => {
     setUndo({ plan: saved, team });
     const players = next.squad.map((id) => [id, data.byId.get(id)?.price ?? 0] as const);
-    keep(nextSavedPlan(saved, { season, search: encodePlannerState(next, season), players, team: fielded }, new Date().toISOString()));
+    keep(nextSavedPlan(saved, { season, search: encodePlannerState(next, season), players, team: fieldedTeam(answer) }, new Date().toISOString()));
   };
 
   const box = React.useRef<HTMLDivElement>(null);

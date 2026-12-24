@@ -7,6 +7,7 @@ import { Band } from "@/components/layout/band";
 import { IntentLink } from "@/components/common/intent-link";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { PATHS, playerPath } from "@/lib/site";
+import { fieldedTeam } from "@/lib/stats/team-import";
 import { TeamImport } from "./team-import";
 import {
   addBlockReason,
@@ -846,8 +847,8 @@ function Planner({ data: site }: Readonly<{ data: ToolsData }>) {
               season={data.season}
               players={data.byId}
               plan={plan}
-              onImport={(next, team, fielded) => {
-                imported.current = fielded;
+              onImport={(next, team, answer) => {
+                imported.current = fieldedTeam(answer);
                 change(next, { text: `${team} is loaded.`, undo: plan.squad.length > 0 ? plan : undefined });
                 setSelected(null);
               }}
