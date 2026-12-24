@@ -258,7 +258,7 @@ Goal: say something about the next gameweek, and publish how right it turned out
 - 8b. **Expected points**. Built (#126): the model in `src/lib/stats/projections/` (start chance and minutes, team strength, xG and xA shares, FPL's scoring; no machine learning), `/projections.json`, and the scorecard at `/projections/`: the next gameweek's 50 highest expected points, the backtest over 130 gameweeks, this season's walk-forward test, and the graded record beside FPL's own expected points and form, from the archive. The archive freezes the site's figures with FPL's. Wording is expected points and start chance, never tips, and there is no captaincy claim. See `docs/projections.md`.
 - 8c. **Next**, in this order:
   1. Use the projections where decisions are made. Built: player pages (under the next fixtures), the planner (the lineup's expected points, the figures on the pitch, the player list's sort) and Transfer ideas (the expected gain as a reason and in the cost line, marked when negative). The backtest of the gain in the ranking didn't support it, so the ideas' order is unchanged (`docs/transfer-ideas-evidence.md`). Also built (#134): the home page and the player comparison. Left: testing "leave out ideas with a negative expected gain" again once the archive has more gameweeks.
-  2. An in-browser solver over several gameweeks. Built (#139, the planner's Best plan panel): exact, but following it wasn't shown to beat making no transfer over Gameweeks 5 to 15 (`docs/transfer-solver.md`). Left: re-test one gameweek ahead against three once the archive has more gameweeks; the visitor's own estimates; Wildcard and Free Hit.
+  2. An in-browser solver over several gameweeks. Built (#139, the planner's Best plan panel): exact, but following it wasn't shown to beat making no transfer over Gameweeks 5 to 15 (`docs/transfer-solver.md`). Left: re-test one gameweek ahead against three once the archive has more gameweeks; Wildcard and Free Hit. The visitor's own estimates are built (#140, "Your view"); later, publish each player's expected points if he starts, so raising a start chance follows the model's own figures. Importing a team is built (#142): the planner loads a squad by FPL team id or pasted link, as it was at the last deadline; still to do, use it in the comparison with the elite.
   3. Grade against other public models, where their terms allow their figures to be kept.
   4. Carry last season's rates and team ratings into August, and grade starts from real `starts` using consecutive archive records.
 - 8d. **Second opinions**. Built (#132): `/players/opinions/`, the sources side by side and where they disagree. Later: once the deadline archive has enough gameweeks, test whether agreement or disagreement between sources says anything about points.
@@ -278,10 +278,6 @@ The owner first chose a "dark data dashboard" look (a sidebar, Space Grotesk and
 `CLAUDE.md` describes the design system; the mockups it was built from are not in the repository.
 
 ## Later
-
-Asked for by the owner, not to be started until he says so:
-
-- Import a team: enter an FPL team id and load that squad into the planner (and the comparison with the elite), instead of picking 15 players by hand. The API already reads a team's public picks for rival analysis (`api/src/handlers.ts`). FPL only shows a team as it was at the last deadline, so transfers made since then would have to be added by hand, and the page must say so.
 
 Left from the Matchday redesign:
 
