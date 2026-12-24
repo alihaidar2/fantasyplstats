@@ -14,6 +14,7 @@ const factsOf = (out: readonly number[] = [], left: readonly number[] = [], play
   state: (id): PlayerState => (out.includes(id) ? "out" : left.includes(id) ? "pending" : "played"),
   left: (id) => left.includes(id) || playing.includes(id),
   playing: (id) => playing.includes(id),
+  cleanSheet: (id) => left.includes(id) || playing.includes(id),
   inPlay: true,
   over: left.length === 0 && playing.length === 0,
 });
@@ -80,10 +81,10 @@ describe("the live table", () => {
     const mine = rows.find((r) => r.yours)!;
     expect(mine.subs).toEqual([{ out: 302, in: 205, waiting: false }, { out: 401, in: 305, waiting: false }]);
     expect(mine.armband).toEqual({ from: 401, to: 301, waiting: false });
-    expect(mine.captain).toEqual({ id: 301, points: 10, times: 2 });
+    expect(mine.captain).toEqual({ id: 301, points: 10, times: 2, vice: true });
     expect(mine.cost).toBe(4);
     const [first, , last] = rows;
-    expect(first).toMatchObject({ chip: "bboost", subs: [], armband: null, captain: { id: 402, points: 8, times: 2 } });
+    expect(first).toMatchObject({ chip: "bboost", subs: [], armband: null, captain: { id: 402, points: 8, times: 2, vice: false } });
     expect(last).toMatchObject({ chip: "3xc", captain: { id: 301, points: 10, times: 3 } });
     expect(rows.every((r) => r.left === 0 && r.playing === 0)).toBe(true);
   });
@@ -93,6 +94,12 @@ describe("the live table", () => {
     const made = team(1, "You", [101, 201, 202, 203, 204, 301, 205, 303, 304, 305, 402], [102, 302, 401, 403], 301, { vice: 301, cost: 4, subs: [[205, 302], [305, 401]] });
     const { rows } = liveLeague({ ...answer, you: made }, points, facts, position, seasons);
     expect(rows.find((r) => r.yours)).toMatchObject({ points: 53, total: 173, subs: [], armband: null, fpl: true });
+  });
+
+  it("says the vice-captain has the armband once FPL has passed it, too", () => {
+    const passed = { ...answer.you, vice: 302, picks: answer.you.picks.map(([id, m]): RivalPick => [id, id === 302 ? 2 : Math.min(m, 1)]) };
+    const { rows } = liveLeague({ ...answer, you: passed }, points, factsOf(), position, seasons);
+    expect(rows.find((r) => r.yours)).toMatchObject({ armband: null, captain: { id: 302, vice: true } });
   });
 
   it("is liveTeams' own sum when there is nothing to project", () => {
@@ -242,6 +249,13 @@ describe("who to cheer for", () => {
     expect(cheer).toHaveLength(1);
     expect(cheer[0]).toMatchObject({ id: 201, event: "cleanSheet", total: 8 });
     expect(swingWords("Gabriel", "cleanSheet", cheer[0].swings)).toBe("A Gabriel clean sheet gains you 8 on Dave.");
+  });
+
+  it("doesn't cheer for a clean sheet that has gone", () => {
+    const solo = { you: team(1, "You", eleven, bench, 201), rivals: [team(2, "Dave", [101, 205, 202, 203, 204, ...eleven.slice(5)], [102, 201, 305, 403], 402)] };
+    const { cheer, left } = cheerFor(solo, { ...factsOf([], [], [201]), cleanSheet: () => false }, position);
+    expect(cheer).toEqual([]);
+    expect(left).toBe(1);
   });
 
   it("counts rivals in a big league, and names one or two", () => {

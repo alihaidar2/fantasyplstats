@@ -234,7 +234,7 @@ export function LeagueHub({
           </>
         )}
         {part === "season" && needsSeason((s) => <LeagueSeason {...s} rival={rival} />)}
-        {part === "recap" && needsSeason((s) => <LeagueRecap {...s} answer={answer} data={data} />)}
+        {part === "recap" && needsSeason((s) => <LeagueRecap {...s} answer={answer} data={data} live={live.state} />)}
         {part === "chips" && needsSeason((s) => <LeagueChips {...s} season={data.season} />)}
         {part === "players" && <LeaguePlayers comparison={comparison} data={data} gameweek={answer.gameweek} />}
       </div>

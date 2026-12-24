@@ -230,6 +230,14 @@ describe("who has played, from the live feed", () => {
     expect(facts.over).toBe(false);
   });
 
+  it("knows whose clean sheet is still on: a match open without a goal against", () => {
+    const conceded = { ...fixture(1, 1, 2, 1), team_h_score: 1, team_a_score: 0 };
+    const facts = gameweekFacts(data([conceded, fixture(2, 3, 4, 2), fixture(3, 5, 6, 0), fixture(4, 2, 7, 0)], []), clubOf);
+    // 1 leads 1-0; 2 has conceded but plays again; 3 is at full time; 5 is still to play.
+    expect([11, 21, 31, 51].map(facts.cleanSheet)).toEqual([true, true, false, true]);
+    expect([11, 21].map(gameweekFacts(data([conceded], []), clubOf).cleanSheet)).toEqual([true, false]);
+  });
+
   it("waits for the second match of a double, and doesn't wait for a blank or a postponed match", () => {
     const facts = gameweekFacts(data([fixture(1, 1, 2, 3), fixture(2, 1, 3, 0), fixture(3, 5, 6, 0, null)], []), clubOf);
     // Club 1 plays twice: its absentee from the first match may play the second.

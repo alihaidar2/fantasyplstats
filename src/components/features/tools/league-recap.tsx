@@ -6,18 +6,14 @@
 // anywhere unless the visitor does it.
 
 import * as React from "react";
-import { useLive } from "@/components/features/live/use-live";
 import { absoluteUrl, PATHS } from "@/lib/site";
 import { projectedPoints } from "@/lib/stats/live";
 import { knowsLeaders, leagueRecap, recapArmbands, recapScope, recapText, type RecapLineId } from "@/lib/stats/league-recap";
+import type { LiveState } from "@/lib/stats/live-poller";
 import type { RivalsAnswer } from "@/lib/stats/rivals";
 import type { SeasonTeam } from "./league-season";
 import { EMPTY, nameOf, Section, type LeagueData } from "./league-ui";
 import styles from "./rivals.module.css";
-
-/** The feed the League part shows: asked for once, and kept when it already has been. */
-const FOLLOW = { kickoffs: [], always: true };
-const NOTHING = { kickoffs: [] };
 
 const never = () => () => {};
 const canShare = () => typeof navigator.share === "function";
@@ -28,7 +24,16 @@ export function LeagueRecap({
   settled,
   answer,
   data,
-}: Readonly<{ teams: readonly SeasonTeam[]; from: number; settled: number; answer: RivalsAnswer; data: LeagueData }>) {
+  live,
+}: Readonly<{
+  teams: readonly SeasonTeam[];
+  from: number;
+  settled: number;
+  answer: RivalsAnswer;
+  data: LeagueData;
+  /** What the hub follows (useHubLive): a second follower on the page would end the first one's. */
+  live: Pick<LiveState, "data" | "status">;
+}>) {
   const select = React.useId();
   const [chosen, setChosen] = React.useState<number | null>(null);
   const [left, setLeft] = React.useState<ReadonlySet<RecapLineId>>(new Set());
@@ -40,7 +45,6 @@ export function LeagueRecap({
   const gameweek = chosen !== null && chosen <= settled ? chosen : settled;
   // The hub has everyone's picks for one gameweek only, so its captains are the only ones known.
   const hasPicks = gameweek === answer.gameweek;
-  const live = useLive(data.points || !hasPicks ? NOTHING : FOLLOW, data.season);
   const scores = React.useMemo(
     () => data.points ?? (live.data?.live.gameweek === answer.gameweek ? projectedPoints(live.data) : null),
     [data.points, live.data, answer.gameweek],

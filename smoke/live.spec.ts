@@ -142,7 +142,8 @@ test("the live page adds up a saved squad and can show only its players", async 
 });
 
 test("the mini-league hub re-ranks the league while a match is in play", async ({ page }) => {
-  await serveLive(page);
+  await page.clock.install();
+  const asked = await serveLive(page);
   const { fixtures, live } = unpackLiveFeed(feedAt(Date.now()));
   const points = projectedPoints({ fixtures, live });
   const of = (id: number) => points.get(id) ?? 0;
@@ -211,6 +212,14 @@ test("the mini-league hub re-ranks the league while a match is in play", async (
   await expect(cheer.getByRole("heading", { name: "Hope he blanks" })).toBeVisible();
   // The rival has the substitute in the eleven all along, and the captaincy differs: nothing else does.
   await expect(cheer).toContainText("Nobody left to play");
+
+  // The Recap part reads the same feed: opening and leaving it doesn't end the updates.
+  await tabs.getByRole("tab", { name: "Recap" }).click();
+  await expect(page.getByRole("heading", { name: /recap/i }).first()).toBeVisible();
+  await tabs.getByRole("tab", { name: "Players" }).click();
+  const soFar = asked();
+  await page.clock.runFor(70_000);
+  await expect.poll(asked).toBeGreaterThan(soFar);
 });
 
 test("the mini-league hub's recap: a settled gameweek in lines to copy, share or select", async ({ page, context }) => {

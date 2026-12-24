@@ -135,6 +135,8 @@ export interface GameweekFacts {
   left: (id: number) => boolean;
   /** His club is playing now. */
   playing: (id: number) => boolean;
+  /** His club has a match in play or to come in which it hasn't conceded. */
+  cleanSheet: (id: number) => boolean;
   /** Some match has kicked off, and not every match is confirmed: the gameweek is being played. */
   inPlay: boolean;
   /** Every match is at full time (or there are none). */
@@ -151,9 +153,14 @@ export function gameweekFacts({ fixtures, live }: Pick<LiveData, "fixtures" | "l
   const matches = fixtures.filter((f) => f.event === live.gameweek && f.kickoff_time !== null);
   const open = new Set<number>();
   const now = new Set<number>();
+  const unbeaten = new Set<number>();
   const appeared = new Set<number>();
   for (const f of matches) {
-    if (!f.finished_provisional && !f.finished) for (const club of [f.team_h, f.team_a]) open.add(club);
+    if (!f.finished_provisional && !f.finished) {
+      for (const club of [f.team_h, f.team_a]) open.add(club);
+      if (!f.team_a_score) unbeaten.add(f.team_h);
+      if (!f.team_h_score) unbeaten.add(f.team_a);
+    }
     if (f.started && !f.finished_provisional && !f.finished) for (const club of [f.team_h, f.team_a]) now.add(club);
     for (const stat of f.stats) {
       if (stat.identifier !== "yellow_cards" && stat.identifier !== "red_cards") continue;
@@ -170,6 +177,7 @@ export function gameweekFacts({ fixtures, live }: Pick<LiveData, "fixtures" | "l
     state: (id) => (appeared.has(id) ? "played" : clubOf(id) === undefined || left(id) ? "pending" : "out"),
     left,
     playing: has(now),
+    cleanSheet: has(unbeaten),
     inPlay: matches.some((f) => f.started) && !matches.every((f) => f.finished),
     over: matches.every((f) => f.finished_provisional || f.finished),
   };

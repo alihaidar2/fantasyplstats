@@ -78,7 +78,7 @@ const Projected = () => <span className="mr-0.5 rounded-full bg-sunk px-2 py-0.5
 
 function Row({ row, data, started }: Readonly<{ row: LiveRow; data: LeagueData; started: boolean }>) {
   const { captain, armband } = row;
-  const letter = captain ? (armband?.to === captain.id ? "V" : captain.times >= 3 ? "TC" : "C") : "";
+  const letter = captain ? (captain.vice ? "V" : captain.times >= 3 ? "TC" : "C") : "";
   const changes = [
     ...row.subs.map((s) => `${nameOf(data, s.in)} on for ${nameOf(data, s.out)}${s.waiting ? ", if he plays" : ""}`),
     ...(armband ? [armband.to === null ? "neither captain played, so nobody's points are doubled" : `armband to ${nameOf(data, armband.to)}${armband.waiting ? ", if he plays" : ""}`] : []),
@@ -164,7 +164,7 @@ function LiveTable({
         ) : live.status === "ready" && state.feed ? (
           <LiveLine state={state} builtAt={new Date(state.feed.fetchedAt).toISOString()} />
         ) : live.status === "moved" ? (
-          `A new gameweek has begun since these teams were read. Reload the page for the teams of Gameweek ${answer.gameweek + 1}.`
+          `A new gameweek has begun since these teams were read. FPL shows everyone's Gameweek ${answer.gameweek + 1} team some time after the deadline: reload the page in a while to see them.`
         ) : live.status === "missed" ? (
           "The gameweek's points can't be read right now. The rest of the page still works."
         ) : (

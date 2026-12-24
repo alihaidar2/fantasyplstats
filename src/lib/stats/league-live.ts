@@ -35,7 +35,7 @@ export interface LiveRow {
   /** Places gained (positive) or lost since the gameweek began. */
   moved: number | null;
   /** Who has the armband after any projection, his points before they are multiplied, and by how much they are. */
-  captain: { id: number; points: number; times: number } | null;
+  captain: { id: number; points: number; times: number; vice: boolean } | null;
   /** Players whose points count and whose club is playing now, and those with a match still to come or in play. */
   playing: number;
   left: number;
@@ -103,7 +103,7 @@ export function liveLeague(
       cost: s.cost,
       before: start,
       total: start === null ? null : start + s.points,
-      captain: s.captain && { ...s.captain, times: projection.picks.find(([id]) => id === s.captain!.id)?.[1] ?? 2 },
+      captain: s.captain && { ...s.captain, times: projection.picks.find(([id]) => id === s.captain!.id)?.[1] ?? 2, vice: s.captain.id === team.vice },
       playing: counted.filter(([id]) => facts.playing(id)).length,
       left: counted.filter(([id]) => facts.left(id)).length,
       subs: projection.subs,
@@ -216,10 +216,12 @@ export function cheerFor(
       },
     ];
   });
+  // A clean sheet that has already gone is nothing to cheer for.
+  const possible = players.filter((p) => p.event !== "cleanSheet" || facts.cleanSheet(p.id));
   const by = (sign: number) => (a: CheerPlayer, b: CheerPlayer) => sign * (b.total - a.total) || Number(b.playing) - Number(a.playing) || a.id - b.id;
   return {
-    cheer: players.filter((p) => p.total > 0).sort(by(1)).slice(0, length),
-    fear: players.filter((p) => p.total < 0).sort(by(-1)).slice(0, length),
+    cheer: possible.filter((p) => p.total > 0).sort(by(1)).slice(0, length),
+    fear: possible.filter((p) => p.total < 0).sort(by(-1)).slice(0, length),
     left: players.length,
   };
 }
