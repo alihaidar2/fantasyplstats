@@ -35,6 +35,7 @@ describe("main navigation", () => {
       "/fixtures/",
       "/fixtures/schedule/",
       "/fixtures/swings/",
+      "/fixtures/rotation/",
     ]);
     expect(sectionOf("/fixtures/swings/")).toBe("fixtures");
     expect(currentHref(nav, "/fixtures/swings")).toBe("/fixtures/swings/");

@@ -54,6 +54,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
         { label: "Fixture difficulty", href: PATHS.fixtures },
         { label: "Doubles and blanks", href: PATHS.schedule },
         { label: "Fixture swings", href: PATHS.swings },
+        { label: "Rotation planner", href: PATHS.rotation },
       ],
     },
     {
