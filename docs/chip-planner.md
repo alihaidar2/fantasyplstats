@@ -48,7 +48,7 @@ All four are for the squad as it stands, each gameweek on its own, in the site's
 Decisions worth knowing:
 
 - **A Wildcard has a figure for the next deadline only.** Played a gameweek later it would be judged on two gameweeks, then one, and look worse for no reason but the horizon. The page says so in the empty tiles.
-- **Nothing is planned after a Wildcard** (`WILDCARD_LATER_TRANSFERS = 0`). Letting its plan use the free transfers that follow took over a minute on some squads. On the tracked managers' squads it would have added WILDCARD_LATER to the Wildcard's sum, so the figure is slightly low, never high. Free transfers are kept through a Wildcard or Free Hit and none is added for that gameweek (FPL's rule since 2024/25); `solveWildcard(input, later)` follows that when `later` is raised.
+- **Nothing is planned after a Wildcard** (`WILDCARD_LATER_TRANSFERS = 0`). Letting its plan use the free transfers that follow took over a minute on some squads. On the tracked managers' squads allowing two more transfers would have added 0.5 points (0.3 to 0.7; 221 squad-weeks, Gameweeks 5 to 14) to the Wildcard's sum, so the figure is slightly low, never high. Free transfers are kept through a Wildcard or Free Hit and none is added for that gameweek (FPL's rule since 2024/25); `solveWildcard(input, later)` follows that when `later` is raised.
 - **The comparison differs by chip.** A Free Hit is set against the squad unchanged; a Wildcard against the best plan with normal transfers, because the squad it leaves behind stays.
 - **Prices are list prices**, as everywhere in the planner. The budget is the squad's value today plus the bank.
 - **Nobody FPL has flagged is bought.** He can be kept.
@@ -85,12 +85,30 @@ A mid-range phone is perhaps four times slower (not measured). The search runs i
 
 The test (`npx tsx scripts/eval-chip-planner.ts`): before each deadline from Gameweek 5 to 16 of 2026/27, each chip was valued for the 28 tracked managers' real squads from only what was known then (the expected points worked out walk-forward, £0.5m in the bank, one free transfer). "Happened" is what the same players then scored: the bench's points, the best starter's points, and for the two searches the found squad's XI and captain minus the comparison's, with no automatic substitutions. Brackets are 95% intervals from resampling gameweeks.
 
-TEST_TABLE
+| Chip | Squad-weeks (gameweeks) | The page's figure, on average | What happened | Half of the results within | Eight in ten between |
+| --- | --- | --- | --- | --- | --- |
+| Bench Boost | 320 (12) | 10.0 (9.5 to 10.4) | 11.3 (9.5 to 13.5) | 4.1 points of the figure | −5.8 and +10.1 of it |
+| Triple Captain | 320 (12) | 6.2 (6.0 to 6.5) | 5.9 (4.1 to 7.8) | see below | see below |
+| Free Hit | 320 (12) | +5.1 (4.4 to 5.9) | +0.7 (−5.9 to +7.0) | 10.5 | −22.7 and +15.0 |
+| Wildcard | 265 (10) | +6.2 (5.1 to 7.5) | −8.1 (−17.8 to +1.2) | 15.7 | −42.0 and +10.8 |
+
+**The two sums held up; the two searches did not.**
+
+- **Bench Boost.** Benches scored a little more than expected, within the noise. One bench in one gameweek is very uncertain: half were more than 4 points off.
+- **Triple Captain.** Nearly every squad had the same best starter (the same forward in almost every gameweek), so the 320 squad-weeks are really 12 results: he scored between 1 and 13. The average matched; twelve results can't say more, and nothing here is a claim about who to captain.
+- **Free Hit.** The squads the search found were expected to beat the managers' own by 5.1 points and beat them by 0.7, with an interval that includes zero. In 45% of squad-weeks the found squad scored less than the manager's own.
+- **Wildcard.** The found squad, held for three gameweeks, was expected to beat the best plan without a chip by 6.2 and scored 8.1 fewer (the interval just includes zero; the gap between promise and result, −14.3, doesn't: −24.6 to −4.4). It scored less in 61% of squad-weeks.
+
+Why the searches fall short: they pick, out of 700 players, the ones whose estimates are highest, and those are the estimates most likely to be too high (the same effect as in [transfer-solver.md](transfer-solver.md), and stronger here because 10 or more players change at once). The comparison is also with some of the best managers in the game, whose squads already hold what they know and the model doesn't. A squad with injured or blanking players has more to gain than theirs did; that hasn't been tested.
+
+So the page shows the Free Hit and Wildcard figures as the most the estimates can see, puts this result in each card beside the figure, and says the gain didn't show up. Before trusting either figure more than that, test it again on more gameweeks and on ordinary squads.
+
+Buying anyone at all, flagged or not (the first run), gave the same picture: Free Hit +0.8 (−5.6 to +7.0), Wildcard −7.7 (−17.4 to +1.5). The table's run buys only players who played in their club's last match, the nearest thing to FPL's flags that is known for a past deadline.
 
 What the test can't say:
 
 - One season, twelve gameweeks, no doubles or blanks, and 28 good managers whose squads are alike. Chips are usually saved for doubles and blanks, which the test has none of.
-- FPL keeps no history of injury flags, so the walk-forward searches could buy a player everyone knew was injured. The live page doesn't.
+- FPL keeps no history of injury flags. The searches bought only players who played in their club's last match, but could still buy one everyone knew had been hurt in it. The live page uses FPL's flags.
 - The Wildcard is scored over three gameweeks, which is most of what the page counts and little of what a Wildcard is for.
 - The bank and free transfers are assumed.
 
