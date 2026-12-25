@@ -371,7 +371,7 @@ export function PlannerPitch({
           <div className="absolute -top-[3px] left-1/4 h-[4.5rem] w-1/2 border-[3px] border-(--chalk) sm:h-24" />
           <div className="absolute -top-[3px] left-[38%] h-7 w-[24%] border-[3px] border-(--chalk) sm:h-9" />
         </div>
-        <div className="relative grid gap-2 sm:gap-2.5">
+        <div className="relative grid grid-cols-1 gap-2 sm:gap-2.5">
           {layout.lines.map((line, i) => (
             <div
               key={i}

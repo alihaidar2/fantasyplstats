@@ -1094,10 +1094,14 @@ test("the squad planner enforces the budget and the club limit", async ({ page }
 });
 
 test("every opponent under a shirt fits its cell, beside the text and on a small phone", async ({ page }) => {
-  const [captain, vice] = dearest.state.starters;
+  // Five defenders: the widest line there is, with the most names that don't break.
+  const { squad: ids } = dearest.state;
+  const of = (position: number) => ids.filter((id) => tools.byId.get(id)!.position === position);
+  const starters = [...of(1).slice(0, 1), ...of(2), ...of(3).slice(0, 4), ...of(4).slice(0, 1)];
+  const [captain, vice] = starters;
   for (const width of [320, 390, 768, 1024, 1040, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${PATHS.planner}?${encodePlannerState({ ...dearest.state, captain, vice }, tools.season)}`);
+    await page.goto(`${PATHS.planner}?${encodePlannerState({ ...dearest.state, starters, captain, vice }, tools.season)}`);
     const cells = page.locator("[data-slot] [class*='fdr-']");
     await expect(cells.first()).toBeVisible();
     const { shown, cut } = await cells.evaluateAll((all) => {
@@ -1113,6 +1117,12 @@ test("every opponent under a shirt fits its cell, beside the text and on a small
     });
     expect(shown, `cells at ${width} px`).toBeGreaterThanOrEqual(SQUAD_SIZE);
     expect(cut, `cut off at ${width} px`).toEqual([]);
+    // Five in a line stay on the pitch.
+    const off = await page.locator("[data-slot]").evaluateAll((all) => {
+      const pitch = all[0].closest("section")!.getBoundingClientRect();
+      return all.filter((slot) => slot.getBoundingClientRect().left < pitch.left - 0.5 || slot.getBoundingClientRect().right > pitch.right + 0.5).length;
+    });
+    expect(off, `players off the pitch at ${width} px`).toBe(0);
   }
   await expect(onPitch(page, dearest.players[0])).toHaveAccessibleName(/Next: Gameweek \d+ [A-Z]{3} (home|away); Gameweek \d+ [A-Z]{3} (home|away)/);
 });
