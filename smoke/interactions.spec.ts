@@ -437,7 +437,8 @@ test("your season holds the room for a saved team, so nothing moves when it open
   await expect(page.getByRole("region", { name: "Sample Team", exact: true })).toBeVisible();
   await page.waitForTimeout(300);
   const moved = await page.evaluate(() => (window as { moved?: number[] }).moved!.reduce((sum, value) => sum + value, 0));
-  expect(moved).toBeLessThan(0.02);
+  // The font arriving can move the band by up to 0.005 on its own; the swap was 0.026 and more.
+  expect(moved).toBeLessThan(0.015);
 });
 
 test("the mini-league hub follows a league: the table, a rival, the season and the chips, and remembers them", async ({ page }) => {
