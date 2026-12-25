@@ -9,6 +9,9 @@ import { axe } from "./axe";
 import { club, creatorId, gameweek, loadTools, managerId, matchId, player, recap, season } from "./site";
 import { expect, test } from "./test";
 
+// Chromium only: what is checked is the page's HTML and styles, which every browser gets the same.
+test.skip(({ browserName }) => browserName !== "chromium", "checked once, in Chromium");
+
 const PAGES: string[] = [
   ...Object.values(PATHS),
   playerPath(player),
