@@ -141,33 +141,85 @@ test("the live page adds up a saved squad and can show only its players", async 
   await expect(table.getByRole("row")).toHaveCount(26);
 });
 
-test("the mini-league hub adds up this gameweek's points", async ({ page }) => {
-  await serveLive(page);
+test("the mini-league hub re-ranks the league while a match is in play", async ({ page }) => {
+  await page.clock.install();
+  const asked = await serveLive(page);
   const { fixtures, live } = unpackLiveFeed(feedAt(Date.now()));
   const points = projectedPoints({ fixtures, live });
-  const ids = live.elements.map((e) => e.id);
-  const team = (entry: number, first: number, cost: number) => ({
-    entry,
-    team: `Team ${entry}`,
-    rank: entry,
-    total: 900 - entry,
+  const of = (id: number) => points.get(id) ?? 0;
+  const minutes = new Map(live.elements.map((e) => [e.id, e.stats.minutes]));
+  // The second match is at full time: its players who never came on are out, and the rest of the gameweek is still to play.
+  const done = [fixtures[1].team_h, fixtures[1].team_a];
+  const { players } = loadTools();
+  const there = (position: number, on: boolean) => players.filter((p) => p.position === position && done.includes(p.teamId) && (minutes.get(p.id) ?? 0) > 0 === on);
+  const elsewhere = (position: number) => players.filter((p) => p.position === position && !done.includes(p.teamId) && !minutes.has(p.id));
+  const [keeper, keeper2] = elsewhere(1);
+  const backs = elsewhere(2);
+  const mids = elsewhere(3);
+  const forwards = elsewhere(4);
+  const [absent] = there(3, false);
+  const [vice, sub] = there(3, true);
+  // 4-4-2. The captain never came on, so the armband goes to the vice-captain and the first substitute who played comes on.
+  const eleven = [keeper, ...backs.slice(0, 4), absent, vice, mids[0], mids[1], forwards[0], forwards[1]];
+  const bench = [keeper2, sub, backs[4], forwards[2]];
+  const you = {
+    entry: 1,
+    team: "Team 1",
+    rank: 1,
+    total: 9999,
     chip: null,
-    cost,
-    picks: ids.slice(first, first + 15).map((id, i) => [id, i === 0 ? 2 : i < 11 ? 1 : 0]),
-  });
-  const you = team(1, 0, 4);
+    cost: 4,
+    vice: vice.id,
+    picks: [...eleven.map((p) => [p.id, p === absent ? 2 : 1]), ...bench.map((p) => [p.id, 0])],
+  };
+  // The rival's captain played, and nobody of theirs is out.
+  const rival = { entry: 2, team: "Team 2", rank: 2, total: 9999, chip: null, cost: 0, vice: mids[0].id, picks: [...eleven.map((p) => [p === absent ? sub.id : p.id, p === vice ? 2 : 1]), ...bench.map((p) => [p === sub ? mids[2].id : p.id, 0])] };
   const league = { id: 5, name: "Sample league", size: 2, rank: 1 };
+  const before = (total: number) => [[GW - 1, 50, 0, total, 0, 0, null]];
   await page.route("**/api/entry/1", (route) => route.fulfill({ json: { id: 1, team: "Team 1", manager: "Sam Sample", leagues: [league], publicLeagues: 0 } }));
-  await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek: GW, league, you, rivals: [team(2, 15, 0)], missing: 0 } }));
-  await page.route("**/api/league-history?*", (route) => route.fulfill({ json: { gameweek: GW, from: 1, teams: [], missing: 2 } }));
+  await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek: GW, league, you, rivals: [rival], missing: 0 } }));
+  await page.route("**/api/league-history?*", (route) =>
+    route.fulfill({ json: { gameweek: GW, from: 1, missing: 0, teams: [{ entry: 1, weeks: before(500), chips: [] }, { entry: 2, weeks: before(490), chips: [] }] } }),
+  );
   await page.goto(PATHS.rivals);
   await page.getByLabel("FPL team id").fill("1");
   await page.getByRole("button", { name: /find my leagues/i }).click();
   await page.getByRole("button", { name: /Sample league/ }).click();
-  const mine = page.getByRole("region", { name: `Gameweek ${GW} points` }).getByRole("listitem").filter({ hasText: "You" });
-  const total = you.picks.reduce((sum, [id, m]) => sum + (points.get(id) ?? 0) * m, -4);
-  await expect(mine).toContainText(`${total} points`);
-  await expect(mine).toContainText("4-point hit taken off");
+
+  const table = page.getByRole("region", { name: "Live table" });
+  await expect(table.getByRole("listitem")).toHaveCount(2);
+  const mine = table.getByRole("listitem").filter({ hasText: "You" });
+  // By hand: everyone but the absent captain, the vice-captain twice, the substitute, less the hit.
+  const total = eleven.reduce((sum, p) => sum + (p === absent ? 0 : of(p.id)), 0) + of(vice.id) + of(sub.id) - 4;
+  await expect(mine).toContainText(`${total} points this gameweek`);
+  await expect(mine).toContainText(`${500 + total} in total`);
+  await expect(mine).toContainText("4-point hit");
+  await expect(mine).toContainText(`Projected: ${sub.name} on for ${absent.name}; armband to ${vice.name}`);
+  await expect(mine).toContainText(`${vice.name} (V) ${of(vice.id)}`);
+  const theirs = eleven.reduce((sum, p) => sum + of(p === absent ? sub.id : p.id), 0) + of(vice.id);
+  await expect(table.getByRole("listitem").filter({ hasText: "Team 2" })).toContainText(`${490 + theirs} in total`);
+  // Whoever has more is first, and the places say so.
+  await expect(table.getByRole("listitem").first()).toContainText(500 + total >= 490 + theirs ? "Team 1" : "Team 2");
+  await expect(table).toContainText("Live. Updated");
+
+  // During a match it comes before the hub's parts.
+  const tabs = page.getByRole("tablist", { name: "Parts of the hub" });
+  expect((await table.boundingBox())!.y).toBeLessThan((await tabs.boundingBox())!.y);
+
+  // Who is still to play, and what they would do to the gap.
+  const cheer = page.getByRole("region", { name: "Who to cheer for" });
+  await expect(cheer.getByRole("heading", { name: "Cheer for", exact: true })).toBeVisible();
+  await expect(cheer.getByRole("heading", { name: "Hope he blanks" })).toBeVisible();
+  // The rival has the substitute in the eleven all along, and the captaincy differs: nothing else does.
+  await expect(cheer).toContainText("Nobody left to play");
+
+  // The Recap part reads the same feed: opening and leaving it doesn't end the updates.
+  await tabs.getByRole("tab", { name: "Recap" }).click();
+  await expect(page.getByRole("heading", { name: /recap/i }).first()).toBeVisible();
+  await tabs.getByRole("tab", { name: "Players" }).click();
+  const soFar = asked();
+  await page.clock.runFor(70_000);
+  await expect.poll(asked).toBeGreaterThan(soFar);
 });
 
 test("the mini-league hub's recap: a settled gameweek in lines to copy, share or select", async ({ page, context }) => {

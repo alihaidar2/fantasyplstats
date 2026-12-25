@@ -25,6 +25,25 @@ The browser runs the build's own functions (`buildLivePage`, `buildMatch`) on th
 
 **Ids belong to a season.** FPL gives them to other players and matches every August, so the answer and the names file say which season they are from, and a page ignores one from another (`stateFor`).
 
+## The Mini-league hub's live table
+
+`/tools/rivals/` re-ranks the visitor's league from the same feed, with no request of its own (`src/lib/stats/league-live.ts`, `src/components/features/tools/league-live.tsx`).
+
+```mermaid
+flowchart LR
+  H["Each team's history"] -- "league total before this gameweek" --> T["Live table"]
+  P["Picks at the deadline"] --> A["projectTeam: automatic<br>substitutions, vice-captain"]
+  F["/api/live"] -- "who has played,<br>whose matches are over" --> A
+  F -- "projectedPoints" --> L["liveTeams"]
+  A --> L --> T
+  A --> C["Who to cheer for"]
+```
+
+- **Totals** start from each team's league total before the gameweek (`titleRace` on the histories, so a league that began after Gameweek 1 is right), never from FPL's current total, which may already hold some of the gameweek's points.
+- **Automatic substitutions and the vice-captain** are projected by `projectTeam` (`src/lib/stats/auto-subs.ts`) and shown as "Projected" until FPL makes them after the gameweek's last match. A starter is out only once his club has no match left in the gameweek (a blank or a match without a date counts as none; a double is waited for). A booking from the bench counts as playing. A substitute who hasn't played yet is taken to come on if he plays. `/api/rivals` sends each team's vice-captain and FPL's own `automatic_subs`; once FPL has made its substitutions (it says so, or the multipliers show it) none are projected on top.
+- **Who to cheer for** ranks the players with a match in play or to come by what a goal (a clean sheet for goalkeepers and defenders) does to the gap to every rival: the visitor's multiplier less the rival's, times the points in `src/lib/stats/projections/constants.ts`.
+- The saved squad's card on `/live/` does not project substitutions: a saved squad has no reliable bench order or vice-captain for the gameweek.
+
 ## How often
 
 | What is on | API keeps an answer | A page asks |
@@ -58,4 +77,4 @@ The last column is the worst case, everyone watching in the same minute. The Fre
 
 ## Not known yet
 
-Nobody has recorded FPL's answers during a match. The tests wind a recorded gameweek back to what `docs/fpl-api.md` says they look like.
+Nobody has recorded FPL's answers during a match. The tests wind a recorded gameweek back to what `docs/fpl-api.md` says they look like. The same goes for the picks answer after FPL has made its automatic substitutions: that the two players swap places, and what multiplier a captain who didn't play keeps, is taken from `deadlineOrder` in `team-import.ts` and not from a recorded answer.

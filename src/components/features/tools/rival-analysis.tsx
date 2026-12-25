@@ -287,7 +287,7 @@ function Results({ version, ...hub }: Readonly<{ version: string } & Omit<React.
  */
 function Example({ example, season, version }: Readonly<{ example: RivalExample; season: string; version: string }>) {
   const [rival, setRival] = React.useState<number | null>(null);
-  const { answer, history, players, next, points } = example;
+  const { answer, history, players, next, points, live } = example;
   const data = React.useMemo((): LeagueData => ({ byId: new Map(players.map((p) => [p.id, p])), next, elite: null, season, points: points && new Map(points), version, example: true }), [players, next, season, points, version]);
   const state = React.useMemo((): HistoryState => ({ status: "ready", data: history }), [history]);
   return (
@@ -302,7 +302,7 @@ function Example({ example, season, version }: Readonly<{ example: RivalExample;
           your own: up to {MAX_TEAMS} teams from any of your mini-leagues, with their points as each gameweek is played.
         </p>
       </div>
-      <LeagueHub answer={answer} history={state} data={data} settled={answer.gameweek} rival={rival} onRival={setRival} example />
+      <LeagueHub answer={answer} history={state} data={data} settled={answer.gameweek} rival={rival} onRival={setRival} example liveExample={live} />
     </section>
   );
 }
