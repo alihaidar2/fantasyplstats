@@ -33,23 +33,16 @@
 // checked as written. A player's ref must be that player. The headline is
 // checked against everything, and its numbers must be on a card.
 //
-// Known gaps. These are for the quality review and the person approving the
-// recap:
-// - A false statement built from true numbers of the right stat about the
-//   right player ("his first goal" when it was his third).
-// - Two players in one sentence: a number may belong to either, so stats
-//   swapped inside a single sentence pass unless written in brackets after
-//   each name ("Saka (12 points) and Rice (9 points)").
-// - A number with no stat word the lexicon knows ("finished on 9") is only
-//   checked for being one of the player's figures, whatever the stat. In a
-//   sentence that names no player it can be any figure in the evidence.
-// - Season words anywhere in a sentence ("this season", "so far", "since")
-//   open season totals to every number in it.
-// - Club figures are not tied to the club named: a sentence about one club
-//   can use another club's league points. (Scores are tied to clubs.)
-// - "One", and "a goal" or "an assist", are not read as numbers.
-// - A lone unknown surname as the first word of a sentence ("Guardiola
-//   rotated again.") can't be told from an ordinary capitalised word.
+// - Fields. Each typed field of a card must be the same field of the results
+//   it cites (card-fields.ts): goals by side, transfers in or out, a player's
+//   own points and not a captain's, a run of that kind, the most-captained
+//   player.
+// - Words. A number that is right but means something else in the result is
+//   refused, and so are plain claims the results contradict: who blanked,
+//   hauled or didn't play, who beat whom, whose price rose (claims.ts).
+//
+// What it can't see is listed for the person who reads the pull request in
+// docs/recap-checks.md.
 //
 // It errs towards rejecting: a club or gameweek figure in a sentence that
 // names a player is refused even when the sentence means the club. The
@@ -68,6 +61,9 @@ import {
   countsPlayers,
   writtenStat,
 } from "./stats";
+import { checkCardFields } from "./card-fields";
+import { checkClaims, isRun, misread, type Figure } from "./claims";
+import { readGameweekFacts } from "./gameweek-facts";
 import { cardFreeText, cardPlayerRefs, cardStatements, wordCount, type RecapCard } from "./cards";
 import {
   PARAGRAPH_RECAP_LIMITS,
@@ -112,6 +108,11 @@ interface Fact {
   season: boolean;
   /** The gameweek its row says it is about (rows of a season list do), or null: this gameweek. */
   gameweek: number | null;
+  /** The number with its sign, and as the result writes it: a token has neither. */
+  raw: number;
+  text: string;
+  /** The chip it counts the plays of. */
+  chip: string | null;
 }
 
 interface MatchResult {
@@ -137,6 +138,17 @@ interface ResultFacts {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Each result read once for a dictionary: a log is only ever added to, and a retry checks it again. */
+const read = new WeakMap<NameIndex, WeakMap<EvidenceEntry, ResultFacts>>();
+
+function resultFacts(entry: EvidenceEntry, names: NameIndex): ResultFacts {
+  let known = read.get(names);
+  if (!known) read.set(names, (known = new WeakMap()));
+  let facts = known.get(entry);
+  if (!facts) known.set(entry, (facts = readResult(entry, names)));
+  return facts;
+}
+
 /** Reads a tool result, following the conventions in tools/shared.ts. */
 function readResult(entry: EvidenceEntry, names: NameIndex): ResultFacts {
   const facts: ResultFacts = { id: entry.id, numbers: [], matches: [], players: new Set(), teams: new Set() };
@@ -148,15 +160,16 @@ function readResult(entry: EvidenceEntry, names: NameIndex): ResultFacts {
     stats: readonly string[];
     season: boolean;
     gameweek: number | null;
+    chip: string | null;
   }
 
   const walk = (value: unknown, place: Place): void => {
     if (typeof value === "number") {
       const token = numberToken(value);
       // "gameweek": 3 says which gameweek a row is about. It is not a count of anything.
-      facts.numbers.push({ ...place, token: isGameweekField(place.field) ? { ...token, kind: "gameweek" } : token });
+      facts.numbers.push({ ...place, raw: value, text: String(value), token: isGameweekField(place.field) ? { ...token, kind: "gameweek" } : token });
     } else if (typeof value === "string") {
-      for (const token of extractNumbers(value)) facts.numbers.push({ ...place, token });
+      for (const token of extractNumbers(value)) facts.numbers.push({ ...place, raw: token.value, text: value, token });
       for (const mention of names.scan(value).mentions) {
         // A bare "City" in a tool's note says nothing about which club it is.
         if (mention.sharedNickname) continue;
@@ -167,6 +180,7 @@ function readResult(entry: EvidenceEntry, names: NameIndex): ResultFacts {
       for (const item of value) walk(item, place);
     } else if (isRecord(value)) {
       let { owners, team, season, gameweek } = place;
+      const chip = typeof value.chip === "string" ? value.chip : null;
       if (typeof value.gameweek === "number") gameweek = value.gameweek;
       // expected_vs_actual says in `scope` whether its rows are season totals.
       if (typeof value.scope === "string" && /season/i.test(value.scope)) season = true;
@@ -202,11 +216,12 @@ function readResult(entry: EvidenceEntry, names: NameIndex): ResultFacts {
           stats: statsOfField(field, value),
           season: season || isSeasonField(field),
           gameweek,
+          chip,
         });
       }
     }
   };
-  walk(entry.result, { owners: null, team: null, field: "", stats: [], season: false, gameweek: null });
+  walk(entry.result, { owners: null, team: null, field: "", stats: [], season: false, gameweek: null, chip: null });
   return facts;
 }
 
@@ -216,6 +231,8 @@ const BETTING =
 const FRACTIONAL_ODDS = /(?<![\d/])\d{1,3}\/\d{1,2}(?![\d/])/g;
 const LINK =
   /https?:\/\/\S+|\bwww\.\S+|\[[^\]]+\]\([^)]*\)|\b[\w.+-]+@[\w-]+\.\w+|\b[a-z0-9-]+\.(?:com|co\.uk|org|net|io|app|tv|gg|uk)\b/gi;
+/** Words a recap may write in capitals, besides the clubs' short names. */
+const CAPITALS = new Set(["FPL", "VAR", "BPS", "GKP", "DEF", "MID", "FWD", "DGW", "BGW"]);
 /** A quoted passage of a few words or more: nobody in the data said anything. */
 const QUOTE = /["“][^"“”]{12,}["”]/g;
 
@@ -302,6 +319,8 @@ interface TextChecker {
   /** The results a piece cites, reporting ids that are unknown, failed or a submit_recap call. */
   scopeOf(where: string, ids: readonly string[]): ResultFacts[];
   finish(): CheckReport;
+  /** Whether anything has been reported at this place. */
+  reported(where: string): boolean;
 }
 
 /** The checker for one recap. `recapText` is all of its text, to settle which club a shared nickname means. */
@@ -333,8 +352,9 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
   const fullTeamsInRecap = fullTeamsIn(recapText);
 
   const usable = options.evidence.filter((e) => e.ok && e.tool !== "submit_recap");
-  const allFacts = usable.map((e) => readResult(e, names));
+  const allFacts = usable.map((e) => resultFacts(e, names));
   const factsById = new Map(allFacts.map((f) => [f.id, f]));
+  const gameweekFacts = readGameweekFacts(usable, names, options.gameweek);
 
   // ---- One piece of text against the results it may draw on ----------------
   const checkText = (where: string, text: string, scope: readonly ResultFacts[], cited: readonly string[] | null) => {
@@ -369,6 +389,11 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
           "nationalities or other competitions. Name players the way the tools do, and write ordinary words in lower " +
           "case (sentence case, not Title Case).",
       );
+    }
+    const shouted = [...text.matchAll(/(?<![\p{L}\p{N}])\p{Lu}{3,}(?![\p{L}\p{N}])/gu)].map((m) => m[0]);
+    const strange = shouted.filter((word) => !CAPITALS.has(word) && names.lookupTeam(word) === null && !options.nameEntries.some((e) => e.kind === "player" && e.webName.includes(word)));
+    if (strange.length > 0) {
+      report("capitals", where, `Don't write ${list(strange.map(quoted))} in capitals: a name in capitals can't be checked. Write players and clubs the way the tools do.`);
     }
     const inScope = (mention: NameMention, ids: readonly number[]) =>
       ids.filter((id) => scope.some((f) => (mention.kind === "team" ? f.teams : f.players).has(id)));
@@ -426,6 +451,24 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
     // Numbers.
     const sentences = sentencesOf(text);
     const numbers = extractNumbers(text);
+
+    const wordClaims: ReturnType<typeof checkClaims> = [];
+    // What it says in words, against everything the results say of the gameweek.
+    for (const sentence of sentences) {
+      const inside = mentions
+        .filter((m) => m.mention.start >= sentence.start && m.mention.start < sentence.end)
+        .map((m) => ({ kind: m.mention.kind, start: m.mention.start - sentence.start, end: m.mention.end - sentence.start, text: m.mention.text, ids: m.ids }));
+      const other = numbers.some((n) => n.kind === "gameweek" && n.value !== options.gameweek && n.start >= sentence.start && n.start < sentence.end);
+      const claims = checkClaims(
+        text.slice(sentence.start, sentence.end),
+        inside.filter((m) => m.kind === "player"),
+        inside.filter((m) => m.kind === "team"),
+        gameweekFacts,
+        { otherGameweek: other, quote: `in "${excerpt(text, sentence)}"` },
+      );
+      wordClaims.push(...claims);
+    }
+
     for (const token of numbers) {
       numbersChecked++;
       const sentence = sentences.find((s) => token.start >= s.start && token.start < s.end) ?? { start: 0, end: text.length };
@@ -506,7 +549,10 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
       const to = Math.min(sentence.end, ...neighbours.filter((at) => at >= token.end));
       const beforeText = text.slice(from, token.start);
       const bound = thresholdOf(beforeText, text.slice(token.end, to));
-      const written = writtenStat(token, beforeText, bound ? bound.rest : text.slice(token.end, to));
+      const plain = writtenStat(token, beforeText, bound ? bound.rest : text.slice(token.end, to));
+      // "Scored in 4 in a row", "7-gameweek scoring run": a run, whatever noun follows.
+      const run = token.kind === "plain" && token.value < 100 && isRun(text.slice(sentence.start, token.start), text.slice(token.end, sentence.end));
+      const written = run ? { stats: ["streak"], label: statLabel("streak"), gameweekWide: false } : plain;
       const isStat = (n: Fact) => written.stats === null || written.stats.some((stat) => n.stats.includes(stat));
       const describe = (n: Fact) => statLabel(n.stats[0] ?? n.field);
 
@@ -568,6 +614,11 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
           ? seasonTalk
           : n.gameweek === null || n.gameweek === options.gameweek || namedGameweeks.has(n.gameweek) || seasonTalk;
 
+      // The right number of the right stat can still mean something else: a
+      // doubled score, a run of another kind, transfers the other way.
+      const figureContext = { sentence: sentenceText, at: token.start - sentence.start, before: text.slice(sentence.start, token.start), after: text.slice(token.end, sentence.end) };
+      const wrongMeaning = (n: Fact) => misread(n satisfies Figure, figureContext);
+
       // A threshold ("10 or more points", "at least 3 goals", "over 20%") is
       // a bound, not a figure: no tool returns the 10. It stands when the
       // evidence in scope has a figure of that stat, for the player the
@@ -582,7 +633,8 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
               isStat(n) &&
               !n.stats.includes(PART_POINTS) &&
               rightOwner(n) &&
-              rightPeriod(n),
+              rightPeriod(n) &&
+              wrongMeaning(n) === null,
           ),
         );
         if (met) continue;
@@ -668,7 +720,13 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
         continue;
       }
 
-      if (agreeing.some((n) => isStat(n) && rightOwner(n) && rightPeriod(n))) continue;
+      const right = agreeing.filter((n) => isStat(n) && rightOwner(n) && rightPeriod(n));
+      const misreadings = right.map(wrongMeaning);
+      if (misreadings.includes(null)) continue;
+      if (misreadings.length > 0) {
+        report("wrong-meaning", where, `${quoted(token.text)} ${context}: ${list([...new Set(misreadings)] as string[], 2)}.`);
+        continue;
+      }
 
       // Rejected. Say what the number is in the evidence, and what the
       // evidence has for the stat the recap named.
@@ -754,6 +812,9 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
           "Give gameweek and club figures a sentence of their own.",
       );
     }
+    // A wrong score has been reported with the right one: once is enough.
+    const wrongScore = issues.some((i) => i.where === where && i.code === "wrong-score");
+    for (const claim of wordClaims) if (!(claim.code === "wrong-result" && wrongScore)) report(claim.code, where, claim.message);
   };
 
   const scopeOf = (where: string, ids: readonly string[]): ResultFacts[] => {
@@ -785,6 +846,7 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
     allFacts,
     factsById,
     scopeOf,
+    reported: (where) => issues.some((i) => i.where === where),
     finish: () => ({ passed: issues.length === 0, issues, numbersChecked, namesChecked }),
   };
 }
@@ -922,6 +984,7 @@ export function checkRecap(draft: RecapDraft, options: CheckOptions): CheckRepor
     "card",
   );
   const { report, checkText, unsupported, allFacts } = checker;
+  const gameweekFacts = readGameweekFacts(options.evidence, options.names, options.gameweek);
 
   const playerNames = new Map<number, string>();
   for (const entry of options.nameEntries) if (entry.kind === "player") playerNames.set(entry.id, entry.webName);
@@ -1011,6 +1074,12 @@ export function checkRecap(draft: RecapDraft, options: CheckOptions): CheckRepor
 
     const scope = checker.scopeOf(where, card.evidence);
     for (const statement of statements[i]) checkText(statement.where, statement.text, scope, card.evidence);
+    // Its fields against the same fields of the results, where the sentences found nothing wrong.
+    const cited = readGameweekFacts(options.evidence.filter((e) => card.evidence.includes(e.id)), options.names, options.gameweek);
+    for (const issue of checkCardFields(card, cited, gameweekFacts, options.names)) {
+      const at = `${where}, ${issue.at}`;
+      if (!checker.reported(at)) report("wrong-field", at, issue.message);
+    }
   });
 
   // ---- The headline: against everything, and its numbers on a card ------------
