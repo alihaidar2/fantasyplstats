@@ -153,8 +153,8 @@ export function planInput(
   };
 }
 
-/** Why there is no plan to look for, in words for the visitor, or null when there is one. */
-export function planBlock(state: PlannerState, data: Pick<ToolsData, "players" | "byId" | "projections">): string | null {
+/** Why there is no plan to look for, in words for the visitor, or null when there is one. `overLimit` as in `inputProblem`: the longer search can't plan for such a squad. */
+export function planBlock(state: PlannerState, data: Pick<ToolsData, "players" | "byId" | "projections">, overLimit: "refuse" | "allow" = "refuse"): string | null {
   if (!data.projections) return "There are no expected points right now, so there is nothing to plan with.";
   if (!data.projections.weights) return "The expected points in this copy of the data don't go gameweek by gameweek. Reload the page to get the newest.";
   if (data.projections.gameweek === 1) return "Transfers are unlimited until the season's first deadline, so there is nothing to plan yet.";
@@ -166,7 +166,7 @@ export function planBlock(state: PlannerState, data: Pick<ToolsData, "players" |
       ? "The planner's chip is set to Wildcard, which makes every transfer on the pitch free. Set the chip to None, then ask for a Wildcard in the plan here."
       : `A ${state.chip === "wildcard" ? "Wildcard" : "Free Hit"} makes every transfer free, and this doesn't plan for that. Set the chip to None to see a plan without it.`;
   }
-  return inputProblem(planInput(state, data)!);
+  return inputProblem(planInput(state, data)!, overLimit);
 }
 
 /**

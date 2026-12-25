@@ -91,7 +91,7 @@ export interface CatchUpSolved {
 /** Behind, being different is the choice worth weighing; ahead, covering; level, either. */
 export const anglesFor = (lead: number): Angle[] => (lead < 0 ? ["different"] : lead > 0 ? ["cover"] : ["different", "cover"]);
 
-/** Everything the solver is asked, or why it can't be. `state` has passed planBlock (best-plan.ts). */
+/** Everything the solver is asked, or why it can't be. `state` has passed planBlock (best-plan.ts). Either squad may have more than three from a club. */
 export function catchUpTask(
   state: PlannerState,
   rivalSquad: readonly number[],
@@ -104,7 +104,7 @@ export function catchUpTask(
   const open = planInput(state, data, options);
   const rival = planInput(stateOf(rivalSquad, 0, 0), data, { ...options, maxTransfers: 0, maxHits: 0 });
   if (!open || !rival) return { ok: false, problem: "There are no expected points by gameweek right now, so there is nothing to plan with." };
-  const problem = inputProblem(open) ?? inputProblem(rival);
+  const problem = inputProblem(open, "allow") ?? inputProblem(rival, "allow");
   if (problem) return { ok: false, problem };
   return {
     ok: true,
