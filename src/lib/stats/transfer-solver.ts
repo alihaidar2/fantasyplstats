@@ -23,8 +23,8 @@
 //
 // - 15 players: 2 goalkeepers, 5 defenders, 5 midfielders, 3 forwards; at most
 //   3 from a club. A squad that has more already, because a player changed
-//   club, may stand, but while a club has more than 3 nobody is bought from it
-//   (overLimitCases).
+//   club, may stand until its next transfers, which have to bring the club
+//   back to 3 (overLimitCases).
 // - Money: bank(w) = bank(w-1) + prices of the players sold − prices of the
 //   players bought, never below 0. A player is bought and sold at today's list
 //   price, as everywhere in the planner (FPL pays only half of any rise since
@@ -285,25 +285,20 @@ function problemOf(input: SolveInput, roll: boolean): { problem: SearchProblem; 
 
 /**
  * The problem as searches in which every club limit is a plain one. Usually that is the problem itself.
- * For a club the squad has more than three from, a legal plan has a first gameweek with three or fewer,
- * and none after it with more, or it never has one. So there is a case for each such gameweek: before it
- * nobody is bought from the club and its limit isn't counted, from it on the limit holds. Every plan in a
- * case is legal and every legal plan is in one, so the best of the cases' answers is the best there is.
+ * A squad with more than three from a club may stand, but its next transfers have to bring the club back
+ * to three (FPL's rule). So there is a case for each gameweek the first transfers could be made in, and
+ * one for none: before it nobody is bought and the full clubs' limits aren't counted, from it on every
+ * limit holds. Every legal plan is in one, so the best of the cases' answers is the best there is.
  */
 function overLimitCases(problem: SearchProblem): SearchProblem[] {
   const { horizon, players } = problem;
-  const over = clubsOverLimit(players.filter((p) => p.own).map((p) => ({ teamId: p.club })));
-  let cases = [problem];
-  for (const club of over.keys()) {
-    cases = cases.flatMap((c) =>
-      Array.from({ length: horizon + 1 }, (_, from) => ({
-        ...c,
-        players: c.players.map((p) => (p.club === club ? { ...p, mayBuy: p.mayBuy.map((may, w) => may && w >= from) } : p)),
-        overLimit: [...(c.overLimit ?? []), { club, from }],
-      })),
-    );
-  }
-  return cases;
+  const clubs = [...clubsOverLimit(players.filter((p) => p.own).map((p) => ({ teamId: p.club }))).keys()];
+  if (clubs.length === 0) return [problem];
+  return Array.from({ length: horizon + 1 }, (_, from) => ({
+    ...problem,
+    players: players.map((p) => ({ ...p, mayBuy: p.mayBuy.map((may, w) => may && w >= from) })),
+    overLimit: clubs.map((club) => ({ club, from })),
+  }));
 }
 
 /** `searchPlans` over the cases, as one answer: the best `count` whose first gameweeks' squads differ. */

@@ -43,11 +43,8 @@ export function checkPlan(input: SolveInput, plan: TransferPlan): number {
       expect(starting).toBeGreaterThanOrEqual(XI[p][0]);
       expect(starting).toBeLessThanOrEqual(XI[p][1]);
     }
-    // More than three from a club can only be left over from before: nobody is bought from it.
-    for (const id of squad) {
-      const club = count(squad, (other) => at(other).teamId === at(id).teamId);
-      if (club > 3) expect(count(week.in, (other) => at(other).teamId === at(id).teamId)).toBe(0);
-    }
+    // More than three from a club can only be left over from before the first transfers.
+    if (made + week.in.length > 0) for (const id of squad) expect(count(squad, (other) => at(other).teamId === at(id).teamId)).toBeLessThanOrEqual(3);
     for (const id of week.out) bank += at(id).price;
     for (const id of week.in) bank -= at(id).price;
     expect(bank).toBeGreaterThanOrEqual(0);

@@ -244,7 +244,7 @@ function overLimitLines(state: PlannerState, byId: ToolsData["byId"]): string[] 
   const squad = resultingSquad(state).flatMap((id) => byId.get(id) ?? []);
   return [...clubsOverLimit(squad)].map(([teamId, n]) => {
     const club = squad.find((p) => p.teamId === teamId)!.team;
-    return `You have ${n} ${club} players, which is allowed when a player changes clubs. The plan can keep them all, and buys nobody from ${club} while that would leave more than ${MAX_PER_CLUB}. If FPL won't confirm a transfer that leaves all ${n}, sell one of them first.`;
+    return `You have ${n} ${club} players, which is allowed when a player changes clubs. You can keep them all until your next transfer: FPL then makes you go back to ${MAX_PER_CLUB}, so a plan with a transfer in it starts there.`;
   });
 }
 

@@ -280,9 +280,8 @@ function tryEverything(i: SolveInput): number {
       if (paid + hits > (i.maxHits ?? 0)) return;
       const clubs = new Map<number, number>();
       for (const id of now) clubs.set(byId.get(id)!.teamId, (clubs.get(byId.get(id)!.teamId) ?? 0) + 1);
-      // A club may have more than three only if nobody has just been bought from it.
-      const from = new Set(now.filter((id) => !squad.includes(id)).map((id) => byId.get(id)!.teamId));
-      if (money >= 0 && [...clubs].every(([club, n]) => n <= 3 || !from.has(club))) {
+      // More than three from a club may stand only while no transfer is made.
+      if (money >= 0 && (made === 0 || [...clubs.values()].every((n) => n <= 3))) {
         const later = visit(now, w + 1, Math.min(5, Math.max(0, free - made) + 1), money, hits + paid);
         best = Math.max(best, i.weights[w] * worth(now, w) - 4 * paid + later);
       }
@@ -326,15 +325,17 @@ describe("a squad with more than three from one club", () => {
   // Club 1 has four: a player of the squad moved there.
   const four = own({ 101: { teamId: 1 }, 201: { teamId: 1 }, 301: { teamId: 1 }, 401: { teamId: 1 }, 204: { teamId: 9 }, 302: { teamId: 9 } });
 
-  it("may stand, and still buys from other clubs", () => {
+  it("may stand, and its first transfer sells one of the four", () => {
     expect(four.filter((p) => p.teamId === 1)).toHaveLength(4);
     expect(solved(input([], {}, four)).best.transfers).toBe(0);
     const { best } = solved(input([market(311, [6, 6, 6])], {}, four));
-    expect(best.weeks[0]).toMatchObject({ out: [305], in: [311] });
-    expect(best.weeks.at(-1)!.squad).toEqual(expect.arrayContaining([101, 201, 301, 401]));
+    // 305 is the one he would replace, but FPL wouldn't confirm a transfer that leaves all four.
+    expect(best.weeks[0]).toMatchObject({ out: [301], in: [311] });
+    // Nothing is left to buy in the position of one of the four: the squad stands.
+    expect(solved(input([market(311, [6, 6, 6])], { keep: [301] }, four)).best.transfers).toBe(0);
   });
 
-  it("buys from that club only once two of the four have gone", () => {
+  it("buys from that club only when two of the four go", () => {
     const star = market(311, [9, 9, 9], { teamId: 1 });
     // One transfer: selling one of the four for him leaves four.
     expect(solved(input([star], { weights: [1] }, four)).best.transfers).toBe(0);
@@ -361,7 +362,7 @@ describe("a squad with more than three from one club", () => {
       expect(checkPlan(i, best)).toBeCloseTo(tryEverything(i), 4);
       if (best.weeks.some((w) => w.in.some((id) => i.players.find((p) => p.id === id)!.teamId === 1))) bought++;
     }
-    // Some of the best plans do buy from the full club, by the long way round.
+    // Some of the best plans do buy from the full club, by selling two of its players.
     expect(bought).toBeGreaterThan(0);
   }, 60_000);
 });
