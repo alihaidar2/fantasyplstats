@@ -57,7 +57,7 @@ export default function Home() {
   return (
     <>
       <JsonLd data={websiteJsonLd()} />
-      <HomeHeader gameweek={gameweek} deadline={deadline} builtAt={generatedAt} />
+      <HomeHeader gameweek={gameweek} deadline={deadline} />
       {gameweek && <KpiTiles gameweek={gameweek} />}
       {deadline && (
         <>

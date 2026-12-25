@@ -69,10 +69,13 @@ export function useToolsData(version: string): ToolsDataState & { retry: () => v
 export function ToolsDataStatus({ state }: Readonly<{ state: ToolsDataState & { retry: () => void } }>) {
   if (state.status === "ready") return null;
   if (state.status === "loading") {
+    // As tall as a screen, so what is under it doesn't move when the tool arrives.
     return (
-      <p role="status" className="panel px-4 py-12 text-center text-sm text-subtle">
-        Loading player data…
-      </p>
+      <div className="min-h-screen">
+        <p role="status" className="panel px-4 py-12 text-center text-sm text-subtle">
+          Loading player data…
+        </p>
+      </div>
     );
   }
   return (
