@@ -33,6 +33,7 @@ export function TeamImport({ season, players, plan, onImport, place = "planner" 
   const [status, setStatus] = React.useState<Status>({ kind: "idle" });
   const id = React.useId();
   const input = React.useRef<HTMLInputElement>(null);
+  const toggle = React.useRef<HTMLButtonElement>(null);
   const result = React.useRef<HTMLHeadingElement>(null);
   const opened = React.useRef(false);
   const loaded = status.kind === "loaded" ? status.answer : null;
@@ -89,6 +90,7 @@ export function TeamImport({ season, players, plan, onImport, place = "planner" 
         </Title>
         {!open && (
           <button
+            ref={toggle}
             type="button"
             className="btn"
             aria-expanded={false}
@@ -132,11 +134,18 @@ export function TeamImport({ season, players, plan, onImport, place = "planner" 
                 className="field"
               />
             </label>
-            <button type="submit" disabled={status.kind === "loading"} className="btn btn-brand min-h-12 disabled:opacity-70 max-sm:flex-1">
+            <button type="submit" aria-disabled={status.kind === "loading"} className="btn btn-brand min-h-12 aria-disabled:opacity-70 max-sm:flex-1">
               {status.kind === "loading" ? "Loading…" : "Load my team"}
             </button>
             {!empty && (
-              <button type="button" className="btn min-h-12" onClick={() => setOpen(false)}>
+              <button
+                type="button"
+                className="btn min-h-12"
+                onClick={() => {
+                  setOpen(false);
+                  requestAnimationFrame(() => toggle.current?.focus());
+                }}
+              >
                 Cancel
               </button>
             )}

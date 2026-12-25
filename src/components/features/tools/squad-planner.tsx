@@ -395,8 +395,8 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
       }
       return;
     }
-    change(next, { text: `${p.name} is in your squad.` });
     const picked = checkSquad(next, data.byId);
+    change(next, { text: `${p.name} is in your squad${picked.remaining < 0 ? "" : `, ${formatTenths(picked.remaining)} left to spend`}.` });
     if (picked.squad.length === SQUAD_SIZE) {
       // The last pick: back to the pitch, on him.
       focusNext.current = playerKey(p.id);
@@ -411,7 +411,7 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
   const undoNote = () => {
     if (!note?.undo) return;
     focusNext.current = selected ?? "";
-    change(note.undo);
+    change(note.undo, { text: "Undone." });
   };
 
   const pickerHeading = transfers
@@ -459,12 +459,13 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
                 </label>
               </>
             ) : (
-              <p className="text-sm text-fg2" aria-live="polite">
+              <p className="text-sm text-fg2">
                 Tap a player on the pitch and choose Sell, then pick his replacement here.
               </p>
             )
           ) : (
-            <p className="text-sm text-fg2" aria-live="polite">
+            // Not a live region: the line under the pitch says the same after each pick, and once is enough.
+            <p className="text-sm text-fg2">
               {fullSquad
                 ? "Your squad is full: remove a player to make room."
                 : `${check.squad.length} of ${SQUAD_SIZE} picked, ${formatTenths(check.remaining)} left to spend.`}
@@ -616,7 +617,7 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
                   <button
                     type="button"
                     className={quiet}
-                    aria-label={`Undo selling ${selectedPlayer.name}`}
+                    aria-label={`Undo sale of ${selectedPlayer.name}`}
                     onClick={() => {
                       focusNext.current = playerKey(selectedPlayer.id);
                       setSelected(playerKey(selectedPlayer.id));

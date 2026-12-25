@@ -52,14 +52,17 @@ export function Watchlist({ version }: Readonly<{ version: string }>) {
     <>
       {isRemoved && (
         <div role="status" className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
-          <p>{removed.name} is off your watchlist.</p>
+          <p id="off-watchlist">{removed.name} is off your watchlist.</p>
           <button
             ref={undo}
             type="button"
+            aria-describedby="off-watchlist"
             className="btn"
             onClick={() => {
               updateWatchlist((now) => withPlayer(now, removed));
               setRemoved(null);
+              // This button goes with the notice: on to the list, which has the player again.
+              document.getElementById("main")?.focus({ preventScroll: true });
             }}
           >
             Undo
@@ -257,7 +260,7 @@ function Card({ row: { watched, player: p, changes }, data, onRemove }: Readonly
         <FixtureRun gameweeks={data.gameweeks} fixtures={data.teams.get(p.teamId)?.fixtures ?? []} />
       )}
       <div className="mt-auto flex flex-wrap gap-2.5">
-        <Link href={`${PATHS.planner}?${encodeAddLink(p.id, data.season)}`} prefetch={false} aria-label={`Add ${p.name} to planner`} className="btn">
+        <Link href={`${PATHS.planner}?${encodeAddLink(p.id, data.season)}`} prefetch={false} aria-label={`Add to planner: ${p.name}`} className="btn">
           Add to planner
         </Link>
         <Link href={`${PATHS.compare}?${encodeCompareIds([p.id], data.season)}`} prefetch={false} aria-label={`Compare ${p.name}`} className="btn">

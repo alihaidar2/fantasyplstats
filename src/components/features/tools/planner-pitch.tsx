@@ -53,7 +53,7 @@ const describeWeek = (week: readonly MatrixFixture[]) =>
 function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
   if (weeks.length === 0) return null;
   return (
-    <span className="grid auto-cols-fr grid-flow-col gap-px overflow-hidden rounded-b-[10px] bg-(--plate-ink)/25">
+    <span aria-hidden className="grid auto-cols-fr grid-flow-col gap-px overflow-hidden rounded-b-[10px] bg-(--plate-ink)/25">
       {weeks.map((week, i) => (
         <span key={i} className={cn("flex min-w-0 flex-col", i > 0 && "max-sm:hidden")}>
           {week.length === 0 ? (
@@ -84,7 +84,7 @@ function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
 function Expected({ player }: Readonly<{ player: ToolPlayer }>) {
   const chance = player.startChance;
   return (
-    <span className="block overflow-hidden rounded-b-[10px] bg-(--plate)/85 px-0.5 py-1 text-[13px] leading-[1.15] whitespace-nowrap text-(--plate-ink) sm:pt-[3px] sm:pb-1">
+    <span aria-hidden className="block overflow-hidden rounded-b-[10px] bg-(--plate)/85 px-0.5 py-1 text-[13px] leading-[1.15] whitespace-nowrap text-(--plate-ink) sm:pt-[3px] sm:pb-1">
       <b className="font-[750] tabular-nums">{(player.xp ?? 0).toFixed(1)}</b>{" "}
       <span className="text-xs max-sm:hidden sm:block">
         {chance === null || chance === undefined ? "no match" : `${Math.round(chance * 100)}% start`}
@@ -134,7 +134,7 @@ function PlayerTile({
   const next = data.gameweeks.slice(0, WEEKS_SHOWN).map((gw, i) => `Gameweek ${gw} ${describeWeek(weeks[i] ?? [])}`);
 
   const label = [
-    open ? `${player.name}, sold: no replacement yet` : player.name,
+    open ? `${player.name}, sold: pick a ${rule.short} to replace him` : player.name,
     `${data.teams.get(player.teamId)?.name ?? player.team} ${rule.plural.toLowerCase().replace(/s$/, "")}`,
     starter ? "starting" : "on the bench",
     captain && "captain",
@@ -165,7 +165,8 @@ function PlayerTile({
         mark && !mark.swap && "opacity-75",
       )}
     >
-      <span className="relative mx-auto -mb-[5px] block w-fit">
+      {/* The button's name says all of this in words: read aloud, only the player's name is left of what it shows. */}
+      <span aria-hidden className="relative mx-auto -mb-[5px] block w-fit">
         <PlannerShirt
           team={player.team}
           size={62}
@@ -210,14 +211,14 @@ function PlayerTile({
         {player.name}
       </span>
       {open ? (
-        <span className="mt-px block truncate text-xs leading-[1.6rem] font-semibold">Pick a {rule.short}</span>
+        <span aria-hidden className="mt-px block truncate text-xs leading-[1.6rem] font-semibold">Pick a {rule.short}</span>
       ) : show === "expected" ? (
         <Expected player={player} />
       ) : (
         <Fixtures weeks={weeks} />
       )}
       {mark?.swap && (
-        <span className="absolute top-0 left-1/2 -translate-x-1/2 rounded-full bg-(--plate) px-1.5 text-xs leading-5 font-bold text-(--plate-ink)">
+        <span aria-hidden className="absolute top-0 left-1/2 -translate-x-1/2 rounded-full bg-(--plate) px-1.5 text-xs leading-5 font-bold text-(--plate-ink)">
           Swap
         </span>
       )}
@@ -238,11 +239,11 @@ function EmptyTile({
       type="button"
       data-slot={slot.key}
       tabIndex={tabIndex}
-      aria-label={`Add a ${one}${starter ? "" : " to the bench"}`}
+      aria-label={`Add a ${one}${starter ? "" : " to the bench"} (${rule.short})`}
       onClick={onPress}
       className={tile}
     >
-      <span className="mx-auto -mb-[5px] grid h-[46px] w-12 place-items-center rounded-2xl border-2 border-dashed border-(--chalk) text-2xl leading-none font-light sm:h-[59px] sm:w-[62px]">
+      <span aria-hidden className="mx-auto -mb-[5px] grid h-[46px] w-12 place-items-center rounded-2xl border-2 border-dashed border-(--chalk) text-2xl leading-none font-light sm:h-[59px] sm:w-[62px]">
         +
       </span>
       <span className="relative block truncate rounded-[10px] border border-dashed border-(--chalk) bg-[#000]/15 px-1 text-[12.5px] leading-[1.6rem] font-semibold sm:text-[15px]">

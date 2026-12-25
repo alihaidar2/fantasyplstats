@@ -497,6 +497,10 @@
   .tbl td {
     @apply border-t border-row-line py-[10px] pr-4 whitespace-nowrap last:pr-0;
   }
+  /* A row's heading that looks like the row's other cells. */
+  .tbl .as-cell {
+    @apply border-t border-row-line py-[10px] text-[15px] font-normal text-inherit;
+  }
   .tbl .num {
     @apply text-right tabular-nums;
   }
@@ -659,6 +663,17 @@
   /* A figure that is a name, not a number. */
   .strip dd.word {
     @apply text-[22px] leading-[1.5] tracking-[-0.03em] md:text-[26px] md:leading-[1.6];
+  }
+  /* Phones under 390 px, and pages zoomed in: names a size smaller, then two figures across, so none is cut short. */
+  @media (width < 24.375rem) {
+    .strip dd.word {
+      @apply text-[17px] leading-[1.9];
+    }
+  }
+  @media (width < 22.5rem) {
+    .strip {
+      @apply grid-cols-2;
+    }
   }
   .strip dd a {
     @apply underline decoration-[1.5px] underline-offset-[3px];
@@ -1031,5 +1046,30 @@
   }
   .band .lead .more {
     font-size: inherit;
+  }
+  /*
+   * A line that is cut short ("Lewis-Ske…") would cut off the ring of the link in it too, so the line draws the
+   * ring instead. Page stylesheets do the same for lines of their own.
+   */
+  :is(.truncate, .word):has(a:focus-visible) {
+    @apply rounded-sm outline-[3px] outline-offset-2 outline-current;
+  }
+  :is(.truncate, .word) a:focus-visible {
+    outline: none;
+  }
+  /*
+   * On touch screens a link with a line to itself is easier to hit than it looks: its target reaches over and under
+   * its text, up to 44 px, and the negative margin keeps the line where it was. Not where another link is that near.
+   */
+  @media (pointer: coarse) {
+    .logo {
+      @apply min-h-11;
+    }
+    .deadline {
+      @apply relative after:absolute after:-inset-y-0.5 after:inset-x-0 after:content-[''];
+    }
+    :is(.crumb, .cr-rows, footer) a {
+      @apply -my-2.5 inline-block py-2.5;
+    }
   }
 }

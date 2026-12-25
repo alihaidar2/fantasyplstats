@@ -190,10 +190,12 @@
 .wrap th[aria-sort="descending"] button::before {
   font-size: 12px;
   content: "▼";
+  content: "▼" / "";
 }
 .wrap th[aria-sort="ascending"] button::before {
   font-size: 12px;
   content: "▲";
+  content: "▲" / "";
 }
 .wrap tbody :is(td, th) {
   height: 44px;
@@ -424,7 +426,7 @@
   background: var(--soft);
   padding: 0 18px;
 }
-.pager :disabled {
+.pager [aria-disabled="true"] {
   background: var(--sunk);
   color: var(--subtle);
   cursor: default;
@@ -570,6 +572,10 @@
   .wrap thead :global(.n1) button {
     padding-left: 2px;
   }
+  /* The "No results" row spans the hidden columns too, which would share this heading's room. */
+  .wrap table:has(.empty) thead :global(.n1) {
+    width: 24% !important;
+  }
   .wrap tbody :is(td, th) {
     height: 56px;
     padding: 0 6px;
@@ -667,5 +673,12 @@
   }
   .compact .wrap :global(.pn) a {
     line-height: 1.25;
+  }
+}
+
+/* Zoomed in, or a very small phone: two figures instead of three (the sorted one stays), so the names aren't cut short. */
+@media (width < 22.5rem) {
+  .wrap :is(thead, tbody) tr > :nth-last-child(1 of :global(.on):not(:global(.sorted), [aria-sort], .empty)) {
+    display: none;
   }
 }
