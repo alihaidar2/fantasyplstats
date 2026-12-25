@@ -10,6 +10,8 @@ import { playerPath } from "@/lib/site";
 import {
   formatTenths,
   horizonLabel,
+  overLimitNote,
+  resultingSquad,
   SQUAD_SIZE,
   TRANSFER_HIT,
   transferHitCost,
@@ -271,6 +273,8 @@ export function TransferIdeas({
       }
     : null;
 
+  /** For a squad a real-life transfer has left with more than three from a club. */
+  const overLimit = overLimitNote(resultingSquad(plan), data.byId);
   const shown = all ? result.ideas : result.ideas.slice(0, FIRST_IDEAS);
 
   return (
@@ -300,6 +304,12 @@ export function TransferIdeas({
 
       {canSuggest(plan) && (
         <>
+          {overLimit && (
+            <p className="panel max-w-prose px-4 py-3.5 text-[15px] leading-normal text-fg2 md:px-6">
+              {overLimit} So only players from there are suggested out.
+              {result.waiting.length > 0 && ` ${names(result.waiting)} can only go in the same transfers or after them.`}
+            </p>
+          )}
           {result.ideas.length > 0 && (
             <ul className="grid gap-3 md:gap-[18px] lg:grid-cols-2">
               {shown.map((idea) => (
@@ -319,12 +329,14 @@ export function TransferIdeas({
               Show all {result.ideas.length} ideas
             </button>
           )}
-          {result.ideas.length === 0 && result.stuck.length === 0 && (
+          {result.ideas.length === 0 && (overLimit || result.stuck.length === 0) && (
             <p className="panel px-4 py-4 text-[15px] text-fg md:px-6">
-              Nothing in your squad stands out as a problem, so there is no transfer to suggest.
+              {overLimit
+                ? "Nobody within your money ranks higher than the players you could sell, so there is no transfer to suggest."
+                : "Nothing in your squad stands out as a problem, so there is no transfer to suggest."}
             </p>
           )}
-          {result.stuck.length > 0 && (
+          {!overLimit && result.stuck.length > 0 && (
             <p className="text-sm text-subtle">
               No better replacement within your money and the club limit for {names(result.stuck)}.
             </p>

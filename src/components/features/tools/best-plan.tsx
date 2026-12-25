@@ -26,7 +26,7 @@ import {
   WILDCARD_PLAN_SHOWN,
   type BestPlanOptions,
 } from "@/lib/stats/best-plan";
-import { formatTenths, startTransfers, TRANSFER_HIT, transferSummary, type PlannerState, type ToolPlayer, type ToolsData } from "@/lib/stats/tools";
+import { formatTenths, overLimitNote, resultingSquad, startTransfers, TRANSFER_HIT, transferSummary, type PlannerState, type ToolPlayer, type ToolsData } from "@/lib/stats/tools";
 import { CLOSE_TO_EVEN, type PlanWeek, type SolvedPlans, type TransferPlan } from "@/lib/stats/transfer-plan";
 import { cn } from "@/lib/utils";
 import { PlannerShirt } from "./planner-shirt";
@@ -286,6 +286,8 @@ export function BestPlan({
   const horizon = Math.max(1, Math.min(options.horizon, weeks.length));
   const wildcard = WILDCARD_PLAN_SHOWN && options.wildcard != null && options.wildcard < horizon ? options.wildcard : null;
   /** What the plan starts from, as the planner has it: said under the options, because a plan is only as good as these. */
+  /** For a squad a real-life transfer has left with more than three from a club. */
+  const overLimit = block ? null : overLimitNote(resultingSquad(plan), data.byId);
   const holding = block ? null : transferSummary(startTransfers(plan, data.byId), data.byId);
   /** Players whose expected points are the visitor's own (your-view.ts). */
   const own = data.players.filter((p) => p.own);
@@ -442,6 +444,11 @@ export function BestPlan({
                 prices. Change &ldquo;In the bank now&rdquo; and &ldquo;Free transfers&rdquo; in the planner&apos;s figures if they aren&apos;t yours.
                 {wildcard !== null &&
                   ` A Wildcard makes every change in Gameweek ${weeks[wildcard]} free and leaves your free transfers as they were. There is one for each half of the season; the planner can't know whether you still have yours.`}
+              </p>
+            )}
+            {overLimit && (
+              <p className="max-w-prose text-[15px] leading-normal text-fg2">
+                {overLimit} Plans keep to that{wildcard !== null && ", and a Wildcard's squad has three from a club at most"}.
               </p>
             )}
             <Listed label="Keeping" ids={options.keep} data={data} onRemove={(p) => change({ keep: options.keep.filter((x) => x !== p) })} />

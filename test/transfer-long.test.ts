@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { DEFAULT_PLAN_OPTIONS, HORIZON_EVIDENCE, LONG_EVIDENCE, LONG_PLAN_SHOWN, needsLongSearch, planBlock, planGameweeks, planInput, publishedPoints, WILDCARD_PLAN_SHOWN } from "../src/lib/stats/best-plan";
 import { decodeToolsData, EMPTY_STATE, type PlannerState, type PositionId, type ToolsData } from "../src/lib/stats/tools";
 import { applyViews } from "../src/lib/stats/your-view";
-import { inputProblem, type SolverPlayer, type TransferPlan } from "../src/lib/stats/transfer-plan";
+import { clubsOverLimit, inputProblem, type SolverPlayer, type TransferPlan } from "../src/lib/stats/transfer-plan";
 import { longInputProblem, longPlanFrom, MAX_PLAN_GAMEWEEKS, solveLongPlans, type LongInput } from "../src/lib/stats/transfer-long";
 import { planFrom, solvePlans } from "../src/lib/stats/transfer-solver";
 import { LONG_HORIZON, LONG_HORIZON_WEIGHTS } from "../src/lib/stats/projections/constants";
@@ -64,6 +64,7 @@ function checkLongPlan(i: LongInput, plan: TransferPlan): number {
   let free = i.freeTransfers;
   let value = 0;
   let paid = 0;
+  let moved = false;
   expect(plan.weeks).toHaveLength(i.weights.length);
   plan.weeks.forEach((week, w) => {
     for (const id of week.out) expect(squad.has(id)).toBe(true);
@@ -72,7 +73,9 @@ function checkLongPlan(i: LongInput, plan: TransferPlan): number {
     squad = new Set([...[...squad].filter((id) => !week.out.includes(id)), ...week.in]);
     expect([...squad].sort()).toEqual([...week.squad].sort());
     for (const p of [1, 2, 3, 4]) expect([...squad].filter((id) => at.get(id)!.position === p)).toHaveLength(PLACES[p]);
-    for (const id of squad) expect([...squad].filter((other) => at.get(other)!.teamId === at.get(id)!.teamId).length).toBeLessThanOrEqual(3);
+    // More than three from a club can only be left over from before the first transfers, and never in the Wildcard's squad.
+    moved ||= week.in.length > 0 || w === i.wildcard;
+    if (moved) for (const id of squad) expect([...squad].filter((other) => at.get(other)!.teamId === at.get(id)!.teamId).length).toBeLessThanOrEqual(3);
     for (const id of week.out) bank += at.get(id)!.price;
     for (const id of week.in) bank -= at.get(id)!.price;
     expect(bank).toBeGreaterThanOrEqual(0);
@@ -145,6 +148,7 @@ function tryEverything(i: LongInput): number {
     }
     if (cost <= budget && [...clubs.values()].every((n) => n <= 3)) squads.push(squad);
   }
+  const start = [...i.squad].sort((a, b) => a - b);
   const memo = new Map<string, number>();
   const visit = (squad: number[], w: number, free: number, hits: number): number => {
     if (w === i.weights.length) return 0;
@@ -152,9 +156,11 @@ function tryEverything(i: LongInput): number {
     if (memo.has(key)) return memo.get(key)!;
     const now = new Set(squad);
     let best = -Infinity;
-    for (const next of squads) {
+    const wild = w === i.wildcard;
+    // The squad may stand as it is, whatever its clubs, until something is bought.
+    const standing = squad.join() === start.join() && !wild && !squads.some((next) => next.join() === start.join()) ? [start] : [];
+    for (const next of [...squads, ...standing]) {
       const made = next.filter((id) => !now.has(id)).length;
-      const wild = w === i.wildcard;
       const paid = wild ? 0 : Math.max(0, made - free);
       if (hits + paid > (i.maxHits ?? 0)) continue;
       const after = wild ? free : Math.min(5, Math.max(0, free - made) + 1);
@@ -163,7 +169,7 @@ function tryEverything(i: LongInput): number {
     memo.set(key, best);
     return best;
   };
-  return visit([...i.squad].sort((a, b) => a - b), 0, i.freeTransfers, 0);
+  return visit(start, 0, i.freeTransfers, 0);
 }
 
 const solved = (i: LongInput) => {
@@ -364,6 +370,68 @@ describe("the longer search against the exact one, on one to three gameweeks", (
       if (exact - found < 1e-6) same++;
     }
     expect(same / cases).toBeGreaterThanOrEqual(0.8);
+  }, 240_000);
+});
+
+describe("a longer plan from a squad with more than three from one club", () => {
+  // Club 1 has four: a player of the squad moved there.
+  const four = own({ 101: { teamId: 1 }, 201: { teamId: 1 }, 301: { teamId: 1 }, 401: { teamId: 1 }, 204: { teamId: 9 }, 302: { teamId: 9 } });
+  const five = four.map((p) => (p.id === 402 ? { ...p, teamId: 1 } : p));
+
+  it("keeps them all while nothing is worth buying, and sells one with the first transfer", () => {
+    expect(clubsOverLimit(four)).toEqual(new Map([[1, 4]]));
+    expect(solved(input([], {}, four)).best.transfers).toBe(0);
+    // 305 is the one he would replace, but FPL wouldn't confirm a transfer that leaves all four.
+    expect(solved(input([market(311, flat(6))], {}, four)).best.weeks[0]).toMatchObject({ out: [301], in: [311] });
+    expect(solved(input([market(311, flat(6))], { keep: [301] }, four)).best.transfers).toBe(0);
+  });
+
+  it("waits until it has the transfers to sell two of five together, or pays for one", () => {
+    const better = [market(211, flat(6)), market(311, flat(6), { teamId: 16 }), market(411, flat(6), { teamId: 17 })];
+    expect(solved(input(better, {}, five)).best.weeks.map((w) => w.in.length)).toEqual([0, 2, 1, 0, 0, 0]);
+    const stars = better.map((p) => ({ ...p, points: flat(12) }));
+    expect(solved(input(stars, { maxHits: 1 }, five)).best.weeks[0]).toMatchObject({ paid: 1, in: expect.objectContaining({ length: 2 }) });
+  });
+
+  it("goes back to three with a Wildcard, even when nobody better is for sale", () => {
+    const i = input([market(211, flat(3)), market(311, flat(0.5))], { wildcard: 2 }, four);
+    const { best } = solved(i);
+    expect(best.weeks.map((w) => w.in.length)).toEqual([0, 0, 1, 0, 0, 0]);
+    // 201 for 211 costs a point a gameweek, and 301 for 311 more.
+    expect(best.weeks[2]).toMatchObject({ out: [201], in: [211] });
+    // Not when all four are to be kept, or when there is nobody to buy.
+    expect(longInputProblem({ ...i, keep: [101, 201, 301, 401] })).toMatch(/3 players from a club at most/);
+    expect(longInputProblem({ ...i, keep: [101, 201, 301] })).toBeNull();
+    expect(() => solveLongPlans(input([], { wildcard: 0 }, four))).toThrow(/no squad a Wildcard could pick/);
+  });
+
+  it("finds the best value in most small random worlds, never an illegal plan or more than there is", () => {
+    let exact = 0;
+    let cases = 0;
+    for (let round = 0; round < 16; round++) {
+      const weeks = 1 + (round % 4);
+      const { random, squad, extra } = randomWorld(900 + round, weeks, 5);
+      const full = round % 2 === 0 ? four : five;
+      const wildcard = round % 3 === 2 ? random(weeks) : null;
+      const i = input(
+        extra,
+        { weights: WEIGHTS.slice(0, weeks), bank: 10 + random(3) * 10, freeTransfers: 1 + random(2), maxHits: random(2), wildcard },
+        squad.map((p, k) => ({ ...p, teamId: full[k].teamId })),
+      );
+      const best = tryEverything(i);
+      // So few players for sale that no squad is back at three within the money.
+      if (best === -Infinity) {
+        expect(() => solveLongPlans(i)).toThrow(/no squad a Wildcard could pick/);
+        continue;
+      }
+      const found = checkLongPlan(i, solved(i).best);
+      expect(found).toBeLessThanOrEqual(best + 1e-6);
+      // Further out than for an ordinary squad: the worst of these has five from a club and a Wildcard.
+      expect(best - found).toBeLessThan(3);
+      cases++;
+      if (best - found < 1e-6) exact++;
+    }
+    expect(exact / cases).toBeGreaterThanOrEqual(0.75);
   }, 240_000);
 });
 

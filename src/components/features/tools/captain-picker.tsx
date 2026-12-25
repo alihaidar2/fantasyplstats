@@ -22,7 +22,7 @@ import { CAPTAIN_DATA_PATH, captainCandidates, firstCompared, isCaptainFile, mat
 import { applyNews } from "@/lib/stats/planner-news";
 import type { GameweekDeadline } from "@/lib/stats/saved-squad";
 import { fieldedTeam, type TeamAnswer } from "@/lib/stats/team-import";
-import { decodePlannerState, encodePlannerState, LOW_START_CHANCE, positionRule, resultingSquad, SQUAD_SIZE, TOOLS_PATHS, type PlannerState, type ToolsData } from "@/lib/stats/tools";
+import { decodePlannerState, encodePlannerState, LOW_START_CHANCE, overLimitFor, positionRule, resultingSquad, SQUAD_SIZE, TOOLS_PATHS, type PlannerState, type ToolsData } from "@/lib/stats/tools";
 import { createVersionedRequest } from "@/lib/stats/versioned-request";
 import { nextSavedPlan, putPlan, type SavedPlan } from "./planner-storage";
 import { TeamImport } from "./team-import";
@@ -398,6 +398,7 @@ function Picker({ data: built, file, season, deadlines, example }: Readonly<Omit
   const plan = React.useMemo(() => decodePlannerState(search, built.byId).state, [search, built]);
   const own = React.useMemo(() => resultingSquad(plan), [plan]);
   const isOwn = own.length === SQUAD_SIZE;
+  const overLimit = isOwn ? overLimitFor(plan, built) : null;
   const sample = React.useMemo(() => (example ?? []).filter((id) => built.byId.has(id)), [example, built]);
   const squad = isOwn ? own : sample;
 
@@ -438,6 +439,7 @@ function Picker({ data: built, file, season, deadlines, example }: Readonly<Omit
                   </button>
                 </>
               )}
+              {overLimit && ` ${overLimit} Who you captain doesn't depend on it.`}
             </p>
           ) : (
             <>
