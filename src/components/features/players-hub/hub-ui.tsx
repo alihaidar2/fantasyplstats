@@ -1,9 +1,11 @@
 import { POS_CLASS } from "@/components/common/pos";
 import Link from "next/link";
 import type * as React from "react";
+import { JsonLd } from "@/components/common/json-ld";
 import { Shirt } from "@/components/common/shirt";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { playerPath } from "@/lib/site";
+import { pageBreadcrumb } from "@/lib/structured-data";
 import type { HubPlayer } from "@/lib/stats/players-hub";
 import { Band } from "@/components/layout/band";
 import { getOpinions } from "@/lib/data";
@@ -52,6 +54,7 @@ export function HubPage({
       <Band title={title} lead={intro} aside={aside}>
         {note && <p className={css.note}>{note}</p>}
       </Band>
+      <JsonLd data={pageBreadcrumb(path)} />
       <HubNav current={path} />
       {children}
     </div>

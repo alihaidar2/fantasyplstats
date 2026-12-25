@@ -9,9 +9,9 @@ import { TOOLS_PATHS, type PositionId } from "@/lib/stats/tools";
 import styles from "./tools-index.module.css";
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL tools",
+  title: "Free FPL tools: transfers, captains, chips and leagues",
   description:
-    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, a mini-league hub, a chip planner and a captain comparison.",
+    "Free Fantasy Premier League tools: a transfer planner, player and captain comparisons, a chip planner, a mini-league hub and a review of your season.",
   path: TOOLS_PATHS.hub,
 });
 

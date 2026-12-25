@@ -28,7 +28,7 @@ const PATH = PLAYERS_HUB_PATHS.suspensions;
 export const metadata: Metadata = pageMetadata({
   title: "FPL suspension watch: players one booking from a ban",
   description:
-    "Premier League players one yellow card away from a suspension, most-owned in Fantasy Premier League first, with the matches left before the cut-off and everyone suspended now.",
+    "Players one yellow card from a Premier League ban, most-owned in FPL first, with the matches left before the cut-off, and everyone suspended now.",
   path: PATH,
 });
 
