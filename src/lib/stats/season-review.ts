@@ -383,6 +383,15 @@ export interface Headline {
   text: string;
 }
 
+/**
+ * Whether a headline figure reads as points won or lost. Every bench scores
+ * something: it is a loss only past what the tracked managers leave.
+ */
+export function headlineTone({ key, value, against }: Headline): "up" | "down" | "flat" {
+  if (!value || (key === "bench" && !(against !== null && against < 0))) return "flat";
+  return value > 0 ? "up" : "down";
+}
+
 export interface CompareRow {
   label: string;
   you: string;
@@ -399,6 +408,9 @@ export interface SeasonReview {
   pending: number | null;
   /** Gameweeks whose team FPL didn't give in time. */
   missing: number;
+  /** FPL's season total after the newest counted gameweek, hits taken off, and the overall rank then. Null when FPL's record of it didn't arrive. */
+  total: number | null;
+  rank: number | null;
   /** Whether so few gameweeks are counted that nothing here says much (SMALL_SAMPLE). */
   small: boolean;
   headline: Headline[];
@@ -417,6 +429,8 @@ export interface SeasonReview {
   transfers: {
     rows: TransferRow[];
     totals: Record<Horizon, Tally>;
+    /** The horizon the headline figure is over: 3 gameweeks, or 1 until any moves have 3. */
+    shown: Horizon;
     /** Hits paid in the gameweeks counted for each horizon. */
     hits: Record<Horizon, number>;
     /** Gameweeks' moves that can't be worked out: a team on one side is missing. */
@@ -586,7 +600,7 @@ export function buildSeasonReview(answer: SeasonAnswer, context: SeasonContext, 
       .filter(Boolean)
       .join(" ");
   };
-  const transfers: SeasonReview["transfers"] = transferRows.length || unread ? { rows: transferRows, totals, hits: hitsBy, unread, text: transferText() } : null;
+  const transfers: SeasonReview["transfers"] = transferRows.length || unread ? { rows: transferRows, totals, shown, hits: hitsBy, unread, text: transferText() } : null;
 
   // ── Bench, hits, chips, gameweeks ──
   const benchKnown = new Map(answer.weeks.flatMap((w) => (w[4] === null ? [] : [[w[0], w[4]] as const])));
@@ -777,6 +791,7 @@ export function buildSeasonReview(answer: SeasonAnswer, context: SeasonContext, 
   };
   const nameOf: Record<HeadlineKey, string> = { captaincy: "captaincy", transfers: "transfers", bench: "the bench", hits: "hits" };
   const small = counted < SMALL_SAMPLE;
+  const latest = season.find((w) => w.gameweek === through);
   const verdict = [
     worst ? `Your biggest loss is ${nameOf[worst.key]}: ${signed(worst.against)} ${benchmarkOf[worst.key]}.` : "None of the four cost you points against its benchmark.",
     bestOf ? `Your biggest gain is ${nameOf[bestOf.key]}: ${signed(bestOf.against)} ${benchmarkOf[bestOf.key]}.` : "",
@@ -793,6 +808,8 @@ export function buildSeasonReview(answer: SeasonAnswer, context: SeasonContext, 
       through,
       pending: answer.gameweek > through ? answer.gameweek : null,
       missing: answer.missing,
+      total: latest?.totalPoints ?? null,
+      rank: latest?.overallRank ?? null,
       small,
       headline,
       verdict,
