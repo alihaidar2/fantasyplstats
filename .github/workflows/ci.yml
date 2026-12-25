@@ -76,6 +76,9 @@ jobs:
           done
           grep -q 'aria-label="Points, GW1 to GW' out/players/154561/index.html || { echo "::error::Player 1's charts aren't in the HTML"; exit 1; }
           grep -q 'id="latest"' out/players/availability/index.html || { echo "::error::The availability page has no Latest news"; exit 1; }
+          for page in out/players/index.html out/players/prices/index.html out/index.html; do
+            grep -q 'As of ' "$page" || { echo "::error::$page doesn't say when its flags and prices are from"; exit 1; }
+          done
           grep -q 'class="lead now"' out/players/154561/index.html || { echo "::error::Player 1's page has no line about his availability"; exit 1; }
           test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
           test -s out/fixtures/swings/index.html || { echo "::error::Missing or empty out/fixtures/swings/index.html"; exit 1; }
