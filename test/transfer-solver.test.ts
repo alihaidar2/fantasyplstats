@@ -4,6 +4,7 @@ import {
   checkSquad,
   decodeToolsData,
   EMPTY_STATE,
+  keepBlockReason,
   resultingSquad,
   startTransfers,
   transferSummary,
@@ -12,7 +13,7 @@ import {
   type ToolsData,
   type ToolsDataFile,
 } from "../src/lib/stats/tools";
-import { inputProblem, type SolveInput, type SolverPlayer } from "../src/lib/stats/transfer-plan";
+import { clubsOverLimit, inputProblem, type SolveInput, type SolverPlayer } from "../src/lib/stats/transfer-plan";
 import { bestLineup, mostTransfers, sameFirstMove, solvePlans, worthBuying } from "../src/lib/stats/transfer-solver";
 import { checkPlan } from "./plan-rules";
 
@@ -226,10 +227,11 @@ describe("inputs that can't be planned for", () => {
       expect(() => solvePlans(i)).toThrow(why);
     }
     expect(inputProblem(input([]))).toBeNull();
-    // More than three from a club is refused for everyone but this solver.
+    // More than three from a club may stand, but not after transfers made for this gameweek.
     const four = input([], {}, own({ 101: { teamId: 1 }, 102: { teamId: 1 }, 201: { teamId: 1 }, 202: { teamId: 1 } }));
-    expect(inputProblem(four)).toMatch(/more than 3/);
-    expect(inputProblem(four, "allow")).toBeNull();
+    expect(inputProblem(four)).toBeNull();
+    expect(inputProblem({ ...four, justBought: [203] })).toMatch(/more than 3 players from one club/);
+    expect(inputProblem({ ...input([]), justBought: [203] })).toBeNull();
   });
 });
 
@@ -357,13 +359,44 @@ describe("a squad with more than three from one club", () => {
       const extra = [111, 211, 311, 312, 411].slice(0, 3 + random(3)).map((id, n) => vary(market(id, [], { teamId: n < 2 ? 1 : 2 + random(8) })));
       const squad = round % 3 === 0 ? four.map((p) => ([102, 202, 303, 402].includes(p.id) ? { ...p, teamId: 2 } : p)) : four;
       const i = input(extra, { weights: HORIZON.slice(0, 1 + random(2)), bank: random(3) * 10, freeTransfers: 1 + random(2), maxHits: random(2) }, squad.map(vary));
-      expect(inputProblem(i)).toMatch(/more than 3/);
+      expect(clubsOverLimit(i.players.slice(0, 15)).size).toBe(round % 3 === 0 ? 2 : 1);
       const { best } = solved(i);
       expect(checkPlan(i, best)).toBeCloseTo(tryEverything(i), 4);
       if (best.weeks.some((w) => w.in.some((id) => i.players.find((p) => p.id === id)!.teamId === 1))) bought++;
     }
     // Some of the best plans do buy from the full club, by selling two of its players.
     expect(bought).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("sells two of five together, which one free transfer can't do", () => {
+    const five = four.map((p) => (p.id === 402 ? { ...p, teamId: 1 } : p));
+    const better = [market(211, [6, 6, 6]), market(311, [6, 6, 6], { teamId: 16 }), market(411, [6, 6, 6], { teamId: 17 })];
+    // Nothing in the first gameweek, because one sale leaves four; two in the second.
+    expect(solved(input(better, {}, five)).best.weeks.map((w) => w.in.length)).toEqual([0, 2, 1]);
+    // A paid transfer does it at once, when it is worth the 4 points.
+    const stars = better.map((p) => ({ ...p, points: [12, 12, 12] }));
+    expect(solved(input(stars, { maxHits: 1 }, five)).best.weeks[0]).toMatchObject({ paid: 1, in: expect.objectContaining({ length: 2 }) });
+    // And over one gameweek with one free transfer, the squad stands.
+    expect(solved(input(better, { weights: [1] }, five)).best.transfers).toBe(0);
+    expect(solved(input(better, { weights: [1], freeTransfers: 2 }, five)).best.weeks[0].in).toHaveLength(2);
+  });
+
+  it("is searched the same when the work is split into the smallest pieces", () => {
+    // `searchPlans` guesses some good plans first when it has to split: a guess that kept all four of the club
+    // would be worth more than any plan there is, and hide them all.
+    let seed = 23;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const small = { lines: 3, seen: 40, looks: 40 };
+    for (let round = 0; round < 40; round++) {
+      const vary = (p: SolverPlayer): SolverPlayer => ({ ...p, price: 40 + random(5) * 10, points: [0, 1, 2].map(() => random(800) / 100) });
+      const extra = [111, 211, 311, 312, 411].map((id, n) => vary(market(id, [], { teamId: n < 2 ? 1 : 2 + random(8) })));
+      const squad = round % 2 === 0 ? four : own();
+      const i = input(extra, { weights: HORIZON.slice(0, 1 + random(3)), bank: random(3) * 10, freeTransfers: 1 + random(2), maxHits: random(2) }, squad.map(vary));
+      const whole = solvePlans(i);
+      const pieces = solvePlans(i, undefined, small);
+      expect(pieces.best.value).toBeCloseTo(whole.best.value, 6);
+      expect(pieces.alternatives.map((p) => p.value)).toEqual(whole.alternatives.map((p) => p.value));
+    }
   }, 60_000);
 });
 
@@ -463,6 +496,24 @@ describe("the best plan in the planner", () => {
     expect(planBlock(state({ chip: "bench" }), data)).toBeNull();
     expect(planBlock(state({ squad: SQUAD.slice(1) }), data)).toMatch(/full squad/);
     expect(planBlock(state({ transfers: [{ out: 305, in: null }] }), data)).toMatch(/full squad/);
+  });
+
+  it("plans for a squad a real-life move left with four from a club, but not after transfers that keep all four", () => {
+    // 202 (club 4), 303 (club 2) and 304 (club 3) have moved to club 1, where 101 is already.
+    const data = world(two);
+    for (const id of [202, 303, 304]) Object.assign(data.byId.get(id)!, { teamId: 1, team: "T1" });
+    expect(clubsOverLimit(SQUAD.map((id) => data.byId.get(id)!)).get(1)).toBeGreaterThan(3);
+    const over = clubsOverLimit(SQUAD.map((id) => data.byId.get(id)!)).get(1)! - 3;
+    expect(planBlock(state(), data)).toBeNull();
+    const i = planInput(state({ freeTransfers: over }), data)!;
+    const { best } = solved(i);
+    expect(best.weeks[0].out.filter((id) => data.byId.get(id)!.teamId === 1)).toHaveLength(over);
+    // Applied in the planner, it can be kept.
+    const applied = applyFirstMove(state({ freeTransfers: over }), best, data.byId);
+    expect(resultingSquad(applied).filter((id) => data.byId.get(id)!.teamId === 1)).toHaveLength(3);
+    expect(keepBlockReason(applied, data.byId)).toBeNull();
+    // A transfer that leaves the club as it was is one FPL wouldn't confirm: nothing is planned on top of it.
+    expect(planBlock(state({ transfers: [{ out: 305, in: 311 }] }), data)).toMatch(/leave you with \d T1 players, so FPL wouldn't confirm them/);
   });
 
   it("makes the first gameweek's transfers with the planner's own functions", () => {
