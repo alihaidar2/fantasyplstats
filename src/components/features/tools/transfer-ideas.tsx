@@ -274,7 +274,7 @@ export function TransferIdeas({
     : null;
 
   /** For a squad a real-life transfer has left with more than three from a club. */
-  const overLimit = overLimitNote(resultingSquad(plan), data.byId);
+  const overLimit = overLimitNote(resultingSquad(plan), data.byId, true);
   const shown = all ? result.ideas : result.ideas.slice(0, FIRST_IDEAS);
 
   return (
@@ -306,8 +306,8 @@ export function TransferIdeas({
         <>
           {overLimit && (
             <p className="panel max-w-prose px-4 py-3.5 text-[15px] leading-normal text-fg2 md:px-6">
-              {overLimit} So only players from there are suggested out.
-              {result.waiting && result.waiting.length > 0 && ` ${names(result.waiting)} can only go in the same transfers or after them.`}
+              {overLimit} So nobody from another club is suggested out.
+              {result.waiting && result.waiting.length > 0 && ` Others with a problem can go in the same transfers or after them: ${names(result.waiting)}.`}
             </p>
           )}
           {result.ideas.length > 0 && (

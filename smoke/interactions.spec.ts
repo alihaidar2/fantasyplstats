@@ -1089,16 +1089,17 @@ test("a squad a real-life transfer left with four from a club is planned for eve
   const { state, four, others } = squadWithFour();
   const team = four[0].team;
   const note = `You have 4 ${team} players. FPL allows that when a player changes clubs`;
+  const short = `4 ${team} players: your next transfer has to sell one of them.`;
   await page.goto(`${PATHS.planner}?${encodePlannerState(state, tools.season)}`);
   const rules = page.getByRole("region", { name: "Squad rules" });
   await expect(rules).toContainText("Your squad is complete");
   await expect(rules).toContainText(note);
   await expect(rules).not.toContainText("Rule broken");
-  await expect(page.getByRole("region", { name: "Transfer ideas" })).toContainText(note);
+  await expect(page.getByRole("region", { name: "Transfer ideas" })).toContainText(short);
 
   // The exact plan, and the longer look with a Wildcard: both sell one of the four with their first transfers.
   const panel = page.getByRole("region", { name: "Best plan" });
-  await expect(panel).toContainText(note);
+  await expect(panel).toContainText(short);
   const { best } = solvePlans(planInput(state, tools)!);
   await panel.getByRole("button", { name: "Find the best plan" }).click();
   await expect(panel.getByRole("group", { name: "The best plan" })).toBeVisible();
@@ -1125,9 +1126,9 @@ test("a squad a real-life transfer left with four from a club is planned for eve
   await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(note);
   await expect(page.getByRole("region", { name: "Bench Boost", exact: true })).toBeVisible();
   await page.goto(PATHS.captain);
-  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(note);
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(short);
   await page.goto(PATHS.home);
-  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(`4 ${team} players: your next transfer has to sell one of them.`);
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(short);
 });
 
 test("the squad planner acts on the player selected on the pitch", async ({ page }) => {

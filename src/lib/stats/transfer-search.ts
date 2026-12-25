@@ -397,12 +397,41 @@ interface Line {
   cost: number[];
   /** Players from each club in each gameweek, three bits a club, ten clubs a number: two numbers a gameweek. */
   clubs: number[];
+  /** Worked out the first time a plan is made with it (`strengthOf`): most never are. */
+  strength: Strength | null;
+}
+
+interface Strength {
   /** `value[w * 6 + s]`: what the line is worth in gameweek w with its best s starters (−Infinity if it hasn't s). */
   value: number[];
   /** The most the armband adds in each gameweek. */
   armband: number[];
-  /** A number for its players in the first gameweek: the same players, the same number. */
-  first: number;
+  /** Its players in the first gameweek. */
+  first: string;
+}
+
+function strengthOf(line: Line, { players, horizon }: SearchProblem): Strength {
+  if (line.strength) return line.strength;
+  const { picks } = line;
+  const value = new Array<number>(horizon * 6).fill(-Infinity);
+  const armband = new Array<number>(horizon).fill(0);
+  let first = "";
+  for (let w = 0; w < horizon; w++) {
+    let held = 0;
+    const starts: number[] = [];
+    for (let i = 0; i < picks.length; i += 2) {
+      if (!((picks[i + 1] >> w) & 1)) continue;
+      const p = players[picks[i]];
+      if (w === 0) first += `${picks[i]},`;
+      held += p.hold[w];
+      starts.push(p.start[w]);
+      armband[w] = Math.max(armband[w], p.armband[w]);
+    }
+    starts.sort((a, b) => b - a);
+    value[w * 6] = held;
+    for (let s = 0; s < starts.length; s++) value[w * 6 + s + 1] = value[w * 6 + s] + starts[s];
+  }
+  return (line.strength = { value, armband, first });
 }
 
 /** A club with four or more: its third bit is set. Three plus three still fits. */
@@ -530,9 +559,9 @@ function restOf(least: readonly Float64Array[], transferLoss: Float64Array, coun
 }
 
 /**
- * Every way to fill one position in all the gameweeks with losses of at most `reach`, least loss first;
- * null if there are more than `limits` allow. `rest` is what the others lose at least beside it. `firsts`
- * numbers the first gameweek's players, for the whole search.
+ * Every way to fill one position in all the gameweeks with losses of at most `reach`, least loss first (worked out
+ * when asked for: the other positions' lists may turn out too long, and then this one isn't used);
+ * null if there are more than `limits` allow. `rest` is what the others lose at least beside it.
  */
 function linesWithin(
   problem: SearchProblem,
@@ -542,9 +571,8 @@ function linesWithin(
   reach: number,
   rest: Float64Array,
   { base: digit, most, size, codes, total }: Counts,
-  firsts: Map<string, number>,
   limits: SearchLimits,
-): Line[] | null {
+): (() => Line[]) | null {
   const { horizon, players, squad, perClub } = problem;
   const places = squad[line];
   // For each player and each count of places filled so far (one digit a gameweek), the least loss that
@@ -561,9 +589,11 @@ function linesWithin(
     const options = ways[k].flatMap((way, i) => {
       if (priced.loss[k][i] > reach) return [];
       const buys = Array.from({ length: horizon }, (_, w) => (buysIn(p, way, w) ? 1 : 0));
-      return [{ way, loss: priced.loss[k][i], step: step(way), code: codeOf(buys, digit) }];
+      // Where his club is counted for this way: the gameweeks he is held in and its limit holds.
+      const counted = Array.from({ length: horizon }, (_, w) => w).filter((w) => (way >> w) & 1 && limited(problem, p.club, w)).map((w) => 2 * w + (p.club < 10 ? 0 : 1));
+      return [{ way, loss: priced.loss[k][i], step: step(way), code: codeOf(buys, digit), counted }];
     });
-    return [{ k, options: options.sort((a, b) => a.loss - b.loss) }];
+    return [{ k, options: options.sort((a, b) => a.loss - b.loss), shift: 3 * (p.club % 10) }];
   });
 
   const fits = (state: number, way: number) => {
@@ -593,40 +623,45 @@ function linesWithin(
     for (let unit = 1; unit < size; unit *= digit) restFrom[code] = Math.min(restFrom[code], restFrom[code + unit]);
   }
 
-  // Who is held and how, and no more until it is clear that the list is short enough to use.
-  const found: Pick<Line, "loss" | "code" | "picks" | "clubs">[] = [];
+  // What is found, end to end in plain memory: most of a hard search goes into lists that turn out too long,
+  // and an object for each entry cost more than finding it.
+  const width = 2 * places * horizon;
+  const block = 2 * horizon;
+  let held = 0;
+  let losses = new Float64Array(256);
+  let lineCodes = new Int32Array(256);
+  let allPicks = new Int32Array(256 * width);
+  let picked = new Int32Array(256);
+  let allClubs = new Int32Array(256 * block);
+  const grow = () => {
+    const more = <T extends Float64Array | Int32Array>(old: T): T => {
+      const next = new (old.constructor as new (length: number) => T)(2 * old.length);
+      next.set(old);
+      return next;
+    };
+    [losses, lineCodes, allPicks, picked, allClubs] = [more(losses), more(lineCodes), more(allPicks), more(picked), more(allClubs)];
+  };
   let seen = 0;
-  const full = () => found.length > limits.lines || seen > limits.seen;
+  const full = () => held > limits.lines || seen > limits.seen;
   const picks: number[] = [];
   const clubs = new Array<number>(horizon * 2).fill(0);
   const finish = (loss: number, code: number) => {
-    if (loss + rest[code] <= reach) found.push({ loss, code, picks: picks.slice(), clubs: clubs.slice() });
+    if (loss + rest[code] > reach) return;
+    if (held === losses.length) grow();
+    losses[held] = loss;
+    lineCodes[held] = code;
+    for (let i = 0; i < picks.length; i++) allPicks[held * width + i] = picks[i];
+    picked[held] = picks.length;
+    for (let i = 0; i < block; i++) allClubs[held * block + i] = clubs[i];
+    held++;
   };
-  /** What a line costs and is worth. */
-  const complete = ({ loss, code, picks, clubs }: (typeof found)[number]): Line => {
+  const complete = (at: number): Line => {
+    const picks = Array.from(allPicks.subarray(at * width, at * width + picked[at]));
     const cost = new Array<number>(horizon).fill(0);
-    const value = new Array<number>(horizon * 6).fill(-Infinity);
-    const armband = new Array<number>(horizon).fill(0);
-    let first = "";
-    for (let w = 0; w < horizon; w++) {
-      let held = 0;
-      const starts: number[] = [];
-      for (let i = 0; i < picks.length; i += 2) {
-        if (!((picks[i + 1] >> w) & 1)) continue;
-        const p = players[picks[i]];
-        if (w === 0) first += `${picks[i]},`;
-        cost[w] += p.price;
-        held += p.hold[w];
-        starts.push(p.start[w]);
-        armband[w] = Math.max(armband[w], p.armband[w]);
-      }
-      starts.sort((a, b) => b - a);
-      value[w * 6] = held;
-      for (let s = 0; s < starts.length; s++) value[w * 6 + s + 1] = value[w * 6 + s] + starts[s];
+    for (let i = 0; i < picks.length; i += 2) {
+      for (let w = 0; w < horizon; w++) if ((picks[i + 1] >> w) & 1) cost[w] += players[picks[i]].price;
     }
-    let id = firsts.get(first);
-    if (id === undefined) firsts.set(first, (id = firsts.size));
-    return { loss, picks, code, cost, clubs, value, armband, first: id };
+    return { loss: losses[at], picks, code: lineCodes[at], cost, clubs: Array.from(allClubs.subarray(at * block, (at + 1) * block)), strength: null };
   };
   const visit = (m: number, state: number, loss: number, code: number) => {
     if (full() || loss + toFinish[m][state] + restFrom[code] > reach) return;
@@ -635,8 +670,8 @@ function linesWithin(
       finish(loss, code);
       return;
     }
-    const { k, options } = members[m];
-    const p = players[k];
+    const { k, options, shift } = members[m];
+    const one = 1 << shift;
     const after = toFinish[m + 1];
     for (const o of options) {
       if (loss + o.loss > reach) break;
@@ -648,26 +683,22 @@ function linesWithin(
         continue;
       }
       let crowded = false;
-      const slot = p.club < 10 ? 0 : 1;
-      const one = 1 << (3 * (p.club % 10));
-      for (let w = 0; w < horizon; w++) {
-        if ((o.way >> w) & 1 && limited(problem, p.club, w)) {
-          clubs[2 * w + slot] += one;
-          if ((clubs[2 * w + slot] / one & 7) > perClub) crowded = true;
-        }
+      for (const at of o.counted) {
+        clubs[at] += one;
+        if (((clubs[at] >> shift) & 7) > perClub) crowded = true;
       }
       if (!crowded) {
         picks.push(k, o.way);
         visit(m + 1, state + o.step, loss + o.loss, code + o.code);
         picks.length -= 2;
       }
-      for (let w = 0; w < horizon; w++) {
-        if ((o.way >> w) & 1 && limited(problem, p.club, w)) clubs[2 * w + slot] -= one;
-      }
+      for (const at of o.counted) clubs[at] -= one;
     }
   };
   visit(0, 0, 0, 0);
-  return full() ? null : found.map(complete).sort((a, b) => a.loss - b.loss);
+  if (full()) return null;
+  const order = Array.from({ length: held }, (_, at) => at).sort((a, b) => losses[a] - losses[b]);
+  return () => order.map(complete);
 }
 
 // ─── 3. Putting the positions together ──────────────────────────────────────
@@ -745,16 +776,17 @@ function join(
 
   const consider = (m: Line, d: Line, e: (typeof ends)[number], cost: number) => {
     let value = -cost;
+    const [ks, ds, ms, fs] = [strengthOf(e.k, problem), strengthOf(d, problem), strengthOf(m, problem), strengthOf(e.f, problem)];
     for (let w = 0; w < horizon; w++) {
       let xi = -Infinity;
       for (const f of formations) {
-        const v = e.k.value[w * 6 + f[0]] + d.value[w * 6 + f[1]] + m.value[w * 6 + f[2]] + e.f.value[w * 6 + f[3]];
+        const v = ks.value[w * 6 + f[0]] + ds.value[w * 6 + f[1]] + ms.value[w * 6 + f[2]] + fs.value[w * 6 + f[3]];
         if (v > xi) xi = v;
       }
-      value += xi + Math.max(e.k.armband[w], d.armband[w], m.armband[w], e.f.armband[w]);
+      value += xi + Math.max(ks.armband[w], ds.armband[w], ms.armband[w], fs.armband[w]);
     }
     if (best.length === count && value <= best[count - 1].value) return;
-    const first = `${e.k.first}.${d.first}.${m.first}.${e.f.first}`;
+    const first = `${ks.first}.${ds.first}.${ms.first}.${fs.first}`;
     const same = best.findIndex((b) => b.first === first);
     if (same >= 0) {
       if (best[same].value >= value) return;
@@ -987,7 +1019,6 @@ export function searchPlans(whole: SearchProblem, count: number, possible: numbe
   const best: Joined[] = [];
   let sure: readonly number[] = [possible];
   let guessed = false;
-  const firsts = Array.from({ length: LINES }, () => new Map<string, number>());
 
   const all = players.map((p) => waysOf(p, horizon));
   const look = (part: Part, from: Float64Array | null, first: number, within: SearchLimits) => {
@@ -1003,13 +1034,14 @@ export function searchPlans(whole: SearchProblem, count: number, possible: numbe
     let least = Array.from({ length: LINES }, () => new Float64Array(counts.size));
     for (let reach = first; ; reach *= WIDEN) {
       const now = Math.min(reach, enough());
-      const lists: Line[][] = [];
+      const found: (() => Line[])[] = [];
       const rest = restOf(least, priced.transferLoss, counts);
       for (let line = 0; line < LINES; line++) {
-        const list = linesWithin(problem, ways, priced, line, now + SLACK, rest[line], counts, firsts[line], within);
+        const list = linesWithin(problem, ways, priced, line, now + SLACK, rest[line], counts, within);
         if (!list) break;
-        lists.push(list);
+        found.push(list);
       }
+      const lists = found.length < LINES ? [] : found.map((list) => list());
       if (lists.length < LINES || !join(problem, priced, lists, now + SLACK, count, best, sure, counts, within)) {
         // Too many: worth a moment to find some good plans, so as not to look further than need be.
         if (!guessed) {

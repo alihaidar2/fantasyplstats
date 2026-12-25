@@ -398,7 +398,7 @@ function Picker({ data: built, file, season, deadlines, example }: Readonly<Omit
   const plan = React.useMemo(() => decodePlannerState(search, built.byId).state, [search, built]);
   const own = React.useMemo(() => resultingSquad(plan), [plan]);
   const isOwn = own.length === SQUAD_SIZE;
-  const overLimit = isOwn ? overLimitFor(plan, built) : null;
+  const overLimit = isOwn ? overLimitFor(plan, built, true) : null;
   const sample = React.useMemo(() => (example ?? []).filter((id) => built.byId.has(id)), [example, built]);
   const squad = isOwn ? own : sample;
 

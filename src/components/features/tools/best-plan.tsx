@@ -287,7 +287,7 @@ export function BestPlan({
   const wildcard = WILDCARD_PLAN_SHOWN && options.wildcard != null && options.wildcard < horizon ? options.wildcard : null;
   /** What the plan starts from, as the planner has it: said under the options, because a plan is only as good as these. */
   /** For a squad a real-life transfer has left with more than three from a club. */
-  const overLimit = block ? null : overLimitNote(resultingSquad(plan), data.byId);
+  const overLimit = block ? null : overLimitNote(resultingSquad(plan), data.byId, true);
   const holding = block ? null : transferSummary(startTransfers(plan, data.byId), data.byId);
   /** Players whose expected points are the visitor's own (your-view.ts). */
   const own = data.players.filter((p) => p.own);
