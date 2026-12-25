@@ -294,6 +294,40 @@ describe("the Free Hit's value", () => {
   });
 });
 
+describe("chips for a squad with more than three from one club", () => {
+  const full = { 101: { teamId: 1 }, 201: { teamId: 1 }, 301: { teamId: 1 }, 401: { teamId: 1 }, 204: { teamId: 9 }, 302: { teamId: 9 } };
+
+  it("adds up the Bench Boost and the Triple Captain as for any squad", () => {
+    expect(quickValues(input([], {}, own(full)))).toEqual(quickValues(input([])));
+  });
+
+  it("picks a Free Hit and a Wildcard squad back at three, at a cost when nobody better is for sale", () => {
+    const i = input([market(211, [3, 3, 3])], {}, own(full));
+    for (const method of ["squad", "search"] as const) {
+      const hit = solveFreeHit(i, 0, method);
+      expect(hit.squad).toMatchObject({ out: [201], in: [211] });
+      expect(hit.value).toBeLessThan(0);
+    }
+    const wild = solveWildcard(i);
+    expect(wild.with.weeks[0]).toMatchObject({ out: [201], in: [211] });
+    // Without the chip the four can stay.
+    expect(wild.without.transfers).toBe(0);
+    expect(wild.value).toBeLessThan(0);
+  });
+
+  it("is exact there too, in 24 random worlds", () => {
+    for (let seed = 301; seed <= 324; seed++) {
+      const weights = HORIZON.slice(0, 1 + (seed % 2));
+      const world = randomWorld(seed, weights);
+      const own = new Set([101, 201, 301, 401, ...(seed % 3 === 0 ? [402] : [])]);
+      const crowded = { ...world, bank: world.bank + 60, players: world.players.map((p) => (own.has(p.id) ? { ...p, teamId: 9 } : p)) };
+      expect(solveFreeHit(crowded, 0).best).toBeCloseTo(bruteForce({ ...crowded, weights: [1] }), 6);
+      expect(solveFreeHit(crowded, 0, "search").best).toBeCloseTo(bruteForce({ ...crowded, weights: [1] }), 6);
+      expect(solveWildcard(crowded).with.value).toBeCloseTo(bruteForce(crowded), 5);
+    }
+  }, 60_000);
+});
+
 // ─── Wildcard ───────────────────────────────────────────────────────────────
 
 describe("the Wildcard's value", () => {

@@ -14,8 +14,8 @@ import { catchUpTask, catchUpView, gapOf, savedState, sellingShortfall, stateOf,
 import { isSquadBefore, playedFreeHit } from "@/lib/stats/head-to-head";
 import { chipsLeft } from "@/lib/stats/league-history";
 import { API_ERRORS, type RivalsAnswer, type RivalTeam } from "@/lib/stats/rivals";
-import { decodePlannerState, formatTenths, MAX_FREE_TRANSFERS, MAX_PER_CLUB, resultingSquad, SQUAD_SIZE, TOOLS_PATHS, TRANSFER_HIT, type PlannerState, type ToolsData } from "@/lib/stats/tools";
-import { CLOSE_TO_EVEN, clubsOverLimit } from "@/lib/stats/transfer-plan";
+import { decodePlannerState, formatTenths, MAX_FREE_TRANSFERS, overLimitNote, resultingSquad, SQUAD_SIZE, TOOLS_PATHS, TRANSFER_HIT, type PlannerState, type ToolsData } from "@/lib/stats/tools";
+import { CLOSE_TO_EVEN } from "@/lib/stats/transfer-plan";
 import type { DuelSeason } from "./league-duel";
 import { CHIP_LABELS, number, Player, plural, Section, type LeagueData } from "./league-ui";
 import { readSavedPlan } from "./planner-storage";
@@ -101,7 +101,7 @@ interface Loaded {
   source: Source;
 }
 
-type Outcome = { status: "idle" } | { status: "failed"; message: string } | { status: "done"; view: CatchUp; loaded: Loaded; free: number; paid: boolean; overLimit: string[] };
+type Outcome = { status: "idle" } | { status: "failed"; message: string } | { status: "done"; view: CatchUp; loaded: Loaded; free: number; paid: boolean; overLimit: string | null };
 
 class Problem extends Error {}
 
@@ -239,15 +239,6 @@ function sourceLines(loaded: Loaded, free: number): string[] {
   }
 }
 
-/** For a squad a real-life move has left with more than three from a club. */
-function overLimitLines(state: PlannerState, byId: ToolsData["byId"]): string[] {
-  const squad = resultingSquad(state).flatMap((id) => byId.get(id) ?? []);
-  return [...clubsOverLimit(squad)].map(([teamId, n]) => {
-    const club = squad.find((p) => p.teamId === teamId)!.team;
-    return `You have ${n} ${club} players, which is allowed when a player changes clubs. You can keep them all until your next transfer: FPL then makes you go back to ${MAX_PER_CLUB}, so a plan with a transfer in it starts there.`;
-  });
-}
-
 function Result({ outcome, them, data, lead }: Readonly<{ outcome: Extract<Outcome, { status: "done" }>; them: string; data: LeagueData; lead: number }>) {
   const { view, loaded, free, paid, overLimit } = outcome;
   const { gameweeks, open, angles, verdict, keep } = view;
@@ -294,7 +285,7 @@ function Result({ outcome, them, data, lead }: Readonly<{ outcome: Extract<Outco
         </>
       )}
       <ul className="mt-4 flex max-w-prose list-disc flex-col gap-1.5 pl-5 text-sm leading-normal text-subtle">
-        {[...sourceLines(loaded, free), ...overLimit].map((line) => (
+        {[...sourceLines(loaded, free), ...(overLimit ? [overLimit] : [])].map((line) => (
           <li key={line}>{line}</li>
         ))}
         <li>Both teams field the line-up and captain with the most expected points, and play no chip. {them} may be making transfers too, which FPL keeps private until the deadline.</li>
@@ -351,12 +342,12 @@ function Plan({ answer, them, data, lead }: Readonly<{ answer: RivalsAnswer; the
       if (request !== latest.current) return;
       setSaved(teams.state.freeTransfers);
       const state = { ...teams.state, freeTransfers: chosen ?? teams.state.freeTransfers };
-      const asked = planBlock(state, ready, "allow");
+      const asked = planBlock(state, ready);
       if (asked) throw new Problem(asked);
       const made = catchUpTask(state, teams.rivalSquad, ready, { lead, maxHits: withPaid ? 1 : 0 });
       if (!made.ok) throw new Problem(`This can't be worked out for these two teams. ${made.problem}`);
       const solved = await solve(made.task);
-      next = { status: "done", view: catchUpView(solved, { lead, rivalSquad: teams.rivalSquad, gameweeks }), loaded: teams, free: state.freeTransfers, paid: withPaid, overLimit: overLimitLines(state, ready.byId) };
+      next = { status: "done", view: catchUpView(solved, { lead, rivalSquad: teams.rivalSquad, gameweeks }), loaded: teams, free: state.freeTransfers, paid: withPaid, overLimit: overLimitNote(resultingSquad(state), ready.byId) };
     } catch (error) {
       next = { status: "failed", message: error instanceof Problem ? error.message : FAILED };
     }

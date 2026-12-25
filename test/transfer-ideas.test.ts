@@ -240,6 +240,55 @@ describe("transfer ideas: legal moves only", () => {
   });
 });
 
+describe("transfer ideas: more than three from a club after a real-life move", () => {
+  // T16 has 101, 203, 204 and 413 of the squad.
+  const four: NonNullable<League["players"]> = { 101: { teamId: 16 }, 203: { teamId: 16 }, 204: { teamId: 16 }, 413: { teamId: 16 } };
+
+  it("suggests only the full club's players out, each move legal on its own", () => {
+    const data = league({ players: { ...four, 203: { teamId: 16, form: 0.5 }, 308: { availability: injured }, 217: { form: 9 }, 216: { form: 9.5 }, 317: { form: 9 }, 417: { form: 9 } } });
+    const found = ideasFor(data);
+    expect(outs(found)[0]).toBe(203);
+    expect(outs(found).every((id) => [101, 203, 204, 413].includes(id))).toBe(true);
+    // 413 has nothing wrong with him but his club: a replacement who ranks higher is still found.
+    expect(outs(found)).toContain(413);
+    expect(texts(found.ideas[0], "out")[0]).toBe("One of your 4 T16 players: your next transfers have to take the club back to 3");
+    // Nobody from the club comes in, however good.
+    expect(allIns(found)).not.toContain(216);
+    // The injured player elsewhere waits, and isn't called stuck.
+    expect(found.waiting?.map((p) => p.id)).toEqual([308]);
+    expect(found.stuck).toEqual([]);
+    // Every idea leaves three.
+    for (const idea of found.ideas) {
+      const after = SQUAD.map((id) => (id === idea.out.id ? idea.in.id : id));
+      expect(after.filter((id) => data.byId.get(id)!.teamId === 16)).toHaveLength(3);
+    }
+  });
+
+  it("has a player who left the league go first", () => {
+    const gone: Availability = { status: "unavailable", chance: 0, news: "Has joined a club abroad" };
+    const data = league({ players: { ...four, 413: { teamId: 16, availability: gone }, 203: { teamId: 16, form: 0.5 }, 217: { form: 9 } } });
+    const found = ideasFor(data);
+    expect(outs(found)[0]).toBe(413);
+    expect(found.ideas[0].in.availability).toBeNull();
+  });
+
+  it("offers one of the sales at a time when two are needed", () => {
+    const data = league({ players: { ...four, 205: { teamId: 16 }, 217: { form: 9 }, 218: { form: 8 } } });
+    const found = ideasFor(data);
+    expect(found.ideas.length).toBeGreaterThan(0);
+    expect(found.ideas.every((i) => i.out.teamId === 16 && i.in.teamId !== 16)).toBe(true);
+    // The first made, the next ideas are for the four that are left.
+    const next = SQUAD.map((id) => (id === found.ideas[0].out.id ? found.ideas[0].in.id : id));
+    const second = ideasFor(data, 0, next);
+    expect(second.ideas.every((i) => i.out.teamId === 16)).toBe(true);
+    expect(texts(second.ideas[0], "out")[0]).toMatch(/One of your 4 T16 players/);
+  });
+
+  it("changes nothing for any other squad", () => {
+    expect(ideasFor(league({ players: { 308: { availability: injured } } })).waiting).toBeUndefined();
+  });
+});
+
 describe("transfer ideas: who goes out", () => {
   it("weighs each problem above all the smaller ones together", () => {
     const { unavailable, doubtful: doubt, fixtures, form, minutes } = OUT_WEIGHTS;

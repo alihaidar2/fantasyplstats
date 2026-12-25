@@ -87,6 +87,8 @@ Decisions worth knowing:
 
 The Wildcard reuses `transfer-search.ts` with the first gameweek's transfers free and unlimited. The Free Hit has a search of its own, `chip-squad.ts`: the transfer solver's search answers one gameweek exactly too, but took 2 to 60 seconds on 16 of 300 squads. The new one fills a table over money for each position (which is exact without the club limit), prices the club limit, and splits the problem only where a club still has more than three; its comments have the detail. If it ever gave up (`MAX_PARTS`), the solver's search would answer instead.
 
+A squad with more than three from a club, which a real-life transfer can leave, is valued like any other: the Bench Boost and the Triple Captain only add up its players. The squad a Free Hit or a Wildcard picks has to meet the limit, so for these two the squad as it stands is no floor, and the value can be negative ([transfer-solver.md](transfer-solver.md#more-than-three-from-a-club)).
+
 Three checks, on 300 random cases from the live data of 24 December 2026: a third the tracked managers' real squads, a third drawn by ownership, a third at random; £0.0m to £4.5m in the bank, 0 to 5 free transfers, one to three gameweeks, players made unbuyable, and made-up doubles and blanks.
 
 | Check | Result |
