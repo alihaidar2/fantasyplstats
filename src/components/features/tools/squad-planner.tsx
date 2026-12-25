@@ -9,7 +9,7 @@ import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { NewsAgo } from "@/components/features/news/news-bits";
 import { useNews, useNewsAsked } from "@/components/features/news/use-news";
 import { PATHS, playerPath } from "@/lib/site";
-import { deadlineSince, type GameweekDeadline } from "@/lib/stats/saved-squad";
+import { deadlineSince, planAfterDeadline, type GameweekDeadline } from "@/lib/stats/saved-squad";
 import { fieldedTeam } from "@/lib/stats/team-import";
 import type { NewsState } from "@/lib/stats/news-store";
 import { applyNews, freshWords, squadNews } from "@/lib/stats/planner-news";
@@ -153,8 +153,8 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
     // Transfers and a chip planned for a gameweek whose deadline has gone: the chip was for that one only.
     const planned = decoded.state.transfers.length > 0 || decoded.state.chip !== "none";
     const passed = planned && !fromUrl && !add ? deadlineSince(readPlan()?.at, deadlines, Date.now()) : null;
-    const state = add?.state ?? (passed ? { ...decoded.state, chip: "none" as const } : decoded.state);
-    return { ...decoded, state, hadChip: decoded.state.chip, passed, add, fromUrl, otherSeason, saved: fromUrl ? saved : "", savedSeason: savedPlanFromOtherSeason(data.season) };
+    const state = add?.state ?? planAfterDeadline(decoded.state, passed);
+    return { ...decoded, state, asSaved: decoded.state, passed, add, fromUrl, otherSeason, saved: fromUrl ? saved : "", savedSeason: savedPlanFromOtherSeason(data.season) };
   });
   const [plan, setPlan] = React.useState<PlannerState>(initial.state);
   const [filter, setFilter] = React.useState<PlayerFilter>(DEFAULT_FILTER);
@@ -190,8 +190,8 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
   // saved after they edit it.
   React.useEffect(() => {
     const untouched = plan === initial.state;
-    // A chip turned off because its gameweek has gone stays in the address until the plan is changed, so a reload is still the visitor's own.
-    const search = encodePlannerState(untouched && initial.passed ? { ...plan, chip: initial.hadChip } : plan, data.season);
+    // What a passed deadline ended (planAfterDeadline) stays in the address until the plan is changed, so a reload is still the visitor's own.
+    const search = encodePlannerState(untouched && initial.passed ? initial.asSaved : plan, data.season);
     const { pathname, hash } = window.location;
     window.history.replaceState(window.history.state, "", `${pathname}${search ? `?${search}` : ""}${hash}`);
     // Nor must opening the page wipe a squad saved last season, until there is a new one.
@@ -850,7 +850,10 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
               <p role="status" className={notice}>
                 You planned this before the Gameweek {initial.passed.gameweek} deadline.
                 {plan.transfers.length > 0 && " If you made these transfers, keep them; if not, undo them."}
-                {initial.hadChip !== "none" && " The chip was for that gameweek, so it is off now."} Check your free transfers and bank, or
+                {initial.asSaved.chip === "freehit"
+                  ? " A Free Hit lasts one gameweek, so this is your squad from before it."
+                  : initial.asSaved.chip !== "none" && " The chip was for that gameweek, so it is off now."}{" "}
+                Check your free transfers and bank, or
                 import your team again.
               </p>
             )}
