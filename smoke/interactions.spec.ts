@@ -1319,6 +1319,28 @@ for (const width of [390, 800, 1440]) {
   });
 }
 
+test("the home page holds the countdown's room, so nothing moves when it starts", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_next\/.*\.js(\?|$)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(PATHS.home, { waitUntil: "commit" });
+  const heading = page.getByRole("main").getByRole("heading", { level: 2 }).filter({ visible: true }).first();
+  await expect(heading).toBeVisible();
+  // Not document.fonts.ready: in WebKit that waits for the scripts too.
+  await page.waitForFunction(() => [...document.fonts].some((font) => font.status === "loaded"));
+  const countdown = page.getByRole("main").getByText(/ to go$|^Deadline passed$/).first();
+  await expect(countdown).toBeHidden();
+  const top = async () => (await heading.boundingBox())!.y;
+  const before = await top();
+  release();
+  await expect(countdown).toBeVisible();
+  expect(await top()).toBe(before);
+});
+
 test("the home page explains a saved squad it can't use", async ({ page }) => {
   const search = encodePlannerState(dearest.state, tools.season);
   const save = (saved: object) => page.evaluate((text) => localStorage.setItem("fplstats-planner", text), JSON.stringify(saved));
