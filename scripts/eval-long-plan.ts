@@ -15,10 +15,11 @@ import { loadManagerTeams } from "../src/lib/manager-teams";
 import { DEFAULT_MANAGER_TEAMS_FILE, type ManagerTeams } from "../src/lib/creators/teams";
 import { DEFAULT_SNAPSHOT_FILE, parseSnapshot } from "../src/lib/fpl";
 import { asOfInput, bootstrap, HORIZON_WEIGHTS, LONG_HORIZON_WEIGHTS, mean, project, type Interval } from "../src/lib/stats/projections";
-import { MAX_FREE_TRANSFERS, POSITION_RULES, type PositionId } from "../src/lib/stats/tools";
+import { MAX_FREE_TRANSFERS, type PositionId } from "../src/lib/stats/tools";
 import type { PlanWeek, SolveInput, SolverPlayer } from "../src/lib/stats/transfer-plan";
 import { solveLongPlans } from "../src/lib/stats/transfer-long";
 import { bestLineup, solvePlans } from "../src/lib/stats/transfer-solver";
+import { scoreLineup, type ReplayDeadline as Deadline } from "./plan-scoring";
 
 /** The bank isn't in the recorded teams: half a million, as in the solver's first test. */
 const BANK = 5;
@@ -43,13 +44,6 @@ interface Row {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-interface Deadline {
-  players: SolverPlayer[];
-  byId: Map<number, SolverPlayer>;
-  /** Points and minutes in the gameweek, by player. */
-  actual: Map<number, { points: number; minutes: number }>;
-}
-
 /** FPL's rule for free transfers at each deadline, from the manager's record: a Wildcard or Free Hit keeps them as they were. */
 function freeTransfersAt(manager: ManagerTeams["managers"][number], gameweek: number): number {
   let free = 1;
@@ -71,30 +65,8 @@ function squadBefore(manager: ManagerTeams["managers"][number], gameweek: number
   return null;
 }
 
-/** What a line-up really scored: FPL's automatic substitutions, and the vice-captain when the captain didn't play. */
-function scored(week: Pick<PlanWeek, "starters" | "bench" | "captain">, d: Deadline): number {
-  const played = (id: number) => (d.actual.get(id)?.minutes ?? 0) > 0;
-  const points = (id: number) => d.actual.get(id)?.points ?? 0;
-  const position = (id: number) => d.byId.get(id)!.position;
-  const xi = [...week.starters];
-  const bench = [...week.bench];
-  for (const out of week.starters) {
-    if (played(out)) continue;
-    const at = bench.findIndex((sub) => {
-      if (!played(sub)) return false;
-      if ((position(out) === 1) !== (position(sub) === 1)) return false;
-      const after = xi.map((id) => (id === out ? sub : id));
-      return POSITION_RULES.every((r) => after.filter((id) => position(id) === r.id).length >= r.minXI);
-    });
-    if (at < 0) continue;
-    xi[xi.indexOf(out)] = bench[at];
-    bench.splice(at, 1);
-  }
-  const expected = (id: number) => d.byId.get(id)!.points[0];
-  const vice = [...week.starters].filter((id) => id !== week.captain).sort((a, b) => expected(b) - expected(a) || a - b)[0];
-  const armband = played(week.captain) ? week.captain : played(vice) ? vice : null;
-  return xi.reduce((sum, id) => sum + points(id), 0) + (armband === null ? 0 : points(armband));
-}
+/** What a line-up really scored. */
+const scored = (week: Pick<PlanWeek, "starters" | "bench" | "captain">, d: Deadline) => scoreLineup(week, d).total;
 
 function main() {
   const { values, positionals } = parseArgs({

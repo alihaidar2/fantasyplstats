@@ -17,6 +17,7 @@ import {
   applyFirstMove,
   DEFAULT_PLAN_OPTIONS,
   EXACT_GAMEWEEKS,
+  HORIZON_EVIDENCE,
   lineupChange,
   LONG_EVIDENCE,
   planBlock,
@@ -582,6 +583,13 @@ export function BestPlan({
                 {moreOrFewer(LONG_EVIDENCE.oneMinusThree.value)} than three. The managers&apos; own transfers beat the six-gameweek plans
                 by {Math.abs(LONG_EVIDENCE.sixMinusManager.value).toFixed(1)} points. One season, {LONG_EVIDENCE.squadWindows} squads-and-starting-weeks
                 that overlap: a guide, not proof.
+              </p>
+              <p>
+                A third test asked whether to start on one gameweek instead of three. It followed squads drawn by ownership, not real
+                managers&apos;, from {HORIZON_EVIDENCE.starts} starting gameweeks of {HORIZON_EVIDENCE.seasons}. There, plans for the next
+                gameweek alone scored {moreOrFewer(HORIZON_EVIDENCE.oneMinusThree.value)} points over six gameweeks than plans over three
+                (anywhere from {moreOrFewer(HORIZON_EVIDENCE.oneMinusThree.low)} to {moreOrFewer(HORIZON_EVIDENCE.oneMinusThree.high)}). The
+                two tests point opposite ways and neither gap is big, so this starts on three.
               </p>
               <p>
                 The plan adds up the XI&apos;s expected points with the highest counted twice, a tenth of what the three

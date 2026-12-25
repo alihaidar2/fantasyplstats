@@ -15,7 +15,7 @@ import {
   type MinutesInputs,
   type MinutesModel,
 } from "./minutes";
-import { forecastFromTrees, treeInputs } from "./minutes-trees";
+import { forecastFromTrees, treeInputs, type MinutesTable } from "./minutes-trees";
 import { playerRates, type PlayerRates } from "./rates";
 import { expectedPoints, POINTS_PARTS, type ExpectedPoints, type PointsParts } from "./scoring";
 import { fitTeamModel, fixtureExpectation, type PlayedMatch, type TeamModel } from "./team-model";
@@ -109,6 +109,8 @@ export interface ProjectionOptions {
    * the two.
    */
   minutesModel?: MinutesModel;
+  /** Trees to use instead of the published table: a fit without the season being tested (scripts/eval-horizon.ts). */
+  minutesTable?: MinutesTable;
 }
 
 export { availabilityFactor };
@@ -179,6 +181,7 @@ export function project(input: ProjectionInput, options: ProjectionOptions = {})
       linear ??
       forecastFromTrees(
         treeInputs(player.rows, player.crowd, { position: player.position, gameweek: gw, fixtures: Math.max(1, fixtures), price: player.price }),
+        options.minutesTable,
       );
     const rates = playerRates(player.rows, player.position, priorsFor(player));
     const forecasts: MinutesForecast[] = [];

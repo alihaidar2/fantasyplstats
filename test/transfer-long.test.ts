@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { DEFAULT_PLAN_OPTIONS, LONG_EVIDENCE, LONG_PLAN_SHOWN, needsLongSearch, planBlock, planGameweeks, planInput, publishedPoints, WILDCARD_PLAN_SHOWN } from "../src/lib/stats/best-plan";
+import { DEFAULT_PLAN_OPTIONS, HORIZON_EVIDENCE, LONG_EVIDENCE, LONG_PLAN_SHOWN, needsLongSearch, planBlock, planGameweeks, planInput, publishedPoints, WILDCARD_PLAN_SHOWN } from "../src/lib/stats/best-plan";
 import { decodeToolsData, EMPTY_STATE, type PlannerState, type PositionId, type ToolsData } from "../src/lib/stats/tools";
 import { applyViews } from "../src/lib/stats/your-view";
 import { inputProblem, type SolverPlayer, type TransferPlan } from "../src/lib/stats/transfer-plan";
@@ -479,5 +479,28 @@ describe("the six-gameweek test's figures on the page", () => {
     expect(LONG_PLAN_SHOWN).toBe(!(t.high < 0));
     expect(DEFAULT_PLAN_OPTIONS.horizon).toBe(t.value >= 0 ? 6 : 3);
     expect(WILDCARD_PLAN_SHOWN).toBe(!(LONG_EVIDENCE.wildcardMinusSix.high < 0));
+  });
+});
+
+describe("the test of one gameweek or three", () => {
+  interface Result { starts: number; blocks: { value: number; low: number; high: number } }
+  const summary = JSON.parse(readFileSync("evals/one-vs-three/summary.json", "utf8")) as {
+    starts: number;
+    squadWindows: number;
+    comparisons: Record<string, Record<string, Result>>;
+    runOn: Record<string, Result>;
+  };
+  const main = summary.comparisons["one minus three"]["6"].blocks;
+  const runOn = summary.runOn["one minus three"].blocks;
+  const tenths = ({ value, low, high }: Result["blocks"]) => ({ value: Math.round(value * 10) / 10, low: Math.round(low * 10) / 10, high: Math.round(high * 10) / 10 });
+
+  it("has the recorded run's figures on the page", () => {
+    expect([HORIZON_EVIDENCE.starts, HORIZON_EVIDENCE.squadWindows]).toEqual([summary.starts, summary.squadWindows]);
+    expect(HORIZON_EVIDENCE.oneMinusThree).toEqual(tenths(main));
+    expect(HORIZON_EVIDENCE.runOn).toEqual(tenths(runOn));
+  });
+
+  it("decides the default by the rule written before the run", () => {
+    expect(DEFAULT_PLAN_OPTIONS.horizon).toBe(main.low > 0 && runOn.value > 0 ? 1 : 3);
   });
 });
