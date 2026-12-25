@@ -17,7 +17,7 @@ export function generateMetadata(): Metadata {
 
 function Captain({ captain }: { captain: ArchiveCaptain }) {
   return (
-    <div className={`well relative min-w-0 flex-1 px-3 py-2.5 ${captain.team ? "pl-14" : ""}`}>
+    <div className={`well relative min-w-0 px-3 py-2.5 ${captain.team ? "pl-14" : ""}`}>
       <dt className="truncate text-[13px] text-subtle">
         {captain.team && (
           <span
@@ -75,9 +75,9 @@ function RecapCard({ recap, lead }: { recap: ArchiveRecap; lead: boolean }) {
         </p>
       )}
       {(figure || recap.captain) && (
-        <dl className="mt-auto flex gap-2.5 pt-1">
+        <dl className="mt-auto grid auto-cols-[minmax(0,1fr)] grid-flow-col gap-2.5 pt-1">
           {figure && (
-            <div className="well min-w-0 flex-1 px-3 py-2.5">
+            <div className="well min-w-0 px-3 py-2.5">
               <dt className="truncate text-[13px] text-subtle first-letter:uppercase">
                 {figure.label}
               </dt>
