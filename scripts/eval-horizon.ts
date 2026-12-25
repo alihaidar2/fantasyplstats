@@ -221,8 +221,8 @@ function follow(policy: Policy, deadlines: Map<number, Deadline>, start: number,
       const players = [...d.players, ...missing.map((id): SolverPlayer => ({ ...last.get(id)!, points: [0, 0, 0], buyable: false }))];
       d = { players, byId: new Map(players.map((p) => [p.id, p])), actual: d.actual };
     }
-    // A held player who moved club can make a fourth from it. FPL lets him stay; the planner's rules have no such
-    // case, so while there would be four he counts for the club he was bought from.
+    // A held player who moved club can make a fourth from it. FPL lets him stay; the solver
+    // refused such a squad when this was run, so while there would be four he counts for the club he was bought from.
     const perClub = new Map<number, number>();
     for (const id of squad) perClub.set(d.byId.get(id)!.teamId, (perClub.get(d.byId.get(id)!.teamId) ?? 0) + 1);
     const moved = squad.filter((id) => perClub.get(d.byId.get(id)!.teamId)! > MAX_PER_CLUB && last.has(id) && last.get(id)!.teamId !== d.byId.get(id)!.teamId);
