@@ -225,6 +225,8 @@ for (const width of [1280, 320]) {
       await page.goto(PATHS.home);
       await page.evaluate(() => document.fonts.ready);
       await expect(expected).toContainText(/Estimates from \d+ \w+, \d\d:\d\d\.$|Estimates from \d+ \w+, \d\d:\d\d\.(?! Injury)/);
+      // Nothing answers /api/live here: on a small phone the scores' line is one line longer once it says so.
+      await expect(page.getByText("Live updates aren't getting through")).toBeVisible();
       const before = await places(page);
       api.answer();
       await expect(expected).toContainText(/Estimates from \d+ \w+, \d\d:\d\d\. Injury news updated 6 minutes ago\./);
