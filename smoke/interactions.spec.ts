@@ -159,6 +159,8 @@ test("the search opens a player's page from the keyboard and remembers them", as
   expect(asked, "the names are fetched only when the search is opened").not.toContain("/search.json");
   await markWindow(page);
 
+  // The link becomes a button in the same step that starts listening for "/".
+  await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
   await page.keyboard.press("/");
   await expect(searchBox(page)).toBeFocused();
   await expect(page.getByRole("group", { name: "Most owned players" }).getByRole("option")).toHaveCount(4);
@@ -1530,6 +1532,8 @@ test("a squad or link from another season is explained, not loaded", async ({ pa
   const squadLink = encodePlannerState(addPlayer(EMPTY_STATE, tools.players[0].id, tools.byId), "2025-26");
   await page.goto(`${PATHS.planner}?${squadLink}`);
   await expect(page.getByText("That link is from another season")).toBeVisible();
+  // The planner tidies the address and saves its own empty squad in one step, just after it shows: not before the next line, or that is overwritten.
+  await expect(page).toHaveURL(PATHS.planner);
 
   await page.evaluate((saved) => localStorage.setItem("fplstats-planner", saved), JSON.stringify({ season: "2025-26", search: squadLink }));
   await page.goto(PATHS.planner);

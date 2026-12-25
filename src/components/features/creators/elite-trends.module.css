@@ -35,6 +35,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.sparks h4:has(a:focus-visible) {
+  border-radius: 4px;
+  outline: 3px solid var(--fg);
+  outline-offset: 2px;
+}
+.sparks h4 a:focus-visible {
+  outline: none;
+}
 .sparks h4 a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -193,7 +201,7 @@
   border-radius: 5px 5px 0 0;
   background: var(--viz-s1);
 }
-.cells td:first-child {
+.cells tbody th {
   font-weight: 650;
 }
 .cells td > span {
@@ -213,10 +221,10 @@
   .cells td {
     font-size: 13px;
   }
-  .cells td:first-child {
+  .cells tbody th {
     white-space: normal;
   }
-  .cells td:first-child {
+  .cells tbody th {
     font-size: 14px;
     font-weight: 650;
   }

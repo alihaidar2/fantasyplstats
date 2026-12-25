@@ -515,7 +515,7 @@ function Outlook({
       </header>
       <div className="panel px-4 py-2 md:px-5">
         <div className="scroll-x" role="group" tabIndex={0} aria-label="Every gameweek still to come for your squad">
-          <table className={`tbl ${styles.outlook}`}>
+          <table aria-labelledby="chips-ahead" className={`tbl ${styles.outlook}`}>
             <thead>
               <tr>
                 <th scope="col">Gameweek</th>

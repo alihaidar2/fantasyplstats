@@ -106,7 +106,7 @@ export default function CaptainPage() {
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.against}>
-                    <td className="whitespace-normal!">{row.against}</td>
+                    <th scope="row" className="as-cell whitespace-normal!">{row.against}</th>
                     {[row.real, row.drawn].map((i, n) => (
                       <td key={n} className="num">
                         {i ? (
