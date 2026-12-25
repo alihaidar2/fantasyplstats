@@ -13,6 +13,7 @@ import { playerPath } from "@/lib/site";
 import type { SeasonPage } from "@/lib/season-pages";
 import type { ApiErrorCode } from "@/lib/stats/rivals";
 import { parseTeamInput } from "@/lib/stats/rivals";
+import { SEASON_MATCHES } from "@/lib/stats/players-hub/suspensions";
 import {
   buildSeasonReview,
   headlineTone,
@@ -313,13 +314,16 @@ const Names = ({ players }: Readonly<{ players: readonly PlayerRef[] }>) => (
   </>
 );
 
+/** Whether the season ends before moves made for a gameweek have had `horizon` gameweeks. */
+const endsFirst = (gameweek: number, horizon: number) => gameweek + horizon - 1 > SEASON_MATCHES;
+
 /** A gain or a loss in points, signed, or a dash before it can be counted. */
-function Gain({ value, className = "" }: Readonly<{ value: number | null | undefined; className?: string }>) {
+function Gain({ value, never = false, className = "" }: Readonly<{ value: number | null | undefined; /** The season ends before it can be counted. */ never?: boolean; className?: string }>) {
   if (value == null) {
     return (
       <span className={`text-subtle ${className}`}>
         <span aria-hidden>–</span>
-        <span className="sr-only">not final yet</span>
+        <span className="sr-only">{never ? "the season ends first" : "not final yet"}</span>
       </span>
     );
   }
@@ -423,7 +427,7 @@ function Review({ review, season, example = false, onRetry }: Readonly<{ review:
           <p className={`mt-3.5 max-w-prose ${SMALL}`}>
             A gameweek&apos;s moves are the players in your squad at its deadline who weren&apos;t there the deadline before. Each figure is
             the points of the players bought minus the players sold, from that gameweek on, and is filled in once every gameweek in
-            it is final. Wildcard and Free Hit weeks aren&apos;t graded: the moves aren&apos;t like for like.
+            it is final. A dash stays where the season ends first. Wildcard and Free Hit weeks aren&apos;t graded: the moves aren&apos;t like for like.
             {transfers.unread > 0 &&
               ` ${transfers.unread === 1 ? "One gameweek's moves" : `${transfers.unread} gameweeks' moves`} can't be worked out, because a team on one side of them is missing.`}
           </p>
@@ -672,7 +676,7 @@ function Transfers({ rows }: Readonly<{ rows: readonly TransferRow[] }>) {
                   </td>
                   {HORIZON_LIST.map((horizon) => (
                     <td key={horizon} className="num">
-                      <Gain value={row.gains?.[horizon]} />
+                      <Gain value={row.gains?.[horizon]} never={endsFirst(row.gameweek, horizon)} />
                     </td>
                   ))}
                 </>
@@ -696,7 +700,7 @@ function Transfers({ rows }: Readonly<{ rows: readonly TransferRow[] }>) {
                 </span>
                 <span className="flex gap-2.5">
                   {HORIZON_LIST.map((horizon) => (
-                    <Gain key={horizon} value={row.gains?.[horizon]} />
+                    <Gain key={horizon} value={row.gains?.[horizon]} never={endsFirst(row.gameweek, horizon)} />
                   ))}
                 </span>
                 <span className={`${styles.detail} ${SMALL}`}>
