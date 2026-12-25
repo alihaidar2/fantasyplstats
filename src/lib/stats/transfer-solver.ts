@@ -22,7 +22,9 @@
 // Subject to, in every gameweek:
 //
 // - 15 players: 2 goalkeepers, 5 defenders, 5 midfielders, 3 forwards; at most
-//   3 from a club.
+//   3 from a club. A squad that has more already, because a player changed
+//   club, may stand until its next transfers, which have to bring the club
+//   back to 3 (overLimitCases).
 // - Money: bank(w) = bank(w-1) + prices of the players sold − prices of the
 //   players bought, never below 0. A player is bought and sold at today's list
 //   price, as everywhere in the planner (FPL pays only half of any rise since
@@ -54,6 +56,7 @@
 import { MAX_FREE_TRANSFERS, MAX_PER_CLUB, POSITION_RULES, SQUAD_SIZE, TRANSFER_HIT, VALID_FORMATIONS, XI_SIZE } from "./tools";
 import {
   BENCH_WEIGHT,
+  clubsOverLimit,
   inputProblem,
   MAX_ALTERNATIVE_PLANS,
   MAX_PAID,
@@ -63,7 +66,7 @@ import {
   type SolverPlayer,
   type TransferPlan,
 } from "./transfer-plan";
-import { searchPlans, type SearchProblem } from "./transfer-search";
+import { searchPlans, type FoundPlan, type SearchProblem } from "./transfer-search";
 
 // ─── Who is worth considering ───────────────────────────────────────────────
 
@@ -280,6 +283,40 @@ function problemOf(input: SolveInput, roll: boolean): { problem: SearchProblem; 
   };
 }
 
+/**
+ * The problem as searches in which every club limit is a plain one. Usually that is the problem itself.
+ * A squad with more than three from a club may stand, but its next transfers have to bring the club back
+ * to three (FPL's rule). So there is a case for each gameweek the first transfers could be made in, and
+ * one for none: before it nobody is bought and the full clubs' limits aren't counted, from it on every
+ * limit holds. Every legal plan is in one, so the best of the cases' answers is the best there is.
+ */
+function overLimitCases(problem: SearchProblem): SearchProblem[] {
+  const { horizon, players } = problem;
+  const clubs = [...clubsOverLimit(players.filter((p) => p.own).map((p) => ({ teamId: p.club }))).keys()];
+  if (clubs.length === 0) return [problem];
+  return Array.from({ length: horizon + 1 }, (_, from) => ({
+    ...problem,
+    players: players.map((p) => ({ ...p, mayBuy: p.mayBuy.map((may, w) => may && w >= from) })),
+    overLimit: clubs.map((club) => ({ club, from })),
+  }));
+}
+
+/** `searchPlans` over the cases, as one answer: the best `count` whose first gameweeks' squads differ. */
+function searchCases(problem: SearchProblem, count: number, possible: number): FoundPlan[] {
+  const cases = overLimitCases(problem);
+  if (cases.length === 1) return searchPlans(problem, count, possible);
+  const firsts = new Set<string>();
+  const found = cases
+    .flatMap((c) => searchPlans(c, count, possible))
+    .sort((a, b) => b.value - a.value)
+    .filter(({ squads: [first] }) => {
+      const key = [...first].sort((a, b) => a - b).join();
+      return !firsts.has(key) && firsts.add(key);
+    });
+  // Each case keeps to a point of its own best (FAR); together it is a point of the best of all.
+  return found.filter((plan) => plan.value >= found[0].value - 100).slice(0, count);
+}
+
 /** The two plans make the same transfers in their first gameweek. */
 export const sameFirstMove = (a: TransferPlan, b: TransferPlan): boolean => {
   const squad = new Set(a.weeks[0].squad);
@@ -291,10 +328,10 @@ export const sameFirstMove = (a: TransferPlan, b: TransferPlan): boolean => {
  * first gameweek's transfers are none of those above them (among the players worth buying, and within
  * a point of the best plan), then, in the last place unless it has come up already, the best plan
  * that rolls the transfer, however far behind: "do nothing yet" is the choice every plan is weighed
- * against. Throws on an input `inputProblem` rejects.
+ * against. Throws on an input `inputProblem` rejects, but for a squad with more than three from a club.
  */
 export function solvePlans(input: SolveInput, alternatives = MAX_ALTERNATIVE_PLANS): SolvedPlans {
-  const problem = inputProblem(input);
+  const problem = inputProblem(input, "allow");
   if (problem) throw new Error(problem);
   const stay = planFrom(input, input.weights.map(() => input.squad));
   if (mostTransfers(input) <= 0) return { best: stay, stay, alternatives: [], roll: stay };
@@ -302,7 +339,7 @@ export function solvePlans(input: SolveInput, alternatives = MAX_ALTERNATIVE_PLA
   const find = (count: number, roll: boolean): TransferPlan[] => {
     const { problem, ids } = problemOf(input, roll);
     // Making no transfer is always possible. (Values here are in hundredths, less a little: see tieCost.)
-    return searchPlans(problem, count, 100 * stay.value - 0.01).map((plan) => planFrom(input, plan.squads.map((squad) => squad.map((k) => ids[k]))));
+    return searchCases(problem, count, 100 * stay.value - 0.01).map((plan) => planFrom(input, plan.squads.map((squad) => squad.map((k) => ids[k]))));
   };
   const rolls = (plan: TransferPlan) => plan.weeks[0].in.length === 0;
   // Without a transfer to make in the first gameweek, every plan rolls it.

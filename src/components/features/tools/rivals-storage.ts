@@ -20,6 +20,15 @@ export function readTeamId(season: string): string {
   }
 }
 
+/**
+ * Puts data-season-team on <html> before the first paint when a team is saved,
+ * so "Your season" holds the room for that team instead of showing its example
+ * and then swapping it (your-season.module.css). It answers as `readTeamId`
+ * does; a test keeps the two together.
+ */
+export const seasonTeamScript = (season: string): string =>
+  `try{var s=(localStorage.getItem(${JSON.stringify(KEY)})||"").split("@");if(/^[1-9]\\d{0,9}$/.test(s[0])&&(s[1]===undefined?${JSON.stringify(UNTAGGED_SEASON)}:s[1])===${JSON.stringify(season)})document.documentElement.dataset.seasonTeam=""}catch(e){}`;
+
 export function saveTeamId(id: number, season: string): void {
   try {
     window.localStorage.setItem(KEY, `${id}@${season}`);

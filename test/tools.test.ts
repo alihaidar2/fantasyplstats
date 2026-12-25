@@ -67,7 +67,7 @@ import {
   type ToolTeam,
 } from "../src/lib/stats/tools";
 import { buildToolsData, fixtureRecord, RECENT_MATCHES, recentMinutes, upcomingGameweeks } from "../src/lib/stats/tools-data";
-import { HORIZON_WEIGHTS, PROJECTION_MODEL, projectSnapshot, publish } from "../src/lib/stats/projections";
+import { HORIZON_WEIGHTS, LONG_HORIZON_WEIGHTS, PROJECTION_MODEL, projectSnapshot, publish } from "../src/lib/stats/projections";
 import { buildFixtureSnapshot } from "./fixture-client";
 
 // ─── A hand-built player pool ───────────────────────────────────────────────
@@ -944,12 +944,18 @@ describe("tools data file", () => {
   });
 
   it("carries the model's expected points when given its run, and reads a file without them as before", () => {
-    const run = projectSnapshot(snapshot)!;
-    const file = JSON.parse(JSON.stringify(buildToolsData(snapshot, null, run)));
+    // The recorded season stops three gameweeks on, so the three after those are the same fixtures played again.
+    const longer = { ...snapshot, fixtures: [...snapshot.fixtures, ...snapshot.fixtures.filter((f) => (f.event ?? 0) >= data.gameweeks[0]).map((f) => ({ ...f, id: f.id + 1000, event: f.event! + 3 }))] };
+    expect(buildToolsData(snapshot, null, projectSnapshot(snapshot)!).projections?.further).toBeUndefined();
+    const run = projectSnapshot(longer)!;
+    const file = JSON.parse(JSON.stringify(buildToolsData(longer, null, run)));
     expect(file.projections.gameweek).toBe(data.gameweeks[0]);
     expect(file.projections.model).toBe(PROJECTION_MODEL);
     const withFigures = decodeToolsData(file);
-    expect(withFigures.projections).toEqual({ model: PROJECTION_MODEL, gameweek: run.gameweek, gameweeks: run.gameweeks, weights: HORIZON_WEIGHTS.slice(0, run.gameweeks.length) });
+    // The fourth to sixth gameweeks ride along for the planner's longer look, in no published figure.
+    const further = { gameweeks: run.further, weights: LONG_HORIZON_WEIGHTS.slice(run.gameweeks.length, run.gameweeks.length + run.further.length) };
+    expect(run.further.length).toBeGreaterThan(0);
+    expect(withFigures.projections).toEqual({ model: PROJECTION_MODEL, gameweek: run.gameweek, gameweeks: run.gameweeks, weights: HORIZON_WEIGHTS.slice(0, run.gameweeks.length), further });
     // The same figures as /projections.json, for every player the tools list.
     for (const p of run.players) {
       const published = publish(p);
@@ -962,7 +968,21 @@ describe("tools data file", () => {
       expect(tool.xpWeeks![0]).toBe(published.points);
       expect(Math.abs(tool.xpWeeks!.reduce((sum, x, w) => sum + HORIZON_WEIGHTS[w] * x, 0) - published.points3)).toBeLessThan(0.02);
       if (published.points > 0 || published.points3 > 0) expect(tool.startChance).toBe(published.startChance);
+      expect(tool.xpFurther).toHaveLength(run.further.length);
+      if (tool.xp || tool.xp3 || tool.xpFurther!.some((x) => x > 0)) expect(tool.xpFurther).toEqual(p.further.map((week) => Math.round(week.points * 100) / 100));
     }
+    // A file that stops at three gameweeks, as every file did before: nothing else reads differently.
+    const three = structuredClone(file);
+    delete three.projections.further;
+    for (const row of three.projections.players) row.length = 6;
+    const short = decodeToolsData(three);
+    expect(short.projections).toEqual({ model: PROJECTION_MODEL, gameweek: run.gameweek, gameweeks: run.gameweeks, weights: HORIZON_WEIGHTS.slice(0, run.gameweeks.length) });
+    expect(short.players).toEqual(withFigures.players.map((p) => ({ ...p, xpFurther: undefined })));
+    // A row short of a further gameweek: the further ones are dropped for everyone, the rest stays.
+    const torn = structuredClone(file);
+    torn.projections.players[0].length = 7;
+    expect(decodeToolsData(torn).projections?.further).toBeUndefined();
+    expect(decodeToolsData(torn).players[0].xpWeeks).toBeDefined();
     expect(withFigures.players.some((p) => (p.xp ?? 0) > 3)).toBe(true);
 
     // A file from before the later gameweeks were added, as the deadline archive has: the rest reads the same.
@@ -971,7 +991,7 @@ describe("tools data file", () => {
     for (const row of older.projections.players) row.length = 4;
     const before = decodeToolsData(older);
     expect(before.projections).toEqual({ model: PROJECTION_MODEL, gameweek: run.gameweek, gameweeks: run.gameweeks });
-    expect(before.players).toEqual(withFigures.players.map((p) => ({ ...p, xpWeeks: undefined })));
+    expect(before.players).toEqual(withFigures.players.map((p) => ({ ...p, xpWeeks: undefined, xpFurther: undefined })));
 
     // An older file, or one built when no gameweek was next: no figures, and nothing else changes.
     expect(data.projections).toBeNull();

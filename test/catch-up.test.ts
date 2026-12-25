@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { anglesFor, catchUpTask, catchUpView, gapOf, savedState, sellingShortfall, stateOf } from "../src/lib/stats/catch-up";
 import { solveCatchUp } from "../src/lib/stats/catch-up-solve";
 import { addPlayer, transferOut, type PositionId, type ToolPlayer, type ToolsData } from "../src/lib/stats/tools";
+import { planBlock } from "../src/lib/stats/best-plan";
+import { clubsOverLimit } from "../src/lib/stats/transfer-plan";
 import { checkPlan } from "./plan-rules";
 
 // A made-up world, as in transfer-solver.test.ts: ids are position × 100 + n,
@@ -103,6 +105,32 @@ describe("the catch-up plan", () => {
     expect(plan(dear, SQUAD, { bank: 10 }).open.moves[0].in.id).toBe(211);
     const club = world([{ id: 211, points: 7 }, { id: 212, points: 7 }, { id: 311, points: 7 }, { id: 312, points: 7 }]);
     expect(plan(club, SQUAD, { free: 5 }).open.moves).toHaveLength(3);
+  });
+
+  it("plans when either squad has four from one club, which a real-life move can leave", () => {
+    // 301 has moved to club 1, where 101, 204 and 302 play.
+    const moved = (extras: Extra[]) => {
+      const data = world(extras);
+      data.byId.get(301)!.teamId = 1;
+      data.byId.get(204)!.teamId = 1;
+      return data;
+    };
+    const data = moved([{ id: 211, points: 7, teamId: 1 }, { id: 212, points: 6 }]);
+    const club = (squad: readonly number[]) => clubsOverLimit(squad.map((id) => data.byId.get(id)!));
+    expect([...club(SQUAD)]).toEqual([[1, 4]]);
+    // Theirs only: a squad of yours without the four plans as ever.
+    const fine = world([{ id: 211, points: 7 }, { id: 311, points: 4, teamId: 1 }, { id: 312, points: 4, teamId: 1 }]);
+    const theirs = swap(swap(SQUAD, 303, 311), 304, 312);
+    expect(clubsOverLimit(theirs.map((id) => fine.byId.get(id)!)).size).toBe(1);
+    expect(plan(fine, theirs).open.moves[0].in.id).toBe(211);
+    // Yours: 211 is the better buy, but he would be a fifth from the club, or a fourth for one of the four.
+    const state = stateOf(SQUAD, 0, 1);
+    expect(planBlock(state, data)).toMatch(/more than 3/);
+    expect(planBlock(state, data, "allow")).toBeNull();
+    const view = plan(data, swap(SQUAD, 205, 211));
+    expect(view.open.moves.map((m) => m.in.id)).toEqual([212]);
+    // Without one of the four there are three.
+    expect(clubsOverLimit(swap(SQUAD, 301, 212).map((id) => data.byId.get(id)!)).size).toBe(0);
   });
 
   it("names each transfer's gameweek, and says why two teams can't be compared", () => {

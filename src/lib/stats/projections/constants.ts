@@ -282,3 +282,18 @@ export const HORIZON = 3;
  * three out. The weights are those ratios (0.87 and 0.79), rounded.
  */
 export const HORIZON_WEIGHTS = [1, 0.85, 0.8] as const;
+
+/**
+ * The furthest gameweek ahead the squad planner's Best plan may look. Gameweeks four to six are in no
+ * published figure: /projections.json, the three-gameweek figure and the graded record stop at HORIZON.
+ */
+export const LONG_HORIZON = 6;
+/**
+ * How much each of the next six gameweeks counts in a plan that looks that far. The first three are
+ * HORIZON_WEIGHTS, unchanged. The fourth to sixth follow the same rule, the rank correlation of the
+ * same projection read that early over the next gameweek's, rounded to 0.05: 0.72, 0.68 and 0.63 over
+ * 2023/24 to 2025/26 (87 to 93 deadlines), and 0.70, 0.71 and 0.68 over gameweeks 5 to 16 of 2026/27
+ * (7 to 9 deadlines). The points a point expected that early turned out to be worth fell the same way
+ * (0.77, 0.72, 0.69 and 0.75, 0.74, 0.69). docs/projections.md, "Six gameweeks", has the table.
+ */
+export const LONG_HORIZON_WEIGHTS = [1, 0.85, 0.8, 0.7, 0.7, 0.65] as const;

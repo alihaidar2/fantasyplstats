@@ -8,7 +8,7 @@
 import * as React from "react";
 import { absoluteUrl, PATHS } from "@/lib/site";
 import { projectedPoints } from "@/lib/stats/live";
-import { knowsLeaders, leagueRecap, recapArmbands, recapScope, recapText, type RecapLineId } from "@/lib/stats/league-recap";
+import { knowsLeaders, leagueRecap, recapArmbands, recapScope, recapText, wholeLeague, type RecapLineId } from "@/lib/stats/league-recap";
 import type { LiveState } from "@/lib/stats/live-poller";
 import type { RivalsAnswer } from "@/lib/stats/rivals";
 import type { SeasonTeam } from "./league-season";
@@ -52,7 +52,7 @@ export function LeagueRecap({
   const armbands = React.useMemo(() => (hasPicks && scores ? recapArmbands(answer, teams, scores) : null), [hasPicks, scores, answer, teams]);
   const { lines, scope } = React.useMemo(
     () => ({
-      lines: settled < from ? [] : leagueRecap({ teams, from, gameweek, armbands, playerName: (id) => nameOf(data, id), leaders: knowsLeaders(answer, teams, gameweek) }),
+      lines: settled < from ? [] : leagueRecap({ teams, from, gameweek, armbands, playerName: (id) => nameOf(data, id), leaders: knowsLeaders(answer, teams, gameweek), whole: wholeLeague(answer, teams) }),
       scope: recapScope(answer, teams),
     }),
     [teams, from, settled, gameweek, armbands, data, answer],

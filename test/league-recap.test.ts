@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildRivalExample, gameweekScores } from "../src/lib/rival-example";
 import { parseSnapshot, type ElementSummary } from "../src/lib/fpl";
 import { decodeHistories, type WeekTuple } from "../src/lib/stats/league-history";
-import { chatName, knowsLeaders, leagueRecap, recapArmbands, recapScope, recapText, type RecapArmband, type RecapInput, type RecapTeam } from "../src/lib/stats/league-recap";
+import { chatName, knowsLeaders, leagueRecap, recapArmbands, recapScope, recapText, wholeLeague, type RecapArmband, type RecapInput, type RecapTeam } from "../src/lib/stats/league-recap";
 import type { RivalPick, RivalsAnswer, RivalTeam } from "../src/lib/stats/rivals";
 import { loadRecapRaw } from "./recap/helpers";
 
@@ -25,7 +25,7 @@ function team(entry: number, weeks: Week[], { name = `Team ${entry}`, from = 1, 
 const NAMES: Record<number, string> = { 1: "Haaland", 2: "Salah", 3: "Palmer", 4: "Saka", 5: "Isak" };
 const recap = (teams: RecapTeam[], gameweek: number, over: Partial<RecapInput> = {}) =>
   Object.fromEntries(
-    leagueRecap({ teams, from: 1, gameweek, armbands: null, playerName: (id) => NAMES[id], leaders: true, ...over }).map((l) => [l.id, l.text]),
+    leagueRecap({ teams, from: 1, gameweek, armbands: null, playerName: (id) => NAMES[id], leaders: true, whole: true, ...over }).map((l) => [l.id, l.text]),
   );
 const armband = (id: number | null, points = 0, more: Partial<RecapArmband> = {}): RecapArmband => ({ captain: id === null ? null : { id, points }, counted: points * 2, bench: 0, ...more });
 const captains = (...list: RecapArmband[]) => new Map(list.map((a, i) => [i + 1, a]));
@@ -87,8 +87,9 @@ describe("the league recap's awards", () => {
     // After Gameweek 1: 1, 2, 3, 4. After Gameweek 2: 4, 1, 2, 3.
     const teams = [team(1, [80, 20]), team(2, [70, 20]), team(3, [60, 20]), team(4, [50, 90])];
     expect(recap(teams, 2)).toMatchObject({ climb: "Team 4, up 3 places to 1st", fall: "Team 1, Team 2 and Team 3, down 1 place each" });
-    // Only some of the league: no places in it.
-    expect(recap(teams, 2, { leaders: false }).climb).toBe("Team 4, up 3 places");
+    // Only some of the league, even with its leader: places among these teams aren't places in it.
+    const part = recap(teams, 2, { whole: false });
+    expect([part.climb, part.fall, part.race]).toEqual([undefined, undefined, "Team 4 leads Team 1 by 40 points"]);
     const first = recap(teams, 1);
     expect([first.climb, first.fall]).toEqual([undefined, undefined]);
     // Nobody moved.
@@ -123,7 +124,7 @@ describe("the league recap's awards", () => {
     expect(recap([team(1, [80]), team(2, [68]), team(3, [68]), team(4, [10])], 1).race).toBe("Team 1 leads Team 2 and Team 3 by 12 points");
     expect(recap([team(1, [80]), team(2, [80]), team(3, [68])], 1).race).toBe("Team 1 and Team 2 level at the top on 80");
     expect(recap([team(1, [80]), team(2, [68])], 1, { leaders: false }).race).toBeUndefined();
-    const last = leagueRecap({ teams: [team(1, [80], { from: 38 }), team(2, [79], { from: 38 })], from: 38, gameweek: 38, armbands: null, playerName: String, leaders: true }).at(-1)!;
+    const last = leagueRecap({ teams: [team(1, [80], { from: 38 }), team(2, [79], { from: 38 })], from: 38, gameweek: 38, armbands: null, playerName: String, leaders: true, whole: true }).at(-1)!;
     expect([last.label, last.text]).toEqual(["Champion", "Team 1, 1 point clear of Team 2"]);
   });
 });
@@ -201,6 +202,8 @@ describe("what the recap can know", () => {
     expect(knowsLeaders(answer([rival(2)], { ...big, gameweek: 2 }), teams, 1)).toBe(false);
     expect(knowsLeaders(answer([rival(2)], { ...big, you: rival(1, { rank: 40 }), rivals: [rival(2, { rank: 41 })] }), teams, 1)).toBe(false);
     expect(recapScope(answer([rival(2)], big), teams)).toBe("The 2 teams around Team 1, of 1,450");
+    // Places in the league need every team of it.
+    expect([wholeLeague(answer([rival(2)]), teams), wholeLeague(answer([rival(2)], big), teams), wholeLeague(answer([rival(2)]), teams.slice(0, 1))]).toEqual([true, false, false]);
   });
 });
 
@@ -212,7 +215,7 @@ describe("the copied text", () => {
       team(3, [65, 32], { name: "Example City" }),
     ];
     const armbands = captains(armband(1, 13, { bench: 12 }), armband(1, 13), armband(2, 2));
-    const lines = leagueRecap({ teams, from: 1, gameweek: 2, armbands, playerName: (id) => NAMES[id], leaders: true });
+    const lines = leagueRecap({ teams, from: 1, gameweek: 2, armbands, playerName: (id) => NAMES[id], leaders: true, whole: true });
     expect(recapText({ league: "Sample league", gameweek: 2, scope: null, lines, url: "https://fantasyplstats.com/tools/rivals/" })).toBe(
       `Gameweek 2 recap: Sample league
 
@@ -258,7 +261,7 @@ describe("the example's recap", () => {
     const teams = [answer.you, ...answer.rivals].map((t) => ({ entry: t.entry, team: t.team, history: byEntry.get(t.entry)! }));
     const armbands = recapArmbands(answer, teams, new Map(points))!;
     expect(armbands.size).toBe(teams.length);
-    const lines = leagueRecap({ teams, from: 1, gameweek: answer.gameweek, armbands, playerName: String, leaders: knowsLeaders(answer, teams, answer.gameweek) });
+    const lines = leagueRecap({ teams, from: 1, gameweek: answer.gameweek, armbands, playerName: String, leaders: knowsLeaders(answer, teams, answer.gameweek), whole: wholeLeague(answer, teams) });
     expect(lines.map((l) => l.id)).toEqual(expect.arrayContaining(["top", "low", "captain", "worst-captain", "race"]));
   });
 });

@@ -40,6 +40,8 @@ export const PATHS = {
   compare: "/tools/compare/",
   rivals: "/tools/rivals/",
   chips: "/tools/chips/",
+  captain: "/tools/captain/",
+  season: "/tools/season/",
   recaps: "/recap/",
   creators: "/creators/",
   creatorTeams: "/creators/teams/",

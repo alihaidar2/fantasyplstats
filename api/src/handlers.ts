@@ -1,4 +1,4 @@
-// The API for the Mini-league hub and the planner's team import, without Azure: plain functions from a request's
+// The API for the Mini-league hub, the planner's team import and the season review, without Azure: plain functions from a request's
 // parts to an answer, so the tests and scripts/serve-with-api.ts can call
 // them. index.ts connects them to Azure Functions.
 //
@@ -9,7 +9,8 @@ import { FplRequestError, type FplEntryClient, type FplLeagueClient } from "../.
 import { STANDINGS_PAGE_SIZE, type EntryHistory, type EntryLeague, type EntryPicks, type LeagueStandings } from "../../src/lib/fpl/entry";
 import { MAX_TEAMS, parseId, type ApiErrorCode, type EntryAnswer, type RivalsAnswer, type RivalTeam } from "../../src/lib/stats/rivals";
 import type { LeagueHistoryAnswer, TeamHistoryFile } from "../../src/lib/stats/league-history";
-import { deadlineOrder, isFreeHit, teamAnswer, type TeamAnswer } from "../../src/lib/stats/team-import";
+import type { SeasonAnswer, SeasonTeam, SeasonWeek } from "../../src/lib/stats/season-review";
+import { deadlineOrder, isFreeHit, seasonOfJoined, teamAnswer, type TeamAnswer } from "../../src/lib/stats/team-import";
 import { createCache, createRateLimiter, type Cache, type RateLimiter } from "./memory";
 
 export interface Answer {
@@ -24,6 +25,10 @@ export interface HandlerOptions {
   client: Client;
   cache?: Cache;
   limiter?: RateLimiter;
+  /** Finished gameweeks' teams for the season review, which never change again. */
+  seasonCache?: Cache;
+  /** The season review's own, smaller share: one request of it can ask FPL for a whole season. */
+  seasonLimiter?: RateLimiter;
   /** The whole answer's time limit. Azure cuts a request off after 45 seconds. */
   timeoutMs?: number;
   /** Gets error codes, statuses and FPL paths (which hold ids): nothing about the caller. */
@@ -35,9 +40,17 @@ export const CACHE_TTL_MS = 10 * 60_000;
 /**
  * How long a team's season is reused. It only changes while a gameweek is
  * played and settled, and the key has the gameweek in it, so a new one is
- * always asked for. The page marks figures that may still move.
+ * always asked for. The league's histories are read again sooner when the
+ * table shows the team's total has moved since (getLeagueHistory).
  */
 export const HISTORY_TTL_MS = 60 * 60_000;
+/**
+ * How long a finished gameweek's team is reused by the season review. Once the
+ * next deadline has passed, its players, captain and substitutions are final.
+ */
+export const SEASON_TTL_MS = 7 * 24 * 60 * 60_000;
+/** The season review's share of requests a minute: each can cost FPL up to 40 requests, against 1 to 21 for the others. */
+export const SEASON_LIMITS = { perCaller: 6, total: 30 };
 /** The share of the time limit a league's histories may take: teams not read by then are left out rather than failing the rest. */
 const HISTORY_SHARE = 0.8;
 /** How long a browser may reuse an answer. */
@@ -84,7 +97,9 @@ export const cacheKeys = {
   entry: (entry: number) => `entry:${entry}`,
   standings: (league: number, page: number, gameweek: number) => `league:${league}:page:${page}:gw:${gameweek}`,
   history: (entry: number, gameweek: number) => `history:${entry}:gw:${gameweek}`,
+  historyAt: (entry: number, gameweek: number, total: number) => `history:${entry}:gw:${gameweek}:total:${total}`,
   picks: (entry: number, gameweek: number) => `picks:${entry}:gw:${gameweek}`,
+  seasonTeam: (entry: number, gameweek: number) => `season:${entry}:gw:${gameweek}`,
 };
 
 type StandingsRow = LeagueStandings["standings"]["results"][number];
@@ -138,8 +153,41 @@ const toHistory = (entry: number, { current, chips }: EntryHistory): TeamHistory
   chips: chips.map((c) => [c.name, c.event]),
 });
 
+/** What a history comes to in a league that counts from gameweek `from`: the total its table should show. */
+function leagueTotal({ weeks }: TeamHistoryFile, from: number): number {
+  const TOTAL = 3;
+  const before = weeks.filter(([gameweek]) => gameweek < from).at(-1)?.[TOTAL] ?? 0;
+  return (weeks.at(-1)?.[TOTAL] ?? 0) - before;
+}
+
+/** A gameweek's team for the season review: in the order named at the deadline, with the multipliers that counted. */
+const toSeasonTeam = (gameweek: number, picks: EntryPicks): SeasonTeam => [
+  gameweek,
+  picks.active_chip,
+  deadlineOrder(picks).map((p) => [p.element, p.multiplier, p.is_captain ? 1 : p.is_vice_captain ? 2 : 0]),
+];
+
+/** The gameweek's record from the team itself, for when FPL's history didn't answer. */
+const weekOfPicks = ({ entry_history: h }: EntryPicks): SeasonWeek => [
+  h.event,
+  h.points,
+  h.event_transfers_cost,
+  h.total_points,
+  h.points_on_bench ?? null,
+  h.event_transfers,
+  h.overall_rank,
+];
+
 export function createHandlers(options: HandlerOptions) {
-  const { client, cache = createCache(), limiter = createRateLimiter(), timeoutMs = 25_000, log = () => {} } = options;
+  const {
+    client,
+    cache = createCache(),
+    limiter = createRateLimiter(),
+    seasonCache = createCache({ maxEntries: 20_000 }),
+    seasonLimiter = createRateLimiter(SEASON_LIMITS),
+    timeoutMs = 25_000,
+    log = () => {},
+  } = options;
 
   const getEntry = async (id: number) => {
     try {
@@ -148,6 +196,24 @@ export function createHandlers(options: HandlerOptions) {
       throw isNotFound(error) ? new ApiError("not_found") : error;
     }
   };
+
+  /** A team's season, and the total its league's table showed when it was read (null when nobody asked about a table). */
+  const getHistory = (id: number, gameweek: number, key = cacheKeys.history(id, gameweek), tableTotal: number | null = null) =>
+    cache.get(key, HISTORY_TTL_MS, async () => ({ file: toHistory(id, await client.getEntryHistory(id)), tableTotal }));
+
+  /**
+   * A team's season for its league. One read before FPL settled the gameweek
+   * can have points that are no longer right, and the page may already call
+   * the gameweek final. The table, read every 10 minutes anyway, tells: a
+   * season kept from before the team's total moved, and that doesn't come to
+   * the new one, is read again. While the table stands still nothing more is
+   * asked of FPL.
+   */
+  async function getLeagueHistory(id: number, gameweek: number, from: number, total: number | undefined): Promise<TeamHistoryFile> {
+    const kept = await getHistory(id, gameweek, undefined, total);
+    if (total === undefined || kept.tableTotal === total || leagueTotal(kept.file, from) === total) return kept.file;
+    return (await getHistory(id, gameweek, cacheKeys.historyAt(id, gameweek, total), total)).file;
+  }
 
   async function entry(idText: string | null | undefined): Promise<EntryAnswer> {
     const id = parseId(idText);
@@ -240,17 +306,17 @@ export function createHandlers(options: HandlerOptions) {
     // Not waited for until the rivals are known, so a rejection before then isn't an unhandled one.
     late.catch(() => {});
     try {
-      const { entryId, gameweek, table, nearest } = await findRivals(entryText, leagueText);
+      const { entryId, gameweek, table, rows, nearest } = await findRivals(entryText, leagueText);
+      const from = table.league.start_event ?? 1;
+      const totals = new Map(rows.map((r) => [r.entry, r.total]));
       const ids = [entryId, ...nearest.map((r) => r.entry)];
       const results = await Promise.allSettled(
-        ids.map((id) =>
-          Promise.race([cache.get(cacheKeys.history(id, gameweek), HISTORY_TTL_MS, async () => toHistory(id, await client.getEntryHistory(id))), late]),
-        ),
+        ids.map((id) => Promise.race([getLeagueHistory(id, gameweek, from, totals.get(id)), late])),
       );
       const teams = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
       const failure = results.find((r) => r.status === "rejected");
       if (teams.length === 0 && failure) throw isNotFound(failure.reason) ? new ApiError("fpl_unavailable") : failure.reason;
-      return { gameweek, from: table.league.start_event ?? 1, teams, missing: ids.length - teams.length };
+      return { gameweek, from, teams, missing: ids.length - teams.length };
     } finally {
       clearTimeout(timer);
     }
@@ -279,8 +345,7 @@ export function createHandlers(options: HandlerOptions) {
     // The same cached request as the league's history (leagueHistory), so a team asked for by both is read once.
     const getChips = async (): Promise<Pick<TeamAnswer, "chips">> => {
       try {
-        const history = await cache.get(cacheKeys.history(id, gameweek), HISTORY_TTL_MS, async () => toHistory(id, await client.getEntryHistory(id)));
-        return { chips: history.chips };
+        return { chips: (await getHistory(id, gameweek)).file.chips };
       } catch (error) {
         log(`chips left out: ${errorCode(error)}`);
         return {};
@@ -295,14 +360,72 @@ export function createHandlers(options: HandlerOptions) {
     return { ...teamAnswer(found, gameweek, latest, await getPicks(gameweek - 1)), ...(await chips) };
   }
 
+  /**
+   * A team's whole season for the season review: the team, its history, and
+   * its picks in every gameweek it has played, so 2 + one a gameweek (19 at
+   * Gameweek 17, 40 at the end). A finished gameweek's team is kept for a
+   * week, so a second look costs 3 at most. The history decides which
+   * gameweeks to ask for; without it, every one since the team started, and
+   * the record comes from the teams themselves. A gameweek FPL fails on, or
+   * doesn't answer for in time, is left out and counted; its request goes on,
+   * so trying again finds it in the cache.
+   */
+  async function season(idText: string | null | undefined): Promise<SeasonAnswer> {
+    const id = parseId(idText);
+    if (id === null) throw new ApiError("bad_request");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new ApiError("fpl_unavailable")), timeoutMs * HISTORY_SHARE);
+    });
+    late.catch(() => {});
+    try {
+      const found = await getEntry(id);
+      const gameweek = found.current_event;
+      if (gameweek === null) throw new ApiError("no_team_yet");
+      const history = await Promise.race([getHistory(id, gameweek).then((kept) => kept.file), late]).catch((error) => {
+        log(`season history left out: ${errorCode(error)}`);
+        return null;
+      });
+      const first = Math.max(1, found.started_event ?? 1);
+      const asked = history
+        ? history.weeks.map((w) => w[0]).filter((gw) => gw >= 1 && gw <= gameweek)
+        : Array.from({ length: Math.max(0, gameweek - first + 1) }, (_, i) => first + i);
+      const read = async (gw: number): Promise<{ team: SeasonTeam; week: SeasonWeek }> => {
+        const pack = (picks: EntryPicks) => ({ team: toSeasonTeam(gw, picks), week: weekOfPicks(picks) });
+        // The newest can still change (points, substitutions), and rival analysis and the import ask for it too.
+        if (gw >= gameweek) return pack(await cache.get(cacheKeys.picks(id, gw), CACHE_TTL_MS, () => client.getEntryPicks(id, gw)));
+        return seasonCache.get(cacheKeys.seasonTeam(id, gw), SEASON_TTL_MS, async () => pack(await client.getEntryPicks(id, gw)));
+      };
+      const results = await Promise.allSettled(asked.map((gw) => Promise.race([read(gw), late])));
+      const teams = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      if (!history && teams.length === 0) {
+        const failure = results.find((r) => r.status === "rejected" && !isNotFound(r.reason));
+        throw failure?.status === "rejected" ? failure.reason : noPicks(gameweek);
+      }
+      return {
+        id: found.id,
+        team: found.name,
+        season: seasonOfJoined(found.joined_time),
+        gameweek,
+        // The history's rows have no bench figure missing; the teams' own may, in an answer without it.
+        weeks: history ? history.weeks.map(([gw, points, cost, total, bench, transfers, rank]): SeasonWeek => [gw, points, cost, total, bench, transfers, rank]) : teams.map((t) => t.week),
+        chips: history ? history.chips : teams.flatMap(({ team: [gw, chip] }) => (chip ? [[chip, gw] as [string, number]] : [])),
+        teams: teams.map((t) => t.team),
+        missing: asked.length - teams.length,
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Runs one endpoint behind the rate limit and the time limit, and turns a failure into an answer. */
-  async function answer(caller: string, ids: readonly (string | null | undefined)[], run: () => Promise<unknown>): Promise<Answer> {
+  async function answer(caller: string, ids: readonly (string | null | undefined)[], run: () => Promise<unknown>, share: RateLimiter = limiter): Promise<Answer> {
     const headers = { "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       // Before the limit: a request that can't reach FPL mustn't use up anyone's share.
       if (ids.some((id) => parseId(id) === null)) throw new ApiError("bad_request");
-      if (!limiter.allow(caller)) throw new ApiError("rate_limited");
+      if (!share.allow(caller)) throw new ApiError("rate_limited");
       const late = new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new ApiError("fpl_unavailable")), timeoutMs);
       });
@@ -326,6 +449,7 @@ export function createHandlers(options: HandlerOptions) {
   return {
     entry: (caller: string, id: string | null | undefined) => answer(caller, [id], () => entry(id)),
     team: (caller: string, id: string | null | undefined) => answer(caller, [id], () => team(id)),
+    season: (caller: string, id: string | null | undefined) => answer(caller, [id], () => season(id), seasonLimiter),
     rivals: (caller: string, entryId: string | null | undefined, league: string | null | undefined) =>
       answer(caller, [entryId, league], () => rivals(entryId, league)),
     leagueHistory: (caller: string, entryId: string | null | undefined, league: string | null | undefined) =>

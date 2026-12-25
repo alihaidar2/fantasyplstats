@@ -11,7 +11,7 @@
 import type { Bootstrap, Fixture, HistoryEntry, Snapshot } from "../../fpl";
 import { ukDateKey } from "../../fpl/schedule";
 import { banEnds } from "./availability";
-import { HORIZON, START_MINUTES, type Position } from "./constants";
+import { LONG_HORIZON, START_MINUTES, type Position } from "./constants";
 import type { ProjectionInput, ProjectionPlayer, UpcomingFixture } from "./engine";
 import type { MatchRow } from "./minutes";
 import type { PlayedMatch } from "./team-model";
@@ -120,7 +120,7 @@ function playedMatches(snapshot: ProjectionSnapshot, prepared: Prepared, gamewee
 
 function upcomingFixtures(snapshot: ProjectionSnapshot, gameweek: number): UpcomingFixture[] {
   return snapshot.fixtures
-    .filter((f) => f.event !== null && f.event >= gameweek && f.event < gameweek + HORIZON)
+    .filter((f) => f.event !== null && f.event >= gameweek && f.event < gameweek + LONG_HORIZON)
     .map((f) => ({ id: f.id, gameweek: f.event!, home: f.team_h, away: f.team_a }));
 }
 

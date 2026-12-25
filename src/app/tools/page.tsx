@@ -11,7 +11,7 @@ import styles from "./tools-index.module.css";
 export const metadata: Metadata = pageMetadata({
   title: "FPL tools",
   description:
-    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, a mini-league hub and a chip planner.",
+    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, a mini-league hub, a chip planner and a captain comparison.",
   path: TOOLS_PATHS.hub,
 });
 
@@ -108,6 +108,26 @@ function RivalsPicture({ players }: { players: Pick[] }) {
   );
 }
 
+/** The season review's four headline figures, with made-up numbers. */
+function SeasonPicture() {
+  const figures = [
+    ["Captaincy", "+14"],
+    ["Transfers", "+22"],
+    ["Bench", "−96"],
+    ["Hits", "−8"],
+  ];
+  return (
+    <div className={`${PICTURE} grid grid-cols-2 content-center gap-1.5 bg-sunk px-3`}>
+      {figures.map(([name, value]) => (
+        <span key={name} className="flex flex-col rounded-xl bg-panel px-3 py-1.5 shadow-card">
+          <span className="text-[13px] text-subtle">{name}</span>
+          <span className="text-[22px] leading-tight font-[850] tracking-[-0.04em]">{value}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The four chips, each with the kind of figure the planner gives it. */
 function ChipsPicture() {
   const chips = [
@@ -122,6 +142,21 @@ function ChipsPicture() {
         <span key={name} className="flex items-baseline justify-between gap-2 rounded-xl bg-panel px-3 py-1.5 shadow-card">
           <span className="text-[15px] font-extrabold tracking-[-0.02em] whitespace-nowrap">{name}</span>
           <span className="truncate text-[13px] text-subtle">{what}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Two captain options with the armband between them undecided. */
+function CaptainPicture({ players }: { players: Pick[] }) {
+  return (
+    <div className={`${PICTURE} grid grid-cols-2 content-center gap-1.5 bg-sunk px-3`}>
+      {players.slice(0, 2).map((p) => (
+        <span key={p.name} className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl bg-panel px-2 py-3 shadow-card">
+          <PlannerShirt team={p.team} position={p.position} tile="md" />
+          <span className="max-w-full truncate text-[15px] font-[650]">{p.name}</span>
+          <span className="text-[13px] text-subtle">{p.owned.toFixed(0)}% own him</span>
         </span>
       ))}
     </div>
@@ -172,6 +207,22 @@ export default function ToolsPage() {
       body: "What your Wildcard, Free Hit, Bench Boost and Triple Captain are worth to your own squad over the next three gameweeks, which you have left, and the doubles and blanks FPL has announced.",
       picture: <ChipsPicture />,
     },
+    {
+      href: TOOLS_PATHS.captain,
+      kicker: "Captaincy",
+      open: "Compare my captains",
+      title: "Captain comparison",
+      body: "The captain options in your own squad side by side: expected points, start chance, opponent, penalties, news, recent matches, and who the elite managers and creators captain. It doesn't pick one for you.",
+      picture: <CaptainPicture players={owned} />,
+    },
+    {
+      href: TOOLS_PATHS.season,
+      kicker: "Season review",
+      open: "Review my season",
+      title: "Your season",
+      body: "Enter your team id and see where your points were won and lost: your captains against the most-captained player, what your transfers brought, your bench, your hits and your chips.",
+      picture: <SeasonPicture />,
+    },
   ];
 
   return (
@@ -180,7 +231,7 @@ export default function ToolsPage() {
         title="FPL tools"
         lead="Interactive tools on the same FPL data as the rest of the site. They check the rules and do the sums; the decisions are yours."
       />
-      <ul className="grid gap-3 md:grid-cols-2 md:gap-[18px] xl:grid-cols-4">
+      <ul className="grid gap-3 md:grid-cols-2 md:gap-[18px] xl:grid-cols-3">
         {tools.map((tool) => (
           // The card's one link covers the whole card (its ::after), so the card is one tab stop and one big target.
           <li key={tool.href} className="panel group relative flex flex-col p-3 md:p-3.5">

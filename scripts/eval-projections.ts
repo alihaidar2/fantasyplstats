@@ -65,6 +65,12 @@ function main() {
       `share of last three started ${result.starts.lastThree.toFixed(4)}, the base rate for everyone ${result.starts.baseRate.toFixed(4)}.`,
   );
   console.log(`Rank correlation looking 1, 2 and 3 gameweeks ahead: ${result.horizons.map((h) => range(h, 3)).join("; ")}.`);
+  console.log("\nThe same projection read up to six gameweeks early (ratios are to the next gameweek's, at the same deadlines):\n");
+  console.log("| Gameweeks ahead | Deadlines | Rank correlation | Ratio | Points per point expected | Ratio |");
+  console.log("|---|---|---|---|---|---|");
+  for (const d of result.decay) {
+    console.log(`| ${d.ahead} | ${d.deadlines} | ${range(d.spearman, 3)} | ${range(d.spearmanRatio, 2)} | ${range(d.slope, 2)} | ${range(d.slopeRatio, 2)} |`);
+  }
 }
 
 main();
