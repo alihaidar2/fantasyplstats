@@ -824,8 +824,15 @@ a.club:hover,
   text-decoration: underline;
 }
 @media (min-width: 768px) {
+  .others > div {
+    position: relative;
+    padding-left: 128px;
+  }
   .others dt {
-    width: 110px;
+    position: absolute;
+    top: 9px;
+    left: 0;
+    width: auto;
   }
 }
 /* The league table: position and club pinned; phones leave out W, D, L, GF and GA (the club pages have them). */

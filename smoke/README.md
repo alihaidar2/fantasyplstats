@@ -14,6 +14,7 @@ The browser is Playwright's own (`npx playwright install --only-shell chromium`)
 
 - `pages.spec.ts`: every page in `PATHS` and one of each repeated kind, on a phone screen. A new page in `PATHS` is covered by itself. Each page must load cleanly, fit 390 px, have one h1, set no text under 12 px and draw its shirts at a sane size.
 - `interactions.spec.ts`: the menu, theme, players table, squad planner, comparison, charts and 404 page.
+- `search.spec.ts`: what a search engine and a link preview read, straight from the files with no JavaScript: titles, descriptions, canonicals and share pictures, that each tool explains itself in text, and that every player page is linked from a club page.
 - `scenarios.spec.ts`: what is particular to a build from a made-up situation in `test/scenarios.ts`. Skipped unless `SMOKE_SCENARIO` names the scenario `out/` was built from. CI does this for `busy-week` (a double being played, and a double, blanks and a postponed match ahead) and `last-gameweek` (no next gameweek):
 
   ```sh

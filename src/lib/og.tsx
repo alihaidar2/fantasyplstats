@@ -72,7 +72,7 @@ function Svg({ markup, width, height }: { markup: string; width: number; height:
 }
 const shape = (viewBox: string, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${body}</svg>`;
 
-/** Shirts of no club, for the pictures that would otherwise say something about one: a score, a price or a ban. */
+/** Shirts of no club, for the pictures that would otherwise say something about one: a score, a price, a ban or a transfer experts made. */
 const MADE_UP: Readonly<Record<string, Kit>> = {
   a: { base: "#6b3fa8", pattern: "sleeves", second: "#f2c51d" },
   b: { base: "#17a39a", pattern: "centre", second: "#fff" },
@@ -426,9 +426,9 @@ const ART: Record<ShareImageId | "site", () => ReactNode> = {
     <Card>
       {(
         [
-          ["Captain", "MCI", 160],
-          ["Bought", "BRE", 110],
-          ["Sold", "AVL", 80],
+          ["Captain", "a", 160],
+          ["Bought", "b", 110],
+          ["Sold", "c", 80],
         ] as const
       ).map(([word, club, share]) => (
         <Row key={word} style={{ height: 114, borderRadius: 26, backgroundColor: C.sunk, padding: "0 26px" }}>

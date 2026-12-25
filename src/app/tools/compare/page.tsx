@@ -31,12 +31,12 @@ function Example() {
     .slice(0, 2);
   if (pair.length < 2) return null;
   return (
-    <div className="panel mt-1 max-w-prose px-4 py-2 md:px-5">
+    <div className="panel mt-4 max-w-prose px-4 py-2 md:px-5">
       <table className="tbl">
         <caption className="py-2 text-left text-[15px] text-subtle">An example: the two forwards most managers own</caption>
         <thead>
           <tr>
-            <td />
+            <td className="border-t-0!" />
             {pair.map((p) => (
               <th key={p.id} scope="col" className="num">
                 <a href={playerPath(p)} className="hover:underline">
@@ -52,7 +52,9 @@ function Example() {
             const best = a === b ? null : a > b === (better === "higher") ? 0 : 1;
             return (
               <tr key={label}>
-                <th scope="row">{label}</th>
+                <th scope="row" className="border-t border-row-line">
+                  {label}
+                </th>
                 {[a, b].map((n, i) => (
                   <td key={i} className="num">
                     {i === best ? (

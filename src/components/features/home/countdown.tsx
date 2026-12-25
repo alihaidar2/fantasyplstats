@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { formatCountdown } from "@/lib/countdown";
-import { cn } from "@/lib/utils";
 
 const MINUTE = 60_000;
 
@@ -24,6 +23,6 @@ const currentMinute = () => Math.floor(Date.now() / MINUTE);
  */
 export function Countdown({ iso, className }: { iso: string; className?: string }) {
   const minute = React.useSyncExternalStore(subscribe, currentMinute, () => null);
-  if (minute === null) return <span aria-hidden className={cn(className, "invisible before:content-['00_hours_00_minutes_to_go']")} />;
+  if (minute === null) return <span aria-hidden className={`${className ?? ""} invisible before:content-['00_hours_00_minutes_to_go']`} />;
   return <span className={className}>{formatCountdown(iso, minute * MINUTE)}</span>;
 }
