@@ -15,6 +15,7 @@ import type { ApiErrorCode } from "@/lib/stats/rivals";
 import { parseTeamInput } from "@/lib/stats/rivals";
 import {
   buildSeasonReview,
+  headlineTone,
   isSeasonAnswer,
   isSeasonData,
   reviewProblemText,
@@ -32,6 +33,7 @@ import {
 import { createVersionedRequest } from "@/lib/stats/versioned-request";
 import { call } from "./rivals-api";
 import { readTeamId, saveTeamId } from "./rivals-storage";
+import { SeasonCard } from "./season-card";
 import styles from "./your-season.module.css";
 
 type State =
@@ -209,7 +211,15 @@ export default function YourSeason({ season, version, benchmark, example }: Read
             </div>
           </div>
         )}
-        {review ? <Review review={review} onRetry={submit} /> : example && <Review review={example} example />}
+        {review ? (
+          <Review review={review} season={season} onRetry={submit} />
+        ) : (
+          example && (
+            <div className={styles.example}>
+              <Review review={example} season={season} example />
+            </div>
+          )
+        )}
       </div>
     </>
   );
@@ -268,7 +278,7 @@ function Gain({ value, className = "" }: Readonly<{ value: number | null | undef
   return <span className={`font-[750] tabular-nums ${value > 0 ? styles.up : value < 0 ? styles.down : ""} ${className}`}>{signed(value)}</span>;
 }
 
-function Review({ review, example = false, onRetry }: Readonly<{ review: SeasonReview; example?: boolean; onRetry?: () => void }>) {
+function Review({ review, season, example = false, onRetry }: Readonly<{ review: SeasonReview; season: string; example?: boolean; onRetry?: () => void }>) {
   const { captains, transfers, bench, hits, chips, weeks, compare } = review;
   return (
     <section aria-labelledby="review" className="flex flex-col gap-3 md:gap-[18px]">
@@ -282,6 +292,7 @@ function Review({ review, example = false, onRetry }: Readonly<{ review: SeasonR
             ? `A made-up team: real players and their real points, but a squad, captains, transfers, chips and ranks that nobody had. Enter your id above to see your own season. `
             : ""}
           {review.counted === 1 ? `Gameweek ${review.through} is counted.` : `${review.counted} gameweeks are counted, up to Gameweek ${review.through}.`}
+          {review.total !== null && ` ${number(review.total)} points so far${review.rank === null ? "" : `, ranked ${number(review.rank)} overall`}.`}
           {review.pending !== null && ` Gameweek ${review.pending} isn't final yet, so it is left out.`}
         </p>
         {review.missing > 0 && (
@@ -309,8 +320,7 @@ function Review({ review, example = false, onRetry }: Readonly<{ review: SeasonR
             <div key={h.key} className="well min-w-0 px-4 py-3.5">
               <dt className="text-[15px] font-[650] text-fg2">{h.label}</dt>
               <dd className="text-[32px] leading-[1.15] font-[850] tracking-[-0.04em]">
-                {h.value === null ? <span className="text-subtle">–</span> : h.key === "bench" && !(h.against !== null && h.against < 0) ? (
-                  // Every bench scores something: it is a loss only past what the tracked managers leave.
+                {h.value === null ? <span className="text-subtle">–</span> : headlineTone(h) === "flat" ? (
                   signed(h.value)
                 ) : (
                   <Gain value={h.value} className="font-[850]!" />
@@ -326,6 +336,8 @@ function Review({ review, example = false, onRetry }: Readonly<{ review: SeasonR
           gameweeks a gap of a handful of points either way is mostly chance, and nothing here rates you as a manager.
         </p>
       </section>
+
+      <SeasonCard key={review.team} review={review} season={season} example={example} />
 
       {captains && (
         <Section id="captains" title="Your captains" text={captains.text}>

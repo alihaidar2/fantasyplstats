@@ -1,0 +1,44 @@
+/* "Share your season" (season-card.tsx): the picture's frame and the list of what is on it. */
+
+/* The picture's own shape from the start, so nothing moves when it arrives. */
+.frame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--sunk);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.part {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  min-height: 44px;
+  padding-block: 10px;
+  border-top: 1px solid var(--row-line);
+  font-size: 15px;
+  line-height: 24px;
+  cursor: pointer;
+}
+li:first-child > .part {
+  border-top: 0;
+}
+.part input {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  accent-color: var(--brand);
+}
+.part:has(input:not(:checked)) > span {
+  color: var(--subtle);
+}
