@@ -212,7 +212,6 @@
   }
   .limit {
     width: 100%;
-    flex-wrap: wrap;
     justify-content: space-between;
   }
   .filters .field {
@@ -388,5 +387,12 @@
 @media (width < 48rem) {
   .test small {
     display: block;
+  }
+}
+
+/* A very small phone, or a page zoomed in: the label goes over its buttons. */
+@media (width < 24.375rem) {
+  .limit {
+    flex-wrap: wrap;
   }
 }
