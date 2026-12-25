@@ -14,12 +14,17 @@ import {
 import { Shirt } from "@/components/common/shirt";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { HubNav } from "@/components/features/players-hub/hub-nav";
+import { NewsAgo } from "@/components/features/news/news-bits";
+import { NewFlag, PriceMark } from "@/components/features/news/news-figures";
+import { useNews } from "@/components/features/news/use-news";
 import { WatchButton } from "@/components/features/watchlist/watch-button";
 import { useWatchedCodes } from "@/components/features/watchlist/watch-store";
 import { Band } from "@/components/layout/band";
 import { useEarlyChoice } from "@/hooks/use-early-choice";
-import { matchesPlayerSearch, type PlayerRow } from "@/lib/fpl/transforms";
+import { formatUpdatedAt, matchesPlayerSearch, type PlayerRow } from "@/lib/fpl/transforms";
 import { PATHS, playerPath, teamPath } from "@/lib/site";
+import type { NewsState } from "@/lib/stats/news-store";
+import { isOldOrder, newsCounts, rowsNow, type TableNews } from "@/lib/stats/table-news";
 import { watchable } from "@/lib/stats/watchlist";
 import { cn } from "@/lib/utils";
 import { PLAYER_COLUMNS, PLAYER_COLUMN_IDS, PLAYER_COLUMN_SPECS } from "./players-table-columns";
@@ -196,11 +201,67 @@ interface PlayersDataTableProps {
   opinions: boolean;
   /** "2026-27", kept with a watched player's price. */
   season: string;
+  /** When the page's figures are from. */
+  builtAt: string;
+  /** The first deadline after that; null after the last. */
+  deadline: string | null;
+}
+
+/** When the figures are from, and what FPL has changed since: the same room in every state, so the table never moves. */
+function TableNewsLine({ builtAt, news, latest, old, onReorder }: Readonly<{ builtAt: string; news: NewsState | null; latest: TableNews; /** The order is from before the new prices. */ old: boolean; onReorder: () => void }>) {
+  const line = React.useRef<HTMLParagraphElement>(null);
+  const since = formatUpdatedAt(builtAt);
+  const counts = newsCounts(latest);
+  return (
+    <p ref={line} tabIndex={-1} className={css.news}>
+      {!news ? (
+        `As of ${since}. Newer injuries and prices are marked here when you open the page.`
+      ) : (
+        <>
+          Updated <NewsAgo state={news} />.{" "}
+          {old ? (
+            <>
+              This list was put together before {latest.prices === 1 ? "a price" : `${latest.prices} prices`} changed (▲▼).{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  onReorder();
+                  // The button goes, so the focus goes to where it was.
+                  line.current?.focus();
+                }}
+              >
+                Use the new prices
+              </button>
+            </>
+          ) : counts ? (
+            `New since ${since}: ${counts}.`
+          ) : (
+            `No new injuries or prices since ${since}.`
+          )}
+        </>
+      )}
+    </p>
+  );
 }
 
 /** The whole players page: the band with the search, the players pages' links, the position chips and the table. */
-export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDataTableProps) {
-  const players = React.useMemo(() => unpackPlayers(packed), [packed]);
+export function PlayersDataTable({ packed, clubs, opinions, season, builtAt, deadline }: PlayersDataTableProps) {
+  const built = React.useMemo(() => unpackPlayers(packed), [packed]);
+  // FPL's flags and prices since the build are drawn in every row at once, but
+  // the order, the filters and so the pages are made with `used`: the news
+  // there was when the visitor last sorted or filtered. A row never moves by itself.
+  const news = useNews(season, builtAt);
+  const [used, setUsed] = React.useState<NewsState | null>(null);
+  const latest = React.useMemo(() => rowsNow(built, news?.data ?? null, deadline), [built, news, deadline]);
+  const inUse = React.useMemo(() => (used === news ? latest : rowsNow(built, used?.data ?? null, deadline)), [built, used, news, latest, deadline]);
+  const players = inUse.rows;
+  /** Around a setter that puts the list together again anyway. */
+  const refresh =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      setUsed(news);
+      set(value);
+    };
   const [viewId, selectView] = useSelectedView();
   const view = getView(viewId);
   const [compact, setCompact] = useCompactRows();
@@ -226,6 +287,7 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
     setRenderedViewId(viewId);
     setSorting((current) => sortingForView(current, view));
     setPageIndex(0);
+    setUsed(news);
   }
 
   const columnVisibility = React.useMemo(
@@ -241,7 +303,7 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
     [players, clubs],
   );
 
-  const caps = React.useMemo(() => priceCaps(players.map((p) => p.price)), [players]);
+  const caps = React.useMemo(() => priceCaps(built.map((p) => p.price)), [built]);
 
   // The search (short, first, second and full names), the club and the price narrow the
   // list; the chips' counts are of what is left, by position.
@@ -263,7 +325,7 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
   const table = useReactTable({
     data: filteredPlayers,
     columns: PLAYER_COLUMNS,
-    onSortingChange: setSorting,
+    onSortingChange: refresh(setSorting),
     onPaginationChange: (update) => setPageIndex((typeof update === "function" ? update(pagination) : update).pageIndex),
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -280,25 +342,33 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
   const onPhones = new Set<string>(phoneColumns(view, sorting));
   const sortedId = sorting[0]?.id;
   const rows = table.getRowModel().rows;
+  // The rows of the page, with the newest there is about each.
+  const drawn = rows.map(({ original }) => {
+    const { row: player, change, was } = latest.fresh.get(original.id) ?? { row: original, change: null, was: null };
+    return { player, change, was };
+  });
   const total = filteredPlayers.length;
   const firstRank = pageIndex * pageSize + 1;
   const pageCount = Math.max(1, table.getPageCount());
   const page = pageIndex + 1;
 
   // What each control does with a value, whether React hears of the change or finds it made already.
-  const pickPrice = (value: string) => setMaxPrice(value ? Number(value) : null);
-  const pickSort = (value: string) => {
+  const pickPrice = refresh((value: string) => setMaxPrice(value ? Number(value) : null));
+  const pickSort = refresh((value: string) => {
     const column = table.getColumn(value);
     if (column) setSorting([{ id: column.id, desc: firstSortIsDescending(column) }]);
-  };
+  });
+  const search = refresh(setQuery);
+  const pickClub = refresh(setClub);
+  const pickPosition = refresh(setPositionFilter);
   const pickPageSize = (value: string) => {
     const size = parsePageSize(value);
     // Keep the first player on the page in view.
     setPageIndex(Math.floor((pageIndex * pageSize) / size));
     setPageSize(size);
   };
-  const queryRef = useEarlyChoice<HTMLInputElement>(query, setQuery);
-  const clubRef = useEarlyChoice<HTMLSelectElement>(club, setClub);
+  const queryRef = useEarlyChoice<HTMLInputElement>(query, search);
+  const clubRef = useEarlyChoice<HTMLSelectElement>(club, pickClub);
   const priceRef = useEarlyChoice<HTMLSelectElement>(String(maxPrice ?? ""), pickPrice);
   const sortRef = useEarlyChoice<HTMLSelectElement>(sortedId ?? "", pickSort);
   const pageSizeRef = useEarlyChoice<HTMLSelectElement>(String(pageSize), pickPageSize);
@@ -328,7 +398,7 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
                 placeholder="Search by name"
                 aria-label="Search players by name"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => search(event.target.value)}
               />
             </label>
             <select
@@ -336,7 +406,7 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
               className="field"
               aria-label="Filter by club"
               value={club}
-              onChange={(event) => setClub(event.target.value)}
+              onChange={(event) => pickClub(event.target.value)}
             >
               <option value="all">All clubs</option>
               {clubOptions.map((c) => (
@@ -369,7 +439,7 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
           type="button"
           className="fchip"
           aria-pressed={positionFilter === null}
-          onClick={() => setPositionFilter(null)}
+          onClick={() => pickPosition(null)}
         >
           All {formatInteger(searched.length)}
         </button>
@@ -379,12 +449,12 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
             type="button"
             className={`fchip ${p.className}`}
             aria-pressed={positionFilter === p.id}
-            onClick={() => setPositionFilter(positionFilter === p.id ? null : p.id)}
+            onClick={() => pickPosition(positionFilter === p.id ? null : p.id)}
           >
             {p.label} {formatInteger(searched.filter((player) => player.positionId === p.id).length)}
           </button>
         ))}
-        <button type="button" className="fchip" aria-pressed={watchedOnly !== null} onClick={() => setWatchedOnly(watchedOnly ? null : watchedCodes)}>
+        <button type="button" className="fchip" aria-pressed={watchedOnly !== null} onClick={() => refresh(setWatchedOnly)(watchedOnly ? null : watchedCodes)}>
           Watched only
         </button>
       </div>
@@ -429,6 +499,8 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
           </label>
         </div>
 
+        <TableNewsLine builtAt={builtAt} news={news} latest={latest} old={isOldOrder(inUse, latest, sortedId, maxPrice !== null)} onReorder={() => setUsed(news)} />
+
         {/*
           Fixed layout: every column keeps its share of the width whatever the
           rows on the page. On a wide screen all of a view's columns fit; below
@@ -472,7 +544,7 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
             </thead>
             <tbody>
               {rows.length ? (
-                rows.map(({ original: player }, index) => (
+                drawn.map(({ player, change, was }, index) => (
                   <tr key={player.id} className={POSITION_CLASS[player.positionId]}>
                     <td className="rk">{firstRank + index}</td>
                     <th scope="row" className="n1">
@@ -484,9 +556,9 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
                         <Link href={playerPath(player)} prefetch={false} title={player.fullName}>
                           {player.name}
                         </Link>
-                        <AvailabilityFlag availability={player.availability} />
+                        {change ? <NewFlag change={change} /> : <AvailabilityFlag availability={player.availability} />}
                         <span className="s">
-                          {player.position} {player.team} £{player.price.toFixed(1)}m
+                          {player.position} {player.team} {was ? <PriceMark inline now={Math.round(player.price * 10)} was={was} /> : `£${player.price.toFixed(1)}m`}
                         </span>
                       </span>
                     </th>
@@ -499,6 +571,8 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
                         <Link href={teamPath(slug)} prefetch={false} title={clubs[player.team][0]}>
                           {player.team}
                         </Link>
+                      ) : column.id === "price" && was ? (
+                        <PriceMark now={Math.round(player.price * 10)} was={was} />
                       ) : (
                         spec.format(player)
                       );

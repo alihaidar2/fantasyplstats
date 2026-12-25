@@ -2,7 +2,8 @@
 
 // The watchlist page's content: a card per watched player with what has
 // changed since he was added. The list is the visitor's (watch-store.ts); the
-// figures come from the tools' data file.
+// figures come from the tools' data file, with FPL's flags and prices since the
+// build in them (docs/news.md).
 
 import Link from "next/link";
 import * as React from "react";
@@ -10,10 +11,14 @@ import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { EmptyCard } from "@/components/common/empty-card";
 import { POS_CLASS } from "@/components/common/pos";
 import { Shirt } from "@/components/common/shirt";
+import { AsOf, NewFlag, PriceMark } from "@/components/features/news/news-figures";
+import { useNews, useNewsAsked } from "@/components/features/news/use-news";
 import { formatPriceChange, formatSigned } from "@/components/features/players/player-format";
 import { FixtureRun } from "@/components/features/tools/fixture-run";
 import { ToolsDataStatus, useToolsData } from "@/components/features/tools/use-tools-data";
 import { PATHS, playerPath } from "@/lib/site";
+import { applyNews } from "@/lib/stats/planner-news";
+import { changeWords } from "@/lib/stats/news-feed";
 import { encodeAddLink, encodeCompareIds, formatTenths, MAX_COMPARE, positionRule, type ToolPlayer, type ToolsData } from "@/lib/stats/tools";
 import {
   fitnessText,
@@ -91,6 +96,9 @@ const Loading = () => (
   </p>
 );
 
+/** The longest the list waits for FPL's news before it opens without it, as in the planner. */
+const NEWS_PATIENCE_MS = 800;
+
 interface Row {
   watched: Watched;
   player: ToolPlayer & { code: number };
@@ -99,12 +107,18 @@ interface Row {
 
 function Players({ list, version, onRemove }: Readonly<{ list: readonly Watched[]; version: string; onRemove: (w: Watched) => void }>) {
   const state = useToolsData(version);
-  if (state.status !== "ready") return state.status === "loading" ? <Loading /> : <ToolsDataStatus state={state} />;
+  const asked = useNewsAsked(version, NEWS_PATIENCE_MS);
+  if (state.status === "loading" || (state.status === "ready" && !asked)) return <Loading />;
+  if (state.status !== "ready") return <ToolsDataStatus state={state} />;
   return <Cards list={list} data={state.data} onRemove={onRemove} />;
 }
 
-function Cards({ list, data, onRemove }: Readonly<{ list: readonly Watched[]; data: ToolsData; onRemove: (w: Watched) => void }>) {
+function Cards({ list, data: built, onRemove }: Readonly<{ list: readonly Watched[]; data: ToolsData; onRemove: (w: Watched) => void }>) {
   const unsaved = useWatchlistUnsaved();
+  const news = useNews(built.season, built.generatedAt);
+  const data = React.useMemo(() => applyNews(built, news?.data ?? null), [built, news]);
+  // The order the list opened in: news arriving later is marked where it stands and moves no card.
+  const [opened] = React.useState(data);
   const byCode = React.useMemo(
     () => new Map(data.players.flatMap((p) => (p.code ? [[p.code, p as ToolPlayer & { code: number }] as const] : []))),
     [data.players],
@@ -115,6 +129,10 @@ function Cards({ list, data, onRemove }: Readonly<{ list: readonly Watched[]; da
     if (startSeason(list, data.season, now, today())) updateWatchlist((saved) => startSeason(saved, data.season, now, today()) ?? [...saved]);
   }, [list, data.season, byCode]);
 
+  const changedAtFirst = ({ watched, player }: Row) => {
+    const then = opened.byId.get(player.id);
+    return then?.code !== undefined && hasChanged(watchChanges(watched, watchable({ ...then, code: then.code }), data.season));
+  };
   // Whoever has changed first, then the newest.
   const rows = list
     .flatMap((watched): Row[] => {
@@ -122,17 +140,22 @@ function Cards({ list, data, onRemove }: Readonly<{ list: readonly Watched[]; da
       return player ? [{ watched, player, changes: watchChanges(watched, watchable(player), data.season) }] : [];
     })
     .reverse()
-    .sort((a, b) => Number(hasChanged(b.changes)) - Number(hasChanged(a.changes)));
+    .sort((a, b) => Number(changedAtFirst(b)) - Number(changedAtFirst(a)));
+  const at = { season: built.season, at: built.generatedAt };
   const gone = list.filter((w) => !byCode.has(w.code));
   const compared = rows.slice(0, MAX_COMPARE);
   const changed = rows.filter((r) => hasChanged(r.changes)).length;
+  const inFront = rows.slice(0, changed).every((r) => hasChanged(r.changes));
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-subtle">
+        <p className="text-subtle max-sm:min-h-[3lh]">
           Watching {list.length} {list.length === 1 ? "player" : "players"}
-          {rows.length > 0 && (changed > 0 ? `. ${changed} changed since you added them${changed < rows.length ? ", shown first" : ""}.` : ". Nothing has changed since you added them.")}
+          {rows.length > 0 && (changed > 0 ? `. ${changed} changed since you added them${changed < rows.length && inFront ? ", shown first" : ""}.` : ". Nothing has changed since you added them.")}
+          <span className="block text-sm">
+            <AsOf built={at} />
+          </span>
         </p>
         {compared.length > 1 && (
           <Link href={`${PATHS.compare}?${encodeCompareIds(compared.map((r) => r.player.id), data.season)}`} prefetch={false} className="btn">
@@ -205,7 +228,7 @@ function Card({ row: { watched, player: p, changes }, data, onRemove }: Readonly
             <Link href={playerPath(p)} prefetch={false} title={p.fullName} className="truncate underline-offset-[3px] hover:underline">
               {p.name}
             </Link>
-            <AvailabilityFlag availability={p.availability} />
+            {p.fresh?.flag ? <NewFlag change={{ now: p.availability }} /> : <AvailabilityFlag availability={p.availability} />}
           </h2>
           <p className="truncate text-sm text-subtle">
             {positionRule(p.position).short}, {data.teams.get(p.teamId)?.name ?? p.team}
@@ -216,7 +239,7 @@ function Card({ row: { watched, player: p, changes }, data, onRemove }: Readonly
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Figure label="Price" note={`${formatTenths(watched.season === data.season ? watched.price : p.price)} when added`}>
-          {formatTenths(p.price)}
+          {p.fresh?.oldPrice ? <PriceMark inline now={p.price} was={p.fresh.oldPrice} /> : formatTenths(p.price)}
         </Figure>
         {net !== null && (
           <Figure label="Net transfers" note="this gameweek">
@@ -227,13 +250,14 @@ function Card({ row: { watched, player: p, changes }, data, onRemove }: Readonly
           {p.form.toFixed(1)}
         </Figure>
         {data.projections && p.xp !== undefined && (
-          <Figure label="Expected" note={`points, GW${data.projections.gameweek}`}>
+          <Figure label="Expected" note={p.fresh?.flag ? "before the news" : `points, GW${data.projections.gameweek}`}>
             {p.xp.toFixed(1)}
           </Figure>
         )}
       </dl>
 
-      <div className="well px-3.5 py-3 text-[15px] leading-normal">
+      {/* Room for a price and a flag to change, so news arriving after the list moves nothing. */}
+      <div className="well min-h-[118px] px-3.5 py-3 text-[15px] leading-normal max-sm:min-h-[140px]">
         <p className="text-sm text-subtle">Since you added him on {day(watched.added)}</p>
         {changes.price !== 0 && (
           <p>
@@ -244,13 +268,20 @@ function Card({ row: { watched, player: p, changes }, data, onRemove }: Readonly
             in price
           </p>
         )}
-        {changes.fitness && (
+        {p.fresh?.flag ? (
           <p>
-            <b className="font-[650]">{changes.fitness.to}</b>, was {changes.fitness.from.toLowerCase()}
+            <b className="font-[650]">{changeWords({ now: p.availability })}</b>
+            {changes.fitness && `, was ${changes.fitness.from.toLowerCase()} when added`}
           </p>
+        ) : (
+          changes.fitness && (
+            <p>
+              <b className="font-[650]">{changes.fitness.to}</b>, was {changes.fitness.from.toLowerCase()}
+            </p>
+          )
         )}
-        {!hasChanged(changes) && <p>No change in price or availability{p.availability ? `: ${fitnessText(watchable(p)).toLowerCase()}` : ""}</p>}
-        {p.availability?.news && <p className="text-sm text-subtle">{p.availability.news}</p>}
+        {!hasChanged(changes) && !p.fresh?.flag && <p>No change in price or availability{p.availability ? `: ${fitnessText(watchable(p)).toLowerCase()}` : ""}</p>}
+        {p.availability?.news && !p.fresh?.flag && <p className="text-sm text-subtle">{p.availability.news}</p>}
       </div>
 
       {data.gameweeks.length > 0 && (
