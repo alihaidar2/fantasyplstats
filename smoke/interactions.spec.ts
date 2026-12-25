@@ -1042,8 +1042,11 @@ test("the squad planner knows the visitor's own link, and a plan from before a d
     await expect(page.getByText(/You planned this before the Gameweek \d+ deadline/)).toBeVisible();
     await expect(page.getByText("This squad is from a link")).toHaveCount(0);
   }
-  await page.getByRole("button", { name: "Keep this transfer" }).click();
-  await expect(page.getByText(/You planned this before/)).toHaveCount(0);
+  // The Free Hit is over, so its transfer is too: here and on the captain page the squad is the one from before it.
+  await expect(page.getByText("this is your squad from before it")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep this transfer" })).toBeDisabled();
+  await page.goto(PATHS.captain);
+  await expect(page.getByText("this is your squad from before it")).toBeVisible();
 
   // Somebody else's link still says what it is.
   await page.goto(`${PATHS.planner}?${encodePlannerState(dearest.state, tools.season)}`);

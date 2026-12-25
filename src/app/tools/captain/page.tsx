@@ -80,8 +80,8 @@ export default function CaptainPage() {
         <div className="flex max-w-prose flex-col gap-3 text-base leading-normal text-fg2">
           <p>
             Not reliably. The question and the rule for an answer were written down before the test was run: the page could name a pick only if captaining
-            the player with the site&apos;s highest expected points clearly beat captaining the most-owned or most-captained one, both this season and in
-            earlier ones. It did not.
+            the player with the site&apos;s highest expected points clearly beat captaining the most-owned or most-captained one, both in {real.season} and in
+            earlier seasons. It did not.
           </p>
         </div>
         <div className="panel px-4 py-2 md:px-5">
@@ -94,7 +94,7 @@ export default function CaptainPage() {
                     Compared with captaining
                   </th>
                   <th scope="col" className="num pl-3! whitespace-normal!">
-                    This season
+                    {real.season}
                     <small className="block text-xs font-normal">real squads</small>
                   </th>
                   <th scope="col" className="num pl-3! whitespace-normal!">
@@ -130,7 +130,7 @@ export default function CaptainPage() {
             Points a gameweek, the player&apos;s score counted once, which is what an armband adds. Under each is the range the true figure probably lies in.
           </p>
           <p>
-            <b className="font-[650] text-fg">This season</b> it did worse, though the range includes no difference. These are the {real.managers} tracked
+            <b className="font-[650] text-fg">In {real.season}</b> it did worse, though the range includes no difference. These are the {real.managers} tracked
             managers&apos; own squads in Gameweeks {real.from} to {real.to}, with only what was known at each deadline. It named someone other than the
             most-owned player in {Math.round(real.differ * 100)}% of the {real.squads} squads, mostly in three of the {real.gameweeks} gameweeks, so a few
             matches decided it.
