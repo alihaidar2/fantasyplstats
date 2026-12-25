@@ -1,8 +1,8 @@
 "use client";
 
-// The briefing's flagged players and prices, kept up with FPL's news since the
-// page was built (/api/news, docs/news.md). Client components, so they repeat
-// the few classes they need from home-dashboard.tsx, which would otherwise
+// The briefing's flagged players, kept up with FPL's news since the
+// page was built (/api/news, docs/news.md). A client component, so it repeats
+// the few classes it needs from home-dashboard.tsx, which would otherwise
 // come into the page's JavaScript whole.
 
 import * as React from "react";
@@ -10,19 +10,12 @@ import Link from "next/link";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { POS_CLASS } from "@/components/common/pos";
 import { Shirt } from "@/components/common/shirt";
-import { NewsAgo } from "@/components/features/news/news-bits";
+import { AsOf, type Built } from "@/components/features/news/news-figures";
 import { useNews } from "@/components/features/news/use-news";
-import { formatPrice } from "@/components/features/players/player-format";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
-import { AVAILABILITY_LABELS, formatUpdatedAt } from "@/lib/fpl/transforms";
+import { AVAILABILITY_LABELS } from "@/lib/fpl/transforms";
 import { playerPath } from "@/lib/site";
-import { changeWords, mostOwnedNews, newPrice, readRows, type NewsRow } from "@/lib/stats/news-feed";
-
-/** Which build the page is from. */
-export interface Built {
-  season: string;
-  at: string;
-}
+import { changeWords, mostOwnedNews, readRows, type NewsRow } from "@/lib/stats/news-feed";
 
 /**
  * The most-owned flagged players, `count` of them whatever the news: a player
@@ -35,7 +28,7 @@ export function FlaggedPlayers({ rows, count, built }: Readonly<{ rows: NewsRow[
   const before = React.useMemo(() => readRows(rows), [rows]);
   return (
     <>
-      <p className="-mt-1 mb-1 text-sm text-subtle">{news ? <>Updated <NewsAgo state={news} /></> : `As of ${formatUpdatedAt(built.at)}`}</p>
+      <p className="-mt-1 mb-1 text-sm text-subtle"><AsOf built={built} /></p>
       <ul>
         {mostOwnedNews(before, news?.data ?? null, count).map((p) => (
           <li key={p.id} className={`flex gap-3 border-t border-row-line py-2.5 first:border-t-0 ${POS_CLASS[p.position] ?? ""}`}>
@@ -78,28 +71,4 @@ function Flagged({ status, chance, news }: Readonly<{ status: keyof typeof AVAIL
   const label = AVAILABILITY_LABELS[status];
   if (news) return `${label}. ${news}`;
   return status === "doubtful" && chance !== null ? `${label}, ${chance}% chance of playing` : label;
-}
-
-/** A player's price and what it has moved since the deadline (£m), as FPL has them now. */
-export function PriceNow({ id, price, change, built }: Readonly<{ id: number; price: number; change: number; built: Built }>) {
-  const news = useNews(built.season, built.at);
-  const before = Math.round(price * 10);
-  const now = (news && newPrice(before, news.data, id)) || before;
-  const moved = Math.round(change * 10) + now - before;
-  return (
-    <>
-      {formatPrice(now / 10)}
-      <span className={`block text-sm font-[650] tracking-normal whitespace-nowrap ${moved > 0 ? "text-brand" : moved < 0 ? "text-danger" : "text-subtle"}`}>
-        {moved === 0 ? (
-          "no change"
-        ) : (
-          <>
-            <span aria-hidden>{moved > 0 ? "▲" : "▼"} </span>
-            <span className="sr-only">{moved > 0 ? "up " : "down "}</span>
-            {formatPrice(Math.abs(moved) / 10)}
-          </>
-        )}
-      </span>
-    </>
-  );
 }

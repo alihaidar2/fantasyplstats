@@ -29,7 +29,7 @@ export default function RivalsPage() {
       version={snapshot.generatedAt}
       season={seasonOf(snapshot)}
       settled={settled}
-      example={buildRivalExample(snapshot.bootstrap, playerExpected(snapshot), scored)}
+      example={buildRivalExample(snapshot.bootstrap, playerExpected(snapshot), scored, snapshot.fixtures)}
     />
   );
 }

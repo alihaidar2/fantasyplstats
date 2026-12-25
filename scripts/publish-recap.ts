@@ -23,6 +23,10 @@
 // template fallback is never published), the gameweek asked for isn't
 // settled or already has a recap, or anything failed.
 //
+// It also reads the tracked managers' teams (.data/managers.json, or
+// $MANAGER_TEAMS_FILE) and the creators' calls (content/creator-calls/, or
+// $CREATOR_CALLS_CONTENT_DIR) when they are there. See pick-sources.ts.
+//
 // Under GitHub Actions it also sets the step outputs `status` (published,
 // selected or nothing-to-do), `season`, `gameweek` and `file`.
 //
@@ -39,6 +43,7 @@ import { fakeWriterModel } from "../src/lib/recap/fakes";
 import type { RecapModel } from "../src/lib/recap/model";
 import { DEFAULT_RECAP_DIR } from "../src/lib/recaps";
 import { loadRecording } from "./recorded-gameweeks";
+import { loadPickSources } from "./pick-sources";
 import {
   PublishError,
   liveSource,
@@ -103,6 +108,7 @@ async function main(): Promise<number> {
 
   const result = await publishRecap({
     source,
+    picks: values["select-only"] ? undefined : loadPickSources({ log }),
     model,
     contentDir,
     gameweek,

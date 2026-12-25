@@ -22,7 +22,7 @@ export default function PlayersPage() {
     <>
       {/* Holds the room for a saved rows-per-page choice before the first paint (see players-table-rows.ts). */}
       <script dangerouslySetInnerHTML={{ __html: PAGE_SIZE_SCRIPT }} />
-      <PlayersDataTable packed={packed} clubs={clubs} opinions={getOpinions() !== null} season={seasonOf(snapshot)} />
+      <PlayersDataTable packed={packed} clubs={clubs} opinions={getOpinions() !== null} season={seasonOf(snapshot)} builtAt={snapshot.generatedAt} deadline={bootstrap.events.find((e) => e.is_next)?.deadline_time ?? null} />
     </>
   );
 }

@@ -18,6 +18,10 @@
 //   --timeout-ms <n>        per recap (default 180000)
 //   --out <dir>             where the results folder goes (default evals/results/, gitignored)
 //
+// It also reads the tracked managers' teams (.data/managers.json, or
+// $MANAGER_TEAMS_FILE) and the creators' calls (content/creator-calls/, or
+// $CREATOR_CALLS_CONTENT_DIR) when they cover a recorded gameweek.
+//
 // Credentials for a real run are whatever the Anthropic SDK resolves by
 // default: ANTHROPIC_API_KEY, `ant auth login`, or Workload Identity
 // Federation variables. See src/lib/recap/anthropic-model.ts.
@@ -29,6 +33,7 @@ import type { AgentLimits } from "../src/lib/recap/agent";
 import { anthropicModel } from "../src/lib/recap/anthropic-model";
 import { fakeJudgeModel, fakeWriterModel } from "../src/lib/recap/fakes";
 import type { RecapModel } from "../src/lib/recap/model";
+import { loadPickSources } from "./pick-sources";
 import { DEFAULT_RESULTS_DIR, runEval } from "./recap-eval";
 
 const { values } = parseArgs({
@@ -89,6 +94,7 @@ async function main(): Promise<number> {
     writer,
     judge,
     gameweeks,
+    picks: loadPickSources({ log: (line) => console.error(line) }),
     limits,
     resultsDir: path.resolve(values.out!),
     log: (line) => console.error(line),

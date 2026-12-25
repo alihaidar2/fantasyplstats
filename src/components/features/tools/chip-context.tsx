@@ -155,9 +155,11 @@ export function ChipContext({ records, managers }: Readonly<{ records: readonly 
           <p>
             Bench Boost and Triple Captain are sums of the site&apos;s published expected points for your own players, with the line-up that expects
             the most. Each was tested on the tracked managers&apos; real squads before Gameweeks {test.from} to {test.to} of {test.season}, using only
-            what was known at each deadline. Both held up on average: benches expected {test.chips.bboost.expected.value.toFixed(1)} scored{" "}
-            {test.chips.bboost.happened.value.toFixed(1)}, and best starters expected {test.chips["3xc"].expected.value.toFixed(1)} scored{" "}
-            {test.chips["3xc"].happened.value.toFixed(1)}. Each card gives the spread, which is wide for any one gameweek.
+            what was known at each deadline. Triple Captain&apos;s held up on average: best starters expected{" "}
+            {test.chips["3xc"].expected.value.toFixed(1)} scored {test.chips["3xc"].happened.value.toFixed(1)}. Bench Boost&apos;s came out too low:
+            benches expected {test.chips.bboost.expected.value.toFixed(1)} scored {test.chips.bboost.happened.value.toFixed(1)}, a gap of{" "}
+            {signed(test.chips.bboost.difference.low)} to {signed(test.chips.bboost.difference.high)} (95% interval). Each card gives the spread, which is
+            wide for any one gameweek.
           </p>
           <p>
             For Free Hit and Wildcard the site can work out a value too: an exact search for the best squad the budget allows, set against your own.

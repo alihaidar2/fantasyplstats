@@ -19,6 +19,7 @@ import { SquadLine } from "@/components/features/squad/squad-line";
 import { squadScript } from "@/components/features/tools/planner-storage";
 import { JsonLd } from "@/components/common/json-ld";
 import { getCreatorCalls, getManagerTeams, getRecaps, getSnapshot } from "@/lib/data";
+import { availabilityOf } from "@/lib/fpl/transforms";
 import { buildHomePage, playerKits } from "@/lib/home";
 import { buildTeamsPage, eliteMoves } from "@/lib/manager-pages";
 import { homeMetadata } from "@/lib/metadata";
@@ -52,12 +53,14 @@ export default function Home() {
   const scores = scoresGameweek(bootstrap.events, fixtures, Date.parse(generatedAt));
   const clubs = Object.fromEntries(bootstrap.teams.map((t) => [t.id, t.short_name]));
   const projections = nextProjections(snapshot);
-  const expected = projections ? projectionRows(snapshot, projections, HOME_LIST) : [];
+  const players = new Map(bootstrap.elements.map((e) => [e.id, e]));
+  const expected = (projections ? projectionRows(snapshot, projections, HOME_LIST) : []).map((p) => ({ ...p, availability: availabilityOf(players.get(p.id)!) }));
+  const built = { season: seasonOf(snapshot), at: generatedAt };
 
   return (
     <>
       <JsonLd data={websiteJsonLd()} />
-      <HomeHeader gameweek={gameweek} deadline={deadline} builtAt={generatedAt} />
+      <HomeHeader gameweek={gameweek} deadline={deadline} />
       {gameweek && <KpiTiles gameweek={gameweek} />}
       {deadline && (
         <>
@@ -81,7 +84,7 @@ export default function Home() {
         />
       )}
       {latest && <RecapPanel latest={latest} />}
-      <TransfersPanel players={thisWeek.mostTransferredIn} data={thisWeek} />
+      <TransfersPanel players={thisWeek.mostTransferredIn} data={thisWeek} built={built} />
       <section aria-labelledby="plan" className={SECTION}>
         <SectionHead
           id="plan"
@@ -90,7 +93,7 @@ export default function Home() {
         />
         <div className="grid gap-3 md:gap-[18px]">
           <FixturesPanel data={thisWeek} />
-          <ExpectedAndPrices rows={expected} gameweek={projections?.gameweek ?? null} data={thisWeek} />
+          <ExpectedAndPrices rows={expected} gameweek={projections?.gameweek ?? null} data={thisWeek} built={built} />
         </div>
       </section>
       {(gameweek || elite) && (

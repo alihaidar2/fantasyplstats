@@ -43,39 +43,52 @@ const KEYS: Record<string, PitchMove> = {
 /** What a shirt shows under the name: the club's next fixtures, or the player's expected points for the next gameweek. */
 export type ShirtsShow = "fixtures" | "expected";
 
-/** How many gameweeks a shirt shows under the name: three, one on a phone. */
+/** How many gameweeks a shirt shows under the name: three, two where three opponents don't fit side by side, one on a phone. */
 const WEEKS_SHOWN = 3;
 
 const describeWeek = (week: readonly MatrixFixture[]) =>
   week.length === 0 ? "no fixture" : week.map((f) => `${f.opponent} ${f.home ? "home" : "away"}`).join(" and ");
 
-/** The next fixtures under a shirt, in the difficulty colours: one cell a gameweek. */
+/**
+ * The next fixtures under a shirt, in the difficulty colours: one cell a gameweek. What fits goes by the
+ * shirt's own width (the container), not the screen's: the pitch is narrowest beside the planner's text on a
+ * small laptop. Nothing is lost to a screen reader, because the button's name has all three in full.
+ */
 function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
   if (weeks.length === 0) return null;
   return (
-    <span aria-hidden className="grid auto-cols-fr grid-flow-col gap-px overflow-hidden rounded-b-[10px] bg-(--plate-ink)/25">
-      {weeks.map((week, i) => (
-        <span key={i} className={cn("flex min-w-0 flex-col", i > 0 && "max-sm:hidden")}>
-          {week.length === 0 ? (
-            <span className="fdr-3 flex-1 px-0.5 py-1 text-[13px] leading-tight">—</span>
-          ) : (
-            week.map((f, j) => (
-              <span
-                key={j}
-                className={cn(
-                  "flex-1 overflow-hidden px-px leading-[1.15] whitespace-nowrap",
-                  week.length > 1 ? "py-px text-xs" : "py-1 text-[13px] sm:pt-[3px] sm:pb-1",
-                  fdr(f.difficulty),
-                )}
-              >
-                <b className="font-[650]">{f.opponent}</b>{" "}
-                {/* Two matches share the cell in a double gameweek: H or A, since "home" wouldn't fit (the button's name says it in full). */}
-                <span className={cn("text-xs", week.length === 1 && "sm:block")}>{week.length > 1 ? (f.home ? "H" : "A") : f.home ? "home" : "away"}</span>
-              </span>
-            ))
-          )}
-        </span>
-      ))}
+    <span aria-hidden className="@container block">
+      <span className="grid auto-cols-fr grid-flow-col gap-px overflow-hidden rounded-b-[10px] bg-(--plate-ink)/25">
+        {weeks.map((week, i) => (
+          <span key={i} className={cn("flex min-w-0 flex-col", i > 0 && "max-sm:hidden", i > 1 && "@max-[100px]:hidden")}>
+            {week.length === 0 ? (
+              <span className="fdr-3 flex-1 px-0.5 py-1 text-[13px] leading-tight">—</span>
+            ) : (
+              week.map((f, j) => (
+                <span
+                  key={j}
+                  className={cn(
+                    "flex-1 overflow-hidden px-px leading-[1.15] whitespace-nowrap",
+                    week.length > 1 ? "py-px text-xs" : "py-1 text-[13px] sm:pt-[3px] sm:pb-1",
+                    fdr(f.difficulty),
+                  )}
+                >
+                  <b className="font-[650]">{f.opponent}</b>{" "}
+                  {/* H or A where "home" wouldn't fit: beside the opponent on a small phone, and in a double gameweek, whose two matches share the cell. There a narrow cell has room for the opponent only. */}
+                  {week.length > 1 ? (
+                    <span className="text-xs sm:@max-[130px]:hidden">{f.home ? "H" : "A"}</span>
+                  ) : (
+                    <>
+                      <span className="text-xs @max-[68px]:hidden sm:block">{f.home ? "home" : "away"}</span>
+                      <span className="hidden text-xs @max-[68px]:inline">{f.home ? "H" : "A"}</span>
+                    </>
+                  )}
+                </span>
+              ))
+            )}
+          </span>
+        ))}
+      </span>
     </span>
   );
 }
@@ -359,7 +372,7 @@ export function PlannerPitch({
           <div className="absolute -top-[3px] left-1/4 h-[4.5rem] w-1/2 border-[3px] border-(--chalk) sm:h-24" />
           <div className="absolute -top-[3px] left-[38%] h-7 w-[24%] border-[3px] border-(--chalk) sm:h-9" />
         </div>
-        <div className="relative grid gap-2 sm:gap-2.5">
+        <div className="relative grid grid-cols-1 gap-2 sm:gap-2.5">
           {layout.lines.map((line, i) => (
             <div
               key={i}

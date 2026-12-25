@@ -76,6 +76,9 @@ jobs:
           done
           grep -q 'aria-label="Points, GW1 to GW' out/players/154561/index.html || { echo "::error::Player 1's charts aren't in the HTML"; exit 1; }
           grep -q 'id="latest"' out/players/availability/index.html || { echo "::error::The availability page has no Latest news"; exit 1; }
+          for page in out/players/index.html out/players/prices/index.html out/index.html; do
+            grep -q 'As of ' "$page" || { echo "::error::$page doesn't say when its flags and prices are from"; exit 1; }
+          done
           grep -q 'class="lead now"' out/players/154561/index.html || { echo "::error::Player 1's page has no line about his availability"; exit 1; }
           test -s out/creators/teams/index.html || { echo "::error::Missing or empty out/creators/teams/index.html"; exit 1; }
           test -s out/fixtures/swings/index.html || { echo "::error::Missing or empty out/fixtures/swings/index.html"; exit 1; }
@@ -135,6 +138,7 @@ jobs:
           if grep -q 'Latest recap' out/index.html; then echo "::error::The no-recap build shows a recap"; exit 1; fi
           grep -q 'a made-up league of' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no example"; exit 1; }
           grep -q 'id="league-table"' out/tools/rivals/index.html || { echo "::error::The Mini-league hub's example has no table"; exit 1; }
+          grep -q 'id="live-table"' out/tools/rivals/index.html || { echo "::error::The Mini-league hub's example has no live table"; exit 1; }
           grep -q '>Recap</button>' out/tools/rivals/index.html || { echo "::error::The Mini-league hub has no recap"; exit 1; }
           grep -q 'Highest expected points' out/index.html || { echo "::error::The home page has no expected points"; exit 1; }
           grep -q 'No elite teams yet' out/creators/teams/index.html || { echo "::error::The Elite teams page doesn't say it has no teams"; exit 1; }

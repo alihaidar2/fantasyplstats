@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NextSteps } from "@/components/common/next-steps";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import CaptainPicker from "@/components/features/tools/captain-picker";
 import { Band } from "@/components/layout/band";
 import { exampleSquad } from "@/lib/chip-pages";
 import { getSnapshot } from "@/lib/data";
+import { nextDeadline } from "@/lib/home";
 import { pageMetadata } from "@/lib/metadata";
 import { seasonOf } from "@/lib/recap/context";
 import { PATHS } from "@/lib/site";
@@ -12,12 +14,15 @@ import { CAPTAIN_TEST } from "@/lib/stats/captain-test";
 import { nearDeadlines } from "@/lib/stats/saved-squad";
 import { TOOLS_PATHS } from "@/lib/stats/tools";
 
-export const metadata: Metadata = pageMetadata({
-  title: "FPL captain comparison: your own captain options side by side",
-  description:
-    "Compare the captain options in your own FPL squad for the next gameweek: expected points, start chance, opponent, penalties, news, recent matches, ownership, and who the elite managers and creators captain.",
-  path: TOOLS_PATHS.captain,
-});
+export function generateMetadata(): Metadata {
+  const next = nextDeadline(getSnapshot().bootstrap.events);
+  return pageMetadata({
+    title: `FPL captain options${next ? ` for Gameweek ${next.gameweek}` : ""}, compared`,
+    description:
+      "Compare the captain options in your own FPL squad: expected points, start chance, opponent, penalties, news, and who elite managers and creators captain.",
+    path: TOOLS_PATHS.captain,
+  });
+}
 
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}`;
 const range = (i: { low: number; high: number }) => `${signed(i.low)} to ${signed(i.high)}`;
@@ -144,6 +149,7 @@ export default function CaptainPage() {
           </p>
         </div>
       </section>
+      <NextSteps from={TOOLS_PATHS.captain} inStack />
     </div>
   );
 }

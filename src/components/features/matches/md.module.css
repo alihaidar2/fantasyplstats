@@ -799,6 +799,48 @@ a.club:hover,
   padding: 0;
   text-align: center;
 }
+/* The rest of a club's squad: a line of names for each position, each with room to tap. */
+.others {
+  display: grid;
+  gap: 6px;
+}
+.others > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+}
+.others dt {
+  width: 100%;
+  color: var(--subtle);
+  font-size: 14px;
+}
+.others dd {
+  color: var(--subtle);
+  font-size: 14px;
+}
+.others a {
+  display: inline-block;
+  padding: 7px 0;
+  color: var(--fg);
+  font-size: 16px;
+  font-weight: 650;
+}
+.others a:hover {
+  text-decoration: underline;
+}
+@media (min-width: 768px) {
+  .others > div {
+    position: relative;
+    padding-left: 128px;
+  }
+  .others dt {
+    position: absolute;
+    top: 9px;
+    left: 0;
+    width: auto;
+  }
+}
 /* The league table: position and club pinned; phones leave out W, D, L, GF and GA (the club pages have them). */
 .league {
   min-width: max-content;

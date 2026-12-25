@@ -26,9 +26,11 @@ import {
   type SeasonData,
 } from "../src/lib/recap/context";
 import type { RecapModel } from "../src/lib/recap/model";
+import type { PickSources } from "../src/lib/recap/picks";
 import type { Recap } from "../src/lib/recap/recap";
 import { recapToText, type RecapContent } from "../src/lib/recap/text";
 import { loadRecaps } from "../src/lib/recaps";
+import { describePicks } from "./pick-sources";
 import type { Recording } from "./recorded-gameweeks";
 
 type EventFields = Pick<FplEvent, "id" | "finished" | "data_checked">;
@@ -260,6 +262,8 @@ export function recordedSource(recording: Recording): PublishSource {
 
 export interface PublishOptions {
   source: PublishSource;
+  /** The tracked managers' teams and the creators' calls, when there are any. */
+  picks?: PickSources;
   /** The writer. Only null with selectOnly. */
   model: RecapModel | null;
   /** The published recaps folder (content/recaps). */
@@ -296,11 +300,11 @@ export async function publishRecap(options: PublishOptions): Promise<PublishResu
   if (options.selectOnly) return { status: "selected", season, gameweek, file };
 
   if (!model) throw new Error("publishRecap needs a model unless selectOnly is set.");
-  const context = buildGameweekContext(gameweek, await source.sources(gameweek));
+  const context = buildGameweekContext(gameweek, { ...(await source.sources(gameweek)), picks: options.picks });
   if (context.season !== season) {
     throw new PublishError(`The snapshot is from the ${context.season} season, but FPL's events are from ${season}.`);
   }
-  log(`Writing the gameweek ${gameweek} recap with ${model.id}...`);
+  log(`Writing the gameweek ${gameweek} recap with ${model.id} (${describePicks(context)})...`);
   const recap = await runRecapAgent({ context, model, limits: options.limits, now: options.now });
 
   if (recap.run?.fallback || !recap.checks.passed) {

@@ -216,7 +216,7 @@ describe("recap metadata", () => {
   it("titles the page with the gameweek and headline, with a canonical and a short description", () => {
     const recap = toPublishedRecap(sample());
     const metadata = recapMetadata(recap);
-    expect(metadata.title).toBe(`GW4 recap: ${recap.headline}`);
+    expect(metadata.title).toBe(`FPL GW4 recap: ${recap.headline}`);
     expect(metadata.alternates?.canonical).toBe("/recap/2026-27/gw4/");
     expect(String(metadata.description)).toMatch(/^Fantasy Premier League 2026\/27 Gameweek 4 recap\. A steady return from the armband, but Raya was the better pick/);
     expect(String(metadata.description).length).toBeLessThanOrEqual(160);

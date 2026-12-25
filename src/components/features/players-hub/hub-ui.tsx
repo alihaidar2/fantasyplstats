@@ -1,9 +1,11 @@
 import { POS_CLASS } from "@/components/common/pos";
 import Link from "next/link";
 import type * as React from "react";
+import { JsonLd } from "@/components/common/json-ld";
 import { Shirt } from "@/components/common/shirt";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { playerPath } from "@/lib/site";
+import { pageBreadcrumb } from "@/lib/structured-data";
 import type { HubPlayer } from "@/lib/stats/players-hub";
 import { Band } from "@/components/layout/band";
 import { getOpinions } from "@/lib/data";
@@ -52,6 +54,7 @@ export function HubPage({
       <Band title={title} lead={intro} aside={aside}>
         {note && <p className={css.note}>{note}</p>}
       </Band>
+      <JsonLd data={pageBreadcrumb(path)} />
       <HubNav current={path} />
       {children}
     </div>
@@ -162,8 +165,9 @@ export function TeamName({ player }: Readonly<{ player: Pick<HubPlayer, "team" |
 export function PlayerCell({
   player,
   showAvailability = true,
+  flag = <AvailabilityFlag availability={player.availability} />,
   children,
-}: Readonly<{ player: HubPlayer; showAvailability?: boolean; children?: React.ReactNode }>) {
+}: Readonly<{ player: HubPlayer; showAvailability?: boolean; /** Instead of the build's flag: one that keeps up with FPL's news. */ flag?: React.ReactNode; children?: React.ReactNode }>) {
   const link = (
     <Link href={playerPath(player)} prefetch={false} title={player.fullName}>
       {player.name}
@@ -182,7 +186,7 @@ export function PlayerCell({
       ) : (
         link
       )}
-      {showAvailability && !children && <AvailabilityFlag availability={player.availability} />}
+      {showAvailability && !children && flag}
     </span>
   );
 }

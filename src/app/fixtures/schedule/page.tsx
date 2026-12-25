@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NextSteps } from "@/components/common/next-steps";
 import { Card, Message, md } from "@/components/features/matches/md";
 import { NextUp, PlannerGrid, PlannerWeeks } from "@/components/features/matches/schedule-view";
 import { getSnapshot } from "@/lib/data";
 import { PATHS } from "@/lib/site";
-import { buildSchedulePlanner, scheduleMetadata } from "@/lib/stats/matches";
+import { buildSchedulePlanner, scheduleMetadata, seasonLabel } from "@/lib/stats/matches";
 import { Band } from "@/components/layout/band";
 
-export const metadata: Metadata = scheduleMetadata;
+export const metadata: Metadata = scheduleMetadata(seasonLabel(getSnapshot()));
 
 export default function SchedulePage() {
   const planner = buildSchedulePlanner(getSnapshot());
@@ -66,6 +67,7 @@ export default function SchedulePage() {
           </ul>
         </Card>
       )}
+      <NextSteps from={PATHS.schedule} />
     </div>
   );
 }

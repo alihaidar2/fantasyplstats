@@ -16,7 +16,8 @@ Every recap passes `checkRecap` (`src/lib/recap/checker.ts`) before its pull req
    - which club won, lost or drew, and who beat whom
    - who was the most or the most vice-captained, and "his best score of the season"
    - "blanked" or "hauled" in a players card's title, for everyone on it
-4. **Names**, length, betting words, links and quotations, as before. A name in capitals is refused.
+4. **The tracked managers and the creators** (`pick-claims.ts`). A sentence about either must be in one of its fixed forms, with the count, total, action and player of one row of a result. What it adds about the player ("and blanked", "and got an assist") must not be contradicted. Claims about managers that no result can back are refused: "everyone else captained him", "six of them sold him", "top managers avoided him", "most managers captained him".
+5. **Names**, length, betting words, links and quotations, as before. A name in capitals is refused.
 
 ## How it is tested
 
@@ -34,6 +35,7 @@ The checker can't see these:
 - **Reasons and feelings:** "rewarded", "punished", "thanks to", "at home", "in the last minute".
 - **A club's league points or form** given for the wrong club in a sentence of its own.
 - **Vague amounts:** "half of all managers", "nearly a third", "thousands".
+- **Claims about managers in words not foreseen.** Talk of owners, buyers and sellers in general ("many managers owned him", "those who trusted him") passes unchecked, and a new way of saying "the best managers did this" could too.
 - **A number with no stat word** ("finished on 9"): it only has to be one of the player's figures.
 
 ## When a good recap is refused
