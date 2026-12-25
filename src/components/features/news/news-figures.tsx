@@ -22,13 +22,13 @@ export interface Built {
 
 // ─── The marks ──────────────────────────────────────────────────────────────
 
-/** A price FPL has changed since the page was built, in tenths: "▲ £8.6m". The arrow hangs in the space before it unless `inline`, so the figure takes no more room than the old one. */
-export function PriceMark({ now, was, inline = false }: Readonly<{ now: number; was: number; inline?: boolean }>) {
+/** A price FPL has changed since the page was built, in tenths: "▲ £8.6m". The arrow hangs in the space before it, or on a phone the space after it with `after`, so the figure takes no more room than the old one; `inline` gives it its own. */
+export function PriceMark({ now, was, inline = false, after = false }: Readonly<{ now: number; was: number; inline?: boolean; after?: boolean }>) {
   const up = now > was;
   const before = `was ${formatPrice(was / 10)}`;
   return (
     <b className="relative font-[750] whitespace-nowrap" title={`Now ${formatPrice(now / 10)}, ${before}`}>
-      <span aria-hidden className={`text-[12px] ${up ? "text-brand" : "text-danger"} ${inline ? "mr-0.5" : "absolute right-full mr-px leading-[inherit]"}`}>
+      <span aria-hidden className={`text-[12px] ${up ? "text-brand" : "text-danger"} ${inline ? "mr-0.5" : `absolute inset-y-0 flex items-center ${after ? "left-full ml-px md:right-full md:left-auto md:mr-px" : "right-full mr-px"}`}`}>
         {up ? "▲" : "▼"}
       </span>
       {formatPrice(now / 10)}
@@ -93,7 +93,7 @@ export function UnlessNews({ flag = null, news, children, ...player }: Placed & 
 /** His price, in tenths. */
 export function PriceNow({ price, inline, ...player }: Placed & Readonly<{ price: number; inline?: boolean }>) {
   const now = usePrice(player, price);
-  return now ? <PriceMark now={now} was={price} inline={inline} /> : formatPrice(price / 10);
+  return now ? <PriceMark now={now} was={price} inline={inline} after /> : formatPrice(price / 10);
 }
 
 /**
@@ -122,7 +122,7 @@ export function PriceAndMove({ price, change, ...player }: Placed & Readonly<{ p
       <>
         {formatPrice(now / 10)}
         <span className={`${small} text-fg`}>
-          <span aria-hidden className={up ? "text-brand" : "text-danger"}>
+          <span aria-hidden className={`max-sm:hidden ${up ? "text-brand" : "text-danger"}`}>
             {up ? "▲" : "▼"}{" "}
           </span>
           was {formatPrice(price / 10)}

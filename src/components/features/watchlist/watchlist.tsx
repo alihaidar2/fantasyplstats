@@ -257,7 +257,7 @@ function Card({ row: { watched, player: p, changes }, data, onRemove }: Readonly
       </dl>
 
       {/* Room for a price and a flag to change, so news arriving after the list moves nothing. */}
-      <div className="well min-h-[118px] px-3.5 py-3 text-[15px] leading-normal max-sm:min-h-[140px]">
+      <div className="well min-h-[114px] px-3.5 py-3 text-[15px] leading-normal">
         <p className="text-sm text-subtle">Since you added him on {day(watched.added)}</p>
         {changes.price !== 0 && (
           <p>
@@ -271,7 +271,7 @@ function Card({ row: { watched, player: p, changes }, data, onRemove }: Readonly
         {p.fresh?.flag ? (
           <p>
             <b className="font-[650]">{changeWords({ now: p.availability })}</b>
-            {changes.fitness && `, was ${changes.fitness.from.toLowerCase()} when added`}
+            {changes.fitness && `, was ${changes.fitness.from.toLowerCase()}`}
           </p>
         ) : (
           changes.fitness && (

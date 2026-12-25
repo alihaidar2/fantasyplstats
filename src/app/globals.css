@@ -681,6 +681,7 @@
   }
   /* Not what the page was built with: a ring round it (news-figures.tsx). */
   .flag-new {
+    margin-inline: 3px;
     box-shadow:
       0 0 0 1.5px var(--panel),
       0 0 0 3px var(--fg);

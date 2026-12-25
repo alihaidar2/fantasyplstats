@@ -558,7 +558,9 @@ export function PlayersDataTable({ packed, clubs, opinions, season, builtAt, dea
                         </Link>
                         {change ? <NewFlag change={change} /> : <AvailabilityFlag availability={player.availability} />}
                         <span className="s">
-                          {player.position} {player.team} {was ? <PriceMark inline now={Math.round(player.price * 10)} was={was} /> : `£${player.price.toFixed(1)}m`}
+                          {/* A new price goes first, so a narrow phone cuts off the rest. */}
+                          {was ? <PriceMark inline now={Math.round(player.price * 10)} was={was} /> : null} {player.position} {player.team}
+                          {!was && ` £${player.price.toFixed(1)}m`}
                         </span>
                       </span>
                     </th>
