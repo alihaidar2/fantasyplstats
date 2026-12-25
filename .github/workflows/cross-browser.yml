@@ -1,0 +1,128 @@
+name: Cross-browser
+
+# The browser smoke tests (smoke/) in Safari's engine, at desktop and iPhone
+# sizes, and in Firefox. CI's required check runs them in Chromium; this is
+# apart from it so that check stays as quick as it is.
+# Not a required check: read a failure before merging. By hand: Actions →
+# Cross-browser → Run workflow, on any branch.
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - src/**
+      - smoke/**
+      - test/fixtures/**
+      - playwright.config.ts
+      - package-lock.json
+      - .github/workflows/cross-browser.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a PR cancels that PR's previous run.
+concurrency:
+  group: cross-browser-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build for the browsers
+    timeout-minutes: 10
+    outputs:
+      playwright: ${{ steps.playwright.outputs.version }}
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v7
+
+      - name: 🟢 Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: 📦 Install dependencies
+        run: npm ci
+
+      - name: 🔖 Read Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      # Recorded responses only: no FPL requests.
+      - name: 📼 Build FPL snapshot from fixtures
+        run: npm run fetch:fixtures
+
+      - name: 🛠️ Build static site with the sample data
+        run: npm run build
+        env:
+          RECAP_CONTENT_DIR: test/fixtures/recaps
+          CREATOR_CALLS_CONTENT_DIR: test/fixtures/creator-calls
+          MANAGER_TEAMS_FILE: test/fixtures/managers.json
+          DEADLINE_ARCHIVE_DIR: test/fixtures/deadline-archive
+
+      # One file: uploading thousands of small ones takes minutes.
+      - name: 🗜️ Pack the site
+        run: tar -czf site.tar.gz out .data/snapshot.json
+
+      - name: 📤 Hand the site to the browsers
+        uses: actions/upload-artifact@v7
+        with:
+          name: cross-browser-site
+          path: site.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    name: Smoke tests (${{ matrix.browser }})
+    timeout-minutes: 20
+    # Playwright's own image, of the version in package-lock.json: it has the
+    # browsers and the 140 MB of system libraries WebKit needs. Installing those
+    # here took from 20 seconds to over 8 minutes, by how Ubuntu's mirror was.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.build.outputs.playwright }}-noble
+      options: --user 1001
+    strategy:
+      fail-fast: false
+      matrix:
+        # The projects in playwright.config.ts.
+        browser: [webkit, iphone, firefox]
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v7
+
+      - name: 🟢 Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: 📦 Install dependencies
+        run: npm ci
+
+      - name: 📥 Fetch the built site
+        uses: actions/download-artifact@v8
+        with:
+          name: cross-browser-site
+
+      - name: 🗜️ Unpack it
+        run: tar -xzf site.tar.gz
+
+      - name: 🖱️ Browser smoke tests
+        id: smoke
+        timeout-minutes: 12
+        run: npm run test:smoke
+        env:
+          SMOKE_BROWSER: ${{ matrix.browser }}
+
+      - name: 📤 Upload smoke test report
+        if: failure() && steps.smoke.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-report-${{ matrix.browser }}
+          path: playwright-report/
+          retention-days: 5

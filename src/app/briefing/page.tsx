@@ -49,7 +49,7 @@ export default function BriefingPage() {
 
   return (
     <>
-      <BriefingHeader deadline={deadline} firstMatch={fixtures?.matches[0]} />
+      <BriefingHeader deadline={deadline} firstMatch={fixtures?.matches[0]} builtAt={snapshot.generatedAt} />
       <BriefingNav sections={sections} />
       {deadline ? (
         <ExpertsBlock experts={experts} gameweek={deadline.gameweek} linked={briefing.hasCreatorCalls} kits={kits} />

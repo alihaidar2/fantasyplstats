@@ -136,7 +136,8 @@ export function PlayerPicker({
             aria-label="Search players by name"
             value={filter.query}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => update({ query: e.target.value })}
-            className="field col-span-full focus-visible:ring-fg focus-visible:ring-offset-panel"
+            // 16 px: iPhones zoom the page in when a field with smaller text is tapped.
+            className="field col-span-full text-base focus-visible:ring-fg focus-visible:ring-offset-panel"
           />
           <Select
             value={filter.position === null ? "all" : String(filter.position)}
