@@ -46,6 +46,10 @@ export interface PlayerFacts {
   minutes: Set<number>;
   goals: Set<number>;
   assists: Set<number>;
+  /** Known to be none where the result gives a player's full line (it has his bonus) and no clean sheets. */
+  cleanSheets: Set<number>;
+  /** How the tools put his gameweek in a phrase: "blanked", "returned". */
+  outcome: Set<string>;
   /** Percentages, as numbers: 79.5. */
   ownership: Set<number>;
   /** Net transfers in: below zero when more sold than bought. */
@@ -85,7 +89,7 @@ export interface GameweekFacts {
 }
 
 const newPlayer = (): PlayerFacts => ({
-  points: new Set(), minutes: new Set(), goals: new Set(), assists: new Set(), ownership: new Set(), netTransfersIn: new Set(),
+  points: new Set(), minutes: new Set(), goals: new Set(), assists: new Set(), cleanSheets: new Set(), outcome: new Set(), ownership: new Set(), netTransfersIn: new Set(),
   runs: new Map(), priceChange: new Set(), priceChangeSinceFirst: new Set(), bestScore: new Set(),
 });
 
@@ -113,6 +117,8 @@ export function readGameweekFacts(entries: readonly EvidenceEntry[], names: Name
     let player = facts.players.get(id);
     if (!player) facts.players.set(id, (player = newPlayer()));
     for (const field of ["points", "minutes", "goals", "assists"] as const) add(player[field], row[field]);
+    if (typeof row.bonus === "number") player.cleanSheets.add(typeof row.cleanSheets === "number" ? row.cleanSheets : 0);
+    if (typeof row.outcome === "string") player.outcome.add(row.outcome);
     const ownership = percentIn(row.ownership);
     if (ownership !== undefined) player.ownership.add(ownership);
     add(player.netTransfersIn, row.netTransfersIn);

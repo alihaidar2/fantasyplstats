@@ -39,7 +39,7 @@ import {
 } from "./recap";
 import { createRecapSession, toolDefinitions, type RecapSession } from "./session";
 import { TEMPLATE_CALLS, buildTemplateRecap } from "./template";
-import { RECAP_TOOLS, type RecapTool } from "./tools";
+import { recapToolsFor, type RecapTool } from "./tools";
 
 export interface AgentLimits {
   /** Investigating tool calls per attempt. Past it, calls are refused and the model is told to submit. */
@@ -86,10 +86,10 @@ export async function runRecapAgent(options: RecapAgentOptions): Promise<CardRec
   const limits: AgentLimits = { ...DEFAULT_AGENT_LIMITS, ...options.limits };
   const now = options.now ?? (() => new Date());
   const prices = options.prices ?? MODEL_PRICES_USD_PER_MTOK;
-  const tools = options.tools ?? RECAP_TOOLS;
+  const tools = options.tools ?? recapToolsFor(context);
   const session = createRecapSession(context, tools);
   const definitions = toolDefinitions(tools);
-  const system = recapSystemPrompt({ maxToolCalls: limits.maxToolCallsPerAttempt });
+  const system = recapSystemPrompt({ maxToolCalls: limits.maxToolCallsPerAttempt }, context.picks);
 
   const startedAt = now();
   const deadline = Date.now() + limits.timeoutMs;
