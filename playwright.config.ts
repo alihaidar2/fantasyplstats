@@ -22,10 +22,10 @@ const BROWSERS: Record<string, Project> = {
       launchOptions: chrome ? { executablePath: chrome, args: ["--no-sandbox"] } : {},
     },
   },
-  // One pixel a point: drawn without a graphics card, twice as many make every step slow.
+  // One pixel a point in both of WebKit's: drawn without a graphics card, more make every step slow.
   webkit: { use: { ...devices["Desktop Safari"], ...DESKTOP, deviceScaleFactor: 1 } },
   // Safari's engine with an iPhone's screen, touch and user agent. Tests of the wide layout are tagged @wide.
-  iphone: { use: { ...devices["iPhone 15"] }, grepInvert: /@wide/ },
+  iphone: { use: { ...devices["iPhone 15"], deviceScaleFactor: 1 }, grepInvert: /@wide/ },
   firefox: { use: { ...devices["Desktop Firefox"], ...DESKTOP } },
 };
 const browser = process.env.SMOKE_BROWSER || "chromium";

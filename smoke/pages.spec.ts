@@ -28,7 +28,9 @@ const PHONE = { width: 390, height: 844 };
 test.use({ viewport: PHONE });
 
 for (const [section, paths] of sections) {
-  test(`${section} pages load cleanly and fit a phone`, async ({ page, problems }) => {
+  test(`${section} pages load cleanly and fit a phone`, async ({ page, problems }, { project, timeout }) => {
+    // A section can be a dozen heavy pages, and WebKit draws them slowly on GitHub.
+    if (project.name !== "chromium") test.setTimeout(Math.max(timeout, paths.length * 10_000));
     for (const path of paths) {
       await test.step(path, async () => {
         const response = await page.goto(path);
