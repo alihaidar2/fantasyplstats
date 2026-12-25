@@ -112,6 +112,7 @@ jobs:
           grep -q '/tools/rivals/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rival analysis page"; exit 1; }
           grep -q 'Review my season' out/tools/season/index.html || { echo "::error::Your season has no team id form"; exit 1; }
           grep -q 'A made-up team' out/tools/season/index.html || { echo "::error::Your season has no example"; exit 1; }
+          grep -q 'Make the example picture' out/tools/season/index.html || { echo "::error::Your season offers no picture to share"; exit 1; }
           grep -q '/tools/season/' out/sitemap.xml || { echo "::error::The sitemap doesn't list Your season"; exit 1; }
           python3 -c 'import json, sys; d = json.load(open("out/tools/season/data.json")); sys.exit(not (d["gameweeks"] and d["players"] and all(len(p) == 4 + len(d["gameweeks"]) for p in d["players"])))' || { echo "::error::out/tools/season/data.json doesn't have every player's points by gameweek"; exit 1; }
           if grep -q 'id="tracked"' out/tools/season/index.html; then echo "::error::Your season compares with the tracked managers with no manager teams"; exit 1; fi

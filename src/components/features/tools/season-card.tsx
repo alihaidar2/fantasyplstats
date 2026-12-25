@@ -27,7 +27,7 @@ const canCopyImages = () => typeof ClipboardItem === "function" && typeof naviga
 const BY_HAND = "Press and hold the picture (right-click on a computer) to save or copy it, or download it.";
 
 export function SeasonCard({ review, season, example }: Readonly<{ review: SeasonReview; season: string; example: boolean }>) {
-  const options = React.useRef<HTMLFieldSetElement>(null);
+  const maker = React.useRef<HTMLDivElement>(null);
   const [open, setOpen] = React.useState(false);
   const [without, setWithout] = React.useState<ReadonlySet<CardPartId>>(new Set());
   const [picture, setPicture] = React.useState<Picture | null>(null);
@@ -74,7 +74,7 @@ export function SeasonCard({ review, season, example }: Readonly<{ review: Seaso
   const start = () => {
     setOpen(true);
     // The button goes, so focus moves to what takes its place.
-    requestAnimationFrame(() => options.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => maker.current?.focus({ preventScroll: true }));
   };
   const toggle = (id: CardPartId) => {
     setSaid("");
@@ -119,34 +119,19 @@ export function SeasonCard({ review, season, example }: Readonly<{ review: Seaso
           {example ? "Make the example picture" : "Make my picture"}
         </button>
       ) : (
-        <div className="mt-4 grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-7">
-          <div className={styles.frame} aria-busy={!ready && enough && !failed}>
-            {picture && enough && !failed ? (
-              // A picture made a moment ago in this browser: there is nothing for next/image to do.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={picture.url} alt={cardAlt(card)} width={1080} height={1350} />
-            ) : (
-              <p className="max-w-[28ch] text-center text-[15px] text-fg2">
-                {!enough ? "Tick at least one figure." : failed ? "Your browser couldn't make the picture. Reload the page to try again." : "Making the picture…"}
-              </p>
-            )}
-          </div>
-          <div className="min-w-0">
-            <fieldset ref={options} tabIndex={-1} className="min-w-0 outline-none">
-              <legend className="text-[15px] font-[650]">On the picture</legend>
-              <ul className="mt-1.5">
-                {parts.map((part) => (
-                  <li key={part.id}>
-                    <label className={styles.part}>
-                      <input type="checkbox" checked={!without.has(part.id)} onChange={() => toggle(part.id)} />
-                      <span className="min-w-0 wrap-anywhere">
-                        <span className="font-[650]">{part.label}</span> <bdi className="text-subtle tabular-nums">{part.text}</bdi>
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </fieldset>
+        <div ref={maker} role="group" aria-label="Your picture" tabIndex={-1} className="mt-4 grid items-start outline-none gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-7">
+          <div className="mx-auto w-full max-w-[440px]">
+            <div className={styles.frame} aria-busy={!ready && enough && !failed}>
+              {picture && enough && !failed ? (
+                // A picture made a moment ago in this browser: there is nothing for next/image to do.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={picture.url} alt={cardAlt(card)} width={1080} height={1350} />
+              ) : (
+                <p className="max-w-[28ch] text-center text-[15px] text-fg2">
+                  {!enough ? "Tick at least one figure." : failed ? "Your browser couldn't make the picture. Reload the page to try again." : "Making the picture…"}
+                </p>
+              )}
+            </div>
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               {sharing && (
                 <button type="button" className={`btn btn-brand ${dim} max-sm:flex-1`} disabled={!ready} onClick={() => void share()}>
@@ -172,6 +157,21 @@ export function SeasonCard({ review, season, example }: Readonly<{ review: Seaso
               {said}
             </p>
           </div>
+          <fieldset className="min-w-0">
+            <legend className="text-[15px] font-[650]">On the picture</legend>
+            <ul className="mt-1.5">
+              {parts.map((part) => (
+                <li key={part.id}>
+                  <label className={styles.part}>
+                    <input type="checkbox" checked={!without.has(part.id)} onChange={() => toggle(part.id)} />
+                    <span className="min-w-0 wrap-anywhere">
+                      <span className="font-[650]">{part.label}</span> <bdi className="text-subtle tabular-nums">{part.text}</bdi>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
         </div>
       )}
     </section>

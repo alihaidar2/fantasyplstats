@@ -65,6 +65,8 @@ export default function YourSeason({ season, version, benchmark, example }: Read
   const latest = React.useRef(0);
   const [state, setState] = React.useState<State>({ status: "idle" });
   const [changing, setChanging] = React.useState(false);
+  // Whether the saved team has had its go: it opened, failed, or the visitor asked for the form instead.
+  const opened = React.useRef(false);
 
   const load = React.useCallback(
     async (id: number, focus: boolean) => {
@@ -94,6 +96,17 @@ export default function YourSeason({ season, version, benchmark, example }: Read
     [version, benchmark, season],
   );
 
+  // The room held for a saved team (seasonTeamScript) is given up in the same paint its season, or an error, arrives in.
+  const settled = state.status === "ready" || state.status === "error";
+  React.useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    if (settled) opened.current = true;
+    // Arriving by a link inside the site, the script hasn't run.
+    if (!opened.current && parseTeamInput(readTeamId(season)) !== null) dataset.seasonTeam = "";
+    else delete dataset.seasonTeam;
+    return () => void delete dataset.seasonTeam;
+  }, [settled, season]);
+
   // The page is static, so the saved team is read once it runs in the browser, and opened.
   const started = React.useRef(false);
   React.useEffect(() => {
@@ -117,6 +130,14 @@ export default function YourSeason({ season, version, benchmark, example }: Read
     void load(id, true);
   };
 
+  const cancel = () => {
+    opened.current = true;
+    latest.current++;
+    delete document.documentElement.dataset.seasonTeam;
+    setState({ status: "idle" });
+    requestAnimationFrame(() => input.current?.focus());
+  };
+
   const review = state.status === "ready" ? state.review : null;
   const showForm = changing || !review;
   const loading = state.status === "loading";
@@ -128,47 +149,59 @@ export default function YourSeason({ season, version, benchmark, example }: Read
         lead="Where your points were won and lost so far: your captains, your transfers, your bench, your hits and your chips, each set against something fair. Only gameweeks whose points are final are counted."
         aside={
           showForm ? (
-            <section aria-labelledby="your-team">
-              <h2 id="your-team" className="text-[19px] leading-tight font-[750] tracking-[-0.02em]">
-                Your team
-              </h2>
-              <form
-                className="mt-3 flex flex-wrap items-end gap-3"
-                noValidate
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!loading) submit();
-                }}
-              >
-                <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5 text-[15px] font-[650]">
-                  FPL team id
-                  <input
-                    ref={input}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="1234567"
-                    defaultValue={changing ? readTeamId(season) : undefined}
-                    aria-describedby="team-id-help"
-                    aria-invalid={(state.status === "error" && state.field) || undefined}
-                    className="h-[60px] w-full min-w-0 rounded-[20px] bg-field px-5 text-lg font-semibold text-fg placeholder:font-normal placeholder:text-subtle"
-                  />
-                </label>
-                <button type="submit" disabled={loading} className="btn btn-brand min-h-[60px] disabled:opacity-70 max-sm:flex-1">
-                  {loading ? "Reading…" : "Review my season"}
-                </button>
-                {review && (
-                  <button type="button" onClick={() => setChanging(false)} className="btn min-h-[60px]!">
-                    Cancel
+            <>
+              {/* In the form's place while a saved team opens, and as tall as the block that follows it. */}
+              <div className={styles.opening}>
+                <p className="text-[15px] font-[650] text-white/90">Your team</p>
+                <p className="mt-0.5 text-[22px] leading-tight font-[800] tracking-[-0.03em]">Opening your season…</p>
+                <div className="mt-3.5 flex flex-wrap gap-2.5">
+                  <button type="button" className="btn" onClick={cancel}>
+                    Change team
                   </button>
-                )}
-              </form>
-              <p id="team-id-help" className="mt-3.5 max-w-[60ch] text-sm leading-normal text-white/90">
-                To find your id, sign in on the FPL website, open the Points page and look at the address: it is the number
-                after <span className="font-[650] text-white">/entry/</span>. You can paste the whole address here. No password is
-                needed. This site uses the id to read the team&apos;s gameweeks from FPL, and remembers it only in this browser.
-              </p>
-            </section>
+                </div>
+              </div>
+              <section aria-labelledby="your-team" className={styles.form}>
+                <h2 id="your-team" className="text-[19px] leading-tight font-[750] tracking-[-0.02em]">
+                  Your team
+                </h2>
+                <form
+                  className="mt-3 flex flex-wrap items-end gap-3"
+                  noValidate
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!loading) submit();
+                  }}
+                >
+                  <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5 text-[15px] font-[650]">
+                    FPL team id
+                    <input
+                      ref={input}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder="1234567"
+                      defaultValue={changing ? readTeamId(season) : undefined}
+                      aria-describedby="team-id-help"
+                      aria-invalid={(state.status === "error" && state.field) || undefined}
+                      className="h-[60px] w-full min-w-0 rounded-[20px] bg-field px-5 text-lg font-semibold text-fg placeholder:font-normal placeholder:text-subtle"
+                    />
+                  </label>
+                  <button type="submit" disabled={loading} className="btn btn-brand min-h-[60px] disabled:opacity-70 max-sm:flex-1">
+                    {loading ? "Reading…" : "Review my season"}
+                  </button>
+                  {review && (
+                    <button type="button" onClick={() => setChanging(false)} className="btn min-h-[60px]!">
+                      Cancel
+                    </button>
+                  )}
+                </form>
+                <p id="team-id-help" className="mt-3.5 max-w-[60ch] text-sm leading-normal text-white/90">
+                  To find your id, sign in on the FPL website, open the Points page and look at the address: it is the number
+                  after <span className="font-[650] text-white">/entry/</span>. You can paste the whole address here. No password is
+                  needed. This site uses the id to read the team&apos;s gameweeks from FPL, and remembers it only in this browser.
+                </p>
+              </section>
+            </>
           ) : (
             <section aria-labelledby="your-team">
               <h2 id="your-team" className="text-[15px] font-[650] text-white/90">
@@ -191,7 +224,7 @@ export default function YourSeason({ season, version, benchmark, example }: Read
           )
         }
       />
-      <div ref={results} tabIndex={-1} className="flex flex-col gap-3 outline-none md:gap-[18px]">
+      <div ref={results} tabIndex={-1} className={`${styles.results} flex flex-col gap-3 outline-none md:gap-[18px]`}>
         {/* Always here, so a look-up changes its words and never the page's height above the results. */}
         <p role="status" className={loading ? "panel px-4 py-3 text-[15px] text-fg2" : "sr-only"}>
           {loading ? "Reading your season from FPL: one request for each gameweek, so the first look can take a few seconds." : ""}

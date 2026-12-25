@@ -353,6 +353,93 @@ test("your season shows a labelled example, then a team's own season from the AP
   await expect(page.getByLabel("FPL team id")).toHaveValue("1");
 });
 
+/** The size a PNG says it is. */
+const pngSize = (png: Buffer) => [png.toString("latin1", 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)];
+
+test("your season makes a picture to share, only when asked, and sends nothing anywhere", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // A device whose share sheet takes pictures.
+  await page.addInitScript(() => {
+    navigator.canShare = (data) => Boolean(data?.files?.length);
+    navigator.share = async (data) => void ((window as { shared?: unknown }).shared = { keys: Object.keys(data ?? {}), name: data?.files?.[0].name, type: data?.files?.[0].type });
+  });
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET" || request.url().includes("/api/season")) sent.push(request.url());
+  });
+  await page.goto(PATHS.season);
+  const share = page.getByRole("region", { name: "Share your season as a picture" });
+  await expect(share.getByRole("img")).toHaveCount(0);
+  await share.getByRole("button", { name: "Make the example picture" }).press("Enter");
+  await expect(share.getByRole("group", { name: "Your picture" })).toBeFocused();
+  const picture = share.getByRole("img", { name: /^An example with a made-up team\. My FPL season/ });
+  await expect(picture).toBeVisible();
+  await expect(picture).toHaveAttribute("alt", /Example United.*fantasyplstats\.com$/);
+
+  // Without the team's name, by keyboard: another picture takes its place.
+  const before = await picture.getAttribute("src");
+  await share.getByRole("checkbox", { name: /^Team name/ }).press("Space");
+  await expect(picture).not.toHaveAttribute("src", before!);
+  await expect(picture).not.toHaveAttribute("alt", /Example United/);
+
+  const [download] = await Promise.all([page.waitForEvent("download"), share.getByRole("link", { name: "Download PNG" }).click()]);
+  expect(download.suggestedFilename()).toBe("example-fpl-season-gw2.png");
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  expect(pngSize(Buffer.concat(chunks))).toEqual(["PNG", 1080, 1350]);
+
+  await share.getByRole("button", { name: "Share…" }).click();
+  expect(await page.evaluate(() => (window as { shared?: unknown }).shared)).toEqual({ keys: ["files"], name: "example-fpl-season-gw2.png", type: "image/png" });
+  await share.getByRole("button", { name: "Copy image" }).click();
+  await expect(share.getByRole("status")).toHaveText("Copied. Paste it into your chat.");
+  expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toContain("image/png");
+
+  // Refused: the page says what to do instead.
+  await page.evaluate(() => {
+    navigator.clipboard.write = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+    navigator.share = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+  });
+  await share.getByRole("button", { name: "Copy image" }).click();
+  await expect(share.getByRole("status")).toContainText("didn't allow that. Press and hold the picture");
+  await share.getByRole("button", { name: "Share…" }).click();
+  await expect(share.getByRole("status")).toContainText("couldn't share it. Press and hold the picture");
+
+  // Nothing ticked is no picture.
+  for (const box of await share.getByRole("checkbox", { checked: true }).all().then((all) => all.reverse())) await box.uncheck();
+  await expect(share).toContainText("Tick at least one figure.");
+  await expect(share.getByRole("link", { name: "Download PNG" })).toHaveCount(0);
+  expect(sent).toEqual([]);
+});
+
+test("your season holds the room for a saved team, so nothing moves when it opens", async ({ page }) => {
+  await page.addInitScript((saved) => {
+    localStorage.setItem("fplstats-team-id", saved);
+    const moved = ((window as { moved?: number[] }).moved = [] as number[]);
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number })[]) moved.push(entry.value);
+    }).observe({ type: "layout-shift", buffered: true });
+  }, `1@${season}`);
+  const ids = loadTools().players.slice(0, 15).map((p) => p.id);
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/season/1", async (route) => {
+    await asked;
+    await route.fulfill({
+      json: { id: 1, team: "Sample Team", season, gameweek: 2, weeks: [1, 2].map((gw) => [gw, 50, 0, 50 * gw, 6, 0, 1000]), chips: [], teams: [1, 2].map((gw) => [gw, null, ids.map((id, i) => [id, i === 1 ? 2 : i < 11 ? 1 : 0, i === 1 ? 1 : 0])]), missing: 0 },
+    });
+  });
+  await page.goto(PATHS.season);
+  await expect(page.getByText("Opening your season…")).toBeVisible();
+  await expect(page.getByText("A made-up team")).toBeHidden();
+  await expect(page.getByLabel("FPL team id")).toBeHidden();
+  await page.waitForTimeout(300);
+  answer();
+  await expect(page.getByRole("region", { name: "Sample Team", exact: true })).toBeVisible();
+  await page.waitForTimeout(300);
+  const moved = await page.evaluate(() => (window as { moved?: number[] }).moved!.reduce((sum, value) => sum + value, 0));
+  expect(moved).toBeLessThan(0.02);
+});
+
 test("the mini-league hub follows a league: the table, a rival, the season and the chips, and remembers them", async ({ page }) => {
   const { gameweek: GW, picks } = { gameweek, picks: loadTools().players.slice(0, 45).map((p) => p.id) };
   const league = { id: 5, name: "Sample league", size: 3, rank: 2 };

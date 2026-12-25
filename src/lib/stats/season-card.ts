@@ -90,9 +90,9 @@ function figureText(key: HeadlineKey, review: SeasonReview): string {
     case "captaincy":
       return "against picking the most popular captain every week";
     case "transfers":
-      return `players I bought against those I sold, over ${review.transfers?.shown === 3 ? "3 gameweeks" : "1 gameweek"}`;
+      return `my signings against the players I sold, over ${review.transfers?.shown === 3 ? "3 gameweeks" : "1 gameweek"}`;
     case "bench":
-      return "scored by players I left on the bench";
+      return "left behind on my bench";
     case "hits":
       return review.hits.total === 0 ? "no points spent on extra transfers" : "spent on extra transfers";
   }
@@ -149,9 +149,9 @@ function chartOf(weeks: SeasonReview["weeks"]): CardWeek[] {
 function noteOf(review: SeasonReview): string {
   return [
     review.small
-      ? `Worked out with hindsight, from only ${count(review.counted, "gameweek")}: too few to call any of it a habit.`
-      : "Worked out with hindsight, and a few points either way is mostly chance.",
-    review.missing > 0 && (review.captains || review.transfers) ? `Captains and transfers leave out ${count(review.missing, "gameweek")} FPL didn't give.` : "",
+      ? `Hindsight, from only ${count(review.counted, "gameweek")}: too few to show a habit.`
+      : "All hindsight, and a few points either way is mostly chance.",
+    review.missing > 0 && (review.captains || review.transfers) ? `Captains and transfers are missing ${count(review.missing, "gameweek")}.` : "",
   ]
     .filter(Boolean)
     .join(" ");

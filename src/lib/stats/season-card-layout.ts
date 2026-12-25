@@ -94,11 +94,10 @@ function wrapAnywhere(text: string, font: Font, width: number, measure: Measure)
   return lines.map((l) => l.trimEnd());
 }
 
-/** The largest of the sizes at which a text fits: on one line, then at its spaces, then anywhere, and cut short if nothing else does. */
+/** The largest of the sizes at which a text fits: on one line, then broken at its spaces, then anywhere, and cut short if nothing else does. */
 export function fit(text: string, sizes: readonly number[], font: Omit<Font, "size">, width: number, maxLines: number, measure: Measure): { font: Font; lines: string[] } {
   const fonts = sizes.map((size) => ({ ...font, size }));
-  // A second line is worth it only once the text would be much smaller on one.
-  const whole = fonts.slice(0, maxLines > 1 ? Math.ceil(fonts.length / 2) : undefined).find((f) => measure(text, f) <= width);
+  const whole = fonts.find((f) => measure(text, f) <= width);
   if (whole) return { font: whole, lines: [text] };
   if (maxLines > 1) {
     for (const wrap of [wrapWords, wrapAnywhere]) {
@@ -118,14 +117,15 @@ export function fit(text: string, sizes: readonly number[], font: Omit<Font, "si
 
 const PAD = 60;
 const INNER = CARD_WIDTH - 2 * PAD;
-const GAP = 18;
+const GAP = 16;
 const TILE_PAD = 28;
 /** Geist's capitals and figures are about this share of the size. */
 const CAP = 0.71;
 
-const TILE_HEIGHT = 178;
-const BEST_HEIGHT = 96;
-const CHART_HEIGHT = 196;
+const TILE_HEIGHT = 164;
+const BEST_HEIGHT = 86;
+const CHART_HEIGHT = 178;
+const NOTE_LINE = 30;
 /** How much taller each part gets when others are left out. */
 const TILE_ROOM = 60;
 const BEST_ROOM = 24;
@@ -140,18 +140,23 @@ export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
   // ── How tall each part is ──
   const rows: CardFigure[][] = [];
   for (let i = 0; i < card.figures.length; i += 2) rows.push(card.figures.slice(i, i + 2));
-  const note = fit(card.note, [26, 25, 24], { weight: 500 }, INNER, 2, measure);
-  const footer = 30 + 46 + 20 + note.lines.length * 34 + 34;
+  const site = { size: 44, weight: 850, track: -0.035 };
+  const siteWidth = 46 + 16 + measure("fantasyplstats.com", site);
+  const note = fit(card.note, [24, 23, 22], { weight: 500 }, INNER - siteWidth - 40, 3, measure);
+  const footer = 24 + Math.max(46, note.lines.length * NOTE_LINE) + 28;
 
   // The band's words are placed from its top, then moved down to its middle.
   const heading = card.team ?? card.title;
-  const name = fit(heading, [104, 96, 88, 80, 72, 64, 56, 50], { weight: 850, track: -0.035 }, INNER, 2, measure);
+  const nameFont = { weight: 850, track: -0.035 };
+  const oneLine = fit(heading, [104, 96, 88, 80, 72, 64], nameFont, INNER, 1, measure);
+  // Two lines only for a name that would be cut short on one.
+  const name = oneLine.lines[0] === heading ? oneLine : fit(heading, [60, 56, 52, 48], nameFont, INNER, 2, measure);
   const nameLine = name.font.size * 1.06;
   const nameHeight = (name.lines.length - 1) * nameLine + name.font.size * CAP;
   const topRow = 48;
   const statsHeight = card.stats.length ? 44 + 64 * CAP + 16 + 28 : 0;
-  const bandText = topRow + 40 + nameHeight + 22 + 30 + statsHeight;
-  let band = 48 + bandText + 46;
+  const bandText = topRow + 40 + nameHeight + 26 + 30 + statsHeight;
+  let band = 44 + bandText + 42;
 
   const parts = [rows.length > 0, card.bests.length > 0, card.chart.length > 0].filter(Boolean).length;
   const between = parts * GAP;
@@ -187,7 +192,7 @@ export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
   text(overFont.lines[0], PAD + topRow + 18, top + topRow / 2 + (32 * CAP) / 2, overFont.font, WHITE);
   y += topRow + 40 + name.font.size * CAP;
   name.lines.forEach((line, i) => text(line, PAD, y + i * nameLine, name.font, WHITE));
-  y += (name.lines.length - 1) * nameLine + 22 + 28;
+  y += (name.lines.length - 1) * nameLine + 26 + 28;
   text(card.counted, PAD, y, { size: 30, weight: 500 }, ON_GRASS);
   if (card.stats.length) {
     y += 2 + 44 + 64 * CAP;
@@ -214,16 +219,18 @@ export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
     rows.forEach((row, r) => {
       if (r > 0) y += GAP;
       const w = (INNER - (row.length - 1) * GAP) / row.length;
-      row.forEach((f, i) => figure(f, PAD + i * (w + GAP), y, w, tile));
+      const words = row.map((f) => fit(f.text, [28, 27, 26, 25, 24], { weight: 500 }, w - 2 * TILE_PAD, 2, measure));
+      // The figures of a row stand on one line, however long the words under them are.
+      const lines = Math.max(...words.map((t) => t.lines.length));
+      row.forEach((f, i) => figure(f, words[i], PAD + i * (w + GAP), y, w, tile, lines));
       y += tile;
     });
   }
 
-  function figure(f: CardFigure, x: number, top: number, w: number, h: number) {
+  function figure(f: CardFigure, words: { font: Font; lines: string[] }, x: number, top: number, w: number, h: number, lines: number) {
     ops.push({ kind: "rect", x, y: top, w, h, r: 28, fill: C.panel });
     const inner = w - 2 * TILE_PAD;
-    const words = fit(f.text, [28, 27, 26, 25, 24], { weight: 500 }, inner, 2, measure);
-    const height = 72 * CAP + 24 + words.lines.length * 33;
+    const height = 72 * CAP + 18 + lines * 33;
     const base = top + (h - height) / 2 + 72 * CAP;
     const unit = { size: 30, weight: 700 };
     const label = { size: 32, weight: 750, track: -0.02 };
@@ -232,7 +239,7 @@ export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
     text(value.lines[0], x + TILE_PAD, base, value.font, f.tone === "up" ? C.brand : f.tone === "down" ? C.danger : C.fg);
     text("pts", x + TILE_PAD + measure(value.lines[0], value.font) + 10, base, unit, C.subtle);
     text(f.label, x + w - TILE_PAD, base, label, C.fg, "right");
-    words.lines.forEach((line, i) => text(line, x + TILE_PAD, base + 24 + 22 + i * 33, words.font, C.fg2));
+    words.lines.forEach((line, i) => text(line, x + TILE_PAD, base + 18 + 24 + i * 33, words.font, C.fg2));
   }
 
   // ── The best captain and transfer ──
@@ -304,10 +311,11 @@ export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
   }
 
   // ── The foot ──
-  y += 30;
+  y += 24;
   ops.push({ kind: "mark", x: PAD, y, size: 46, fill: C.grass, bars: WHITE });
-  text("fantasyplstats.com", PAD + 46 + 16, y + 23 + (44 * CAP) / 2, { size: 44, weight: 850, track: -0.035 }, C.brand);
-  y += 46 + 20;
-  note.lines.forEach((line, i) => text(line, PAD, y + 25 + i * 34, note.font, C.subtle));
+  text("fantasyplstats.com", PAD + 46 + 16, y + 23 + (site.size * CAP) / 2, site, C.brand);
+  // Beside the address, and level with its middle when it is shorter.
+  const noteTop = y + Math.max(0, 46 - note.lines.length * NOTE_LINE) / 2;
+  note.lines.forEach((line, i) => text(line, PAD + siteWidth + 40, noteTop + 22 + i * NOTE_LINE, note.font, C.subtle));
   return ops;
 }
