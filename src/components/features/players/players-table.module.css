@@ -724,3 +724,24 @@
     font-size: 14px;
   }
 }
+
+/* Small phones with three figures: the flag is a badge on the shirt, opposite the star, so the name keeps its room. */
+@media (22.5rem <= width < 24.375rem) {
+  .wrap :global(.pn) {
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: 6px;
+    padding-right: 0;
+  }
+  .wrap :global(.pn .shirt-tile) {
+    grid-column: 1;
+  }
+  .wrap :global(.pn .flag) {
+    z-index: 1;
+    grid-column: 1;
+    align-self: start;
+    justify-self: start;
+    margin: 4px 0 0 1px;
+    scale: 0.8;
+    pointer-events: none;
+  }
+}

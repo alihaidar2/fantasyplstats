@@ -312,3 +312,14 @@ test("a page with nothing to update doesn't ask", async ({ page }) => {
   }
   expect(api.asked()).toBe(0);
 });
+
+test("new flags leave the players' names whole on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const api = await serveNews(page, news(Object.fromEntries(bootstrap.elements.map((e) => [e.id, { ...out, now_cost: e.now_cost + 1 }]))));
+  await page.goto(PATHS.players);
+  api.answer();
+  const names = page.getByRole("table").locator("tbody th a");
+  await expect(page.getByRole("table").getByRole("img", { name: /^Now injured/ }).first()).toBeVisible();
+  expect(await names.evaluateAll((all) => all.filter((a) => a.scrollWidth > a.clientWidth).map((a) => a.textContent))).toEqual([]);
+  await page.screenshot({ path: "/tmp/h360.png" });
+});
