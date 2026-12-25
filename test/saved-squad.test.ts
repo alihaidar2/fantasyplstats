@@ -10,10 +10,10 @@ import {
 } from "../src/components/features/tools/planner-storage";
 import { savedLine, someNames } from "../src/components/features/squad/squad-words";
 import { liveTeams } from "../src/lib/stats/rivals";
-import { deadlineSince, nearDeadlines, squadInGameweek, squadReport, squadScore, type GameweekSquad } from "../src/lib/stats/saved-squad";
+import { deadlineSince, nearDeadlines, planAfterDeadline, squadInGameweek, squadReport, squadScore, type GameweekSquad } from "../src/lib/stats/saved-squad";
 import { fieldedTeam, type TeamAnswer } from "../src/lib/stats/team-import";
 import { buildToolsData } from "../src/lib/stats/tools-data";
-import { addPlayer, addBlockReason, decodePlannerState, decodeToolsData, EMPTY_STATE, encodePlannerState, expectedTotal, startTransfers, transferOut, type PlannerState } from "../src/lib/stats/tools";
+import { addPlayer, addBlockReason, decodePlannerState, decodeToolsData, EMPTY_STATE, encodePlannerState, expectedTotal, resultingSquad, startTransfers, transferOut, type PlannerState } from "../src/lib/stats/tools";
 import { buildSuspensionWatch } from "../src/lib/stats/players-hub/suspensions";
 import { nextProjections } from "../src/lib/projection-pages";
 import { buildScenario } from "./scenarios";
@@ -146,6 +146,24 @@ describe("how old a squad is", () => {
     expect(deadlineSince(NOW, deadlines, Date.parse("2026-09-27T10:00:00Z"))?.gameweek).toBe(4);
     expect(deadlineSince(LATER, deadlines, Date.parse(LATER))).toBeNull();
     expect(deadlineSince(undefined, deadlines, Date.parse(LATER))).toBeNull();
+  });
+
+  it("gives back the squad from before a Free Hit once its gameweek has gone, and only then", () => {
+    const squad = fill();
+    const out = squad.squad.find((id) => squad.starters.includes(id))!;
+    const selling = transferOut({ ...startTransfers(squad, data.byId), bank: 1000 }, out);
+    const incoming = data.players.find((p) => p.position === data.byId.get(out)!.position && addBlockReason(selling, p.id, data.byId) === null)!.id;
+    const plan = addPlayer(selling, incoming, data.byId);
+    const passed = { gameweek: 3, time: NOW };
+    expect(resultingSquad(plan)).toContain(incoming);
+    const back = planAfterDeadline({ ...plan, chip: "freehit" }, passed);
+    expect(back).toMatchObject({ chip: "none", transfers: [] });
+    expect(resultingSquad(back)).toEqual(squad.squad);
+    expect(back.starters).toContain(out);
+    // Another chip ends too, but its transfers may have been made.
+    expect(planAfterDeadline({ ...plan, chip: "triple" }, passed)).toEqual({ ...plan, chip: "none" });
+    const freeHit = { ...plan, chip: "freehit" as const };
+    expect(planAfterDeadline(freeHit, null)).toBe(freeHit);
   });
 
   it("says when it was saved and what to do", () => {

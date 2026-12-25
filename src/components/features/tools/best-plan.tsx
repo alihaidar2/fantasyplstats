@@ -21,6 +21,7 @@ import {
   lineupChange,
   LONG_EVIDENCE,
   planBlock,
+  wildcardIn,
   planGameweeks,
   planInput,
   WILDCARD_PLAN_SHOWN,
@@ -284,7 +285,7 @@ export function BestPlan({
   /** Every gameweek a plan can cover: three, and up to three more as a longer look. */
   const weeks = planGameweeks(data);
   const horizon = Math.max(1, Math.min(options.horizon, weeks.length));
-  const wildcard = WILDCARD_PLAN_SHOWN && options.wildcard != null && options.wildcard < horizon ? options.wildcard : null;
+  const wildcard = WILDCARD_PLAN_SHOWN ? wildcardIn(options, plan, horizon) : null;
   /** What the plan starts from, as the planner has it: said under the options, because a plan is only as good as these. */
   /** For a squad a real-life transfer has left with more than three from a club. */
   const overLimit = block ? null : overLimitNote(resultingSquad(plan), data.byId, true);
@@ -295,7 +296,8 @@ export function BestPlan({
   const asked = (next: BestPlanOptions) => JSON.stringify([plan.squad, plan.transfers, plan.mode === "transfers" && [plan.bank, plan.freeTransfers, plan.chip], next, data.generatedAt, own.map((p) => [p.id, p.xpWeeks, p.xpFurther])]);
   const key = asked(options);
 
-  const start = (next: BestPlanOptions) => {
+  const start = (chosen: BestPlanOptions) => {
+    const next = { ...chosen, wildcard: wildcardIn(chosen, plan, chosen.horizon) };
     const input = planInput(plan, data, next);
     if (!input) return;
     setOptions(next);

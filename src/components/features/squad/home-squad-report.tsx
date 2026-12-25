@@ -8,7 +8,7 @@ import { isDoubt } from "@/components/common/availability-flag";
 import type { SavedPlan } from "@/components/features/tools/planner-storage";
 import { useToolsData } from "@/components/features/tools/use-tools-data";
 import { readViews } from "@/components/features/tools/view-storage";
-import { LOW_START_LABEL, squadReport, type GameweekDeadline, type SquadReport } from "@/lib/stats/saved-squad";
+import { deadlineSince, LOW_START_LABEL, planAfterDeadline, squadReport, type GameweekDeadline, type SquadReport } from "@/lib/stats/saved-squad";
 import { decodePlannerState, type ToolsData } from "@/lib/stats/tools";
 import { applyViews } from "@/lib/stats/your-view";
 import { SquadCells, SquadWait, type Cell } from "./squad-card";
@@ -75,9 +75,10 @@ export function HomeSquadReport({ saved, version, deadlines }: Readonly<{ saved:
     if (!ready || ready.season !== saved.season) return null;
     // The visitor's own figures count here as they do in the planner.
     const data = applyViews(ready, readViews(ready.season, ready.projections?.gameweek));
-    const { state: plan, dropped } = decodePlannerState(saved.search, data.byId);
+    const { state, dropped } = decodePlannerState(saved.search, data.byId);
+    const plan = planAfterDeadline(state, deadlineSince(saved.at, deadlines, now));
     return { data, dropped, report: dropped === 0 ? squadReport(plan, data, saved.prices) : null };
-  }, [ready, saved]);
+  }, [ready, saved, deadlines, now]);
 
   if (state.status === "loading") return <SquadWait>Loading your squad…</SquadWait>;
   if (state.status === "error") return <SquadWait retry={state.retry}>{state.message}</SquadWait>;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { DEFAULT_PLAN_OPTIONS, HORIZON_EVIDENCE, LONG_EVIDENCE, LONG_PLAN_SHOWN, needsLongSearch, planBlock, planGameweeks, planInput, publishedPoints, WILDCARD_PLAN_SHOWN } from "../src/lib/stats/best-plan";
+import { DEFAULT_PLAN_OPTIONS, HORIZON_EVIDENCE, LONG_EVIDENCE, LONG_PLAN_SHOWN, needsLongSearch, planBlock, planGameweeks, planInput, publishedPoints, WILDCARD_PLAN_SHOWN, wildcardIn } from "../src/lib/stats/best-plan";
 import { decodeToolsData, EMPTY_STATE, type PlannerState, type PositionId, type ToolsData } from "../src/lib/stats/tools";
 import { applyViews } from "../src/lib/stats/your-view";
 import { clubsOverLimit, inputProblem, type SolverPlayer, type TransferPlan } from "../src/lib/stats/transfer-plan";
@@ -570,5 +570,16 @@ describe("the test of one gameweek or three", () => {
 
   it("decides the default by the rule written before the run", () => {
     expect(DEFAULT_PLAN_OPTIONS.horizon).toBe(main.low > 0 && runOn.value > 0 ? 1 : 3);
+  });
+});
+
+describe("the Wildcard a plan can have", () => {
+  const planner = (chip: "none" | "triple") => ({ mode: "transfers" as const, chip });
+  it("gives way in the next gameweek to a chip set in the planner", () => {
+    expect(wildcardIn({ wildcard: 0 }, planner("none"), 6)).toBe(0);
+    expect(wildcardIn({ wildcard: 0 }, planner("triple"), 6)).toBeNull();
+    expect(wildcardIn({ wildcard: 1 }, planner("triple"), 6)).toBe(1);
+    expect(wildcardIn({ wildcard: 4 }, planner("none"), 3)).toBeNull();
+    expect(wildcardIn({}, planner("none"), 3)).toBeNull();
   });
 });

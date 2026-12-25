@@ -20,7 +20,7 @@ import { useSavedPlan } from "@/components/features/squad/use-saved-plan";
 import { playerPath } from "@/lib/site";
 import { CAPTAIN_DATA_PATH, captainCandidates, firstCompared, isCaptainFile, matchTotals, MAX_COMPARED, type Candidate, type CandidateMatch, type CaptainFile, type VenueTuple } from "@/lib/stats/captain";
 import { applyNews } from "@/lib/stats/planner-news";
-import type { GameweekDeadline } from "@/lib/stats/saved-squad";
+import { deadlineSince, planAfterDeadline, type GameweekDeadline } from "@/lib/stats/saved-squad";
 import { fieldedTeam, type TeamAnswer } from "@/lib/stats/team-import";
 import { decodePlannerState, encodePlannerState, LOW_START_CHANCE, overLimitFor, positionRule, resultingSquad, SQUAD_SIZE, TOOLS_PATHS, type PlannerState, type ToolsData } from "@/lib/stats/tools";
 import { createVersionedRequest } from "@/lib/stats/versioned-request";
@@ -311,7 +311,14 @@ const planner = (text: string) => (
   </Link>
 );
 
-function Options({ squad, captain, isExample, data, file }: Readonly<{ squad: readonly number[]; captain: number | null; isExample: boolean; data: ToolsData; file: CaptainFile }>) {
+function Options({
+  squad,
+  captain,
+  isExample,
+  gone,
+  data,
+  file,
+}: Readonly<{ squad: readonly number[]; captain: number | null; isExample: boolean; /** The gameweek's deadline has passed, and the site hasn't been built since. */ gone: boolean; data: ToolsData; file: CaptainFile }>) {
   const gameweek = data.gameweeks[0];
   const candidates = React.useMemo(() => captainCandidates(squad.flatMap((id) => data.byId.get(id) ?? []), data, file), [squad, data, file]);
   const [chosen, setChosen] = React.useState<readonly number[]>(() => firstCompared(candidates, captain));
@@ -343,6 +350,12 @@ function Options({ squad, captain, isExample, data, file }: Readonly<{ squad: re
           Gameweek {gameweek} captain options
           {isExample && <span className={styles.tag}>Example squad</span>}
         </h2>
+        {gone && (
+          <p role="status" className="max-w-prose text-base leading-normal font-[650]">
+            The Gameweek {gameweek} deadline has passed, so this captain can&apos;t be changed any more. The next gameweek&apos;s options come with the site&apos;s
+            next update.
+          </p>
+        )}
         <p className="max-w-prose text-base leading-normal text-fg2">
           {projected
             ? "In order of the site's expected points, likely starters first. That is an order, not a recommendation: when tested, captaining the top name did not reliably beat captaining the most-owned one."
@@ -395,8 +408,10 @@ function Picker({ data: built, file, season, deadlines, example }: Readonly<Omit
   const saved = held ?? stored.saved;
   const otherSeason = saved !== null && saved.search !== "" && saved.season !== season;
   const search = otherSeason ? "" : (saved?.search ?? "");
-  const plan = React.useMemo(() => decodePlannerState(search, built.byId).state, [search, built]);
-  const own = React.useMemo(() => resultingSquad(plan), [plan]);
+  const passed = deadlineSince(saved?.at, deadlines, now);
+  const planned = React.useMemo(() => decodePlannerState(search, built.byId).state, [search, built]);
+  const plan = planAfterDeadline(planned, passed);
+  const own = resultingSquad(plan);
   const isOwn = own.length === SQUAD_SIZE;
   const overLimit = isOwn ? overLimitFor(plan, built, true) : null;
   const sample = React.useMemo(() => (example ?? []).filter((id) => built.byId.has(id)), [example, built]);
@@ -429,7 +444,12 @@ function Picker({ data: built, file, season, deadlines, example }: Readonly<Omit
           </h2>
           {isOwn ? (
             <p className="max-w-prose text-[15px] leading-normal text-fg2">
-              {savedLine(saved?.at, deadlines, now)} Transfers planned in the {planner("squad planner")} count as made.
+              {savedLine(saved?.at, deadlines, now)}{" "}
+              {passed && planned.chip === "freehit" ? (
+                "A Free Hit lasts one gameweek, so this is your squad from before it."
+              ) : (
+                <>Transfers planned in the {planner("squad planner")} count as made.</>
+              )}
               {undo?.plan && undo.plan.search !== "" && (
                 <>
                   {" "}
@@ -463,7 +483,7 @@ function Picker({ data: built, file, season, deadlines, example }: Readonly<Omit
         </div>
       </section>
       {/* Keyed by the squad: another one starts with its own first two. */}
-      {squad.length > 0 && <Options key={squad.join()} squad={squad} captain={isOwn ? plan.captain : null} isExample={!isOwn} data={data} file={file} />}
+      {squad.length > 0 && <Options key={squad.join()} squad={squad} captain={isOwn ? plan.captain : null} isExample={!isOwn} gone={deadlines.some((d) => d.gameweek === data.gameweeks[0] && Date.parse(d.time) <= now)} data={data} file={file} />}
     </div>
   );
 }
