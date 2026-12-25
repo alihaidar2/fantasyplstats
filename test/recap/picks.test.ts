@@ -173,6 +173,8 @@ function checker(picks: PickSources | null, evidence?: string[]) {
   session.call("find_players", { limit: 20 });
   for (const p of players) session.call("player_story", { player: p });
   const extra = [session.call("elite_managers", { players }), session.call("creator_calls", { players })].filter((e) => e.ok).map((e) => e.id);
+  // Who was most captained, which a captaincy card needs.
+  session.call("gameweek_summary", {});
   const run = (card: RecapCard, headline = "The captain was the story of the week") =>
     session.check({ headline, cards: [card] }).issues.filter((i) => i.code !== "length");
   const cite = evidence ?? ["r1", "r2", "r3", "r4", "r5", "r6", ...extra].slice(-6);
@@ -330,5 +332,83 @@ describe("loadPickSources", () => {
     // The sample teams stop at GW3, whose teams aren't final.
     expect(describePicks(contextWith(sources))).toBe("4 creators");
     expect(describePicks(contextWith(null))).toBe("FPL data only");
+  });
+});
+
+describe("claims about managers that no tool can back", () => {
+  const { line, run, cite } = checker(both());
+  const H = haaland.name;
+  const S = second.name;
+  const U = unowned.name;
+  const TRUE = `${H} was captained by 12 of the 18 tracked managers`;
+
+  it.each([
+    `All of them captained ${U}.`,
+    `Everyone captained ${U}.`,
+    `Everybody bought ${U}.`,
+    `Everyone else captained ${U}.`,
+    `Nobody trusted ${H}.`,
+    `None of them owned ${H}.`,
+    `Both backed ${U}.`,
+    `Neither owned ${H}.`,
+    `Most captained ${U}.`,
+    `Most managers captained ${U}.`,
+    `Half of all managers captained ${U}.`,
+    `A third of managers captained ${U}.`,
+    `Six of them captained ${U}.`,
+    `The other six went for ${U}.`,
+    `The rest sold ${H}.`,
+    `${U} was captained by everyone.`,
+    `${H} was avoided by all of them.`,
+    `Top managers all captained ${U}.`,
+    `Top managers owned ${U}.`,
+    `The best FPL managers owned ${U}.`,
+    `The big names avoided ${H}.`,
+    `The well-known names captained ${U}.`,
+    `Good judges captained ${U}.`,
+    `YouTubers named ${U} captain.`,
+    `The sharpest squads bought ${U}.`,
+    `${TRUE}. Everyone else captained ${U}.`,
+    `${TRUE}. Most of the others sold ${S}.`,
+  ])("refuses: %s", (text) => {
+    expect(line(text).map((i) => i.code)).toContain("pick-claim");
+    // With no such data at all, too.
+    expect(checker(null).line(text).map((i) => i.code)).toContain("pick-claim");
+  });
+
+  it.each([
+    [`${TRUE} and blanked.`, "9 points and a goal"],
+    [`${TRUE} and got an assist.`, "no assist"],
+    [`3 of the 18 tracked managers bought ${S}, and he scored a goal.`, "a goalkeeper with no goal"],
+    [`3 of the 18 tracked managers bought ${S}, and he blanked.`, "14 points"],
+    [`${sold.name} was sold by 3 of the 18 tracked managers and hauled.`, "a small score"],
+  ])("refuses a true count with a false ending: %s", (text) => {
+    expect(line(text).map((i) => i.code)).toContain("wrong-outcome");
+  });
+
+  it.each([
+    `${TRUE} and scored a goal.`,
+    `${TRUE} and returned.`,
+    `${S} was bought by 3 of the 18 tracked managers and hauled.`,
+    `${S} was bought by 3 of the 18 tracked managers and got a clean sheet.`,
+    `The managers who bought ${S} were rewarded.`,
+    `${H} rewarded the managers who captained him.`,
+    `Those who sold ${S} watched him haul.`,
+    `Many managers owned ${H}.`,
+    `Hardly anyone owned ${U}, and he hauled.`,
+    `Few owned ${U}, who hauled.`,
+    `Everyone who captained ${H} was rewarded.`,
+    `Both teams scored as ${H} hit the net.`,
+    `The highest manager score came without ${H}.`,
+  ])("still accepts: %s", (text) => {
+    expect(line(text)).toEqual([]);
+  });
+
+  it("holds in a title, a headline and a stat line", () => {
+    const card = (over: object): RecapCard => ({ type: "players", title: "The top scorer", players: [{ player: U, ref: unowned.ref, points: unowned.gw.points }], evidence: cite, ...over }) as RecapCard;
+    expect(run(card({}))).toEqual([]);
+    expect(run(card({ title: "Everyone captained him" })).map((i) => i.code)).toContain("pick-claim");
+    expect(run(card({ players: [{ player: U, ref: unowned.ref, points: unowned.gw.points, detail: "captained by most top managers" }] })).map((i) => i.code)).toContain("pick-claim");
+    expect(run(card({}), `Top managers all back ${U} for the armband`).map((i) => i.code)).toContain("pick-claim");
   });
 });
