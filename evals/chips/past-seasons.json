@@ -1,0 +1,374 @@
+{
+ "all": {
+  "freeHit": {
+   "squads": 1224,
+   "gameweeks": 102,
+   "expected": {
+    "value": 16.34,
+    "low": 15.04,
+    "high": 17.74
+   },
+   "happened": {
+    "value": 13.77,
+    "low": 11.18,
+    "high": 16.49
+   },
+   "difference": {
+    "value": -2.57,
+    "low": -4.9,
+    "high": -0.19
+   },
+   "belowZero": 0.21
+  },
+  "wildcard": {
+   "squads": 1152,
+   "gameweeks": 96,
+   "expected": {
+    "value": 22.85,
+    "low": 21.13,
+    "high": 24.68
+   },
+   "happened": {
+    "value": 16.69,
+    "low": 12.73,
+    "high": 21.4
+   },
+   "difference": {
+    "value": -6.16,
+    "low": -10.17,
+    "high": -1.39
+   },
+   "belowZero": 0.25
+  },
+  "wildcardOneAtATime": {
+   "squads": 1152,
+   "gameweeks": 96,
+   "expected": {
+    "value": 22.85,
+    "low": 21.6,
+    "high": 24.19
+   },
+   "happened": {
+    "value": 16.69,
+    "low": 13.3,
+    "high": 20.25
+   },
+   "difference": {
+    "value": -6.16,
+    "low": -9.59,
+    "high": -2.64
+   },
+   "belowZero": 0.25
+  }
+ },
+ "2023-24": {
+  "freeHit": {
+   "squads": 408,
+   "gameweeks": 34,
+   "expected": {
+    "value": 18.15,
+    "low": 15.37,
+    "high": 21.31
+   },
+   "happened": {
+    "value": 13.55,
+    "low": 8.67,
+    "high": 18.73
+   },
+   "difference": {
+    "value": -4.6,
+    "low": -8.95,
+    "high": -0.24
+   },
+   "belowZero": 0.24
+  },
+  "wildcard": {
+   "squads": 384,
+   "gameweeks": 32,
+   "expected": {
+    "value": 24.91,
+    "low": 20.79,
+    "high": 29.5
+   },
+   "happened": {
+    "value": 16.86,
+    "low": 7.45,
+    "high": 26.41
+   },
+   "difference": {
+    "value": -8.05,
+    "low": -17.83,
+    "high": 1.93
+   },
+   "belowZero": 0.28
+  },
+  "wildcardOneAtATime": {
+   "squads": 384,
+   "gameweeks": 32,
+   "expected": {
+    "value": 24.91,
+    "low": 22.09,
+    "high": 28.08
+   },
+   "happened": {
+    "value": 16.86,
+    "low": 10.37,
+    "high": 23.56
+   },
+   "difference": {
+    "value": -8.05,
+    "low": -15.09,
+    "high": -1.12
+   },
+   "belowZero": 0.28
+  }
+ },
+ "2024-25": {
+  "freeHit": {
+   "squads": 408,
+   "gameweeks": 34,
+   "expected": {
+    "value": 15.47,
+    "low": 13.8,
+    "high": 17.33
+   },
+   "happened": {
+    "value": 16.12,
+    "low": 12.14,
+    "high": 20.3
+   },
+   "difference": {
+    "value": 0.66,
+    "low": -2.67,
+    "high": 3.9
+   },
+   "belowZero": 0.14
+  },
+  "wildcard": {
+   "squads": 384,
+   "gameweeks": 32,
+   "expected": {
+    "value": 21.86,
+    "low": 19.94,
+    "high": 24.42
+   },
+   "happened": {
+    "value": 19.67,
+    "low": 12.93,
+    "high": 27.82
+   },
+   "difference": {
+    "value": -2.19,
+    "low": -8.53,
+    "high": 5.54
+   },
+   "belowZero": 0.23
+  },
+  "wildcardOneAtATime": {
+   "squads": 384,
+   "gameweeks": 32,
+   "expected": {
+    "value": 21.86,
+    "low": 20.07,
+    "high": 23.8
+   },
+   "happened": {
+    "value": 19.67,
+    "low": 13.57,
+    "high": 26.17
+   },
+   "difference": {
+    "value": -2.19,
+    "low": -7.94,
+    "high": 3.79
+   },
+   "belowZero": 0.23
+  }
+ },
+ "2025-26": {
+  "freeHit": {
+   "squads": 408,
+   "gameweeks": 34,
+   "expected": {
+    "value": 15.4,
+    "low": 13.69,
+    "high": 17.57
+   },
+   "happened": {
+    "value": 11.63,
+    "low": 7.1,
+    "high": 16.18
+   },
+   "difference": {
+    "value": -3.77,
+    "low": -8.45,
+    "high": 0.85
+   },
+   "belowZero": 0.26
+  },
+  "wildcard": {
+   "squads": 384,
+   "gameweeks": 32,
+   "expected": {
+    "value": 21.78,
+    "low": 20.16,
+    "high": 23.37
+   },
+   "happened": {
+    "value": 13.55,
+    "low": 8.86,
+    "high": 20.17
+   },
+   "difference": {
+    "value": -8.23,
+    "low": -12.6,
+    "high": -1.86
+   },
+   "belowZero": 0.25
+  },
+  "wildcardOneAtATime": {
+   "squads": 384,
+   "gameweeks": 32,
+   "expected": {
+    "value": 21.78,
+    "low": 20.47,
+    "high": 23.32
+   },
+   "happened": {
+    "value": 13.55,
+    "low": 9.02,
+    "high": 18.22
+   },
+   "difference": {
+    "value": -8.23,
+    "low": -13.01,
+    "high": -3.33
+   },
+   "belowZero": 0.25
+  }
+ },
+ "a double or a blank that gameweek": {
+  "freeHit": {
+   "squads": 264,
+   "gameweeks": 22,
+   "expected": {
+    "value": 27.07,
+    "low": 24.04,
+    "high": 30.29
+   },
+   "happened": {
+    "value": 22.28,
+    "low": 15.16,
+    "high": 29.45
+   },
+   "difference": {
+    "value": -4.79,
+    "low": -10.59,
+    "high": 0.6
+   },
+   "belowZero": 0.14
+  },
+  "wildcard": {
+   "squads": 252,
+   "gameweeks": 21,
+   "expected": {
+    "value": 29.33,
+    "low": 26.03,
+    "high": 32.18
+   },
+   "happened": {
+    "value": 17.25,
+    "low": 11.62,
+    "high": 21.13
+   },
+   "difference": {
+    "value": -12.08,
+    "low": -18.28,
+    "high": -6.06
+   },
+   "belowZero": 0.26
+  },
+  "wildcardOneAtATime": {
+   "squads": 252,
+   "gameweeks": 21,
+   "expected": {
+    "value": 29.33,
+    "low": 26.51,
+    "high": 32.37
+   },
+   "happened": {
+    "value": 17.25,
+    "low": 11.38,
+    "high": 23.18
+   },
+   "difference": {
+    "value": -12.08,
+    "low": -18.13,
+    "high": -5.88
+   },
+   "belowZero": 0.26
+  }
+ },
+ "neither": {
+  "freeHit": {
+   "squads": 960,
+   "gameweeks": 80,
+   "expected": {
+    "value": 13.39,
+    "low": 12.98,
+    "high": 13.83
+   },
+   "happened": {
+    "value": 11.43,
+    "low": 8.79,
+    "high": 14.06
+   },
+   "difference": {
+    "value": -1.96,
+    "low": -4.61,
+    "high": 0.7
+   },
+   "belowZero": 0.24
+  },
+  "wildcard": {
+   "squads": 900,
+   "gameweeks": 75,
+   "expected": {
+    "value": 21.03,
+    "low": 19.73,
+    "high": 22.39
+   },
+   "happened": {
+    "value": 16.54,
+    "low": 11.77,
+    "high": 21.57
+   },
+   "difference": {
+    "value": -4.5,
+    "low": -8.9,
+    "high": 0.5
+   },
+   "belowZero": 0.25
+  },
+  "wildcardOneAtATime": {
+   "squads": 900,
+   "gameweeks": 75,
+   "expected": {
+    "value": 21.03,
+    "low": 20,
+    "high": 22.23
+   },
+   "happened": {
+    "value": 16.54,
+    "low": 12.63,
+    "high": 20.81
+   },
+   "difference": {
+    "value": -4.5,
+    "low": -8.28,
+    "high": -0.34
+   },
+   "belowZero": 0.25
+  }
+ }
+}

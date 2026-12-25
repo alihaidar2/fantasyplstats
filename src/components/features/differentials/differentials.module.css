@@ -385,5 +385,13 @@
 @media (width < 48rem) {
   .test small {
     display: block;
+    white-space: normal;
+  }
+}
+/* The five rows and four columns only just fit a 320 px screen. */
+@media (width < 23rem) {
+  .test :is(th, td) {
+    padding-left: 6px;
+    font-size: 14px;
   }
 }

@@ -128,7 +128,7 @@ Run on 25 December 2026 with `rules-2`, the model the site uses. The first run, 
 - **Free Hit.** The squads the search found were expected to beat the managers' own by 4.8 points and scored 1.0 fewer, with an interval that includes zero. In 49% of squad-weeks the found squad scored less than the manager's own.
 - **Wildcard.** The found squad, held for three gameweeks, was expected to beat the best plan without a chip by 5.7 and scored 2.9 fewer. That interval includes zero and so, now, does the gap between promise and result (−8.6, −20.4 to 2.9): the test doesn't prove the figure wrong, it gives no support for it. It scored less in 52% of squad-weeks.
 
-Why the searches fall short: they pick, out of 700 players, the ones whose estimates are highest, and those are the estimates most likely to be too high (the same effect as in [transfer-solver.md](transfer-solver.md), and stronger here because 10 or more players change at once). The comparison is also with some of the best managers in the game, whose squads already hold what they know and the model doesn't. A squad with injured or blanking players has more to gain than theirs did; that hasn't been tested.
+Why the searches fall short: they pick, out of 700 players, the ones whose estimates are highest, and those are the estimates most likely to be too high (the same effect as in [transfer-solver.md](transfer-solver.md), and stronger here because 10 or more players change at once). The comparison is also with some of the best managers in the game, whose squads already hold what they know and the model doesn't. A squad with injured or blanking players has more to gain than theirs did, and on drawn squads the figures did come through ("More gameweeks and ordinary squads" below).
 
 So the page doesn't show the Free Hit and Wildcard figures. Each of those cards says in two sentences that a value was tested and didn't hold up, with what it promised and what happened, and links to the method section. "Turning the searched figures on" above has the condition for showing them.
 
@@ -202,6 +202,33 @@ What happened, `rules-2` minus `rules-1` on the same squad-weeks: Bench Boost +0
 The same two searched values on 102 gameweeks: 5 to 38 of 2023/24, 2024/25 and 2025/26, doubles and blanks included (`scripts/eval-chips-past.ts`). Expected points are `rules-2` with trees and priors fitted again without the season tested, as prepared for [transfer-solver.md](transfer-solver.md) ("One gameweek or three"); that section lists what still leaks, chiefly that a season's trees have seen *later* seasons and that every double and blank is known as soon as it is in view. Twelve squads a gameweek, drawn by ownership at the deadline before (£98.5m to £100.0m, the rest in the bank), one free transfer. The Free Hit is scored on Gameweeks 5 to 38 and the Wildcard on 5 to 36. The Wildcard's interval resamples runs of three neighbouring gameweeks within a season, because its windows overlap.
 
 It is held to conditions 1 to 3 of "Turning the searched figures on", each chip by itself. Seasons, and gameweeks with and without a double or blank, are reported and decide nothing. **Whatever comes out, nothing is switched on**: drawn squads are nobody's, and the condition asks for the real squads' test as well. The page keeps describing the test on real squads.
+
+### More gameweeks and ordinary squads: what happened
+
+1,224 drawn squads (`evals/chips/past-seasons.json`). 95% intervals from resampling gameweeks (Free Hit) or runs of three (Wildcard).
+
+| | Squads (gameweeks) | The figure | What happened | Happened minus the figure | Scored less |
+| --- | --- | --- | --- | --- | --- |
+| **Free Hit** | 1,224 (102) | +16.3 (15.0 to 17.7) | **+13.8 (11.2 to 16.5)** | −2.6 (−4.9 to −0.2) | 21% |
+| 2023/24 | 408 (34) | +18.1 | +13.6 (8.7 to 18.7) | −4.6 (−8.9 to −0.2) | 24% |
+| 2024/25 | 408 (34) | +15.5 | +16.1 (12.1 to 20.3) | +0.7 (−2.7 to 3.9) | 14% |
+| 2025/26 | 408 (34) | +15.4 | +11.6 (7.1 to 16.2) | −3.8 (−8.4 to 0.8) | 26% |
+| A double or blank that gameweek | 264 (22) | +27.1 | +22.3 (15.2 to 29.4) | −4.8 (−10.6 to 0.6) | 14% |
+| Neither | 960 (80) | +13.4 | +11.4 (8.8 to 14.1) | −2.0 (−4.6 to 0.7) | 24% |
+| **Wildcard** | 1,152 (96) | +22.9 (21.1 to 24.7) | **+16.7 (12.7 to 21.4)** | −6.2 (−10.2 to −1.4) | 25% |
+| 2023/24 | 384 (32) | +24.9 | +16.9 (7.5 to 26.4) | −8.1 (−17.8 to 1.9) | 28% |
+| 2024/25 | 384 (32) | +21.9 | +19.7 (12.9 to 27.8) | −2.2 (−8.5 to 5.5) | 23% |
+| 2025/26 | 384 (32) | +21.8 | +13.6 (8.9 to 20.2) | −8.2 (−12.6 to −1.9) | 25% |
+| A double or blank that gameweek | 252 (21) | +29.3 | +17.3 (11.6 to 21.1) | −12.1 (−18.3 to −6.1) | 26% |
+| Neither | 900 (75) | +21.0 | +16.5 (11.8 to 21.6) | −4.5 (−8.9 to 0.5) | 25% |
+
+**On these squads both chips meet conditions 1 to 3.** Both figures were still too high: 84% of the Free Hit's came through and 73% of the Wildcard's. **Nothing is switched on**, as decided beforehand, and the page's words, which are about real squads, stay.
+
+Why this doesn't settle it:
+
+- **The gain depends on the squad.** The figure is about 16 points for a drawn squad and 5 for a good manager's. A drawn squad has holes nobody would leave (players long out of their team, no match that gameweek), and a chip fills them all. On the good managers' squads, with fewer holes, the figure of 5 came to −1.
+- **So the figure may mean something for a poor squad and nothing for a good one.** A visitor's own is somewhere between, and there is no test on real squads there. That is the test to run before the switch: ordinary managers' real teams, valued from what was known, grouped by the size of the figure.
+- The doubles and blanks were known earlier here than they would have been, there were no injury flags, and each season's trees had seen later seasons.
 
 ## What a chip has usually been worth
 
