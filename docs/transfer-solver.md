@@ -39,9 +39,44 @@ Decisions worth knowing:
 - **Nothing is saved for later.** Free transfers and money left at the end are worth nothing to the plan, so it spends a free transfer on any gain, however small. That is why rolling the transfer is always shown beside it.
 - **Transfers already made in the planner count as made.** The plan carries on from them.
 - **Chips.** A Triple Captain or Bench Boost set in the planner counts in the first gameweek. A Wildcard can be asked for in any gameweek of the plan ("Beyond three gameweeks"). A Free Hit isn't planned for, and the panel says so.
-- **More than three from a club** can be left by a player's real-life move. The exact search plans for such a squad: it may keep them all until its next transfers, which have to bring the club back to three ([FPL's rule](https://www.premierleague.com/en/news/4536241/what-happens-when-you-have-four-players-from-one-club-in-your-fpl-squad)), so "keep the team" is always one of the answers (`overLimitCases`). The catch-up plan uses this. The planner's panel, the longer look and the chip search still refuse such a squad (`inputProblem`).
+- **More than three from a club** can be left by a player's real-life move. Such a squad is planned for like any other, by every search ("More than three from a club").
 - **Equal plans.** The fewest transfers win, then the later ones.
 - **Other plans** are the best ones with different transfers in the first gameweek, within a point of the best plan, among the players worth buying: a player whom enough others beat on points and price in every gameweek isn't one (`worthBuying` has the proof that the best plan never needs him).
+
+## More than three from a club
+
+When a player changes club in real life, a squad can end up with four from one. [FPL's rule](https://www.premierleague.com/en/news/4536241/what-happens-when-you-have-four-players-from-one-club-in-your-fpl-squad): the squad may stand, but the next transfers have to bring that club back to three. So nothing on the site calls such a squad wrong. What can't be done is a transfer that leaves four.
+
+| Where | What it does |
+| --- | --- |
+| The exact search (`overLimitCases`) | One search for each gameweek the first transfers could be made in, and one for none: before that gameweek nobody is bought, from it on every limit holds. Each case starts from what the one before it found |
+| The longer look (`transfer-long.ts`) | A plan with an `excess` from its first transfers on is unfinished: it is carried on only while that gameweek has room for the sales it still needs |
+| A Wildcard, and the chip planner's searches | The squad picked has three from a club at most, whatever the squad was before. So a searched chip can come out below zero: the price of going back to three |
+| Transfer ideas | Only the full club's players go out, those with another problem first. Anyone else with a problem is named as waiting |
+| The planner | The squad is complete, with a line on what the next transfer has to do. "Keep" and the Best plan wait while the transfers planned leave more than three |
+| Import, share links, the captain comparison, the home page's report | Take the squad as it is, with the same line |
+
+Assumptions, because the article speaks of four:
+
+- **Five from a club, or four from each of two.** The site assumes FPL checks the finished squad when transfers are confirmed, so all the sales have to be confirmed together: two for five. With one free transfer that means waiting a gameweek for the second or paying 4 points, and the plans weigh both. If FPL let the club go down one at a time, the plans would still be legal, only later than they need be.
+- **A player who leaves the league** (FPL's status `u`) stays on FPL's list under his old club until August and is taken to count towards its three. He isn't bought, is expected to score nothing, and can be sold at his listed price.
+- **Transfers already planned in the planner** are part of the same confirmation. While they leave more than three from a club there is nothing to plan on top of them, and the panel says what is missing.
+
+The browser saves player ids and no clubs (squads, plans, watchlist), so a player who moves has his new club's shirt, fixtures and limit as soon as the data does.
+
+How close the longer look gets to the exact search here, on the 28 tracked squads with players moved to their fullest club until it had four or five:
+
+| Players from the club | Free transfers, paid allowed | Same value over three gameweeks | Short by, on average | At worst |
+| --- | --- | --- | --- | --- |
+| 4 | 1, none | 25 of 28 | 0.02 | 0.33 |
+| 4 | 2, none | 18 of 28 | 0.05 | 0.50 |
+| 4 | 2, 1 | 21 of 28 | 0.03 | 0.24 |
+| 5 | 1, none | 25 of 28 | 0.02 | 0.39 |
+| 5 | 2, none | 22 of 28 | 0.05 | 0.45 |
+| 5 | 1, 1 | 23 of 28 | 0.02 | 0.29 |
+| 5 | 2, 1 | 19 of 28 | 0.06 | 0.67 |
+
+In 24 small random worlds solved by trying everything (one to four gameweeks, a third with a Wildcard) it found the best value in 21, and was 2.8 points short at worst: five from a club, a paid transfer and a Wildcard at once.
 
 ## Why a search of our own
 

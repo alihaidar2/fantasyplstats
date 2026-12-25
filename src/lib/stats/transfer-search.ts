@@ -570,13 +570,16 @@ function linesWithin(
     for (let w = 0, rest = state; w < horizon; w++, rest = Math.floor(rest / base)) if ((way >> w) & 1 && rest % base >= places) return false;
     return true;
   };
+  // `fits` for every state and way, looked up: it is asked more often than anything else here.
+  const room = new Uint8Array(states << horizon);
+  for (let state = 0; state < states; state++) for (let way = 0; way < 1 << horizon; way++) room[(state << horizon) + way] = fits(state, way) ? 1 : 0;
   const toFinish: Float64Array[] = Array.from({ length: members.length + 1 }, () => new Float64Array(states).fill(Infinity));
   toFinish[members.length][states - 1] = 0;
   for (let m = members.length - 1; m >= 0; m--) {
     for (let state = 0; state < states; state++) {
       let least = Infinity;
       for (const o of members[m].options) {
-        if (o.loss >= least || !fits(state, o.way)) continue;
+        if (o.loss >= least || room[(state << horizon) + o.way] === 0) continue;
         least = Math.min(least, o.loss + toFinish[m + 1][state + o.step]);
       }
       toFinish[m][state] = least;
@@ -590,13 +593,17 @@ function linesWithin(
     for (let unit = 1; unit < size; unit *= digit) restFrom[code] = Math.min(restFrom[code], restFrom[code + unit]);
   }
 
-  const found: Line[] = [];
+  // Who is held and how, and no more until it is clear that the list is short enough to use.
+  const found: Pick<Line, "loss" | "code" | "picks" | "clubs">[] = [];
   let seen = 0;
   const full = () => found.length > limits.lines || seen > limits.seen;
   const picks: number[] = [];
   const clubs = new Array<number>(horizon * 2).fill(0);
   const finish = (loss: number, code: number) => {
-    if (loss + rest[code] > reach) return;
+    if (loss + rest[code] <= reach) found.push({ loss, code, picks: picks.slice(), clubs: clubs.slice() });
+  };
+  /** What a line costs and is worth. */
+  const complete = ({ loss, code, picks, clubs }: (typeof found)[number]): Line => {
     const cost = new Array<number>(horizon).fill(0);
     const value = new Array<number>(horizon * 6).fill(-Infinity);
     const armband = new Array<number>(horizon).fill(0);
@@ -619,7 +626,7 @@ function linesWithin(
     }
     let id = firsts.get(first);
     if (id === undefined) firsts.set(first, (id = firsts.size));
-    found.push({ loss, picks: [...picks], code, cost, clubs: [...clubs], value, armband, first: id });
+    return { loss, picks, code, cost, clubs, value, armband, first: id };
   };
   const visit = (m: number, state: number, loss: number, code: number) => {
     if (full() || loss + toFinish[m][state] + restFrom[code] > reach) return;
@@ -630,14 +637,16 @@ function linesWithin(
     }
     const { k, options } = members[m];
     const p = players[k];
+    const after = toFinish[m + 1];
     for (const o of options) {
       if (loss + o.loss > reach) break;
-      if (!fits(state, o.way)) continue;
+      if (room[(state << horizon) + o.way] === 0 || total[code] + total[o.code] > most) continue;
+      // The next step would turn back at once: most do.
+      if (loss + o.loss + after[state + o.step] + restFrom[code + o.code] > reach) continue;
       if (o.way === 0) {
         visit(m + 1, state, loss + o.loss, code);
         continue;
       }
-      if (total[code] + total[o.code] > most) continue;
       let crowded = false;
       const slot = p.club < 10 ? 0 : 1;
       const one = 1 << (3 * (p.club % 10));
@@ -658,7 +667,7 @@ function linesWithin(
     }
   };
   visit(0, 0, 0, 0);
-  return full() ? null : found.sort((a, b) => a.loss - b.loss);
+  return full() ? null : found.map(complete).sort((a, b) => a.loss - b.loss);
 }
 
 // ─── 3. Putting the positions together ──────────────────────────────────────
