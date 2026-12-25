@@ -11,7 +11,7 @@ import styles from "./tools-index.module.css";
 export const metadata: Metadata = pageMetadata({
   title: "FPL tools",
   description:
-    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, a mini-league hub and a chip planner.",
+    "Free Fantasy Premier League tools: a squad and transfer planner that checks FPL's rules and hits, a side-by-side player comparison, a mini-league hub, a chip planner and a captain comparison.",
   path: TOOLS_PATHS.hub,
 });
 
@@ -148,6 +148,21 @@ function ChipsPicture() {
   );
 }
 
+/** Two captain options with the armband between them undecided. */
+function CaptainPicture({ players }: { players: Pick[] }) {
+  return (
+    <div className={`${PICTURE} grid grid-cols-2 content-center gap-1.5 bg-sunk px-3`}>
+      {players.slice(0, 2).map((p) => (
+        <span key={p.name} className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl bg-panel px-2 py-3 shadow-card">
+          <PlannerShirt team={p.team} position={p.position} tile="md" />
+          <span className="max-w-full truncate text-[15px] font-[650]">{p.name}</span>
+          <span className="text-[13px] text-subtle">{p.owned.toFixed(0)}% own him</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 interface Tool {
   href: string;
   kicker: string;
@@ -191,6 +206,14 @@ export default function ToolsPage() {
       title: "Chip planner",
       body: "What your Wildcard, Free Hit, Bench Boost and Triple Captain are worth to your own squad over the next three gameweeks, which you have left, and the doubles and blanks FPL has announced.",
       picture: <ChipsPicture />,
+    },
+    {
+      href: TOOLS_PATHS.captain,
+      kicker: "Captaincy",
+      open: "Compare my captains",
+      title: "Captain comparison",
+      body: "The captain options in your own squad side by side: expected points, start chance, opponent, penalties, news, recent matches, and who the elite managers and creators captain. It doesn't pick one for you.",
+      picture: <CaptainPicture players={owned} />,
     },
     {
       href: TOOLS_PATHS.season,

@@ -47,6 +47,11 @@ describe("main navigation", () => {
     expect(hrefs).toContain("/gameweeks/2026-27/10/#team-of-the-week");
   });
 
+  it("lists the Captain comparison under Tools", () => {
+    expect(nav.find((s) => s.id === "tools")!.links.map((l) => l.href)).toContain("/tools/captain/");
+    expect(sectionOf("/tools/captain/")).toBe("tools");
+  });
+
   it("lists Suspension watch under Players, after Injuries", () => {
     const hrefs = nav.find((s) => s.id === "players")!.links.map((l) => l.href);
     expect(hrefs.indexOf("/players/suspensions/")).toBe(hrefs.indexOf("/players/availability/") + 1);

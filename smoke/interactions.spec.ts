@@ -1460,6 +1460,53 @@ test("the chip planner shows a labelled example without a squad, and takes a tea
   expect(await page.evaluate(() => localStorage.getItem("fplstats-planner"))).toContain(String(order[0]));
 });
 
+test("the captain comparison sets two or three of a saved squad's players side by side and recommends nobody", async ({ page }) => {
+  const start: PlannerState = { ...startTransfers(cheapest.state, tools.byId), bank: 100, freeTransfers: 1 };
+  const saved = JSON.stringify({ season: tools.season, search: encodePlannerState({ ...start, captain: null }, tools.season) });
+  await page.addInitScript((text) => localStorage.setItem("fplstats-planner", text), saved);
+  await page.goto(PATHS.captain);
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /captain options/ })).not.toContainText("Example squad");
+
+  // In order of the site's own expected points, the first two side by side.
+  const options = page.getByRole("region", { name: /captain options/ });
+  const list = options.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Compare / }) });
+  const best = start.squad.map((id) => tools.byId.get(id)!).sort((a, b) => (b.xp ?? 0) - (a.xp ?? 0) || b.selected - a.selected || a.id - b.id)[0];
+  await expect(list.first()).toContainText(best.name);
+  const table = options.getByRole("table", { name: /side by side/ });
+  await expect(table.getByRole("columnheader")).toHaveCount(2);
+  await expect(table).toContainText((best.xp ?? 0).toFixed(1));
+
+  // A third joins by keyboard, a fourth can't, and taking one out makes room.
+  const toggles = options.getByRole("button", { name: /^Compare / });
+  await toggles.nth(2).focus();
+  await page.keyboard.press("Enter");
+  await expect(table.getByRole("columnheader")).toHaveCount(3);
+  await expect(toggles.nth(3)).toBeDisabled();
+  await toggles.first().click();
+  await expect(table.getByRole("columnheader")).toHaveCount(2);
+  await expect(toggles.nth(3)).toBeEnabled();
+  await options.getByRole("button", { name: /^Show the other/ }).click();
+  await expect(list).toHaveCount(15);
+  await expect(options).toContainText("That is an order, not a recommendation");
+});
+
+test("the captain comparison shows a labelled example, then an imported team with its captain", async ({ page }) => {
+  const { state } = cheapest;
+  const order = [...state.starters, ...state.squad.filter((id) => !state.starters.includes(id))];
+  const answer = { id: 42, team: "Sample United", season: tools.season, gameweek: 3, squadGameweek: 3, freeHit: false, chip: null, picks: order, captain: order[10], vice: order[4], bank: 17, value: 1000, transfers: 0, cost: 0 };
+  await page.route("**/api/team/42", (route) => route.fulfill({ json: answer }));
+  await page.goto(PATHS.captain);
+  const heading = page.getByRole("heading", { name: /captain options/ });
+  await expect(heading).toContainText("Example squad");
+  const box = page.getByRole("region", { name: "Import your team" });
+  await box.getByLabel("FPL team id or team link").fill("42");
+  await box.getByRole("button", { name: "Load my team" }).click();
+  await expect(heading).not.toContainText("Example squad");
+  await expect(page.getByRole("table", { name: /side by side/ })).toContainText("your captain now");
+  expect(await page.evaluate(() => localStorage.getItem("fplstats-planner"))).toContain(String(order[0]));
+});
+
 // ─── Charts, 404 and XML ────────────────────────────────────────────────────
 
 test("a player's chart shows a gameweek's figures on hover and by keyboard", async ({ page }) => {
