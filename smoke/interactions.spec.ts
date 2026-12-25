@@ -353,6 +353,94 @@ test("your season shows a labelled example, then a team's own season from the AP
   await expect(page.getByLabel("FPL team id")).toHaveValue("1");
 });
 
+/** The size a PNG says it is. */
+const pngSize = (png: Buffer) => [png.toString("latin1", 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)];
+
+test("your season makes a picture to share, only when asked, and sends nothing anywhere", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // A device whose share sheet takes pictures.
+  await page.addInitScript(() => {
+    navigator.canShare = (data) => Boolean(data?.files?.length);
+    navigator.share = async (data) => void ((window as { shared?: unknown }).shared = { keys: Object.keys(data ?? {}), name: data?.files?.[0].name, type: data?.files?.[0].type });
+  });
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET" || request.url().includes("/api/season")) sent.push(request.url());
+  });
+  await page.goto(PATHS.season);
+  const share = page.getByRole("region", { name: "Share your season as a picture" });
+  await expect(share.getByRole("img")).toHaveCount(0);
+  await share.getByRole("button", { name: "Make the example picture" }).press("Enter");
+  await expect(share.getByRole("group", { name: "Your picture" })).toBeFocused();
+  const picture = share.getByRole("img", { name: /^An example with a made-up team\. My FPL season/ });
+  await expect(picture).toBeVisible();
+  await expect(picture).toHaveAttribute("alt", /Example United.*fantasyplstats\.com$/);
+
+  // Without the team's name, by keyboard: another picture takes its place.
+  const before = await picture.getAttribute("src");
+  await share.getByRole("checkbox", { name: /^Team name/ }).press("Space");
+  await expect(picture).not.toHaveAttribute("src", before!);
+  await expect(picture).not.toHaveAttribute("alt", /Example United/);
+
+  const [download] = await Promise.all([page.waitForEvent("download"), share.getByRole("link", { name: "Download PNG" }).click()]);
+  expect(download.suggestedFilename()).toBe("example-fpl-season-gw2.png");
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  expect(pngSize(Buffer.concat(chunks))).toEqual(["PNG", 1080, 1350]);
+
+  await share.getByRole("button", { name: "Share…" }).click();
+  expect(await page.evaluate(() => (window as { shared?: unknown }).shared)).toEqual({ keys: ["files"], name: "example-fpl-season-gw2.png", type: "image/png" });
+  await share.getByRole("button", { name: "Copy image" }).click();
+  await expect(share.getByRole("status")).toHaveText("Copied. Paste it into your chat.");
+  expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toContain("image/png");
+
+  // Refused: the page says what to do instead.
+  await page.evaluate(() => {
+    navigator.clipboard.write = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+    navigator.share = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+  });
+  await share.getByRole("button", { name: "Copy image" }).click();
+  await expect(share.getByRole("status")).toContainText("didn't allow that. Press and hold the picture");
+  await share.getByRole("button", { name: "Share…" }).click();
+  await expect(share.getByRole("status")).toContainText("couldn't share it. Press and hold the picture");
+
+  // Nothing ticked is no picture.
+  for (const box of await share.getByRole("checkbox", { checked: true }).all().then((all) => all.reverse())) await box.uncheck();
+  await expect(share).toContainText("Tick at least one figure.");
+  await expect(share.getByRole("link", { name: "Download PNG" })).toHaveCount(0);
+  expect(sent).toEqual([]);
+});
+
+test("your season holds the room for a saved team, so nothing moves when it opens", async ({ page }) => {
+  await page.addInitScript((saved) => {
+    localStorage.setItem("fplstats-team-id", saved);
+    const moved = ((window as { moved?: number[] }).moved = [] as number[]);
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number })[]) moved.push(entry.value);
+    }).observe({ type: "layout-shift", buffered: true });
+  }, `1@${season}`);
+  const ids = loadTools().players.slice(0, 15).map((p) => p.id);
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/season/1", async (route) => {
+    await asked;
+    await route.fulfill({
+      json: { id: 1, team: "Sample Team", season, gameweek: 2, weeks: [1, 2].map((gw) => [gw, 50, 0, 50 * gw, 6, 0, 1000]), chips: [], teams: [1, 2].map((gw) => [gw, null, ids.map((id, i) => [id, i === 1 ? 2 : i < 11 ? 1 : 0, i === 1 ? 1 : 0])]), missing: 0 },
+    });
+  });
+  await page.goto(PATHS.season);
+  await expect(page.getByText("Opening your season…")).toBeVisible();
+  await expect(page.getByText("A made-up team")).toBeHidden();
+  await expect(page.getByLabel("FPL team id")).toBeHidden();
+  await page.waitForTimeout(300);
+  answer();
+  await expect(page.getByRole("region", { name: "Sample Team", exact: true })).toBeVisible();
+  await page.waitForTimeout(300);
+  const moved = await page.evaluate(() => (window as { moved?: number[] }).moved!.reduce((sum, value) => sum + value, 0));
+  // The font arriving can move the band by up to 0.005 on its own; the swap was 0.026 and more.
+  expect(moved).toBeLessThan(0.015);
+});
+
 test("the mini-league hub follows a league: the table, a rival, the season and the chips, and remembers them", async ({ page }) => {
   const { gameweek: GW, picks } = { gameweek, picks: loadTools().players.slice(0, 45).map((p) => p.id) };
   const league = { id: 5, name: "Sample league", size: 3, rank: 2 };
@@ -544,12 +632,8 @@ test.describe("the players table", () => {
 
   test("filters by price", async ({ page }) => {
     const prices = async () => (await column(page, /price/i)).map((text) => Number(text.replace(/[^\d.]/g, "")));
-    // A choice made before React has taken over the static page is lost (see "Later" in PLAN.md), so it is made again.
-    await expect(async () => {
-      await page.getByLabel("Filter by price").selectOption("");
-      await page.getByLabel("Filter by price").selectOption({ label: "Up to £4.5m" });
-      expect(Math.max(...(await prices()))).toBeLessThanOrEqual(4.5);
-    }).toPass({ timeout: 10_000 });
+    await page.getByLabel("Filter by price").selectOption({ label: "Up to £4.5m" });
+    await expect.poll(async () => Math.max(...(await prices()))).toBeLessThanOrEqual(4.5);
     expect((await prices()).length).toBeGreaterThan(1);
   });
 
@@ -575,6 +659,74 @@ test.describe("the players table", () => {
     await expect.poll(async () => (await names()).filter((name) => !first.includes(name)).length).toBe(first.length);
     await page.getByRole("button", { name: "Previous" }).click();
     await expect.poll(names).toEqual(first);
+  });
+});
+
+// ─── Choices made before the page is ready ──────────────────────────────────
+
+/** Opens a page and holds back its scripts, so that it shows but React hasn't started. The function returned lets them through. */
+async function openBeforeScripts(page: Page, path: string): Promise<() => Promise<void>> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_next\/.*\.js(\?|$)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(path, { waitUntil: "commit" });
+  return async () => {
+    release();
+    // React has a control of the page once it has put its own notes on it.
+    await page.waitForFunction(() => Object.keys(document.querySelector("main select") ?? {}).some((key) => key.startsWith("__reactProps")));
+  };
+}
+
+test.describe("a choice made before the page's scripts have run", () => {
+  test("filters the players table by everything its controls show", async ({ page }) => {
+    const ready = await openBeforeScripts(page, PATHS.players);
+    const search = page.getByLabel("Search players by name");
+    const price = page.getByLabel("Filter by price");
+    const clubFilter = page.getByLabel("Filter by club");
+    const rows = page.getByRole("table").getByRole("rowheader");
+    // One cheap player, by what each control can narrow the list to.
+    const cheap = tools.players.find((p) => p.price <= 45)!;
+    const letters = cheap.name.slice(0, 2);
+    await search.fill(letters);
+    await price.selectOption({ label: "Up to £4.5m" });
+    await clubFilter.selectOption(cheap.team);
+    await page.getByLabel("Players per page").selectOption("50");
+    // Nothing has answered yet: the page is still the one that was sent.
+    await expect(rows).toHaveCount(25);
+    await ready();
+    const wanted = tools.players.filter((p) => p.price <= 45 && p.team === cheap.team).map((p) => p.name);
+    await expect.poll(() => rows.count()).toBeLessThan(25);
+    const names = await rows.getByRole("link").allTextContents();
+    expect(names).toContain(cheap.name);
+    for (const name of names) expect(wanted).toContain(name);
+    // The controls say what the table shows.
+    await expect(search).toHaveValue(letters);
+    await expect(price).toHaveValue("4.5");
+    await expect(clubFilter).toHaveValue(cheap.team);
+    await expect(page.getByLabel("Players per page")).toHaveValue("50");
+  });
+
+  test("filters the differentials, and keeps the rest of a shared view", async ({ page }) => {
+    const ready = await openBeforeScripts(page, `${PATHS.differentials}?pos=mid`);
+    const price = page.getByLabel(/^Price/);
+    await price.selectOption({ index: 1 });
+    const chosen = await price.inputValue();
+    await ready();
+    await expect(page).toHaveURL(/pos=mid/);
+    await expect(page).toHaveURL(/price=/);
+    await expect(price).toHaveValue(chosen);
+  });
+
+  test("sets the rotation planner's price and club together", async ({ page }) => {
+    const ready = await openBeforeScripts(page, PATHS.rotation);
+    await page.getByLabel("Price").selectOption("");
+    await page.getByLabel("I already have").selectOption({ index: 1 });
+    await ready();
+    await expect(page).toHaveURL(/max=any/);
+    await expect(page).toHaveURL(/own=/);
   });
 });
 
@@ -1305,6 +1457,53 @@ test("the chip planner shows a labelled example without a squad, and takes a tea
   await expect(left.getByRole("checkbox", { name: /^Triple Captain/ })).not.toBeChecked();
   await expect(left).toContainText("Ticked from Sample United's history on FPL");
   // The planner had no squad, so the import is kept for it too.
+  expect(await page.evaluate(() => localStorage.getItem("fplstats-planner"))).toContain(String(order[0]));
+});
+
+test("the captain comparison sets two or three of a saved squad's players side by side and recommends nobody", async ({ page }) => {
+  const start: PlannerState = { ...startTransfers(cheapest.state, tools.byId), bank: 100, freeTransfers: 1 };
+  const saved = JSON.stringify({ season: tools.season, search: encodePlannerState({ ...start, captain: null }, tools.season) });
+  await page.addInitScript((text) => localStorage.setItem("fplstats-planner", text), saved);
+  await page.goto(PATHS.captain);
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /captain options/ })).not.toContainText("Example squad");
+
+  // In order of the site's own expected points, the first two side by side.
+  const options = page.getByRole("region", { name: /captain options/ });
+  const list = options.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Compare / }) });
+  const best = start.squad.map((id) => tools.byId.get(id)!).sort((a, b) => (b.xp ?? 0) - (a.xp ?? 0) || b.selected - a.selected || a.id - b.id)[0];
+  await expect(list.first()).toContainText(best.name);
+  const table = options.getByRole("table", { name: /side by side/ });
+  await expect(table.getByRole("columnheader")).toHaveCount(2);
+  await expect(table).toContainText((best.xp ?? 0).toFixed(1));
+
+  // A third joins by keyboard, a fourth can't, and taking one out makes room.
+  const toggles = options.getByRole("button", { name: /^Compare / });
+  await toggles.nth(2).focus();
+  await page.keyboard.press("Enter");
+  await expect(table.getByRole("columnheader")).toHaveCount(3);
+  await expect(toggles.nth(3)).toBeDisabled();
+  await toggles.first().click();
+  await expect(table.getByRole("columnheader")).toHaveCount(2);
+  await expect(toggles.nth(3)).toBeEnabled();
+  await options.getByRole("button", { name: /^Show the other/ }).click();
+  await expect(list).toHaveCount(15);
+  await expect(options).toContainText("That is an order, not a recommendation");
+});
+
+test("the captain comparison shows a labelled example, then an imported team with its captain", async ({ page }) => {
+  const { state } = cheapest;
+  const order = [...state.starters, ...state.squad.filter((id) => !state.starters.includes(id))];
+  const answer = { id: 42, team: "Sample United", season: tools.season, gameweek: 3, squadGameweek: 3, freeHit: false, chip: null, picks: order, captain: order[10], vice: order[4], bank: 17, value: 1000, transfers: 0, cost: 0 };
+  await page.route("**/api/team/42", (route) => route.fulfill({ json: answer }));
+  await page.goto(PATHS.captain);
+  const heading = page.getByRole("heading", { name: /captain options/ });
+  await expect(heading).toContainText("Example squad");
+  const box = page.getByRole("region", { name: "Import your team" });
+  await box.getByLabel("FPL team id or team link").fill("42");
+  await box.getByRole("button", { name: "Load my team" }).click();
+  await expect(heading).not.toContainText("Example squad");
+  await expect(page.getByRole("table", { name: /side by side/ })).toContainText("your captain now");
   expect(await page.evaluate(() => localStorage.getItem("fplstats-planner"))).toContain(String(order[0]));
 });
 

@@ -25,6 +25,7 @@ export const TOOLS_PATHS = {
   compare: PATHS.compare,
   rivals: PATHS.rivals,
   chips: PATHS.chips,
+  captain: PATHS.captain,
   season: PATHS.season,
 } as const;
 

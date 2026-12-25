@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useEarlyChoice } from "@/hooks/use-early-choice";
 import { Fx } from "@/components/common/fx";
 import { POS_CLASS } from "@/components/common/pos";
 import { Shirt } from "@/components/common/shirt";
@@ -81,6 +82,12 @@ export function ProjectionTable({ rows, gameweek, weeks }: Readonly<{ rows: read
     return [...rows].sort((a, b) => (sort.desc ? value(b) - value(a) : value(a) - value(b)) || b.points - a.points || a.id - b.id);
   }, [rows, sort]);
   const toggle = (key: SortKey) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }));
+  const choice = `${sort.key}:${sort.desc ? "desc" : "asc"}`;
+  const pickSort = (value: string) => {
+    const [key, direction] = value.split(":");
+    setSort({ key: key as SortKey, desc: direction === "desc" });
+  };
+  const sortRef = useEarlyChoice<HTMLSelectElement>(choice, pickSort);
   const onPhones = phoneColumns(columns, sort.key);
   const cellClass = (key: SortKey) => [onPhones.includes(key) && "on", key === sort.key && "sorted"].filter(Boolean).join(" ") || undefined;
 
@@ -91,11 +98,9 @@ export function ProjectionTable({ rows, gameweek, weeks }: Readonly<{ rows: read
         Sort by
         <select
           className="field"
-          value={`${sort.key}:${sort.desc ? "desc" : "asc"}`}
-          onChange={(event) => {
-            const [key, direction] = event.target.value.split(":");
-            setSort({ key: key as SortKey, desc: direction === "desc" });
-          }}
+          ref={sortRef}
+          value={choice}
+          onChange={(event) => pickSort(event.target.value)}
         >
           {columns.flatMap((column) => [
             <option key={`${column.key}:desc`} value={`${column.key}:desc`}>

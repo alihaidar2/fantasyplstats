@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useEarlyChoice } from "@/hooks/use-early-choice";
 import { POS_CLASS } from "@/components/common/pos";
 import type { OpinionRow } from "@/lib/opinion-pages";
 import { disagree } from "@/lib/stats/opinions";
@@ -47,6 +48,12 @@ export function OpinionsTable({ rows, columns, gameweek }: Readonly<{ rows: read
   }, [rows, position, split, sort]);
 
   const toggle = (index: number) => setSort((s) => (s?.index === index ? { index, desc: !s.desc } : { index, desc: true }));
+  const choice = sort ? `${sort.index}:${sort.desc ? "desc" : "asc"}` : "";
+  const pickSort = (value: string) => {
+    const [index, direction] = value.split(":");
+    setSort(direction ? { index: Number(index), desc: direction === "desc" } : null);
+  };
+  const sortRef = useEarlyChoice<HTMLSelectElement>(choice, pickSort);
 
   return (
     <>
@@ -64,11 +71,9 @@ export function OpinionsTable({ rows, columns, gameweek }: Readonly<{ rows: read
         Sort by
         <select
           className="field"
-          value={sort ? `${sort.index}:${sort.desc ? "desc" : "asc"}` : ""}
-          onChange={(event) => {
-            const [index, direction] = event.target.value.split(":");
-            setSort(direction ? { index: Number(index), desc: direction === "desc" } : null);
-          }}
+          ref={sortRef}
+          value={choice}
+          onChange={(event) => pickSort(event.target.value)}
         >
           <option value="">Most owned</option>
           {columns.flatMap((c, i) => [

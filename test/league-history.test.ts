@@ -177,6 +177,40 @@ describe("GET /api/league-history", () => {
     expect(client.getEntryHistory).toHaveBeenCalledTimes(6);
   });
 
+  it("reads a season again when the gameweek settles, and only the teams whose total moved", async () => {
+    let time = 0;
+    const minutes = (n: number) => n * 60_000;
+    // The table counts from Gameweek 2, so 56 points of each total are from before it.
+    const week = (event: number, points: number, total_points: number) => ({ event, points, total_points, overall_rank: 9, event_transfers: 0, event_transfers_cost: 0, points_on_bench: 3 });
+    const latest = new Map([[ME, 40], [101, 30], [102, 20]]);
+    const { api, client } = setup(3, { getEntryHistory: async (id) => ({ ...historyOf(), current: [week(1, 56, 56), week(5, latest.get(id)!, 56 + latest.get(id)!)] }) }, { now: () => time });
+    const league = await client.getLeagueStandings();
+    const table = () => client.getLeagueStandings.mockResolvedValue({ ...league, standings: { ...league.standings, results: league.standings.results.map((r) => ({ ...r, total: latest.get(r.entry)! })) } });
+    const points = async () => ((await ask(api)).body as LeagueHistoryAnswer).teams.map((t) => t.weeks.at(-1)![1]);
+    table();
+    expect(await points()).toEqual([40, 30, 20]);
+    // An automatic substitution gives one team 6 more. The table says so once its 10 minutes are up.
+    latest.set(101, 36);
+    table();
+    time = minutes(11);
+    expect(await points()).toEqual([40, 36, 20]);
+    expect(client.getEntryHistory).toHaveBeenCalledTimes(4);
+    time = minutes(30);
+    expect(await points()).toEqual([40, 36, 20]);
+    expect(client.getEntryHistory).toHaveBeenCalledTimes(4);
+  });
+
+  it("doesn't read a season again for a table that lags behind it", async () => {
+    let time = 0;
+    // The table's totals (500, 499 and 498) are nothing like the seasons', and don't move.
+    const { api, client } = setup(3, {}, { now: () => time });
+    for (const minute of [0, 11, 22, 59]) {
+      time = minute * 60_000;
+      await ask(api);
+    }
+    expect(client.getEntryHistory).toHaveBeenCalledTimes(3);
+  });
+
   it("leaves out a team FPL fails on, and doesn't let that answer be cached", async () => {
     const { api } = setup(4, { getEntryHistory: async (id) => (id === 102 ? Promise.reject(http(500)) : historyOf()) });
     const answer = await ask(api);

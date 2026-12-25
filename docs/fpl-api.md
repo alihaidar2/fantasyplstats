@@ -186,7 +186,7 @@ Whether the current gameweek's points are final, per day: `status: [{ date, even
 
 Used by `npm run fetch:managers` (`getEntryHistory`) for the season table on `/creators/teams/`: `current` (`event`, `points`, `total_points`, `overall_rank`, `event_transfers`, `event_transfers_cost`, `points_on_bench`), `past` (`season_name`, `total_points`, `rank`) and `chips` (`name`, `event`). `points` is before the transfer cost; `total_points` is after.
 
-The Mini-league hub (`/tools/rivals/`) asks for the same `current` and `chips` of up to 20 teams through `GET /api/league-history` (`src/lib/stats/league-history.ts`): one request a team, kept for an hour. The answer says nothing about who was captain, which needs every gameweek's `picks/`.
+The Mini-league hub (`/tools/rivals/`) asks for the same `current` and `chips` of up to 20 teams through `GET /api/league-history` (`src/lib/stats/league-history.ts`): one request a team, kept for an hour. A kept season is read again when the league's table (kept 10 minutes) shows a total for the team that has moved since and that the season doesn't come to, so points from before a gameweek settled aren't shown as final. The answer says nothing about who was captain, which needs every gameweek's `picks/`.
 
 ### entry/{team_id}/event/{gw}/picks/
 
@@ -217,6 +217,7 @@ How it reads FPL, and what isn't confirmed:
 - **`points_on_bench` in `entry_history`** was in the answers of December 2026 (`test/fixtures/entry-picks.json`). It is optional in the schema; without it, and without the history, the page has no bench figure and says so.
 - **A finished gameweek's team never changes** once the next deadline has passed. That is how `fetch:managers` already treats settled gameweeks; "before the team's newest gameweek" is the API's stand-in for "settled", since it doesn't read `bootstrap-static/`. A late points correction doesn't matter here: points come from the build's own file (`/tools/season/data.json`), never from this answer.
 - **Transfers don't use `entry/{id}/transfers/`.** A gameweek's moves are the difference between its squad and the squad of the deadline before (the one before a Free Hit), exactly as `movesOf` does for the tracked managers. That costs no request, uses only confirmed fields and is all that grading needs: the points of everyone bought minus everyone sold. What it can't see is a player bought and sold again inside one week, or which player was swapped for which. `transfers/` would add those, with each side's price and the time; its fields are still *unverified*.
+- **The picture to share** (`season-card.ts`, `season-card-layout.ts`) costs no request to FPL or the API: it is drawn in the browser from the review the page already has.
 - The answer carries the team's name and nothing about the person: FPL's `player_first_name` and `player_last_name` are dropped.
 
 ### leagues-classic/{league_id}/standings/

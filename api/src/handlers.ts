@@ -40,7 +40,8 @@ export const CACHE_TTL_MS = 10 * 60_000;
 /**
  * How long a team's season is reused. It only changes while a gameweek is
  * played and settled, and the key has the gameweek in it, so a new one is
- * always asked for. The page marks figures that may still move.
+ * always asked for. The league's histories are read again sooner when the
+ * table shows the team's total has moved since (getLeagueHistory).
  */
 export const HISTORY_TTL_MS = 60 * 60_000;
 /**
@@ -96,6 +97,7 @@ export const cacheKeys = {
   entry: (entry: number) => `entry:${entry}`,
   standings: (league: number, page: number, gameweek: number) => `league:${league}:page:${page}:gw:${gameweek}`,
   history: (entry: number, gameweek: number) => `history:${entry}:gw:${gameweek}`,
+  historyAt: (entry: number, gameweek: number, total: number) => `history:${entry}:gw:${gameweek}:total:${total}`,
   picks: (entry: number, gameweek: number) => `picks:${entry}:gw:${gameweek}`,
   seasonTeam: (entry: number, gameweek: number) => `season:${entry}:gw:${gameweek}`,
 };
@@ -143,6 +145,13 @@ const toHistory = (entry: number, { current, chips }: EntryHistory): TeamHistory
   chips: chips.map((c) => [c.name, c.event]),
 });
 
+/** What a history comes to in a league that counts from gameweek `from`: the total its table should show. */
+function leagueTotal({ weeks }: TeamHistoryFile, from: number): number {
+  const TOTAL = 3;
+  const before = weeks.filter(([gameweek]) => gameweek < from).at(-1)?.[TOTAL] ?? 0;
+  return (weeks.at(-1)?.[TOTAL] ?? 0) - before;
+}
+
 /** A gameweek's team for the season review: in the order named at the deadline, with the multipliers that counted. */
 const toSeasonTeam = (gameweek: number, picks: EntryPicks): SeasonTeam => [
   gameweek,
@@ -179,6 +188,24 @@ export function createHandlers(options: HandlerOptions) {
       throw isNotFound(error) ? new ApiError("not_found") : error;
     }
   };
+
+  /** A team's season, and the total its league's table showed when it was read (null when nobody asked about a table). */
+  const getHistory = (id: number, gameweek: number, key = cacheKeys.history(id, gameweek), tableTotal: number | null = null) =>
+    cache.get(key, HISTORY_TTL_MS, async () => ({ file: toHistory(id, await client.getEntryHistory(id)), tableTotal }));
+
+  /**
+   * A team's season for its league. One read before FPL settled the gameweek
+   * can have points that are no longer right, and the page may already call
+   * the gameweek final. The table, read every 10 minutes anyway, tells: a
+   * season kept from before the team's total moved, and that doesn't come to
+   * the new one, is read again. While the table stands still nothing more is
+   * asked of FPL.
+   */
+  async function getLeagueHistory(id: number, gameweek: number, from: number, total: number | undefined): Promise<TeamHistoryFile> {
+    const kept = await getHistory(id, gameweek, undefined, total);
+    if (total === undefined || kept.tableTotal === total || leagueTotal(kept.file, from) === total) return kept.file;
+    return (await getHistory(id, gameweek, cacheKeys.historyAt(id, gameweek, total), total)).file;
+  }
 
   async function entry(idText: string | null | undefined): Promise<EntryAnswer> {
     const id = parseId(idText);
@@ -271,17 +298,17 @@ export function createHandlers(options: HandlerOptions) {
     // Not waited for until the rivals are known, so a rejection before then isn't an unhandled one.
     late.catch(() => {});
     try {
-      const { entryId, gameweek, table, nearest } = await findRivals(entryText, leagueText);
+      const { entryId, gameweek, table, rows, nearest } = await findRivals(entryText, leagueText);
+      const from = table.league.start_event ?? 1;
+      const totals = new Map(rows.map((r) => [r.entry, r.total]));
       const ids = [entryId, ...nearest.map((r) => r.entry)];
       const results = await Promise.allSettled(
-        ids.map((id) =>
-          Promise.race([cache.get(cacheKeys.history(id, gameweek), HISTORY_TTL_MS, async () => toHistory(id, await client.getEntryHistory(id))), late]),
-        ),
+        ids.map((id) => Promise.race([getLeagueHistory(id, gameweek, from, totals.get(id)), late])),
       );
       const teams = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
       const failure = results.find((r) => r.status === "rejected");
       if (teams.length === 0 && failure) throw isNotFound(failure.reason) ? new ApiError("fpl_unavailable") : failure.reason;
-      return { gameweek, from: table.league.start_event ?? 1, teams, missing: ids.length - teams.length };
+      return { gameweek, from, teams, missing: ids.length - teams.length };
     } finally {
       clearTimeout(timer);
     }
@@ -310,8 +337,7 @@ export function createHandlers(options: HandlerOptions) {
     // The same cached request as the league's history (leagueHistory), so a team asked for by both is read once.
     const getChips = async (): Promise<Pick<TeamAnswer, "chips">> => {
       try {
-        const history = await cache.get(cacheKeys.history(id, gameweek), HISTORY_TTL_MS, async () => toHistory(id, await client.getEntryHistory(id)));
-        return { chips: history.chips };
+        return { chips: (await getHistory(id, gameweek)).file.chips };
       } catch (error) {
         log(`chips left out: ${errorCode(error)}`);
         return {};
@@ -348,12 +374,10 @@ export function createHandlers(options: HandlerOptions) {
       const found = await getEntry(id);
       const gameweek = found.current_event;
       if (gameweek === null) throw new ApiError("no_team_yet");
-      const history = await Promise.race([cache.get(cacheKeys.history(id, gameweek), HISTORY_TTL_MS, async () => toHistory(id, await client.getEntryHistory(id))), late]).catch(
-        (error) => {
-          log(`season history left out: ${errorCode(error)}`);
-          return null;
-        },
-      );
+      const history = await Promise.race([getHistory(id, gameweek).then((kept) => kept.file), late]).catch((error) => {
+        log(`season history left out: ${errorCode(error)}`);
+        return null;
+      });
       const first = Math.max(1, found.started_event ?? 1);
       const asked = history
         ? history.weeks.map((w) => w[0]).filter((gw) => gw >= 1 && gw <= gameweek)
