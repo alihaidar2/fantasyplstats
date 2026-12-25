@@ -210,7 +210,7 @@ function Clock() {
  * actions, the next deadline with its countdown, and the top scorers on the
  * right. Before the season starts, the site's intro and the first deadline.
  */
-export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | null; deadline: ThisWeek["deadline"] }) {
+export function HomeHeader({ gameweek, deadline, builtAt }: { gameweek: HomeGameweek | null; deadline: ThisWeek["deadline"]; builtAt: string }) {
   return (
     <Band
       overlap={Boolean(gameweek?.kpis.length)}
@@ -252,7 +252,7 @@ export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | nu
                     Gameweek {deadline.gameweek}, {deadline.label}
                   </time>
                 </span>
-                <Countdown iso={deadline.time} />
+                <Countdown iso={deadline.time} builtAt={builtAt} />
                 <IntentLink href={PATHS.briefing} className="font-bold underline decoration-white/50 underline-offset-[3px] hover:decoration-white">
                   Deadline briefing
                 </IntentLink>
