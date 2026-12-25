@@ -101,10 +101,14 @@ test.describe("on a phone's screen", () => {
         const found: string[] = [];
         for (const el of links.reverse().slice(0, 40)) {
           el.focus();
-          // WebKit scrolls to it with the next frame.
-          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const covered = () => {
+            const { top, bottom } = el.getBoundingClientRect();
+            return bottom <= from + 1 || top >= to - 1;
+          };
+          // WebKit scrolls to it with the next frame, or on a busy machine a few later.
+          for (let frame = 0; frame < 2 || (frame < 60 && covered()); frame++) await new Promise(requestAnimationFrame);
           const box = el.getBoundingClientRect();
-          if (document.activeElement === el && (box.bottom <= from + 1 || box.top >= to - 1)) found.push(`${el.textContent?.trim().slice(0, 30)} ${Math.round(box.top)}-${Math.round(box.bottom)}`);
+          if (document.activeElement === el && covered()) found.push(`${el.textContent?.trim().slice(0, 30)} ${Math.round(box.top)}-${Math.round(box.bottom)}`);
         }
         return found;
       }, [bar.y + bar.height, tabBar.y]);

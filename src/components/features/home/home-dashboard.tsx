@@ -12,7 +12,8 @@ import Link from "next/link";
 import { IntentLink } from "@/components/common/intent-link";
 import { Fx, FxKey } from "@/components/common/fx";
 import { Shirt } from "@/components/common/shirt";
-import { formatNumber, formatPrice } from "@/components/features/players/player-format";
+import { AsOf, PriceAndMove, PriceNow, UnlessNews, type Built } from "@/components/features/news/news-figures";
+import { formatNumber } from "@/components/features/players/player-format";
 import { Band } from "@/components/layout/band";
 import type {
   HomeCaptain,
@@ -29,7 +30,7 @@ import type {
 } from "@/lib/home";
 import type { EliteMoves } from "@/lib/manager-pages";
 import type { ProjectionRow } from "@/lib/projection-pages";
-import { AVERAGE_RULE } from "@/lib/fpl/transforms";
+import { AVERAGE_RULE, type Availability } from "@/lib/fpl/transforms";
 import { PATHS, playerPath, REMINDERS_ID } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Countdown } from "./countdown";
@@ -514,7 +515,7 @@ export function RecapPanel({ latest }: { latest: HomeRecap }) {
 // ─── Everyone is buying ─────────────────────────────────────────────────────
 
 /** The most transferred-in players as shirt cards, each with a bar in its position's colour against the most bought. */
-export function TransfersPanel({ players, data }: { players: TransferTarget[]; data: ThisWeek }) {
+export function TransfersPanel({ players, data, built }: { players: TransferTarget[]; data: ThisWeek; built: Built }) {
   const max = Math.max(1, ...players.map((p) => p.transfersIn));
   return (
     <section aria-labelledby="transfers-in" className={SECTION}>
@@ -527,7 +528,7 @@ export function TransfersPanel({ players, data }: { players: TransferTarget[]; d
         <ol className={styles.cards} style={{ "--cards": players.length } as React.CSSProperties}>
           {players.map((p) => (
             <li key={p.id} className="min-w-0">
-              <PlayerCard player={p} club={p.team} position={p.position} shirt={60} sub={`${p.team}, ${formatPrice(p.price)}`}>
+              <PlayerCard player={p} club={p.team} position={p.position} shirt={60} sub={<>{p.team}, <PriceNow inline id={p.id} built={built} price={tenths(p.price)} /></>}>
                 <span className="mt-1 block text-[26px] leading-[1.1] font-[850] tracking-[-0.04em]" title={`${formatNumber(p.transfersIn)} transfers in`}>
                   {compact(p.transfersIn)}
                   <span className="sr-only"> transfers in ({formatNumber(p.transfersIn)})</span>
@@ -627,12 +628,9 @@ export function FixturesPanel({ data }: { data: ThisWeek }) {
 
 // ─── Prices ─────────────────────────────────────────────────────────────────
 
-/** "£0.1m": the size of a change, without its sign (the arrow carries it). */
-const changeSize = (millions: number) => formatPrice(Math.abs(millions));
+const tenths = (millions: number) => Math.round(millions * 10);
 
-type PriceFigure = (move: PriceMove) => React.ReactNode;
-
-function PriceCard({ title, id, moves, figure, children }: { title: string; id?: string; moves: PriceMove[]; figure?: PriceFigure; children?: React.ReactNode }) {
+function PriceCard({ title, id, moves, built, children }: { title: string; id?: string; moves: PriceMove[]; built: Built; children?: React.ReactNode }) {
   return (
     <div className={CARD}>
       <CardHead id={id} title={title}>
@@ -649,17 +647,7 @@ function PriceCard({ title, id, moves, figure, children }: { title: string; id?:
               </span>
             </span>
             <span className="text-right text-[17px] leading-tight font-[750] tracking-[-0.02em] whitespace-nowrap">
-              {figure ? (
-                figure(m)
-              ) : (
-                <>
-                  {formatPrice(m.price)}
-                  <Trend up={m.change > 0} className="block text-sm font-[650] tracking-normal">
-                    <span className="sr-only">{m.change > 0 ? "up " : "down "}</span>
-                    {changeSize(m.change)}
-                  </Trend>
-                </>
-              )}
+              <PriceAndMove id={m.id} built={built} price={tenths(m.price)} change={tenths(m.change)} />
             </span>
           </li>
         ))}
@@ -669,7 +657,7 @@ function PriceCard({ title, id, moves, figure, children }: { title: string; id?:
 }
 
 /** Prices going up and going down since the last deadline, a card each (one card when only one way moved). */
-export function PricesPanel({ data, figure }: { data: Pick<ThisWeek, "sinceGameweek" | "risers" | "fallers">; /** Draws a player's price and its change, for a page that keeps them up to date. */ figure?: PriceFigure }) {
+export function PricesPanel({ data, built }: { data: Pick<ThisWeek, "sinceGameweek" | "risers" | "fallers">; built: Built }) {
   const all = (
     <IntentLink href={PATHS.prices} className={MORE}>
       All changes
@@ -684,12 +672,12 @@ export function PricesPanel({ data, figure }: { data: Pick<ThisWeek, "sinceGamew
       {risers.length || fallers.length ? (
         <div className={cn("grid gap-3 md:gap-[18px]", risers.length > 0 && fallers.length > 0 && "md:grid-cols-2")}>
           {risers.length > 0 && (
-            <PriceCard title="Prices going up" moves={risers} figure={figure}>
+            <PriceCard title="Prices going up" moves={risers} built={built}>
               {!fallers.length && all}
             </PriceCard>
           )}
           {fallers.length > 0 && (
-            <PriceCard title="Prices going down" moves={fallers} figure={figure}>
+            <PriceCard title="Prices going down" moves={fallers} built={built}>
               {all}
             </PriceCard>
           )}
@@ -705,8 +693,8 @@ export function PricesPanel({ data, figure }: { data: Pick<ThisWeek, "sinceGamew
 }
 
 /** The biggest price moves in one card, up beside down: the home page's short version of PricesPanel. */
-function PriceMovesCard({ data }: { data: Pick<ThisWeek, "sinceGameweek" | "risers" | "fallers"> }) {
-  const side = (title: string, moves: PriceMove[], up: boolean) => (
+function PriceMovesCard({ data, built }: { data: Pick<ThisWeek, "sinceGameweek" | "risers" | "fallers">; built: Built }) {
+  const side = (title: string, moves: PriceMove[]) => (
     <div className="min-w-0">
       <h4 className="text-[15px] font-[650] text-subtle">{title}</h4>
       {moves.length ? (
@@ -719,11 +707,7 @@ function PriceMovesCard({ data }: { data: Pick<ThisWeek, "sinceGameweek" | "rise
                 <span className={cn(SUB, "max-sm:text-[13px]")}>{m.clubName}</span>
               </span>
               <span className="text-right text-base leading-tight font-[750] tracking-[-0.02em] whitespace-nowrap">
-                {formatPrice(m.price)}
-                <Trend up={up} className="block text-sm font-[650] tracking-normal">
-                  <span className="sr-only">{up ? "up " : "down "}</span>
-                  {changeSize(m.change)}
-                </Trend>
+                <PriceAndMove id={m.id} built={built} price={tenths(m.price)} change={tenths(m.change)} />
               </span>
             </li>
           ))}
@@ -741,10 +725,13 @@ function PriceMovesCard({ data }: { data: Pick<ThisWeek, "sinceGameweek" | "rise
         </IntentLink>
       </CardHead>
       <p className="text-sm text-subtle">The most-owned players whose price moved {since(data)}.</p>
+      <p className="text-sm text-subtle">
+        <AsOf built={built} what="List" fresh="Prices" />
+      </p>
       {data.risers.length || data.fallers.length ? (
         <div className="mt-3 grid grid-cols-2 gap-4 md:gap-[26px]">
-          {side("Up", data.risers.slice(0, HOME_LIST), true)}
-          {side("Down", data.fallers.slice(0, HOME_LIST), false)}
+          {side("Up", data.risers.slice(0, HOME_LIST))}
+          {side("Down", data.fallers.slice(0, HOME_LIST))}
         </div>
       ) : (
         <p className="mt-2 text-subtle">No price changes yet.</p>
@@ -761,8 +748,8 @@ export const HOME_LIST = 4;
  * The estimates are the site's own, and the card says so and links to their
  * record. Without them (no gameweek is next) the two price cards stay.
  */
-export function ExpectedAndPrices({ rows, gameweek, data }: { rows: ProjectionRow[]; gameweek: number | null; data: ThisWeek }) {
-  if (gameweek === null || rows.length === 0) return <PricesPanel data={data} />;
+export function ExpectedAndPrices({ rows, gameweek, data, built }: { rows: (ProjectionRow & { availability: Availability | null })[]; gameweek: number | null; data: ThisWeek; built: Built }) {
+  if (gameweek === null || rows.length === 0) return <PricesPanel data={data} built={built} />;
   return (
     <div className="grid gap-3 md:gap-[18px] lg:grid-cols-2">
       <section aria-labelledby="expected" className={CARD}>
@@ -772,6 +759,9 @@ export function ExpectedAndPrices({ rows, gameweek, data }: { rows: ProjectionRo
           </IntentLink>
         </CardHead>
         <p className="text-sm text-subtle">This site&apos;s estimates for Gameweek {gameweek}, and how likely each player is to start.</p>
+        <p className="text-sm text-subtle">
+          <AsOf built={built} what="Estimates" fresh="Injury news" />
+        </p>
         <ol className="mt-1.5">
           {rows.map((p) => (
             <li key={p.id} className={ROW}>
@@ -779,7 +769,9 @@ export function ExpectedAndPrices({ rows, gameweek, data }: { rows: ProjectionRo
               <span className="min-w-0 flex-1">
                 <PlayerLink player={{ name: p.name, path: playerPath(p) }} className={NAME} />
                 <span className={SUB}>
-                  {p.team} · {p.fixtures}
+                  <UnlessNews id={p.id} built={built} flag={p.availability ?? undefined}>
+                    {p.team} · {p.fixtures}
+                  </UnlessNews>
                 </span>
               </span>
               <span className="text-right whitespace-nowrap">
@@ -787,13 +779,19 @@ export function ExpectedAndPrices({ rows, gameweek, data }: { rows: ProjectionRo
                   {formatNumber(p.points, 1)}
                   <span className="sr-only"> expected points</span>
                 </span>
-                {p.startChance !== null && <span className="block text-sm text-subtle">{Math.round(p.startChance * 100)}% start</span>}
+                {p.startChance !== null && (
+                  <span className="block text-sm text-subtle">
+                    <UnlessNews id={p.id} built={built} flag={p.availability ?? undefined} news="before the news">
+                      {Math.round(p.startChance * 100)}% start
+                    </UnlessNews>
+                  </span>
+                )}
               </span>
             </li>
           ))}
         </ol>
       </section>
-      <PriceMovesCard data={data} />
+      <PriceMovesCard data={data} built={built} />
     </div>
   );
 }

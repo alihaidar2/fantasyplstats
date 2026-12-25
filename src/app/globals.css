@@ -679,6 +679,13 @@
     background: var(--d4-bg);
     color: var(--d4-fg);
   }
+  /* Not what the page was built with: a ring round it (news-figures.tsx). */
+  .flag-new {
+    margin-inline: 3px;
+    box-shadow:
+      0 0 0 1.5px var(--panel),
+      0 0 0 3px var(--fg);
+  }
   /*
    * Anything wider than its card (a long table) scrolls inside its own
    * labelled region, never the page: <div class="scroll-x" role="group"

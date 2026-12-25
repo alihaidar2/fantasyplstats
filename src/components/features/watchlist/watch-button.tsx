@@ -1,7 +1,9 @@
 "use client";
 
-import type { AvailabilityStatus } from "@/lib/fpl/transforms";
-import type { WatchablePlayer } from "@/lib/stats/watchlist";
+import { useNews } from "@/components/features/news/use-news";
+import type { PlayerNow } from "@/components/features/players/player-news";
+import { newPrice, newsChange } from "@/lib/stats/news-feed";
+import { watchable, type WatchablePlayer } from "@/lib/stats/watchlist";
 import { toggleWatched, useIsWatched } from "./watch-store";
 
 /** Outlined, or filled inside a pressed button (`.star` in globals.css). */
@@ -37,13 +39,17 @@ export function WatchButton({
   );
 }
 
-/** The player page's button. Its player comes as a short list, because there are about 700 of these pages. */
-export function WatchPlayerButton({
-  p: [code, name, price, status, chance = null],
-  season,
-}: Readonly<{ p: readonly [code: number, name: string, price: number, status?: AvailabilityStatus, chance?: number | null]; season: string }>) {
+/** The player page's button. He is watched from the price and the flag his page shows, FPL's news since the build included. */
+export function WatchPlayerButton({ code, name, now }: Readonly<{ code: number; name: string; now: PlayerNow }>) {
+  const news = useNews(now.season, now.at);
+  const watch = () => {
+    const flag = now.flag ? { status: now.flag[0], chance: now.flag[1], news: now.flag[2] } : null;
+    const change = news && newsChange(flag, news.data, now.id);
+    const price = (news && newPrice(now.price, news.data, now.id)) || now.price;
+    toggleWatched(watchable({ code, name, price, availability: change ? change.now : flag }), now.season);
+  };
   return (
-    <button type="button" className="btn watch-btn" aria-pressed={useIsWatched(code)} onClick={() => toggleWatched({ code, name, price, status: status ?? null, chance }, season)}>
+    <button type="button" className="btn watch-btn" aria-pressed={useIsWatched(code)} onClick={watch}>
       <Star />
       <span>Watch</span>
     </button>

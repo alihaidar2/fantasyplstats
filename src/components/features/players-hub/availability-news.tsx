@@ -83,7 +83,7 @@ export function LatestNews() {
       <p className="mt-1 text-sm leading-normal text-subtle max-sm:min-h-[2lh]">
         {news ? (
           <>
-            Updated <NewsAgo state={news} />.{" "}
+            Injury news updated <NewsAgo state={news} />.{" "}
             {changes === 0 ? "No changes" : changes === 1 ? "One change, marked Now," : `${changes} changes, marked Now,`} since{" "}
             {formatUpdatedAt(builtAt)}.
           </>
