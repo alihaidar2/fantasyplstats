@@ -21,7 +21,7 @@ import { WatchButton } from "@/components/features/watchlist/watch-button";
 import { useWatchedCodes } from "@/components/features/watchlist/watch-store";
 import { Band } from "@/components/layout/band";
 import { useEarlyChoice } from "@/hooks/use-early-choice";
-import { formatUpdatedAt, matchesPlayerSearch, type PlayerRow } from "@/lib/fpl/transforms";
+import { formatFrom, matchesPlayerSearch, type PlayerRow } from "@/lib/fpl/transforms";
 import { PATHS, playerPath, teamPath } from "@/lib/site";
 import type { NewsState } from "@/lib/stats/news-store";
 import { isOldOrder, newsCounts, rowsNow, type TableNews } from "@/lib/stats/table-news";
@@ -207,21 +207,21 @@ interface PlayersDataTableProps {
   deadline: string | null;
 }
 
-/** When the figures are from, and what FPL has changed since: the same room in every state, so the table never moves. */
+/** When the stats are from, and what FPL has changed since: the same room in every state, so the table never moves. */
 function TableNewsLine({ builtAt, news, latest, old, onReorder }: Readonly<{ builtAt: string; news: NewsState | null; latest: TableNews; /** The order is from before the new prices. */ old: boolean; onReorder: () => void }>) {
   const line = React.useRef<HTMLParagraphElement>(null);
-  const since = formatUpdatedAt(builtAt);
   const counts = newsCounts(latest);
   return (
     <p ref={line} tabIndex={-1} className={css.news}>
+      Stats from {formatFrom(builtAt)}.{" "}
       {!news ? (
-        `As of ${since}. Newer injuries and prices are marked here when you open the page.`
+        "Newer injuries and prices are marked here when you open the page."
       ) : (
         <>
-          Updated <NewsAgo state={news} />.{" "}
+          Injuries and prices updated <NewsAgo state={news} />
           {old ? (
             <>
-              This list was put together before {latest.prices === 1 ? "a price" : `${latest.prices} prices`} changed (▲▼).{" "}
+              . This order is from before {latest.prices === 1 ? "a new price" : `${latest.prices} new prices`} (▲▼).{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -234,9 +234,9 @@ function TableNewsLine({ builtAt, news, latest, old, onReorder }: Readonly<{ bui
               </button>
             </>
           ) : counts ? (
-            `New since ${since}: ${counts}.`
+            `, new since: ${counts}.`
           ) : (
-            `No new injuries or prices since ${since}.`
+            ", nothing new since."
           )}
         </>
       )}

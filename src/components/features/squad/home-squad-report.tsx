@@ -11,6 +11,7 @@ import { useNews, useNewsAsked } from "@/components/features/news/use-news";
 import type { SavedPlan } from "@/components/features/tools/planner-storage";
 import { useToolsData } from "@/components/features/tools/use-tools-data";
 import { readViews } from "@/components/features/tools/view-storage";
+import { formatFrom } from "@/lib/fpl/transforms";
 import { applyNews } from "@/lib/stats/planner-news";
 import { deadlineSince, LOW_START_LABEL, planAfterDeadline, squadReport, type GameweekDeadline, type SquadReport } from "@/lib/stats/saved-squad";
 import { decodePlannerState, resultingSquad, type ToolsData } from "@/lib/stats/tools";
@@ -119,10 +120,10 @@ function Figures({ built, saved, deadlines }: Readonly<{ built: ToolsData; saved
         <>
           {news && fresh.length > 0 && (
             <>
-              Updated <NewsAgo state={news} />, with news on {someNames(fresh.map((id) => data.byId.get(id)?.name ?? ""))}.{" "}
+              Injuries and prices updated <NewsAgo state={news} />, with news on {someNames(fresh.map((id) => data.byId.get(id)?.name ?? ""))}.{" "}
             </>
           )}
-          {report.gameweek !== null && `For Gameweek ${report.gameweek}. `}
+          {report.gameweek === null ? "Figures" : `For Gameweek ${report.gameweek}, with figures`} from {formatFrom(data.generatedAt)}.{" "}
           {savedLine(saved.at, deadlines, now)}
           {report.planned > 0 && ` Counts your ${count(report.planned, "planned transfer")}${report.hit > 0 ? `, before their ${report.hit}-point hit` : ""}.`}
           {report.own > 0 && ` Uses your own figures for ${count(report.own, "player")}.`}

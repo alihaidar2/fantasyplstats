@@ -49,7 +49,7 @@ Players who left their club more than 14 days ago (about 100 of the 210 flagged)
 
 ## On each page
 
-A new price is bold with ▲ or ▼ before it, and a new flag has a ring round it ("✓" when FPL has taken it away). Beside each is when FPL was asked, or "As of" the build without an answer.
+A new price is bold with ▲ or ▼ before it, and a new flag has a ring round it ("✓" when FPL has taken it away). Beside them the page says when its own figures are from and, apart from that, when the flags and prices were read: "Estimates from 23 Dec, 00:28. Injury news updated 6 minutes ago." It never says only "updated", because expected points, form, transfers and ownership are still the build's. Without an answer it says the first sentence alone; `AsOf` keeps the room for the second.
 
 | Page | What changes |
 | --- | --- |

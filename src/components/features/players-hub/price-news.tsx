@@ -14,7 +14,7 @@ import { NewsAgo } from "@/components/features/news/news-bits";
 import type { Built } from "@/components/features/news/news-figures";
 import { useNews } from "@/components/features/news/use-news";
 import { formatPrice } from "@/components/features/players/player-format";
-import { formatUpdatedAt } from "@/lib/fpl/transforms";
+import { formatFrom } from "@/lib/fpl/transforms";
 import { playerPath } from "@/lib/site";
 import { LIVE_NAMES_PATH, type LiveNamesFile } from "@/lib/stats/live-names";
 import { pricesSince } from "@/lib/stats/table-news";
@@ -39,14 +39,14 @@ export function PriceNews({ built, prices }: Readonly<{ built: Built; prices: re
     <section aria-label="Price changes since this page was built" className="panel px-4 py-3 md:px-6">
       <p className="min-h-[4lh] text-[15px] leading-normal text-fg2 sm:min-h-[2lh] xl:min-h-[1lh]">
         {!news ? (
-          `As of ${formatUpdatedAt(built.at)}. Any price FPL has changed since shows here when you open the page.`
+          `Prices from ${formatFrom(built.at)}. Any price FPL has changed since shows here when you open the page.`
         ) : changes.length === 0 ? (
           <>
-            Updated <NewsAgo state={news} />. No price has changed since {formatUpdatedAt(built.at)}.
+            Prices updated <NewsAgo state={news} />. No price has changed since {formatFrom(built.at)}.
           </>
         ) : (
           <>
-            Updated <NewsAgo state={news} />. <b className="font-[650] text-fg">New since {formatUpdatedAt(built.at)}: {count}</b>, marked ▲ or ▼ in the lists
+            Prices updated <NewsAgo state={news} />. <b className="font-[650] text-fg">New since {formatFrom(built.at)}: {count}</b>, marked ▲ or ▼ in the lists
             below.{" "}
             <button type="button" className="font-[650] text-fg underline underline-offset-[3px] hover:decoration-2" aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? "Hide the new ones" : "Show the new ones"}

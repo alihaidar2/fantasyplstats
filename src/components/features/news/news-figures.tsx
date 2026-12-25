@@ -9,7 +9,7 @@
 import * as React from "react";
 import { AvailabilityFlag, isDoubt } from "@/components/common/availability-flag";
 import { formatPrice } from "@/components/features/players/player-format";
-import { formatUpdatedAt, type Availability } from "@/lib/fpl/transforms";
+import { formatFrom, type Availability } from "@/lib/fpl/transforms";
 import { changeWords, newPrice, newsChange, type NewsChange } from "@/lib/stats/news-feed";
 import { NewsAgo } from "./news-bits";
 import { useNews } from "./use-news";
@@ -65,15 +65,27 @@ function usePrice({ id, built }: Placed, price: number) {
   return news && newPrice(price, news.data, id);
 }
 
-/** "As of Thu 24 Dec, 20:55 UK time", then "Updated 6 minutes ago": one line either way. */
-export function AsOf({ built }: Readonly<{ built: Built }>) {
+/**
+ * When the figures beside it are from, and apart from that when the newer ones
+ * among them are: "Estimates from 23 Dec, 00:28. Injury news updated 6 minutes
+ * ago." `what` is the build's for good; `fresh` keeps up with FPL. The second
+ * sentence has its room before it comes.
+ */
+export function AsOf({ built, what, fresh }: Readonly<{ built: Built; what: string; fresh: string }>) {
   const news = useNews(built.season, built.at);
-  return news ? (
-    <>
-      Updated <NewsAgo state={news} />
-    </>
-  ) : (
-    `As of ${formatUpdatedAt(built.at)}`
+  const from = `${what} from ${formatFrom(built.at)}.`;
+  return (
+    <span data-room={`${from} ${fresh} updated 59 minutes ago.`} className="grid *:[grid-area:1/1] before:invisible before:[grid-area:1/1] before:content-[attr(data-room)]">
+      <span>
+        {from}
+        {news && (
+          <>
+            {" "}
+            {fresh} updated <NewsAgo state={news} />.
+          </>
+        )}
+      </span>
+    </span>
   );
 }
 

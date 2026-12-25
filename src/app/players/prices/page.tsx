@@ -20,7 +20,7 @@ import { PriceNews } from "@/components/features/players-hub/price-news";
 import { FlagNow, PriceMoved, PriceNow, type Built } from "@/components/features/news/news-figures";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import { getSnapshot } from "@/lib/data";
-import { currentGameweek, seasonOfEvents } from "@/lib/fpl";
+import { currentGameweek, formatFrom, seasonOfEvents } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
 import { loadRecentPriceDays } from "@/lib/price-record-pages";
 import { projectionArchiveDir } from "@/lib/projection-pages";
@@ -161,7 +161,12 @@ export default function PricesPage() {
           </p>
         </>
       }
-      note="These are changes FPL has already made; this page doesn't predict the next ones."
+      note={
+        <>
+          These are changes FPL has already made; this page doesn&apos;t predict the next ones. Transfers and ownership are from{" "}
+          <time dateTime={generatedAt}>{formatFrom(generatedAt)}</time>.
+        </>
+      }
       aside={
         <BandFigures
           label="Price changes"

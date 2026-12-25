@@ -150,11 +150,11 @@ function Cards({ list, data: built, onRemove }: Readonly<{ list: readonly Watche
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-subtle max-sm:min-h-[3lh]">
+        <p className="text-subtle ">
           Watching {list.length} {list.length === 1 ? "player" : "players"}
           {rows.length > 0 && (changed > 0 ? `. ${changed} changed since you added them${changed < rows.length && inFront ? ", shown first" : ""}.` : ". Nothing has changed since you added them.")}
           <span className="block text-sm">
-            <AsOf built={at} />
+            <AsOf built={at} what={data.projections ? "Form, transfers and estimates" : "Form and transfers"} fresh="Prices and injuries" />
           </span>
         </p>
         {compared.length > 1 && (

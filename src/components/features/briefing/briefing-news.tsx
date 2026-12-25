@@ -28,7 +28,7 @@ export function FlaggedPlayers({ rows, count, built }: Readonly<{ rows: NewsRow[
   const before = React.useMemo(() => readRows(rows), [rows]);
   return (
     <>
-      <p className="-mt-1 mb-1 text-sm text-subtle"><AsOf built={built} /></p>
+      <p className="-mt-1 mb-1 text-sm text-subtle"><AsOf built={built} what="Ownership" fresh="Injury news" /></p>
       <ul>
         {mostOwnedNews(before, news?.data ?? null, count).map((p) => (
           <li key={p.id} className={`flex gap-3 border-t border-row-line py-2.5 first:border-t-0 ${POS_CLASS[p.position] ?? ""}`}>

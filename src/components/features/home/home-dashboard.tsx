@@ -726,7 +726,7 @@ function PriceMovesCard({ data, built }: { data: Pick<ThisWeek, "sinceGameweek" 
       </CardHead>
       <p className="text-sm text-subtle">The most-owned players whose price moved {since(data)}.</p>
       <p className="text-sm text-subtle">
-        <AsOf built={built} />
+        <AsOf built={built} what="List" fresh="Prices" />
       </p>
       {data.risers.length || data.fallers.length ? (
         <div className="mt-3 grid grid-cols-2 gap-4 md:gap-[26px]">
@@ -760,7 +760,7 @@ export function ExpectedAndPrices({ rows, gameweek, data, built }: { rows: (Proj
         </CardHead>
         <p className="text-sm text-subtle">This site&apos;s estimates for Gameweek {gameweek}, and how likely each player is to start.</p>
         <p className="text-sm text-subtle">
-          <AsOf built={built} />
+          <AsOf built={built} what="Estimates" fresh="Injury news" />
         </p>
         <ol className="mt-1.5">
           {rows.map((p) => (

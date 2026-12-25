@@ -85,7 +85,7 @@ for (const width of [1280, 390]) {
       await page.evaluate(() => document.fonts.ready);
       const before = await places(page);
       api.answer();
-      await expect(latest).toContainText("Updated 6 minutes ago. 2 changes, marked Now, since");
+      await expect(latest).toContainText("Injury news updated 6 minutes ago. 2 changes, marked Now, since");
       await expect(latest.getByRole("listitem").filter({ hasText: well.web_name })).toContainText("Now doubtful, 50%: Knock");
       await expect(latest.getByRole("listitem")).toHaveCount(4);
       await expect(page.getByRole("table").getByRole("row").filter({ hasText: hurt.web_name }).first()).toContainText("Now available");
@@ -148,10 +148,10 @@ for (const width of [1280, 320]) {
       await page.getByRole("button", { name: "Next" }).click();
       await page.getByRole("button", { name: "Previous" }).click();
       await page.evaluate(() => document.fonts.ready);
-      await expect(page.getByText(/^As of .* Newer injuries and prices are marked here/)).toBeVisible();
+      await expect(page.getByText(/^Stats from .* Newer injuries and prices are marked here/)).toBeVisible();
       const [before, order] = [await places(page), await names()];
       api.answer();
-      await expect(page.getByText(/^Updated 6 minutes ago\./)).toContainText(`This list was put together before ${byOwned.length} prices changed`);
+      await expect(page.getByText(/^Stats from .*updated 6 minutes ago\./)).toContainText(`This order is from before ${byOwned.length} new prices`);
       expect(await names()).toEqual(order);
       expect(await places(page)).toEqual(before);
       // Everyone costs more, so some of those under the cap have gone over it.
@@ -160,7 +160,7 @@ for (const width of [1280, 320]) {
       await page.getByRole("button", { name: "Use the new prices" }).click();
       await expect(count).not.toHaveText(under!);
       await expect(page.getByRole("button", { name: "Use the new prices" })).toHaveCount(0);
-      await expect(page.getByText(/^Updated 6 minutes ago\./)).toBeFocused();
+      await expect(page.getByText(/^Stats from .*updated 6 minutes ago, new since/)).toBeFocused();
       expect(api.asked()).toBe(1);
     });
 
@@ -168,7 +168,7 @@ for (const width of [1280, 320]) {
       const api = await serveNews(page, CHANGED);
       api.answer();
       await page.goto(PATHS.players);
-      await expect(page.getByText(/New since .*: 2 injury or ban updates \(ringed\) and 1 price \(▲▼\)\.$/)).toBeVisible();
+      await expect(page.getByText(/^Stats from .*new since: 2 injury or ban updates \(ringed\) and 1 price \(▲▼\)\.$/)).toBeVisible();
       await page.getByRole("searchbox", { name: "Search players by name" }).fill(well.web_name);
       const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: well.web_name, exact: true }) });
       await expect(row.getByRole("img", { name: "Now doubtful, 50%: Knock" })).toBeVisible();
@@ -188,7 +188,7 @@ for (const width of [1280, 320]) {
       await expect(line).toContainText("Any price FPL has changed since shows here");
       const before = await places(page);
       api.answer();
-      await expect(line).toContainText(/Updated 6 minutes ago\. New since .*: 1 up, marked/);
+      await expect(line).toContainText(/Prices updated 6 minutes ago\. New since .*: 1 up, marked/);
       expect(await places(page)).toEqual(before);
       await line.getByRole("button", { name: "Show the new ones" }).click();
       const item = line.getByRole("listitem");
@@ -224,10 +224,11 @@ for (const width of [1280, 320]) {
       const api = await serveNews(page, news({ ...Object.fromEntries(bootstrap.elements.map((e) => [e.id, { now_cost: e.now_cost + 1 }])), [best.id]: { ...out, now_cost: best.now_cost + 1 } }));
       await page.goto(PATHS.home);
       await page.evaluate(() => document.fonts.ready);
-      await expect(expected).toContainText("As of");
+      await expect(expected).toContainText(/Estimates from \d+ \w+, \d\d:\d\d\.$|Estimates from \d+ \w+, \d\d:\d\d\.(?! Injury)/);
       const before = await places(page);
       api.answer();
-      await expect(expected).toContainText("Updated 6 minutes ago");
+      await expect(expected).toContainText(/Estimates from \d+ \w+, \d\d:\d\d\. Injury news updated 6 minutes ago\./);
+      await expect(page.getByRole("region", { name: "Price changes" })).toContainText(/List from .*\. Prices updated 6 minutes ago\./);
       const his = expected.getByRole("listitem").filter({ hasText: best.web_name });
       await expect(his).toContainText("Now injured: Hamstring injury");
       await expect(his).toContainText("before the news");
@@ -253,7 +254,7 @@ for (const width of [1280, 320]) {
       await expect(card).toContainText("+£0.1m in price");
       await expect(card).toContainText("before the news");
       await expect(page.getByText("1 changed since you added them.")).toBeVisible();
-      await expect(page.getByText(/^Updated [67] minutes ago$/)).toBeVisible();
+      await expect(page.getByText(/^Form, transfers and estimates from .*\. Prices and injuries updated [67] minutes ago\.$/).first()).toBeVisible();
       expect(await places(page)).toEqual(before);
     });
   });
@@ -270,8 +271,9 @@ test("a new flag in a saved squad is on the home page's card, with its points sa
   await page.goto(PATHS.home);
   const card = page.getByRole("region", { name: "Your squad", exact: true });
   await expect(card).toContainText(`${well.web_name} (now doubt)`);
+  await expect(card).toContainText(/with figures from \d+ \w+, \d\d:\d\d\./);
   await expect(card).toContainText(`From before the news on ${well.web_name}`);
-  await expect(card).toContainText(/Updated [67] minutes ago, with news on/);
+  await expect(card).toContainText(/Injuries and prices updated [67] minutes ago, with news on/);
 });
 
 test("the pages with lists keep their own figures without usable news", async ({ page }) => {
@@ -284,8 +286,8 @@ test("the pages with lists keep their own figures without usable news", async ({
       const answered = page.waitForResponse("**/api/news");
       await page.goto(path);
       await answered;
-      await expect(page.getByText(/^As of/).first()).toBeVisible();
-      await expect(page.getByText(/^Updated \d+ minutes ago/)).toHaveCount(0);
+      await expect(page.getByText(/^(Stats|Prices|Estimates) from/).first()).toBeVisible();
+      await expect(page.getByRole("main").getByText(/updated \d+ minutes ago/)).toHaveCount(0);
       await expect(page.getByText(/, was £/)).toHaveCount(0);
     }
   }
@@ -295,9 +297,9 @@ test("moving between the pages asks once", async ({ page }) => {
   const api = await serveNews(page, CHANGED);
   api.answer();
   await page.goto(PATHS.players);
-  await expect(page.getByText(/^Updated 6 minutes ago/)).toBeVisible();
+  await expect(page.getByText(/^Stats from .*updated 6 minutes ago/)).toBeVisible();
   await page.getByRole("navigation", { name: "Player tools" }).getByRole("link", { name: "Price changes" }).click();
-  await expect(page.getByRole("region", { name: "Price changes since this page was built" })).toContainText(/Updated [67] minutes ago/);
+  await expect(page.getByRole("region", { name: "Price changes since this page was built" })).toContainText(/Prices updated [67] minutes ago/);
   expect(api.asked()).toBe(1);
 });
 
