@@ -75,7 +75,8 @@ const BODY =
   "M15 4 6 8.5 1 18.5 8.5 23 12 19.5V42a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V19.5L39.5 23 47 18.5 42 8.5 33 4Q24 11 15 4Z";
 const SLEEVES = "M15 4 6 8.5 1 18.5 8.5 23 12 19.5 13 6ZM33 4 42 8.5 47 18.5 39.5 23 36 19.5 35 6Z";
 
-function kitSymbol(id: string, kit: Kit): string {
+/** A kit's shapes, for a symbol of the sprite or a picture of its own. */
+function kitShapes(kit: Kit): string {
   const second = kit.second ?? kit.base;
   const parts = [`<path d="${BODY}" fill="${kit.base}"/>`];
   if (kit.pattern === "stripes") {
@@ -94,7 +95,14 @@ function kitSymbol(id: string, kit: Kit): string {
   }
   // The outline is currentColor: <Shirt> sets it, dark on the light theme and light on the dark one.
   parts.push(`<path d="${BODY}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>`);
-  return `<symbol id="${id}" viewBox="${SHIRT_VIEW_BOX}">${parts.join("")}</symbol>`;
+  return parts.join("");
+}
+
+const kitSymbol = (id: string, kit: Kit) => `<symbol id="${id}" viewBox="${SHIRT_VIEW_BOX}">${kitShapes(kit)}</symbol>`;
+
+/** A shirt as an SVG file of its own, for the share pictures (og.tsx), which can't point at the sprite. */
+export function shirtSvg(kit: Kit | undefined, outline = "#0b1f1552"): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SHIRT_VIEW_BOX}" color="${outline}">${kitShapes(kit ?? NEUTRAL_KIT)}</svg>`;
 }
 
 /** The sprite: a symbol per club, and the neutral shirt. */

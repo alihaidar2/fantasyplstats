@@ -15,7 +15,7 @@ import { Band } from "@/components/layout/band";
 export const metadata: Metadata = pageMetadata({
   title: "How FPL points work",
   description:
-    "How Fantasy Premier League scores players, worked out from the points FPL actually awarded this season: goals, assists, clean sheets, saves, defensive contributions, cards and bonus, by position.",
+    "How FPL scores players by position: goals, assists, clean sheets, saves, defensive contributions, cards and bonus, from the points awarded this season.",
   path: LIVE_PATHS.points,
 });
 

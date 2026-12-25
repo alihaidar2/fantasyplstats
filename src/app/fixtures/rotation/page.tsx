@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NextSteps } from "@/components/common/next-steps";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import RotationPlanner from "@/components/features/fixtures/rotation-planner";
 import { Card, Message, md } from "@/components/features/matches/md";
@@ -128,9 +129,12 @@ export default function RotationPage() {
   }
 
   return (
-    <RotationPlanner data={data} lead={LEAD}>
-      <Evidence />
-      <Method cleanSheets={data.cleanSheets} />
-    </RotationPlanner>
+    <>
+      <RotationPlanner data={data} lead={LEAD}>
+        <Evidence />
+        <Method cleanSheets={data.cleanSheets} />
+      </RotationPlanner>
+      <NextSteps from={PATHS.rotation} />
+    </>
   );
 }
