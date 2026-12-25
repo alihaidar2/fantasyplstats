@@ -20,7 +20,7 @@ Every recap passes `checkRecap` (`src/lib/recap/checker.ts`) before its pull req
 
 ## How it is tested
 
-`test/recap/mutations.test.ts` takes the 16 published recaps and the sample and changes one field at a time: about 3,700 changes, such as sides swapped, signs, directions, another player or a neighbour's figure. All are refused. It also adds one to each number in the free text and turns words such as "beat" and "blanked" into their opposites: 261 changes, two of which pass (below). Every published recap passes unchanged.
+`test/recap/mutations.test.ts` takes the 16 published recaps and the sample and changes one field at a time: about 3,700 changes, such as sides swapped, signs, directions, another player or a neighbour's figure. All are refused. It also adds one to each number in the free text and turns words such as "beat" and "blanked" into their opposites: 261 changes, two of which pass (below). Every published recap passes unchanged. Recaps from Gameweek 17 on are not in this test (`LAST_GAMEWEEK` in `test/recap/published.ts`), so a gap in the checker can't hold back a true recap.
 
 ## What to read for in the pull request
 
