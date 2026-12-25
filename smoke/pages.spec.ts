@@ -1,7 +1,7 @@
 import { sectionOf } from "../src/lib/nav";
 import { creatorPath, gameweekPath, managerPath, matchPath, PATHS, playerPath, recapPath } from "../src/lib/site";
 import { club, creatorId, gameweek, managerId, matchId, player, recap, season } from "./site";
-import { expect, test } from "./test";
+import { expect, smallFields, test } from "./test";
 
 // Every fixed page and one of each repeated kind, on a phone's screen. One
 // test per section of the site; each page is its own step, and one broken page
@@ -24,10 +24,13 @@ for (const path of PAGES) {
   sections.set(section, [...(sections.get(section) ?? []), path]);
 }
 
-test.use({ viewport: { width: 390, height: 844 } });
+const PHONE = { width: 390, height: 844 };
+test.use({ viewport: PHONE });
 
 for (const [section, paths] of sections) {
-  test(`${section} pages load cleanly and fit a phone`, async ({ page, problems }) => {
+  test(`${section} pages load cleanly and fit a phone`, async ({ page, problems }, { project, timeout }) => {
+    // A section can be a dozen heavy pages, and WebKit draws them slowly on GitHub.
+    if (project.name !== "chromium") test.setTimeout(Math.max(timeout, paths.length * 10_000));
     for (const path of paths) {
       await test.step(path, async () => {
         const response = await page.goto(path);
@@ -65,6 +68,17 @@ for (const [section, paths] of sections) {
           return [...found];
         });
         expect.soft(small, `${path}: text under 12 px`).toEqual([]);
+
+        // A date or figure one browser can't read. Safari refuses dates that Chrome guesses at.
+        const broken = await page.evaluate(() => document.body.innerText.match(/.{0,30}(Invalid Date|\bNaN\b|\bundefined\b).{0,30}/g) ?? []);
+        expect.soft(broken, `${path}: words that come from a mistake`).toEqual([]);
+
+        // iPhones zoom the page in when a field with text under 16 px is tapped, whichever way they are held.
+        for (const viewport of [PHONE, { width: 852, height: 393 }]) {
+          await page.setViewportSize(viewport);
+          expect.soft(await smallFields(page), `${path}: fields under 16 px at ${viewport.width} px`).toEqual([]);
+        }
+        await page.setViewportSize(PHONE);
 
         // Shirts take their size from the stylesheet (--shirt): one that lost it would be drawn at the browser's 300 px.
         const shirts = await page.evaluate(() =>

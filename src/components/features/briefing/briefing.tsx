@@ -64,7 +64,7 @@ function More({ href, children }: { href: string; children: React.ReactNode }) {
 }
 
 /** The deadline as a card on the grass: the day and time, big, and how long is left. */
-function DeadlineCard({ deadline, firstMatch }: { deadline: NonNullable<Briefing["deadline"]>; firstMatch: BriefingFixtures["matches"][number] | undefined }) {
+function DeadlineCard({ deadline, firstMatch, builtAt }: { deadline: NonNullable<Briefing["deadline"]>; firstMatch: BriefingFixtures["matches"][number] | undefined; builtAt: string }) {
   return (
     <div className="max-w-[460px] rounded-card bg-panel px-5 py-[18px] text-fg shadow-card md:px-6 md:py-[22px] lg:ml-auto">
       <p className="text-sm font-[650] text-subtle">
@@ -85,7 +85,7 @@ function DeadlineCard({ deadline, firstMatch }: { deadline: NonNullable<Briefing
       {deadline.passed ? (
         <p className={LEFT}>Teams are locked for Gameweek {deadline.gameweek}</p>
       ) : (
-        <Countdown iso={deadline.time} className={LEFT} />
+        <Countdown iso={deadline.time} builtAt={builtAt} className={LEFT} />
       )}
       <p className="mt-1 -mb-2.5">
         <a href={`#${REMINDERS_ID}`} className="more inline-block py-2.5 text-brand">
@@ -97,7 +97,7 @@ function DeadlineCard({ deadline, firstMatch }: { deadline: NonNullable<Briefing
 }
 
 /** The band: the gameweek, what the page is, and the deadline with its countdown on the right. */
-export function BriefingHeader({ deadline, firstMatch }: { deadline: Briefing["deadline"]; firstMatch?: BriefingFixtures["matches"][number] }) {
+export function BriefingHeader({ deadline, firstMatch, builtAt }: { deadline: Briefing["deadline"]; firstMatch?: BriefingFixtures["matches"][number]; builtAt: string }) {
   return (
     <Band
       title={deadline ? `Deadline briefing: Gameweek ${deadline.gameweek}` : "Deadline briefing"}
@@ -110,7 +110,7 @@ export function BriefingHeader({ deadline, firstMatch }: { deadline: Briefing["d
           </IntentLink>
         )
       }
-      aside={deadline ? <DeadlineCard deadline={deadline} firstMatch={firstMatch} /> : undefined}
+      aside={deadline ? <DeadlineCard deadline={deadline} firstMatch={firstMatch} builtAt={builtAt} /> : undefined}
     />
   );
 }
