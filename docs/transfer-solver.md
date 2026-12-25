@@ -131,7 +131,7 @@ All 1,392 answers are the same, player for player: the best plan, the other plan
 
 **Splitting hard searches sooner: tried, not used.** Lists ten times shorter (10,000 entries) in place of 100,000 were faster on the very worst searches and slower on ordinary ones: 2.2 s became 6.7 s on a tracked squad with three free transfers. Shorter lists only once a search has had to split leave the ordinary ones alone, and brought the slowest from 28 to 17–19 s on the 238 drawn squads tried. But some searches in the middle took longer (4.1 s became 7.2 s), and in one of the 238 a second-choice plan sold a different player in its second gameweek for exactly the same value. The rule was the same answers and nothing ordinary slower, so it isn't in. To try it again, give the two halves in `searchPlans` their own `SearchLimits`.
 
-A search that had split until every player had one way left was dropped without being looked at. No list that long can be left by then with today's limits, so no answer is known to have been wrong; it is looked at now, and a test splits searches into the smallest pieces and compares.
+A search that had split until every player had one way left was dropped without being looked at. With today's limits that takes a very long list at the first look and a first guess that is exactly right; no answer is known to have been wrong. It is looked at now, and a test splits searches into the smallest pieces and compares.
 
 ## Does following it help?
 
