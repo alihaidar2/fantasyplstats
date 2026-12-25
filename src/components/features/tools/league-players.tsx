@@ -150,7 +150,7 @@ function Elite({ comparison, elite, data, gameweek }: Readonly<{ comparison: Riv
   );
 }
 
-export function LeaguePlayers({ comparison, data, gameweek }: Readonly<{ comparison: RivalComparison; data: LeagueData; gameweek: number }>) {
+export function LeaguePlayers({ comparison, data, gameweek, inPlay }: Readonly<{ comparison: RivalComparison; data: LeagueData; gameweek: number; /** FPL hasn't passed any armband on yet. */ inPlay: boolean }>) {
   return (
     <div className={STACK}>
       <div className="grid items-start gap-3 md:gap-[18px] lg:grid-cols-3">
@@ -160,7 +160,11 @@ export function LeaguePlayers({ comparison, data, gameweek }: Readonly<{ compari
         <Section id="you-have" title="You have, they don't" note={`Your players that at most ${DIFFERENTIAL_SHARE}% of these rivals own: where you gain on them.`}>
           <Differentials players={comparison.youHave} empty="None: your squad looks a lot like theirs." of={comparison.rivals} data={data} />
         </Section>
-        <Section id="captain-split" title="Captain split" note="Who really had the armband: the vice-captain, when the captain didn't play.">
+        <Section id="captain-split" title="Captain split" note={
+            inPlay
+              ? "As named at the deadline. FPL gives a vice-captain the armband only after the gameweek's last match."
+              : "Who really had the armband: the vice-captain, when the captain didn't play."
+          }>
           <Captains comparison={comparison} data={data} />
         </Section>
       </div>

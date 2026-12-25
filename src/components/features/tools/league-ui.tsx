@@ -7,7 +7,7 @@ import { playerPath } from "@/lib/site";
 import type { ToolPlayer, ToolsData } from "@/lib/stats/tools";
 import { PlannerShirt, POSITION_CLASS } from "./planner-shirt";
 
-export type LeaguePlayer = Pick<ToolPlayer, "name" | "team" | "position" | "code" | "xp">;
+export type LeaguePlayer = Pick<ToolPlayer, "name" | "team" | "position" | "code" | "xp"> & { /** FPL's id for his club: the live feed's matches use it. */ teamId?: number };
 
 /** What the hub needs to know about players: the tools' data has it, and so does the example. */
 export interface LeagueData {

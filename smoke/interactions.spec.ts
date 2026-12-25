@@ -302,6 +302,11 @@ test("the mini-league hub shows a labelled example until a team is looked up", a
   const example = page.getByRole("region", { name: "What you'll get" });
   await expect(example).toContainText("Real players, but a made-up league");
   await expect(example.getByRole("region", { name: "The table" })).toBeVisible();
+  // A made-up gameweek in play: the live table with something projected, and who to cheer for.
+  const live = example.getByRole("region", { name: "Live table" });
+  await expect(live).toContainText("A gameweek half played, with made-up points.");
+  await expect(live).toContainText("Projected");
+  await expect(example.getByRole("region", { name: "Who to cheer for" }).getByRole("listitem").first()).toBeVisible();
   // Every part works on the example, with no API.
   for (const [tab, region] of [["Season", "The title race"], ["Season", "Where points were gained and lost"], ["Recap", /Gameweek \d+ recap/], ["Chips", /set of chips/i], ["Players", "They have, you don't"]] as const) {
     await example.getByRole("tab", { name: tab }).click();

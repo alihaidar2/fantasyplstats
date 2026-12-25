@@ -26,6 +26,8 @@ export interface WatchOptions {
   match?: number;
   /** Ask once even with nothing on (rival analysis has no figures of its own to fall back on). */
   always?: boolean;
+  /** The gameweek the page is about. With `always`, a feed that is still on an earlier one counts as none, so it asks again. */
+  gameweek?: number;
 }
 
 export interface LiveState {
@@ -97,6 +99,9 @@ export function createLivePoller(env: PollerEnv) {
     return livePhase(options.match === undefined ? fixtures : fixtures.filter((f) => f.id === options.match), now);
   };
 
+  /** The page has nothing of its own to show, and what it has been told is nothing, or is about an earlier gameweek. */
+  const lacking = (options: WatchOptions) => Boolean(options.always) && (!state.feed || state.feed.gameweek < (options.gameweek ?? 0));
+
   /** How long to wait before the next question; null when there is nothing left to ask about. */
   function nextDelay(options: WatchOptions): number | null {
     const now = serverNow();
@@ -104,7 +109,7 @@ export function createLivePoller(env: PollerEnv) {
     // A match's window has opened, and what we have is from before it did.
     const opened = options.kickoffs.some((k) => k - LEAD_MS <= now && (!feed || feed.fetchedAt < k - LEAD_MS));
     const current = phase(options, now);
-    if (opened || current !== "idle" || (options.always && !feed)) {
+    if (opened || current !== "idle" || lacking(options)) {
       if (failures > 0) {
         const wait = Math.min(FIRST_RETRY_MS * 2 ** (failures - 1), MAX_RETRY_MS) * (0.75 + env.random() / 2);
         return Math.max(0, triedAt + wait - env.now());
@@ -127,7 +132,7 @@ export function createLivePoller(env: PollerEnv) {
   function statusNow(options: WatchOptions): LiveState["status"] {
     const now = serverNow();
     const on = phase(options, now) !== "idle" || options.kickoffs.some((k) => k - LEAD_MS <= now && (state.feed?.fetchedAt ?? 0) < k - LEAD_MS);
-    if (failures > 0 && (on || (options.always && !state.feed))) return "failing";
+    if (failures > 0 && (on || lacking(options))) return "failing";
     return on && state.feed ? "live" : "off";
   }
 
