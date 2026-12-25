@@ -22,7 +22,7 @@ import { CHIP_SEARCH_SHOWN } from "../src/lib/stats/chip-benchmarks";
 import { solvePlans } from "../src/lib/stats/transfer-solver";
 import { applyViews, canHaveView } from "../src/lib/stats/your-view";
 import { club, gameweek, loadTools, matchId, player, season } from "./site";
-import { expect, test } from "./test";
+import { allowClipboard, expect, test } from "./test";
 
 /** The player data the planner and the comparison load. */
 const tools = loadTools();
@@ -35,14 +35,16 @@ const sameWindow = (page: Page) => page.evaluate(() => (window as { smoke?: bool
 
 // ─── Navigation and theme ───────────────────────────────────────────────────
 
-/** Opens one of the top bar's menus ("Players") and returns the link in it. */
+/** Opens one of the top bar's menus ("Players"), or a phone's one menu, and returns the link in it. */
 const menuLink = async (page: Page, section: string, link: string) => {
   const found = mainMenu(page).getByRole("link", { name: link });
-  if (!(await found.isVisible())) await mainMenu(page).getByText(new RegExp(`^${section}`)).click();
+  if (await found.isVisible()) return found;
+  if (test.info().project.use.isMobile) await page.getByRole("button", { name: "Menu", exact: true }).click();
+  else await mainMenu(page).getByText(new RegExp(`^${section}`)).click();
   return found;
 };
 
-test("the top bar's menus open a page without a full reload", async ({ page }) => {
+test("the top bar's menus open a page without a full reload", { tag: "@wide" }, async ({ page }) => {
   await page.goto(PATHS.home);
   await markWindow(page);
   for (const [section, link, path] of [
@@ -60,7 +62,7 @@ test("the top bar's menus open a page without a full reload", async ({ page }) =
   expect(await sameWindow(page), "the page was reloaded").toBe(true);
 });
 
-test("a menu in the top bar closes on Escape and gives focus back", async ({ page }) => {
+test("a menu in the top bar closes on Escape and gives focus back", { tag: "@wide" }, async ({ page }) => {
   await page.goto(PATHS.home);
   const players = mainMenu(page).getByText(/^Players/);
   const link = mainMenu(page).getByRole("link", { name: "All players" });
@@ -254,7 +256,7 @@ test.describe("without JavaScript", () => {
   });
 });
 
-test("the theme changes and is kept after a reload", async ({ page }) => {
+test("the theme changes and is kept after a reload", async ({ page, isMobile }) => {
   await page.goto(PATHS.home);
   /** How light the page's background is, 0 to 255: light on the light theme, dark on the dark one. (The heading is white on the green band in both.) */
   const pageLightness = () =>
@@ -265,7 +267,8 @@ test("the theme changes and is kept after a reload", async ({ page }) => {
       const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
       return (r + g + b) / 3;
     });
-  const opener = page.getByRole("button", { name: "Colour theme" });
+  // On a phone the choice is at the end of the menu.
+  const opener = page.getByRole("button", { name: isMobile ? "Menu" : "Colour theme", exact: true });
   const button = (name: string) => page.getByRole("group", { name: "Colour theme" }).getByRole("button", { name });
 
   await expect.poll(pageLightness).toBeGreaterThan(155);
@@ -306,7 +309,7 @@ test("the mini-league hub shows a labelled example until a team is looked up", a
   }
 });
 
-test("your season shows a labelled example, then a team's own season from the API", async ({ page }) => {
+test("your season shows a labelled example, then a team's own season from the API", async ({ page, isMobile }) => {
   await page.goto(PATHS.season);
   const example = page.getByRole("region", { name: "What you'll get" });
   await expect(example).toContainText("A made-up team");
@@ -342,7 +345,9 @@ test("your season shows a labelled example, then a team's own season from the AP
   await expect(review).toContainText("2 gameweeks are counted, up to Gameweek 2.");
   await expect(review).toContainText("Gameweek 3 isn't final yet");
   await expect(review).toContainText("FPL didn't give one gameweek's team in time");
-  await expect(review.getByRole("region", { name: "Your captains" }).getByRole("row")).toHaveCount(3);
+  // A heading and two gameweeks, or a phone's list of the two.
+  const captains = review.getByRole("region", { name: "Your captains" });
+  await expect(isMobile ? captains.getByRole("listitem") : captains.getByRole("row")).toHaveCount(isMobile ? 2 : 3);
   await expect(review.getByRole("region", { name: "Your transfers" })).toContainText("hit");
   await expect(review.getByRole("region", { name: "Hits: 4 points spent" })).toBeVisible();
   await expect(page.getByText("A made-up team")).toHaveCount(0);
@@ -356,8 +361,8 @@ test("your season shows a labelled example, then a team's own season from the AP
 /** The size a PNG says it is. */
 const pngSize = (png: Buffer) => [png.toString("latin1", 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)];
 
-test("your season makes a picture to share, only when asked, and sends nothing anywhere", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("your season makes a picture to share, only when asked, and sends nothing anywhere", async ({ page, context, browserName }) => {
+  await allowClipboard(context);
   // A device whose share sheet takes pictures.
   await page.addInitScript(() => {
     navigator.canShare = (data) => Boolean(data?.files?.length);
@@ -392,7 +397,8 @@ test("your season makes a picture to share, only when asked, and sends nothing a
   expect(await page.evaluate(() => (window as { shared?: unknown }).shared)).toEqual({ keys: ["files"], name: "example-fpl-season-gw2.png", type: "image/png" });
   await share.getByRole("button", { name: "Copy image" }).click();
   await expect(share.getByRole("status")).toHaveText("Copied. Paste it into your chat.");
-  expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toContain("image/png");
+  // The others ask the visitor before a script may read it; the browser took the picture, or the page wouldn't say so.
+  if (browserName === "chromium") expect(await page.evaluate(async () => (await navigator.clipboard.read())[0].types)).toContain("image/png");
 
   // Refused: the page says what to do instead.
   await page.evaluate(() => {
@@ -411,7 +417,7 @@ test("your season makes a picture to share, only when asked, and sends nothing a
   expect(sent).toEqual([]);
 });
 
-test("your season holds the room for a saved team, so nothing moves when it opens", async ({ page }) => {
+test("your season holds the room for a saved team, so nothing moves when it opens", async ({ page, browserName }) => {
   await page.addInitScript((saved) => {
     localStorage.setItem("fplstats-team-id", saved);
     const moved = ((window as { moved?: number[] }).moved = [] as number[]);
@@ -436,6 +442,8 @@ test("your season holds the room for a saved team, so nothing moves when it open
   answer();
   await expect(page.getByRole("region", { name: "Sample Team", exact: true })).toBeVisible();
   await page.waitForTimeout(300);
+  // Only Chromium measures this. The layout it measures is the same stylesheet's in the others.
+  if (browserName !== "chromium") return;
   const moved = await page.evaluate(() => (window as { moved?: number[] }).moved!.reduce((sum, value) => sum + value, 0));
   // The font arriving can move the band by up to 0.005 on its own; the swap was 0.026 and more.
   expect(moved).toBeLessThan(0.015);
@@ -482,7 +490,10 @@ test("the mini-league hub follows a league: the table, a rival, the season and t
   const race = page.getByRole("region", { name: "The title race" });
   const slider = race.getByRole("slider");
   await expect(slider).toHaveAttribute("aria-valuetext", /Gameweek 3: You 20 behind/);
+  // The pointer picks a gameweek too, and it was left where "Try again" was, which can be over the chart by now.
+  await page.mouse.move(0, 0);
   await slider.press("ArrowLeft");
+  await expect(slider).toHaveAttribute("aria-valuetext", /Gameweek 2:/);
   await slider.press("ArrowLeft");
   await expect(slider).toHaveAttribute("aria-valuetext", /Gameweek 1: You leading/);
   await race.getByRole("button", { name: "Position" }).click();
@@ -595,7 +606,7 @@ test.describe("the players table", () => {
       return index < 0 ? [] : rows.map((row) => row.cells[index]?.innerText.trim() ?? "");
     }, header.source);
 
-  test("sorts by a column, both ways", async ({ page }) => {
+  test("sorts by a column, both ways", { tag: "@wide" }, async ({ page }) => {
     const header = page.getByRole("columnheader", { name: /price/i });
     const isSorted = async (direction: 1 | -1) => {
       const prices = (await column(page, /price/i)).map((text) => Number(text.replace(/[^\d.]/g, "")));
@@ -732,7 +743,7 @@ test.describe("a choice made before the page's scripts have run", () => {
 
 // ─── Differentials ──────────────────────────────────────────────────────────
 
-test("the differentials list filters at once and keeps its view in the address", async ({ page }) => {
+test("the differentials list filters at once and keeps its view in the address", { tag: "@wide" }, async ({ page }) => {
   await page.goto(PATHS.differentials);
   const rows = page.getByRole("group", { name: "Low-owned players" }).getByRole("rowheader");
   await expect(rows).toHaveCount(20);
@@ -778,7 +789,6 @@ const cheapest = fullSquad((a, b) => a.price - b.price);
 const dearest = fullSquad((a, b) => b.price - a.price);
 
 const picker = (page: Page) => page.getByRole("region", { name: /^(add (a player|players)|replace .+)$/i });
-const search = (page: Page) => picker(page).getByLabel("Search players by name");
 const squad = (page: Page) => page.getByRole("region", { name: "Your squad", exact: true });
 /** The same section once transfers are being planned. */
 const squad2 = (page: Page) => page.getByRole("region", { name: "Your squad after transfers", exact: true });
@@ -790,12 +800,23 @@ const inSquad = onPitch;
 /** The planner's one bar of actions, for the player selected on the pitch. */
 const actions = (page: Page, p: ToolPlayer) => page.getByRole("group", { name: `Actions for ${p.name}`, exact: true });
 
-async function pick(page: Page, p: ToolPlayer, action: "Add" | "Compare") {
-  await search(page).fill(p.name);
-  await picker(page).getByRole("button", { name: `${action} ${p.name}`, exact: true }).click();
+/** The planner's list of players to add. On a phone it is a sheet, opened from an empty place for one of `p`'s position. */
+async function addList(page: Page, p: ToolPlayer): Promise<Locator> {
+  if (!test.info().project.use.isMobile) return picker(page);
+  const place = ["", "goalkeeper", "defender", "midfielder", "forward"][p.position];
+  await squad(page).getByRole("button", { name: new RegExp(`^Add a ${place}`) }).first().click();
+  return page.getByRole("dialog", { name: "Add players" });
 }
 
-test("the squad planner fills a squad, keeps it after a reload and suggests transfers", async ({ page }) => {
+async function pick(page: Page, p: ToolPlayer, action: "Add" | "Compare") {
+  const list = action === "Add" ? await addList(page, p) : picker(page);
+  await list.getByLabel("Search players by name").fill(p.name);
+  await list.getByRole("button", { name: `${action} ${p.name}`, exact: true }).click();
+  const done = list.getByRole("button", { name: "Done", exact: true });
+  if (await done.isVisible()) await done.click();
+}
+
+test("the squad planner fills a squad, keeps it after a reload and suggests transfers", async ({ page, isMobile }) => {
   await page.goto(PATHS.planner);
   const panel = page.getByRole("region", { name: "Transfer ideas" });
   // An empty squad is fifteen places to fill, and there is nothing to suggest yet.
@@ -805,7 +826,9 @@ test("the squad planner fills a squad, keeps it after a reload and suggests tran
     await pick(page, p, "Add");
     await expect(inSquad(page, p)).toBeVisible();
   }
-  await expect(page.getByText("Your squad is full")).toBeVisible();
+  await expect(squad(page).getByRole("button", { name: /^Add a / })).toHaveCount(0);
+  // On a phone this line is in the list, which is closed.
+  if (!isMobile) await expect(page.getByText("Your squad is full")).toBeVisible();
 
   // Back to the page's own address: the squad comes from the browser's storage, not the link.
   await page.goto(PATHS.planner);
@@ -959,7 +982,7 @@ test("the squad planner puts a Wildcard in the plan beside the plan without it, 
   await expect(panel.getByLabel("Wildcard")).toHaveValue("");
 });
 
-test("a visitor's own figures replace the site's in the planner, and can be taken back", async ({ page }) => {
+test("a visitor's own figures replace the site's in the planner, and can be taken back", { tag: "@wide" }, async ({ page }) => {
   const start: PlannerState = { ...startTransfers(cheapest.state, tools.byId), bank: 100, freeTransfers: 1 };
   const link = encodePlannerState(start, tools.season);
   const state = decodePlannerState(link, tools.byId).state;
@@ -1061,9 +1084,10 @@ test("the squad planner enforces the budget and the club limit", async ({ page }
   const four = [1, 2, 3, 4].map((position) => club.find((p) => p.position === position)!);
   await page.goto(PATHS.planner);
   for (const p of four.slice(0, MAX_PER_CLUB)) await pick(page, p, "Add");
-  await search(page).fill(four[MAX_PER_CLUB].name);
-  await expect(picker(page)).toContainText(`${MAX_PER_CLUB} ${four[0].team} players already`);
-  await expect(picker(page).getByRole("button", { name: `Add ${four[MAX_PER_CLUB].name}`, exact: true })).toHaveCount(0);
+  const list = await addList(page, four[MAX_PER_CLUB]);
+  await list.getByLabel("Search players by name").fill(four[MAX_PER_CLUB].name);
+  await expect(list).toContainText(`${MAX_PER_CLUB} ${four[0].team} players already`);
+  await expect(list.getByRole("button", { name: `Add ${four[MAX_PER_CLUB].name}`, exact: true })).toHaveCount(0);
 });
 
 test("the squad planner acts on the player selected on the pitch", async ({ page }) => {
@@ -1141,7 +1165,7 @@ test("the squad planner swaps a starter with a bench player in two taps, and say
   await expect(xi.getByRole("button", named(off))).toHaveCount(1);
 });
 
-test("the squad planner sells a player and lists the replacements that fit", async ({ page }) => {
+test("the squad planner sells a player and lists the replacements that fit", { tag: "@wide" }, async ({ page }) => {
   const state = startTransfers(cheapest.state, tools.byId);
   await page.goto(`${PATHS.planner}?${encodePlannerState(state, tools.season)}`);
   const out = tools.byId.get(state.starters[0])!;
@@ -1282,6 +1306,7 @@ for (const width of [390, 800, 1440]) {
     await expect(card.getByText("Loading your squad")).toBeVisible();
     await expect(page.getByText("Import your team and this page")).toBeHidden();
     const top = async () => (await next.boundingBox())!.y;
+    await page.evaluate(() => document.fonts.ready);
     const before = await top();
     answer();
     await expect(card.getByRole("definition").first()).toHaveText(expectedTotal(state, tools.byId)!.points.toFixed(1));
@@ -1703,8 +1728,9 @@ test.describe("the watchlist", () => {
     await expect(page.getByRole("button", { name: label!, exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("stars a player from the planner's list", async ({ page }) => {
+  test("stars a player from the planner's list", async ({ page, isMobile }) => {
     await page.goto(PATHS.planner);
+    if (isMobile) await squad(page).getByRole("button", { name: /^Add a midfielder/ }).first().click();
     const button = page.getByRole("button", { name: /^Watch / }).first();
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
