@@ -13,6 +13,9 @@ export function keepFocus(event: React.MouseEvent<HTMLElement>) {
   const player = button.closest("li, th")?.querySelector("a")?.getAttribute("href");
 
   requestAnimationFrame(() => {
+    // A button that is still there has lost nothing. Safari gives a clicked or tapped button no focus, so there the
+    // page's body has it after every press, and moving it to the heading would scroll the page away from the button.
+    if (button.isConnected && !button.disabled && button.getClientRects().length > 0) return;
     const active = document.activeElement;
     // In a sheet, the dialog takes the focus a removed button drops: that is as lost as the page's body.
     const lost =
