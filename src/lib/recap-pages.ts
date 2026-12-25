@@ -2,28 +2,25 @@
 // Pure functions of the snapshot and the published recaps; relative imports,
 // not `@/`, so the Vitest tests can import this file.
 
-import type { Element, Snapshot } from "./fpl";
+import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
 import {
   adjacentRecaps,
   findRecap,
   formatSeason,
+  type PublishedCard,
   type PublishedRecap,
 } from "./recaps";
+import { playerRefs, type PlayerRef } from "./player-refs";
 import { playerPath } from "./site";
 
 type SnapshotParts = Pick<Snapshot, "bootstrap" | "generatedAt">;
 
-export interface PlayerRef {
-  id: number;
-  /** FPL's short name ("Haaland"). */
-  name: string;
-  /** The club's short name ("MCI"). */
-  team: string;
-  path: string;
-}
+export { playerRefs, type PlayerRef } from "./player-refs";
 
 export interface GameweekStats {
+  /** "2026-27" */
+  season: string;
   gameweek: number;
   averageScore: number;
   highestScore: number | null;
@@ -40,22 +37,6 @@ export const CHIP_LABELS: Record<string, string> = {
   wildcard: "Wildcard",
   manager: "Assistant Manager",
 };
-
-/** Looks players up by id and names them as the site does. */
-export function playerRefs(bootstrap: Pick<SnapshotParts["bootstrap"], "elements" | "teams">) {
-  const elements = new Map(bootstrap.elements.map((e) => [e.id, e]));
-  const teams = new Map(bootstrap.teams.map((t) => [t.id, t.short_name]));
-  const ref = (e: Element): PlayerRef => ({
-    id: e.id,
-    name: e.web_name.trim() || `${e.first_name} ${e.second_name}`.trim(),
-    team: teams.get(e.team) ?? "—",
-    path: playerPath(e.id),
-  });
-  return (id: number | null | undefined): PlayerRef | null => {
-    const element = id == null ? undefined : elements.get(id);
-    return element ? ref(element) : null;
-  };
-}
 
 /**
  * The stats box for one gameweek, from the snapshot's `events` (not the
@@ -87,6 +68,7 @@ export function buildGameweekStats(
   const topPlayer = player(top?.id);
 
   return {
+    season,
     gameweek,
     averageScore: event.average_entry_score,
     highestScore: event.highest_score,
@@ -98,27 +80,31 @@ export function buildGameweekStats(
   };
 }
 
-/** A player on a recap card, as the page links and badges them. */
+/** A player on a recap card, as the page links to them and draws their shirt. */
 export interface RecapPlayer {
   path: string;
   /** The club's short name ("MCI"). */
   team: string;
-  /** The club's code, for its badge. */
-  badge: number;
+  /** For the tint behind the player's shirt and the bar's colour. */
+  position?: RecapPosition;
 }
+
+/** A position as the `pos-*` classes name it ("pos-mid"). */
+export type RecapPosition = "gk" | "def" | "mid" | "fwd";
+
+const POSITIONS: Record<number, RecapPosition> = { 1: "gk", 2: "def", 3: "mid", 4: "fwd" };
 
 /** A club on a recap card. */
 export interface RecapClub {
   /** "MCI" */
   short: string;
-  badge: number;
 }
 
 /**
- * Links and badges for the players (by ref, "p411") and clubs (by name) a
+ * Links and shirts for the players (by ref, "p411") and clubs (by name) a
  * recap's cards name, from the snapshot. Empty when the snapshot is from
  * another season than the recap (player ids and clubs change between
- * seasons): the cards then show names without links or badges.
+ * seasons): the cards then show names without links or shirts.
  */
 export interface RecapEntities {
   players: Record<string, RecapPlayer>;
@@ -174,13 +160,37 @@ export function buildRecapEntities(snapshot: SnapshotParts, recap: PublishedReca
   for (const ref of named.refs) {
     const element = elements.get(Number(ref.slice(1)));
     const team = element ? teams.get(element.team) : undefined;
-    if (element && team) entities.players[ref] = { path: playerPath(element.id), team: team.short_name, badge: team.code };
+    if (element && team) {
+      const position = POSITIONS[element.element_type];
+      entities.players[ref] = { path: playerPath(element), team: team.short_name, ...(position && { position }) };
+    }
   }
   for (const name of named.clubs) {
     const team = bootstrap.teams.find((t) => t.name === name);
-    if (team) entities.clubs[name] = { short: team.short_name, badge: team.code };
+    if (team) entities.clubs[name] = { short: team.short_name };
   }
   return entities;
+}
+
+const WIDE_CARDS: ReadonlySet<PublishedCard["type"]> = new Set(["numbers", "captaincy"]);
+
+/**
+ * Which cards span both columns where a recap's cards sit two across: the
+ * figure strip and the captaincy always, and the last of an odd run of the
+ * others between them, so no row is left with a hole.
+ */
+export function wideCards(types: readonly PublishedCard["type"][]): boolean[] {
+  const wide = types.map((type) => WIDE_CARDS.has(type));
+  let run = 0;
+  for (let i = 0; i <= types.length; i++) {
+    if (i < types.length && !wide[i]) {
+      run++;
+      continue;
+    }
+    if (run % 2 === 1) wide[i - 1] = true;
+    run = 0;
+  }
+  return wide;
 }
 
 /** Who wrote the recap, in words for the note under it. */
@@ -200,6 +210,8 @@ export interface RecapLink {
 
 export interface RecapPage {
   recap: PublishedRecap;
+  /** The day it was written, in UK time: "22 Dec 2026". */
+  writtenLabel: string;
   /** "2026/27" */
   seasonLabel: string;
   stats: GameweekStats | null;
@@ -230,6 +242,7 @@ export function buildRecapPage(
   const { previous, next } = adjacentRecaps(recaps, recap);
   return {
     recap,
+    writtenLabel: writtenFormat.format(new Date(recap.generatedAt)),
     seasonLabel: formatSeason(recap.season),
     stats: buildGameweekStats(snapshot, recap.season, recap.gameweek),
     entities: buildRecapEntities(snapshot, recap),
@@ -249,6 +262,37 @@ export interface ArchiveRecap {
   writtenAt: string;
   /** That day in UK time: "22 Dec 2026". */
   writtenLabel: string;
+  /** The first two figures of the recap's numbers card ("68", "average score"); none for a recap without one. */
+  figures: { value: string; label: string }[];
+  /** The most-captained player and their score, from the captaincy card. */
+  captain: ArchiveCaptain | null;
+}
+
+export interface ArchiveCaptain {
+  player: string;
+  points: number;
+  /** The club's short name and the position, when the snapshot given is of the recap's season and knows the player. */
+  team?: string;
+  position?: RecapPosition;
+}
+
+/** The archive card's key figures, from the recap's own cards. */
+function archiveFigures(recap: PublishedRecap, snapshot?: SnapshotParts): Pick<ArchiveRecap, "figures" | "captain"> {
+  if (recap.body.kind !== "cards") return { figures: [], captain: null };
+  const numbers = recap.body.cards.find((c) => c.type === "numbers");
+  const captaincy = recap.body.cards.find((c) => c.type === "captaincy");
+  const known = captaincy && snapshot ? buildRecapEntities(snapshot, recap).players[captaincy.ref] : undefined;
+  return {
+    figures: (numbers?.items ?? []).slice(0, 2).map(({ value, label }) => ({ value, label })),
+    captain: captaincy
+      ? {
+          player: captaincy.player,
+          points: captaincy.points,
+          ...(known && { team: known.team }),
+          ...(known?.position && { position: known.position }),
+        }
+      : null,
+  };
 }
 
 export interface ArchiveSeason {
@@ -264,8 +308,12 @@ const writtenFormat = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-/** The archive, grouped by season, newest first. Expects newest-first recaps. */
-export function buildRecapArchive(recaps: readonly PublishedRecap[]): ArchiveSeason[] {
+/**
+ * The archive, grouped by season, newest first. Expects newest-first recaps.
+ * With a snapshot, the captains of its season get their club and position
+ * (for a shirt on the card).
+ */
+export function buildRecapArchive(recaps: readonly PublishedRecap[], snapshot?: SnapshotParts): ArchiveSeason[] {
   const seasons: ArchiveSeason[] = [];
   for (const r of recaps) {
     let group = seasons.at(-1);
@@ -280,6 +328,7 @@ export function buildRecapArchive(recaps: readonly PublishedRecap[]): ArchiveSea
       summary: r.summary,
       writtenAt: r.generatedAt,
       writtenLabel: writtenFormat.format(new Date(r.generatedAt)),
+      ...archiveFigures(r, snapshot),
     });
   }
   return seasons;

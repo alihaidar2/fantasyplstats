@@ -6,19 +6,32 @@ import {
   signOf,
 } from "@/components/features/players/players-table-format";
 import {
+  BandFigures,
   HubPage,
   HubTable,
-  PlayerName,
+  PlayerCell,
   Section,
+  Signed,
   SubHeading,
   type Column,
   TeamName,
 } from "@/components/features/players-hub/hub-ui";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import { getSnapshot } from "@/lib/data";
-import { currentGameweek, formatUpdatedAt } from "@/lib/fpl";
+import { currentGameweek, formatUpdatedAt, seasonOfEvents } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
-import { buildPriceChanges, PLAYERS_HUB_PATHS, SEASON_LIST_LENGTH, type PriceRow } from "@/lib/stats/players-hub";
+import { loadRecentPriceDays } from "@/lib/price-record-pages";
+import { projectionArchiveDir } from "@/lib/projection-pages";
+import {
+  buildPriceChanges,
+  buildPriceLog,
+  PLAYERS_HUB_PATHS,
+  PRICE_LOG_DAYS,
+  SEASON_LIST_LENGTH,
+  type PriceLogNight,
+  type PriceLogRow,
+  type PriceRow,
+} from "@/lib/stats/players-hub";
 
 const PATH = PLAYERS_HUB_PATHS.prices;
 
@@ -29,54 +42,77 @@ export const metadata: Metadata = pageMetadata({
   path: PATH,
 });
 
-const SIGN_CLASS = { positive: "text-brand", negative: "text-danger", zero: "text-subtle" } as const;
-
-function Signed({ value, text }: Readonly<{ value: number; text: string }>) {
-  return <span className={SIGN_CLASS[signOf(value, 1)]}>{text}</span>;
-}
-
-const player: Column<PriceRow> = { header: "Player", cell: (p) => <PlayerName player={p} /> };
-const team: Column<PriceRow> = { header: "Team", className: "text-subtle", cell: (p) => <TeamName player={p} /> };
+const player: Column<PriceRow> = { header: "Player", cell: (p) => <PlayerCell player={p} /> };
+const team: Column<PriceRow> = { header: "Club", tone: "muted", bare: true, cell: (p) => <TeamName player={p} /> };
 const price: Column<PriceRow> = { header: "Price", numeric: true, cell: (p) => formatPrice(p.price) };
 const changeEvent: Column<PriceRow> = {
   header: "Change",
   title: "Price change since the last deadline",
   numeric: true,
-  cell: (p) => <Signed value={p.changeEvent} text={formatPriceChange(p.changeEvent)} />,
+  cell: (p) => <Signed sign={signOf(p.changeEvent, 1)}>{formatPriceChange(p.changeEvent)}</Signed>,
 };
 const changeStart: Column<PriceRow> = {
   header: "Season",
   title: "Price change since the start of the season",
   numeric: true,
-  cell: (p) => <Signed value={p.changeStart} text={formatPriceChange(p.changeStart)} />,
+  cell: (p) => <Signed sign={signOf(p.changeStart, 1)}>{formatPriceChange(p.changeStart)}</Signed>,
 };
 const owned: Column<PriceRow> = {
-  header: "Owned",
+  header: "Owned by",
   title: "Percentage of FPL managers who own the player",
   numeric: true,
   cell: (p) => formatOwnership(p.ownership),
 };
+const net: Column<PriceRow> = {
+  header: "Net",
+  title: "Transfers in minus out since the last deadline",
+  numeric: true,
+  cell: (p) => <Signed sign={signOf(p.netTransfers)}>{formatSignedInteger(p.netTransfers)}</Signed>,
+};
 const transfers: Column<PriceRow>[] = [
   { header: "In", title: "Transfers in since the last deadline", numeric: true, cell: (p) => formatNumber(p.transfersIn) },
   { header: "Out", title: "Transfers out since the last deadline", numeric: true, cell: (p) => formatNumber(p.transfersOut) },
-  {
-    header: "Net",
-    title: "Transfers in minus out since the last deadline",
-    numeric: true,
-    cell: (p) => <Signed value={p.netTransfers} text={formatSignedInteger(p.netTransfers)} />,
-  },
 ];
 
-const THIS_WEEK: Column<PriceRow>[] = [player, team, price, changeEvent, changeStart, owned, ...transfers];
+/** The column a list is about: bolder, and beside the player on a phone. */
+const key = (column: Column<PriceRow>): Column<PriceRow> => ({ ...column, strong: true, phone: "key" });
+
+const THIS_WEEK: Column<PriceRow>[] = [player, team, price, key(changeEvent), changeStart, owned, ...transfers, net];
 const SEASON: Column<PriceRow>[] = [
   player,
   team,
   { header: "Start", title: "Price at the start of the season", numeric: true, cell: (p) => formatPrice(p.startPrice) },
   price,
-  changeStart,
+  key(changeStart),
   owned,
 ];
-const TRANSFERS: Column<PriceRow>[] = [player, team, price, changeEvent, owned, ...transfers];
+const TRANSFERS: Column<PriceRow>[] = [player, team, price, changeEvent, owned, ...transfers, key(net)];
+
+const NIGHT: Column<PriceLogRow>[] = [
+  { header: "Player", cell: (p) => <PlayerCell player={p} /> },
+  { header: "Club", tone: "muted", bare: true, cell: (p) => <TeamName player={p} /> },
+  { header: "Was", title: "Price before the change", numeric: true, cell: (p) => formatPrice(p.from) },
+  { header: "Became", title: "Price after the change", numeric: true, cell: (p) => formatPrice(p.to) },
+  {
+    header: "Change",
+    numeric: true,
+    strong: true,
+    phone: "key",
+    cell: (p) => <Signed sign={signOf(p.change, 1)}>{formatPriceChange(p.change)}</Signed>,
+  },
+  { header: "Owned by", title: "Percentage of FPL managers who own the player now", numeric: true, phone: "hide", cell: (p) => formatOwnership(p.ownership) },
+];
+
+const nightFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+const formatNight = (date: string) => nightFormat.format(new Date(`${date}T00:00:00Z`));
+
+/** "Thursday 24 December", or the days it covers when some weren't recorded: "Thursday 10 to Friday 11 September". */
+function nightTitle({ firstDate, date }: PriceLogNight): string {
+  const last = formatNight(date);
+  if (firstDate === date) return last;
+  const first = formatNight(firstDate);
+  return `${firstDate.slice(0, 7) === date.slice(0, 7) ? first.slice(0, first.lastIndexOf(" ")) : first} to ${last}`;
+}
 
 function List({
   label,
@@ -87,14 +123,17 @@ function List({
   return rows.length ? (
     <HubTable label={label} columns={columns} rows={rows} />
   ) : (
-    <p className="text-sm text-subtle">{empty}</p>
+    <p className="text-[15px] text-subtle">{empty}</p>
   );
 }
 
 export default function PricesPage() {
   const { bootstrap, generatedAt } = getSnapshot();
   const prices = buildPriceChanges(bootstrap);
+  // Empty until the daily price record has two days to compare: the section is then left out.
+  const nights = buildPriceLog(loadRecentPriceDays(projectionArchiveDir(), seasonOfEvents(bootstrap.events)), bootstrap);
   const gameweek = currentGameweek(bootstrap.events);
+  const sinceShort = gameweek ? `Since GW${gameweek} deadline` : "Before the first deadline";
   const since = gameweek ? `since the Gameweek ${gameweek} deadline` : "before the first deadline";
 
   return (
@@ -107,11 +146,22 @@ export default function PricesPage() {
             Every price rise and fall {since}, the biggest moves of the season, and the transfers behind them. FPL
             changes prices once a day, overnight UK time, mostly in response to transfers.
           </p>
-          <p className="text-xs">
-            As of <time dateTime={generatedAt}>{formatUpdatedAt(generatedAt)}</time>. These are changes FPL has
-            already made; this page doesn&apos;t predict the next ones.
-          </p>
         </>
+      }
+      note={
+        <>
+          As of <time dateTime={generatedAt}>{formatUpdatedAt(generatedAt)}</time>. These are changes FPL has
+          already made; this page doesn&apos;t predict the next ones.
+        </>
+      }
+      aside={
+        <BandFigures
+          label="Price changes"
+          figures={[
+            { label: "▲ Risers", note: sinceShort, value: prices.risers.length, href: "#risers" },
+            { label: "▼ Fallers", note: sinceShort, value: prices.fallers.length, href: "#fallers" },
+          ]}
+        />
       }
     >
       <Section
@@ -121,15 +171,37 @@ export default function PricesPage() {
       >
         <div className="flex flex-col gap-5">
           <div className="min-w-0">
-            <SubHeading>Risers ({prices.risers.length})</SubHeading>
+            <SubHeading id="risers">Risers ({prices.risers.length})</SubHeading>
             <List label="Price risers this gameweek" rows={prices.risers} columns={THIS_WEEK} empty={`No price rises ${since}.`} />
           </div>
           <div className="min-w-0">
-            <SubHeading>Fallers ({prices.fallers.length})</SubHeading>
+            <SubHeading id="fallers">Fallers ({prices.fallers.length})</SubHeading>
             <List label="Price fallers this gameweek" rows={prices.fallers} columns={THIS_WEEK} empty={`No price falls ${since}.`} />
           </div>
         </div>
       </Section>
+
+      {nights.length > 0 && (
+        <Section
+          id="by-night"
+          title="Night by night"
+          description={`The changes of each night in the ${PRICE_LOG_DAYS} days to ${formatNight(nights[0].date)}, newest first. FPL doesn't keep the dates, so this site records every price each morning.`}
+        >
+          {/* Even columns, so the nights' tables line up under each other. */}
+          <div className="flex flex-col gap-5 lg:[&_table]:table-fixed">
+            {nights.map((night) => (
+              <div key={night.date} className="min-w-0">
+                <SubHeading>{nightTitle(night)}</SubHeading>
+                {night.rows.length ? (
+                  <HubTable label={`Price changes, ${nightTitle(night)}`} columns={NIGHT} rows={night.rows} />
+                ) : (
+                  <p className="text-[15px] text-subtle">No price changes.</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section
         id="season"
@@ -153,7 +225,7 @@ export default function PricesPage() {
         title="Transfers this gameweek"
         description={`The players with the most net transfers in and out ${since}. Heavy transfer traffic is what moves prices, but FPL doesn't publish its thresholds.`}
       >
-        <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+        <div className="flex flex-col gap-5">
           <div className="min-w-0">
             <SubHeading>Most transferred in</SubHeading>
             <List label="Most net transfers in this gameweek" rows={prices.mostIn} columns={TRANSFERS} empty={`No transfers ${since} yet.`} />

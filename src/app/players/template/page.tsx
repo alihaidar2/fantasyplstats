@@ -1,8 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
+import { Shirt } from "@/components/common/shirt";
 import { formatPrice } from "@/components/features/players/player-format";
-import { EmptyState, HubPage, Section } from "@/components/features/players-hub/hub-ui";
+import {
+  EmptyState,
+  HubPage,
+  HubTable,
+  hubCss,
+  PlayerCell,
+  Section,
+  ShareBar,
+  TeamName,
+  type Column,
+} from "@/components/features/players-hub/hub-ui";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
@@ -26,73 +36,84 @@ export const metadata: Metadata = pageMetadata({
 
 function PitchPlayer({ player, captain }: Readonly<{ player: HubPlayer; captain?: boolean }>) {
   return (
-    <li className="flex w-[6.5rem] flex-col items-center rounded-lg border border-line bg-panel px-1.5 py-1.5 text-center sm:w-32">
-      <Link
-        href={playerPath(player.id)}
-        prefetch={false}
-        title={player.fullName}
-        className="w-full truncate text-[13px] font-medium hover:underline"
-      >
-        {player.name}
+    <li>
+      <Link href={playerPath(player)} prefetch={false} title={`${player.fullName}, ${player.team}`}>
+        <Shirt club={player.team} size={36} />
+        {captain && (
+          <b className={hubCss.cap}>
+            C<span className="sr-only">: most captained</span>
+          </b>
+        )}
+        <span>{player.name}</span>
       </Link>
-      <span className="font-mono text-[11px] text-subtle">
-        {player.team} · {formatPrice(player.price)}
-      </span>
-      <span className="font-mono text-xs font-bold text-brand tabular-nums">
-        {formatOwnership(player.ownership)}
-        <span className="sr-only"> owned</span>
-      </span>
-      {(captain || player.availability) && (
-        <span className="mt-1 flex items-center gap-1">
-          {captain && (
-            <span className="chip chip-brand px-1.5! py-0! text-[10px]!" title="Most captained">
-              C<span className="sr-only">: most captained</span>
-            </span>
-          )}
-          <AvailabilityBadge availability={player.availability} className="px-1 py-0 text-[10px]" />
-        </span>
-      )}
     </li>
   );
 }
 
-/** The XI by line on the pitch, then the bench under it. */
+/** The band's main thing: the XI by line on a small pitch, shirts over name plates, then the bench. */
 function Pitch({ team }: Readonly<{ team: TemplateTeam }>) {
   return (
-    <>
-      <div
-        className="flex flex-col gap-3 rounded-lg bg-nav-active px-2 py-4"
-        aria-label={`Starting XI, ${team.formation}`}
-        role="group"
-      >
+    <div>
+      <div className={hubCss.pitch} aria-label={`Starting XI, ${team.formation}`} role="group">
         {team.lines.map((line) => (
-          <div key={line.positionId}>
-            <h3 className="sr-only">{line.label}</h3>
-            <ul className="flex flex-wrap justify-center gap-2 sm:gap-3">
-              {line.players.map((p) => (
-                <PitchPlayer key={p.id} player={p} captain={team.captain?.id === p.id} />
-              ))}
-            </ul>
-          </div>
+          <ul key={line.positionId} aria-label={line.label}>
+            {line.players.map((p) => (
+              <PitchPlayer key={p.id} player={p} captain={team.captain?.id === p.id} />
+            ))}
+          </ul>
         ))}
       </div>
-      <h3 className="mt-3 text-center font-mono text-[11px] text-subtle uppercase">Bench</h3>
-      <ol className="mt-2 flex flex-wrap justify-center gap-2 sm:gap-3">
-        {team.bench.map((p) => (
-          <PitchPlayer key={p.id} player={p} />
-        ))}
-      </ol>
-    </>
+      <div className={hubCss.bench}>
+        <h2 id="bench">Bench</h2>
+        <ol aria-labelledby="bench">
+          {team.bench.map((p) => (
+            <PitchPlayer key={p.id} player={p} />
+          ))}
+        </ol>
+      </div>
+    </div>
   );
 }
 
+type SquadRow = HubPlayer & { role: string; captain: boolean };
+
+const SQUAD: Column<SquadRow>[] = [
+  {
+    header: "Player",
+    cell: (p) => <PlayerCell player={p} />,
+  },
+  { header: "Club", tone: "muted", bare: true, cell: (p) => <TeamName player={p} /> },
+  { header: "Pos", title: "Position", bare: true, cell: (p) => <span className="pos">{p.position}</span> },
+  {
+    header: "Role",
+    tone: "prose",
+    bare: true,
+    cell: (p) =>
+      p.captain ? (
+        <>
+          {p.role} <span className="chip chip-plain" title="Most captained">C<span className="sr-only">: most captained</span></span>
+        </>
+      ) : (
+        p.role
+      ),
+  },
+  { header: "Price", numeric: true, cell: (p) => formatPrice(p.price) },
+  {
+    header: "Owned by",
+    title: "Percentage of FPL managers who own the player",
+    numeric: true,
+    strong: true,
+    phone: "key",
+    cell: (p) => <ShareBar percent={p.ownership} text={formatOwnership(p.ownership)} />,
+  },
+];
+
 function Stat({ label, value, note }: Readonly<{ label: string; value: string; note?: string }>) {
   return (
-    <div className="kpi">
+    <div>
       <dt>{label}</dt>
       <dd>{value}</dd>
-      {/* The note wraps: on a phone the tile is too narrow for it on one line. */}
-      {note && <dd className="whitespace-normal">{note}</dd>}
+      {note && <dd>{note}</dd>}
     </div>
   );
 }
@@ -101,12 +122,19 @@ export default function TemplatePage() {
   const { bootstrap } = getSnapshot();
   const team = buildTemplateTeam(bootstrap);
   const captain = team?.captain;
+  const squad: SquadRow[] = team
+    ? [
+        ...team.lines.flatMap((l) => l.players.map((p) => ({ ...p, role: "Starts", captain: captain?.id === p.id }))),
+        ...team.bench.map((p, i) => ({ ...p, role: `Bench ${i + 1}`, captain: false })),
+      ]
+    : [];
   const captainName = captain && team.lines.flatMap((l) => l.players).find((p) => p.id === captain.id)?.name;
 
   return (
     <HubPage
       path={PATH}
       title="Template team"
+      aside={team && <Pitch team={team} />}
       intro={
         <p>
           The squad most FPL managers are converging on: the valid 15 (2 goalkeepers, 5 defenders, 5 midfielders,
@@ -121,7 +149,7 @@ export default function TemplatePage() {
         </EmptyState>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          <dl className="strip">
             <Stat label="Formation" value={team.formation} />
             <Stat
               label="Squad cost"
@@ -153,11 +181,11 @@ export default function TemplatePage() {
               </>
             }
           >
-            <Pitch team={team} />
+            <HubTable label="The template squad" columns={SQUAD} rows={squad} />
           </Section>
 
           <Section id="effective-ownership" title="Ownership isn't effective ownership">
-            <div className="max-w-prose space-y-2 text-sm leading-normal text-fg2">
+            <div className="max-w-prose space-y-2 text-[15px] leading-normal text-fg2">
               <p>
                 The percentages here are FPL&apos;s ownership: the share of all
                 managers with the player somewhere in their 15, including on the bench and in teams nobody manages

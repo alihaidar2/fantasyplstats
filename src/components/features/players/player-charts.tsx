@@ -1,26 +1,8 @@
 "use client";
 
+import { POS_CLASS } from "@/components/common/pos";
 import { useMemo, useState } from "react";
-import {
-  Area,
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  Tooltip,
-  XAxis,
-  YAxis,
-  type AxisDomain,
-  type TooltipContentProps,
-} from "recharts";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { GameweekCharts, type ChartPanel, type TooltipLine } from "@/components/common/gameweek-charts";
 import {
   unpackPlayerGameweeks,
   type PackedPlayerGameweek,
@@ -33,409 +15,280 @@ import {
   formatSigned,
 } from "./player-format";
 
-// Series colours: the --viz-s* tokens in globals.css (the accent, amber and
-// blue, validated as a set for colour-blind separation in both themes). Each
-// card uses the slots in the same order. Grid, axes and text use the theme's
-// tokens, so the charts follow light and dark with no JavaScript.
+// Series colours: the --viz-s* tokens in globals.css. Performance (points,
+// price) is the first; ownership is the player's position colour (--pos, set
+// by the card's pos-* class), never the points: red bars would read as bad
+// news on every forward.
 const S1 = "var(--viz-s1)";
 const S2 = "var(--viz-s2)";
 const S3 = "var(--viz-s3)";
-const SURFACE = "var(--panel)";
-const GRID = "var(--row-line)";
-const AXIS = "var(--line)";
-const INK = "var(--subtle)";
+const POSITION = "var(--pos,var(--viz-s2))";
 
-const CARD_CLASS = "panel px-3 pt-4 pb-3 md:px-4 md:pt-5";
+/** The pos-* class (globals.css) by FPL's element_type; none for a manager (type 5). */
 
-// Fits "£10.0m" and "15.0m" with the tick gap.
-const Y_AXIS_WIDTH = 54;
-const X_AXIS_HEIGHT = 36;
-const TICK = { fill: INK, fontSize: 11 };
+type Panels = ChartPanel<PlayerGameweek>[];
+type Readout = (row: PlayerGameweek) => TooltipLine[];
 
-type Mark = "bar" | "line" | "step" | "area";
-
-interface Series {
-  key: Exclude<keyof PlayerGameweek, "gameweek">;
-  label: string;
-  color: string;
-  mark: Mark;
-}
-
-interface Panel {
-  series: Series[];
-  /** Plot height in px (the bottom panel adds the x-axis band). */
-  height: number;
-  yTickFormatter?: (value: number) => string;
-  yDomain?: AxisDomain;
-  tickCount?: number;
-  allowDecimals?: boolean;
-}
-
-interface TooltipLine {
-  label: string;
-  value: string;
-  /** Series colour; omitted for fields that are not plotted. */
-  color?: string;
-}
-
-interface ChartSpec {
-  id: string;
-  title: string;
-  panels: Panel[];
-  tooltip: (row: PlayerGameweek) => TooltipLine[];
-  wide?: boolean;
-}
-
-/** Price axis: whole £0.5m steps with a little headroom either side. */
-const priceDomain: AxisDomain = ([min, max]) => [
-  Math.max(0, Math.floor((min - 0.1) * 2) / 2),
-  Math.ceil((max + 0.1) * 2) / 2,
-];
-
-const CHARTS: ChartSpec[] = [
+const POINTS: Panels = [
   {
-    id: "points",
-    title: "Points per gameweek",
-    wide: true,
-    panels: [
-      {
-        series: [{ key: "points", label: "Points", color: S1, mark: "bar" }],
-        height: 180,
-        allowDecimals: false,
-      },
-      {
-        series: [
-          { key: "xg", label: "Expected goals (xG)", color: S2, mark: "line" },
-          { key: "xa", label: "Expected assists (xA)", color: S3, mark: "line" },
-        ],
-        height: 120,
-        yTickFormatter: (v) => formatNumber(v, 1),
-      },
-    ],
-    tooltip: (r) => [
-      { label: "Points", value: formatNumber(r.points), color: S1 },
-      { label: "Minutes", value: formatNumber(r.minutes) },
-      { label: "Goals", value: formatNumber(r.goals) },
-      { label: "Assists", value: formatNumber(r.assists) },
-      { label: "xG", value: formatNumber(r.xg, 2), color: S2 },
-      { label: "xA", value: formatNumber(r.xa, 2), color: S3 },
-    ],
+    series: [{ label: "Points", color: S1, mark: "bar", value: (r) => r.points }],
+    height: 200,
+    ticks: { count: 5, minStep: 1 },
+    legend: false,
   },
   {
-    id: "price",
-    title: "Price and ownership",
-    panels: [
-      {
-        series: [{ key: "price", label: "Price", color: S1, mark: "step" }],
-        height: 130,
-        yTickFormatter: (v) => formatPrice(v),
-        yDomain: priceDomain,
-        allowDecimals: true,
-      },
-      {
-        series: [{ key: "selected", label: "Owned by (managers)", color: S2, mark: "area" }],
-        height: 130,
-        yTickFormatter: formatCompact,
-        yDomain: [0, "auto"],
-        allowDecimals: false,
-      },
+    series: [
+      { label: "Expected goals (xG)", color: S2, mark: "line", value: (r) => r.xg },
+      { label: "Expected assists (xA)", color: S3, mark: "line", value: (r) => r.xa },
     ],
-    tooltip: (r) => [
-      { label: "Price", value: formatPrice(r.price), color: S1 },
-      { label: "Owned by", value: formatNumber(r.selected), color: S2 },
-      { label: "Net transfers", value: formatSigned(r.transfersBalance) },
-    ],
-  },
-  {
-    id: "bonus",
-    title: "Bonus, BPS and defensive contribution",
-    panels: [
-      {
-        series: [{ key: "bps", label: "Bonus points system (BPS)", color: S1, mark: "bar" }],
-        height: 110,
-        allowDecimals: false,
-      },
-      {
-        series: [{ key: "bonus", label: "Bonus points", color: S2, mark: "bar" }],
-        height: 70,
-        // 0–3 a match; a double gameweek can reach 6.
-        yDomain: ([, max]) => [0, Math.max(3, max)],
-        tickCount: 4,
-        allowDecimals: false,
-      },
-      {
-        series: [
-          { key: "defensiveContribution", label: "Defensive contribution", color: S3, mark: "bar" },
-        ],
-        height: 90,
-        allowDecimals: false,
-      },
-    ],
-    tooltip: (r) => [
-      { label: "BPS", value: formatNumber(r.bps), color: S1 },
-      { label: "Bonus", value: formatNumber(r.bonus), color: S2 },
-      { label: "Defensive contribution", value: formatNumber(r.defensiveContribution), color: S3 },
-    ],
+    height: 130,
+    ticks: { count: 3 },
+    // At least 0.4, so a goalkeeper's 0.01 doesn't fill the chart.
+    domain: (_, max) => [0, Math.max(0.4, max)],
   },
 ];
+const pointsReadout: Readout = (r) => [
+  { label: "Points", value: formatNumber(r.points) },
+  { label: "Mins", value: formatNumber(r.minutes) },
+  { label: "Goals", value: formatNumber(r.goals) },
+  { label: "Assists", value: formatNumber(r.assists) },
+  { label: "xG", value: formatNumber(r.xg, 2) },
+  { label: "xA", value: formatNumber(r.xa, 2) },
+];
 
-function Swatch({ color, mark }: Readonly<{ color: string; mark: Mark }>) {
-  return mark === "bar" ? (
-    <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ backgroundColor: color }} />
-  ) : (
-    <span aria-hidden className="inline-block h-0.5 w-3 rounded-full" style={{ backgroundColor: color }} />
-  );
-}
+const PRICE: Panels = [
+  {
+    series: [{ label: "Price", color: S1, mark: "step", value: (r) => r.price, format: formatPrice }],
+    height: 150,
+    // Whole £0.5m steps, with a little headroom either side.
+    ticks: { count: 3, minStep: 0.5, steps: [1, 2, 5] },
+    tickFormat: formatPrice,
+    domain: (min, max) => [Math.max(0, min - 0.1), max + 0.1],
+    legend: false,
+  },
+];
+const priceReadout: Readout = (r) => [
+  { label: "Price", value: formatPrice(r.price) },
+  { label: "Net transfers", value: formatSigned(r.transfersBalance) },
+];
 
-function TooltipBox({ gameweek, lines }: Readonly<{ gameweek: number; lines: TooltipLine[] }>) {
-  return (
-    <div className="min-w-44 rounded-md border border-line bg-panel px-3 py-2 text-sm text-fg shadow">
-      <div className="mb-1 font-semibold">Gameweek {gameweek}</div>
-      {lines.map((line) => (
-        <div key={line.label} className="flex items-center gap-2">
-          {line.color ? (
-            <span
-              aria-hidden
-              className="inline-block size-2 rounded-full"
-              style={{ backgroundColor: line.color }}
-            />
-          ) : (
-            <span aria-hidden className="inline-block size-2" />
-          )}
-          <span className="text-subtle">{line.label}</span>
-          <span className="ml-auto pl-3 font-mono font-semibold tabular-nums">{line.value}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
+const OWNERS: Panels = [
+  {
+    series: [{ label: "Owned by (managers)", color: POSITION, mark: "area", value: (r) => r.selected, format: formatCompact }],
+    height: 150,
+    ticks: { count: 3, minStep: 1 },
+    tickFormat: formatCompact,
+    legend: false,
+  },
+];
+const ownersReadout: Readout = (r) => [{ label: "Managers", value: formatNumber(r.selected) }];
 
-/** Recharts clones this element with the hovered gameweek's payload. */
-function PanelTooltip({
-  show,
-  lines,
-  active,
-  payload,
-}: Readonly<
-  Partial<Pick<TooltipContentProps, "active" | "payload">> & {
-    show: boolean;
-    lines: ChartSpec["tooltip"];
-  }
->) {
-  if (!show || !active) return null;
-  const row = payload?.[0]?.payload as PlayerGameweek | undefined;
-  if (!row) return null;
-  return <TooltipBox gameweek={row.gameweek} lines={lines(row)} />;
-}
+const BONUS: Panels = [
+  {
+    series: [{ label: "Bonus points system (BPS)", color: S1, mark: "bar", value: (r) => r.bps }],
+    height: 120,
+    ticks: { count: 3, minStep: 1 },
+  },
+  {
+    series: [{ label: "Bonus points", color: S2, mark: "bar", value: (r) => r.bonus }],
+    height: 84,
+    ticks: { count: 4, minStep: 1 },
+    // 0–3 a match; a double gameweek can reach 6.
+    domain: (_, max) => [0, Math.max(3, max)],
+  },
+  {
+    series: [{ label: "Defensive contribution", color: S3, mark: "bar", value: (r) => r.defensiveContribution }],
+    height: 100,
+    ticks: { count: 3, minStep: 1 },
+  },
+];
+const bonusReadout: Readout = (r) => [
+  { label: "BPS", value: formatNumber(r.bps) },
+  { label: "Bonus", value: formatNumber(r.bonus) },
+  { label: "Defensive contribution", value: formatNumber(r.defensiveContribution) },
+];
 
-function renderSeries(s: Series) {
-  switch (s.mark) {
-    case "bar":
-      return (
-        <Bar
-          key={s.key}
-          dataKey={s.key}
-          name={s.label}
-          fill={s.color}
-          maxBarSize={24}
-          radius={[4, 4, 0, 0]}
-          isAnimationActive={false}
-        />
-      );
-    case "area":
-      return (
-        <Area
-          key={s.key}
-          dataKey={s.key}
-          name={s.label}
-          type="monotone"
-          stroke={s.color}
-          strokeWidth={2}
-          fill={s.color}
-          fillOpacity={0.1}
-          dot={false}
-          activeDot={{ r: 4, fill: s.color, stroke: SURFACE, strokeWidth: 2 }}
-          isAnimationActive={false}
-        />
-      );
-    default:
-      return (
-        <Line
-          key={s.key}
-          dataKey={s.key}
-          name={s.label}
-          type={s.mark === "step" ? "stepAfter" : "monotone"}
-          stroke={s.color}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          dot={false}
-          activeDot={{ r: 4, fill: s.color, stroke: SURFACE, strokeWidth: 2 }}
-          isAnimationActive={false}
-        />
-      );
-  }
-}
+/** Each column's `unit` follows the figure on a phone. Columns after `CORE` are left out there until "All figures" is pressed. */
+const COLUMNS: { label: string; unit: string; value: (r: PlayerGameweek) => number; format: (r: PlayerGameweek) => string }[] = [
+  { label: "Points", unit: "", value: (r) => r.points, format: (r) => formatNumber(r.points) },
+  { label: "Mins", unit: "min", value: (r) => r.minutes, format: (r) => formatNumber(r.minutes) },
+  { label: "Goals", unit: "goal", value: (r) => r.goals, format: (r) => formatNumber(r.goals) },
+  { label: "Assists", unit: "assist", value: (r) => r.assists, format: (r) => formatNumber(r.assists) },
+  { label: "xG", unit: "xG", value: (r) => r.xg, format: (r) => formatNumber(r.xg, 2) },
+  { label: "xA", unit: "xA", value: (r) => r.xa, format: (r) => formatNumber(r.xa, 2) },
+  { label: "Bonus", unit: "bonus", value: (r) => r.bonus, format: (r) => formatNumber(r.bonus) },
+  { label: "BPS", unit: "BPS", value: (r) => r.bps, format: (r) => formatNumber(r.bps) },
+  { label: "Def. con.", unit: "def. con.", value: (r) => r.defensiveContribution, format: (r) => formatNumber(r.defensiveContribution) },
+  { label: "Price", unit: "", value: (r) => r.price, format: (r) => formatPrice(r.price) },
+  { label: "Owned by", unit: "owner", value: (r) => r.selected, format: (r) => formatNumber(r.selected) },
+  { label: "Net transfers", unit: "net transfers", value: (r) => r.transfersBalance, format: (r) => formatSigned(r.transfersBalance) },
+];
+const CORE = 7;
+
+/** A unit that is a word the figure counts ("goal") takes an "s" unless the figure is 1. */
+const COUNTED = new Set(["min", "goal", "assist", "owner"]);
+const unitOf = (unit: string, value: number) => (COUNTED.has(unit) && value !== 1 ? `${unit}s` : unit);
 
 /**
- * One card: panels stacked over a shared gameweek axis, each with its own
- * y-axis (no dual-axis plots). Hovering any panel moves the cursor in all of
- * them; the tooltip shows in the panel under the pointer.
+ * Every gameweek field as a table, latest first. Rendered only on request, in
+ * the browser. On a phone each gameweek is two lines: the gameweek and its
+ * points, then the figures that aren't zero with their names (`.gwt` in
+ * player-page.css).
  */
-function ChartCard({ spec, history }: Readonly<{ spec: ChartSpec; history: PlayerGameweek[] }>) {
-  const [activePanel, setActivePanel] = useState<number | null>(null);
-  const last = spec.panels.length - 1;
-
-  return (
-    <section
-      aria-labelledby={`chart-${spec.id}`}
-      className={`${CARD_CLASS} ${spec.wide ? "lg:col-span-2" : ""}`}
-    >
-      <h2 id={`chart-${spec.id}`} className="kicker mb-3 px-1">
-        {spec.title}
-      </h2>
-      <div className="space-y-2">
-        {spec.panels.map((panel, i) => {
-          const isLast = i === last;
-          return (
-            <div
-              key={panel.series[0].key}
-              onMouseEnter={() => setActivePanel(i)}
-              onTouchStart={() => setActivePanel(i)}
-              onFocus={() => setActivePanel(i)}
-            >
-              <ul className="mb-1 flex flex-wrap gap-x-4 gap-y-1 pl-11 text-xs text-subtle">
-                {panel.series.map((s) => (
-                  <li key={s.key} className="flex items-center gap-1.5">
-                    <Swatch color={s.color} mark={s.mark} />
-                    {s.label}
-                  </li>
-                ))}
-              </ul>
-              <ComposedChart
-                responsive
-                width="100%"
-                height={panel.height + (isLast ? X_AXIS_HEIGHT : 0)}
-                data={history}
-                syncId={spec.id}
-                margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
-                barCategoryGap="20%"
-              >
-                <CartesianGrid vertical={false} stroke={GRID} />
-                <XAxis
-                  dataKey="gameweek"
-                  scale="band"
-                  hide={!isLast}
-                  height={X_AXIS_HEIGHT}
-                  tick={TICK}
-                  tickLine={false}
-                  axisLine={{ stroke: AXIS }}
-                  interval="preserveStartEnd"
-                  minTickGap={6}
-                  label={{
-                    value: "Gameweek",
-                    position: "insideBottom",
-                    offset: 0,
-                    fill: INK,
-                    fontSize: 12,
-                  }}
-                />
-                <YAxis
-                  width={Y_AXIS_WIDTH}
-                  tick={TICK}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={panel.yTickFormatter}
-                  domain={panel.yDomain}
-                  tickCount={panel.tickCount ?? Math.max(3, Math.round(panel.height / 40))}
-                  allowDecimals={panel.allowDecimals}
-                />
-                <Tooltip
-                  content={<PanelTooltip show={i === activePanel} lines={spec.tooltip} />}
-                  cursor={{ stroke: INK, strokeWidth: 1 }}
-                  isAnimationActive={false}
-                  allowEscapeViewBox={{ x: false, y: true }}
-                  wrapperStyle={{ zIndex: 10 }}
-                />
-                {panel.series.map(renderSeries)}
-              </ComposedChart>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-/** Every gameweek field as a table. Rendered only on request, in the browser. */
 function GameweekTable({ history }: Readonly<{ history: PlayerGameweek[] }>) {
-  const columns: { label: string; value: (r: PlayerGameweek) => string }[] = [
-    { label: "GW", value: (r) => String(r.gameweek) },
-    { label: "Pts", value: (r) => formatNumber(r.points) },
-    { label: "Mins", value: (r) => formatNumber(r.minutes) },
-    { label: "G", value: (r) => formatNumber(r.goals) },
-    { label: "A", value: (r) => formatNumber(r.assists) },
-    { label: "xG", value: (r) => formatNumber(r.xg, 2) },
-    { label: "xA", value: (r) => formatNumber(r.xa, 2) },
-    { label: "Bonus", value: (r) => formatNumber(r.bonus) },
-    { label: "BPS", value: (r) => formatNumber(r.bps) },
-    { label: "DefCon", value: (r) => formatNumber(r.defensiveContribution) },
-    { label: "Price", value: (r) => formatPrice(r.price) },
-    { label: "Owned by", value: (r) => formatNumber(r.selected) },
-    { label: "Net transfers", value: (r) => formatSigned(r.transfersBalance) },
-  ];
+  const [full, setFull] = useState(false);
   return (
-    <Table className="font-mono text-xs tabular-nums">
-      <TableHeader>
-        <TableRow>
-          {columns.map((c) => (
-            <TableHead key={c.label} className="text-right text-subtle first:text-left">
-              {c.label}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {history.map((r) => (
-          <TableRow key={r.gameweek}>
-            {columns.map((c) => (
-              <TableCell key={c.label} className="text-right first:text-left">
-                {c.value(r)}
-              </TableCell>
+    <>
+      <table className={full ? "gwt full" : "gwt"}>
+        <caption className="sr-only">Every gameweek&apos;s figures, latest first</caption>
+        <thead>
+          <tr>
+            <th scope="col">Gameweek</th>
+            {COLUMNS.map((c) => (
+              <th key={c.label} scope="col">
+                {c.label}
+              </th>
             ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+          </tr>
+        </thead>
+        <tbody>
+          {[...history].reverse().map((r) => (
+            <tr key={r.gameweek}>
+              <th scope="row">
+                <b>{r.gameweek}</b>
+              </th>
+              {COLUMNS.map((c, i) => (
+                <td key={c.label} data-u={unitOf(c.unit, c.value(r))} className={[c.value(r) === 0 && "z", i >= CORE && "x"].filter(Boolean).join(" ") || undefined}>
+                  {c.format(r)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button type="button" aria-pressed={full} onClick={() => setFull((v) => !v)} className="btn all">
+        All figures
+      </button>
+    </>
   );
 }
 
 /**
  * All of the player page's per-gameweek charts. The history is passed to this
- * one client component so it is serialized into the page once.
+ * one client component so it is serialized into the page once. `owned` is the
+ * share of the tracked managers and of all managers who own the player, when
+ * the build has the managers' teams. `proven` is the larger, unnamed group of
+ * managers with several top-10k finishes (/creators/teams/top-managers/).
  */
-export default function PlayerCharts({ packed }: Readonly<{ packed: PackedPlayerGameweek[] }>) {
+export default function PlayerCharts({
+  packed,
+  position,
+  owned,
+  proven,
+}: Readonly<{
+  packed: PackedPlayerGameweek[];
+  position: number;
+  owned?: [elite: number, managers: number, everyone: number];
+  proven?: readonly [teams: number, percent: number];
+}>) {
   const history = useMemo(() => unpackPlayerGameweeks(packed), [packed]);
   const [showTable, setShowTable] = useState(false);
+  const positionClass = POS_CLASS[position];
+  // The page only draws this with at least one gameweek.
+  const prices = history.map((r) => r.price);
+  const latest = history[history.length - 1];
 
   return (
-    <div className="viz grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-2">
-      {CHARTS.map((spec) => (
-        <ChartCard key={spec.id} spec={spec} history={history} />
-      ))}
-      <section aria-label="Gameweek table" className={`${CARD_CLASS} lg:col-span-2`}>
-        <div className="flex items-center justify-between gap-4 px-1">
-          <h2 className="kicker">Gameweek by gameweek</h2>
+    <>
+      <section aria-labelledby="c-points">
+        <h2 id="c-points" className="sec-title">
+          Points, week by week
+        </h2>
+        <div className="panel">
+          <GameweekCharts label="Points, week by week" panels={POINTS} rows={history} tooltip={pointsReadout} />
+        </div>
+      </section>
+      <section aria-labelledby="c-price">
+        <h2 id="c-price" className="sec-title">
+          Price and owners
+        </h2>
+        <div className="two">
+          <div className="panel">
+            <h3 className="kicker">Price</h3>
+            <GameweekCharts label="Price" panels={PRICE} rows={history} tooltip={priceReadout} />
+            <dl className="mv">
+              <div>
+                <dt>Lowest</dt>
+                <dd>{formatPrice(Math.min(...prices))}</dd>
+              </div>
+              <div>
+                <dt>Highest</dt>
+                <dd>{formatPrice(Math.max(...prices))}</dd>
+              </div>
+              <div>
+                <dt>{`GW${latest.gameweek} transfers`}</dt>
+                <dd>{formatSigned(latest.transfersBalance)}</dd>
+              </div>
+            </dl>
+          </div>
+          <div className={positionClass ? `panel ${positionClass}` : "panel"}>
+            <h3 className="kicker">Managers who own him</h3>
+            <GameweekCharts label="Managers who own him" panels={OWNERS} rows={history} tooltip={ownersReadout} />
+            {owned && (
+              <dl className="own">
+                <dt>{`${owned[0]} of ${owned[1]} elite teams`}</dt>
+                <dd>
+                  <span className="bar">
+                    <span style={{ width: `${(owned[0] / owned[1]) * 100}%` }} />
+                  </span>
+                </dd>
+                <dd>{`${formatNumber((owned[0] / owned[1]) * 100)}%`}</dd>
+                {proven && (
+                  <>
+                    <dt>{`${proven[0]} proven managers`}</dt>
+                    <dd>
+                      <span className="bar">
+                        <span style={{ width: `${proven[1]}%` }} />
+                      </span>
+                    </dd>
+                    <dd>{`${proven[1]}%`}</dd>
+                  </>
+                )}
+                <dt>All managers</dt>
+                <dd>
+                  <span className="bar">
+                    <span style={{ width: `${owned[2]}%` }} />
+                  </span>
+                </dd>
+                <dd>{`${formatNumber(owned[2], 1)}%`}</dd>
+              </dl>
+            )}
+          </div>
+        </div>
+      </section>
+      <section aria-labelledby="c-bonus">
+        <h2 id="c-bonus" className="sec-title">
+          Bonus and defensive work
+        </h2>
+        <div className="panel">
+          <GameweekCharts label="Bonus, BPS and defensive contribution" panels={BONUS} rows={history} tooltip={bonusReadout} />
+        </div>
+      </section>
+      <section aria-labelledby="c-table">
+        <div className="sh">
+          <h2 id="c-table" className="sec-title">
+            Gameweek by gameweek
+          </h2>
           <button type="button" aria-expanded={showTable} onClick={() => setShowTable((v) => !v)} className="btn">
             {showTable ? "Hide table" : "Show table"}
           </button>
         </div>
         {showTable && (
-          <div className="mt-4">
+          <div className="panel">
             <GameweekTable history={history} />
           </div>
         )}
       </section>
-    </div>
+    </>
   );
 }

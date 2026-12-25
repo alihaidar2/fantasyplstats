@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 17,
   "deadline": "2026-12-26T11:00:00.000Z",
-  "updatedAt": "2026-12-23T00:22:22.421Z",
+  "updatedAt": "2026-12-24T20:00:56.976Z",
   "model": "claude-sonnet-5-5",
   "calls": [
     {
@@ -128,23 +128,129 @@
       ]
     },
     {
-      "creatorId": "fpl-focal",
+      "creatorId": "fpl-harry",
       "status": "provisional",
       "episode": {
-        "title": "FPL GW17 TRANSFER PLANS ✅ MY GAMEWEEK 17 TEAM 🎯 BIG ANNOUNCEMENT 📢",
-        "url": "https://traffic.megaphone.fm/COMG5821161487.mp3",
-        "published": "2026-12-20T19:49:00.000Z"
+        "title": "SELL JACKSON TO THIAGO? 🥊 MY FPL GW17 TEAM SELECTION 📝 | Fantasy Premier League 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG5404158937.mp3",
+        "published": "2026-12-24T17:09:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 8,
+          "name": "Calafiori"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 362,
+          "name": "Jacquet"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Calafiori to Jacquet is very likely but not officially confirmed; he has four transfers banked and will likely roll the rest. Other options weighed but not favoured: Jackson to Thiago, Joao Pedro or Barry; Tavernier to Odegaard, Barnes or Ampadu-type midfielders; Gibbs-White to Palmer. Free Hit is planned for GW18 or GW19, not this week.",
+      "evidence": [
+        {
+          "at": "13:49",
+          "text": "I do think I will sell Califuri to Jackie."
+        },
+        {
+          "at": "15:27",
+          "text": "Captain Sea for me is on early Harland."
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-chai",
+      "status": "provisional",
+      "episode": {
+        "title": "GW17: FPL Chai's Team Reveal | Captain Success! 🔥",
+        "url": "https://traffic.megaphone.fm/COMG9758418365.mp3",
+        "published": "2026-12-21T09:00:00.000Z"
       },
       "transfersOut": [],
       "transfersIn": [],
       "captain": null,
       "viceCaptain": null,
       "chip": "none",
-      "notes": "One free transfer, 2.9m in the bank. Undecided between Szoboszlai to Palmer and Vuskovic to Diaby/Dicabrio (Arsenal defender; exact money). A third option (Rogers) is one he doesn't expect to take. He will confirm in the team selection video. No captain stated.",
+      "notes": "Chai has two free transfers and 0m in the bank. He leans towards rolling: he wants to keep Leno for a possible GW25 double, is wary of Joao Pedro until he has minutes, and only Raya would tempt him in goal. Captain is not clearly stated. The guest suggests Chai will go Haaland, but Chai's own reply is garbled (he names Wirtz, Gabriel and others as alternatives).",
       "evidence": [
         {
-          "at": "16:42",
-          "text": "In the team selection video I will confirm which one it will be it's really tight I need to think about it some more."
+          "at": "42:04",
+          "text": "So I want to be patient in this period."
+        }
+      ]
+    },
+    {
+      "creatorId": "ltfpl-andy",
+      "status": "final",
+      "episode": {
+        "title": "Will João Pedro START 🤔 Team News 🚨 FPL GW17 Final Thoughts 🔥",
+        "url": "https://traffic.megaphone.fm/COMG4818390527.mp3",
+        "published": "2026-12-24T10:04:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Andy says team selection was done before the video. He had four free transfers, used two to buy Thiago, and chose him over João Pedro. He doesn't say who he sold. He benches Calvert-Lewin and starts Semenyo-type pick \"Subo Sly\" (Szoboszlai). Chip is not named; he talks about free-hitting GW18 only as advice to viewers.",
+      "evidence": [
+        {
+          "at": "44:25",
+          "text": "I decided to get Tiago."
+        },
+        {
+          "at": "61:25",
+          "text": "and I'm on captain Harlan as well"
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-focal",
+      "status": "provisional",
+      "episode": {
+        "title": "MY FPL GW17 TEAM SELECTION! 💥 GAMEWEEK 17 🎄",
+        "url": "https://traffic.megaphone.fm/COMG8912583518.mp3",
+        "published": "2026-12-24T17:17:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 368,
+          "name": "Szoboszlai"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 154,
+          "name": "Palmer"
+        }
+      ],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": null,
+      "notes": "Uses his one free transfer. The transcript garbles the Liverpool midfielder as \"Boselighter\" and \"bodge like\". I read it as Szoboszlai, who would be sold for Palmer. The alternative was Gabriel (Arsenal defender) in place of Van Hecke, but he leans Palmer. No captain was named. Silva vs Van Hecke is a starting-XI dilemma, with a slight lean to Silva away at Spurs.",
+      "evidence": [
+        {
+          "at": "12:22",
+          "text": "Option one is the Boselighter Palmer."
+        },
+        {
+          "at": "13:48",
+          "text": "So yeah the plan is to boss light a Palmerle and attack these really good fixtures."
         }
       ]
     },

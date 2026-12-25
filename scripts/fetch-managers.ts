@@ -16,7 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { buildManagerTeams, DEFAULT_MANAGER_TEAMS_FILE, isFresh, latestStartedGameweek, managerTeamsSchema, MANAGERS, serializeManagerTeams, type ManagerTeams } from "../src/lib/creators";
+import { buildManagerTeams, DEFAULT_MANAGER_TEAMS_FILE, isFresh, latestStartedGameweek, managerTeamsSchema, MANAGER_IDS_SEASON, MANAGERS, serializeManagerTeams, type ManagerTeams } from "../src/lib/creators";
 import { DEFAULT_FPL_BASE_URL, DEFAULT_SNAPSHOT_FILE, createFplClient, type Bootstrap } from "../src/lib/fpl";
 import { seasonOf } from "../src/lib/recap/context";
 
@@ -45,6 +45,12 @@ async function main() {
   const bootstrap = snapshot?.bootstrap?.events ? snapshot.bootstrap : await client.getBootstrap();
   const season = seasonOf({ bootstrap, generatedAt: now.toISOString() });
 
+  if (season !== MANAGER_IDS_SEASON) {
+    const message = `The tracked managers' entry ids are for ${MANAGER_IDS_SEASON} and this is ${season}: nothing to fetch until they are updated (docs/new-season.md).`;
+    console.log(process.env.GITHUB_ACTIONS ? `::warning::${message}` : message);
+    return;
+  }
+
   const parsed = managerTeamsSchema.safeParse(readJson(out));
   const previous: ManagerTeams | null = parsed.success ? parsed.data : null;
   // The build fails on a file it can't read, so an unreadable one (an older
@@ -62,7 +68,10 @@ async function main() {
   }
   const event = bootstrap.events.find((e) => e.id === gameweek);
   const settled = Boolean(event?.finished && event.data_checked);
-  if (!values.force && isFresh(previous, { season, gameweek, settled, now })) {
+  // A manager added to the list since the file was written isn't in it yet, however fresh it is.
+  const known = new Set(previous?.managers.map((m) => m.id));
+  const added = MANAGERS.filter((m) => !known.has(m.id)).length;
+  if (!values.force && added === 0 && isFresh(previous, { season, gameweek, settled, now })) {
     console.log(`Manager teams for Gameweek ${gameweek} are still fresh (${previous!.generatedAt}): nothing to fetch.`);
     return;
   }

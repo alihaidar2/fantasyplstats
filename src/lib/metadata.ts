@@ -12,7 +12,7 @@
 import type { Metadata } from "next";
 import type { PlayerDetail } from "./fpl";
 import { formatSeason, type PublishedRecap } from "./recaps";
-import { managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
+import { absoluteUrl, creatorPath, FEED_PATH, FEED_TITLE, managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
 
 type OpenGraph = NonNullable<Metadata["openGraph"]>;
 
@@ -30,6 +30,11 @@ export const BASE_TWITTER = {
   images: [SITE_OG_IMAGE],
 } as const satisfies NonNullable<Metadata["twitter"]>;
 
+/** The RSS feed link in every page's <head>. A page's `alternates` replaces the layout's, so each page repeats it. */
+const FEED_ALTERNATE = {
+  "application/rss+xml": [{ url: absoluteUrl(FEED_PATH), title: FEED_TITLE }],
+} satisfies NonNullable<Metadata["alternates"]>["types"];
+
 /** Root layout metadata: site-wide defaults, no canonical (so not-found pages get none). */
 export const rootMetadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -39,6 +44,7 @@ export const rootMetadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  alternates: { types: FEED_ALTERNATE },
   openGraph: {
     ...BASE_OPEN_GRAPH,
     title: SITE_NAME,
@@ -63,7 +69,7 @@ export function pageMetadata({ title, description, path, absoluteTitle, openGrap
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: path, types: FEED_ALTERNATE },
     openGraph: {
       ...BASE_OPEN_GRAPH,
       title,
@@ -83,6 +89,16 @@ export const homeMetadata: Metadata = pageMetadata({
   absoluteTitle: true,
 });
 
+/** The Deadline briefing, named after the next gameweek (null once the season's last deadline has passed). */
+export function briefingMetadata(gameweek: number | null): Metadata {
+  return pageMetadata({
+    title: gameweek ? `FPL Gameweek ${gameweek} deadline briefing` : "FPL deadline briefing",
+    description:
+      "What to check before the next Fantasy Premier League deadline, on one page: what the experts and top managers are doing, fixtures, injuries, suspensions and price changes.",
+    path: PATHS.briefing,
+  });
+}
+
 export const fixturesMetadata: Metadata = pageMetadata({
   title: "FPL fixture difficulty matrix",
   description:
@@ -97,6 +113,13 @@ export const swingsMetadata: Metadata = pageMetadata({
   path: PATHS.swings,
 });
 
+export const rotationMetadata: Metadata = pageMetadata({
+  title: "FPL rotation planner: goalkeeper and defender pairs",
+  description:
+    "Which two Premier League clubs' fixtures fit together best, so you can start the cheap FPL goalkeeper or defender with the easier match each gameweek.",
+  path: PATHS.rotation,
+});
+
 export const playersMetadata: Metadata = pageMetadata({
   title: "FPL player stats",
   description:
@@ -107,7 +130,7 @@ export const playersMetadata: Metadata = pageMetadata({
 /** "—" is the transforms' placeholder for a missing team or position. */
 const known = (value: string) => (value && value !== "—" ? value : null);
 
-/** Metadata for /players/[id]/, built from the player's name, team, position and headline numbers. */
+/** Metadata for /players/[code]/, built from the player's name, team, position and headline numbers. */
 export function playerMetadata(player: PlayerDetail): Metadata {
   const team = known(player.teamName);
   const position = known(player.position);
@@ -124,7 +147,7 @@ export function playerMetadata(player: PlayerDetail): Metadata {
   return pageMetadata({
     title,
     description,
-    path: playerPath(player.id),
+    path: playerPath(player),
     openGraph: { type: "profile" },
   });
 }
@@ -184,6 +207,20 @@ export function creatorsMetadata(gameweeks: number): Metadata {
   return gameweeks > 0 ? metadata : { ...metadata, robots: { index: false } };
 }
 
+/** A creator's page, named after the newest gameweek they have a call for. */
+export function creatorMetadata(creator: { id: string; name: string; gameweek: number }): Metadata {
+  return pageMetadata({
+    title: `${creator.name}: FPL transfers and captain picks, Gameweek ${creator.gameweek}`,
+    description: `The transfers, captains and chips ${creator.name} said they were going with before each Fantasy Premier League deadline, taken from their free podcast, and how those calls turned out.`,
+    path: creatorPath(creator.id),
+  });
+}
+
+export const creatorNotFoundMetadata: Metadata = {
+  title: "Creator not found",
+  robots: { index: false },
+};
+
 /** The Elite teams page. Without the managers' teams it is a short explanation, so keep it out of search results. */
 export function creatorTeamsMetadata(hasTeams: boolean): Metadata {
   const metadata = pageMetadata({
@@ -194,6 +231,38 @@ export function creatorTeamsMetadata(hasTeams: boolean): Metadata {
   });
   return hasTeams ? metadata : { ...metadata, robots: { index: false } };
 }
+
+/** The Top managers page. Until a gameweek has been counted it is a short explanation, so keep it out of search results. */
+export function topManagersMetadata(hasCounts: boolean): Metadata {
+  const metadata = pageMetadata({
+    title: "What the top 1,000 FPL managers own, captain and buy",
+    description:
+      "Ownership, effective ownership, captains, transfers and chips of the top 1,000 Fantasy Premier League managers and of managers with several top-10k finishes, counted as groups each gameweek, beside everyone else.",
+    path: PATHS.topManagers,
+  });
+  return hasCounts ? metadata : { ...metadata, robots: { index: false } };
+}
+
+/** The Second opinions page. With fewer than two sources it is a short explanation, so keep it out of search results. */
+export function opinionsMetadata(gameweek: number | null): Metadata {
+  const metadata = pageMetadata({
+    title: gameweek ? `FPL second opinions: Gameweek ${gameweek} players, source by source` : "FPL second opinions",
+    description:
+      "Expected points, elite managers, creators and the crowd side by side for the Fantasy Premier League players worth discussing before the next deadline, and where they disagree.",
+    path: PATHS.opinions,
+  });
+  return gameweek ? metadata : { ...metadata, robots: { index: false } };
+}
+
+/** The visitor's own watchlist: it is built empty, so it stays out of search results and the sitemap. */
+export const watchlistMetadata: Metadata = {
+  ...pageMetadata({
+    title: "Your FPL watchlist",
+    description: "The Fantasy Premier League players you've starred: price and availability changes since, form, expected points and next fixtures.",
+    path: PATHS.watchlist,
+  }),
+  robots: { index: false },
+};
 
 /** A tracked manager's page: their name and gameweek in the title. */
 export function managerMetadata(manager: { id: string; name: string; gameweek: number }): Metadata {

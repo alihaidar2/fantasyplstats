@@ -149,7 +149,6 @@ export const snapshotLiveSchema = z.object({
   status: eventStatusSchema,
 });
 
-export type LiveStats = z.infer<typeof liveStatsSchema>;
 export type SnapshotLiveStats = z.infer<typeof snapshotLiveStatsSchema>;
 export type SnapshotLive = z.infer<typeof snapshotLiveSchema>;
 export type LiveExplain = z.infer<typeof liveExplainSchema>;

@@ -22,6 +22,8 @@ export type HubBootstrap = Pick<Bootstrap, "teams" | "element_types" | "elements
 /** The few fields every hub list shows for a player. */
 export interface HubPlayer {
   id: number;
+  /** FPL's number for the player in every season (playerPath). */
+  code: number;
   /** FPL's short name ("Saka"). */
   name: string;
   /** First and second name, for tooltips. */
@@ -60,6 +62,7 @@ export function hubPlayers(bootstrap: Pick<HubBootstrap, "teams" | "element_type
   const positions = new Map(bootstrap.element_types.map((p) => [p.id, p.singular_name_short]));
   return (e: Element): HubPlayer => ({
     id: e.id,
+    code: e.code,
     name: e.web_name.trim() || fullNameOf(e),
     fullName: fullNameOf(e),
     team: teams.get(e.team) ?? "—",

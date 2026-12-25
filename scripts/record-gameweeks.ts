@@ -1,19 +1,24 @@
 // Record raw FPL responses for settled gameweeks into test/fixtures/gameweeks/,
 // for the recap eval harness (PLAN.md step 5b, item 2). Not part of the build.
 //
-//   npx tsx scripts/record-gameweeks.ts                # GW1–12, settled ones only
-//   npx tsx scripts/record-gameweeks.ts --to 10        # GW1–10
+//   npm run recap:record                               # settled gameweeks not recorded yet
+//   npm run recap:record -- --from 10 --to 10 --out /tmp/gw10
 //
 // Options:
-//   --from <n>, --to <n>   gameweek range (default 1–12)
+//   --from <n>             first gameweek (default: the one after the last recorded)
+//   --to <n>               last gameweek (default: the latest settled one)
 //   --out <dir>            output folder (default test/fixtures/gameweeks)
 //   --allow-unsettled      also record gameweeks that are not yet finished and
 //                          data-checked (their points are provisional; avoid)
 //
+// Gameweeks already in the output folder and outside the range are kept as
+// they are. The shared files (bootstrap-static, element-history, manifest) are
+// written again for all of them together.
+//
 // FPL_BASE_URL overrides the API root. Every request goes through one limiter
 // (at most 5 in flight). See test/fixtures/gameweeks/README.md for the layout.
 
-import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -73,6 +78,14 @@ const PLAYER_FIELDS = [
   "element_type",
 ] as const;
 
+/**
+ * `stats` fields FPL added after GW1–10 were recorded. They are left out so
+ * every recording has the same fields; nothing on the site reads them.
+ */
+const DROPPED_LIVE_STATS = new Set(["can_auto_sub_in", "can_auto_sub_out"]);
+
+const recordedManifestSchema = z.object({ gameweeks: z.array(z.number().int()) });
+
 function pick(row: Record<string, unknown>, fields: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(fields.map((field) => [field, row[field]]));
 }
@@ -115,18 +128,18 @@ const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 async function main() {
   const { values } = parseArgs({
     options: {
-      from: { type: "string", default: "1" },
-      to: { type: "string", default: "12" },
+      from: { type: "string" },
+      to: { type: "string" },
       out: { type: "string", default: "test/fixtures/gameweeks" },
       "allow-unsettled": { type: "boolean", default: false },
     },
   });
-  const from = Number(values.from);
-  const to = Number(values.to);
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to > 38 || from > to) {
-    throw new Error(`Invalid gameweek range ${values.from}–${values.to}`);
-  }
   const out = resolve(values.out!);
+  // What the folder already holds: kept, unless this run records it again.
+  const manifestFile = join(out, "manifest.json");
+  const recorded = existsSync(manifestFile)
+    ? recordedManifestSchema.parse(JSON.parse(readFileSync(manifestFile, "utf8"))).gameweeks
+    : [];
   const root = (process.env.FPL_BASE_URL || DEFAULT_FPL_BASE_URL).replace(/\/+$/, "");
   const started = Date.now();
 
@@ -206,6 +219,12 @@ async function main() {
   rawBootstrapSchema.parse(bootstrapBody);
   const bootstrapRaw = bootstrapBody as z.infer<typeof rawBootstrapSchema>;
 
+  const from = values.from === undefined ? Math.max(0, ...recorded) + 1 : Number(values.from);
+  const settled = bootstrapRaw.events.filter((e) => e.finished && e.data_checked).map((e) => e.id);
+  const to = values.to === undefined ? Math.max(from, ...settled) : Number(values.to);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to > 38 || from > to) {
+    throw new Error(`Invalid gameweek range ${from}–${to}`);
+  }
   const requested = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const skipped: Array<{ gameweek: number; reason: string }> = [];
   const gameweeks = requested.filter((gw) => {
@@ -223,7 +242,11 @@ async function main() {
     }
     return true;
   });
-  if (!gameweeks.length) throw new Error("No settled gameweeks in the requested range.");
+  if (!gameweeks.length) {
+    throw new Error(`No settled gameweeks to record in GW${from}–${to}. Already recorded: ${recorded.join(", ") || "none"}.`);
+  }
+  const kept = recorded.filter((gw) => !gameweeks.includes(gw));
+  const all = [...kept, ...gameweeks].sort((a, b) => a - b);
 
   // 2. Per gameweek: fixtures, live and dream team.
   const perGameweek = await Promise.all(
@@ -237,15 +260,18 @@ async function main() {
     }),
   );
 
-  // Players who played (minutes > 0) in any recorded gameweek.
+  // Players who played (minutes > 0) in any recorded gameweek, kept ones included.
   const played = new Set<number>();
-  for (const { live } of perGameweek) {
+  const keptLive = kept.map((gw) => ({
+    live: liveSchema.parse(JSON.parse(readFileSync(join(out, gwDir(gw), "live.json"), "utf8"))),
+  }));
+  for (const { live } of [...keptLive, ...perGameweek]) {
     for (const element of live.elements) if (element.stats.minutes > 0) played.add(element.id);
   }
 
   // 3. element-summary history for those players, through the client (which
   // validates it and keeps only the fields step 5a's schema keeps).
-  const last = Math.max(...gameweeks);
+  const last = Math.max(...all);
   const ids = [...played].sort((a, b) => a - b);
   const history: Record<string, HistoryEntry[]> = {};
   await Promise.all(
@@ -276,8 +302,12 @@ async function main() {
     mkdirSync(dir, { recursive: true });
     // Drop players with no minutes and no points: they add ~half the file and
     // nothing else (an absent player played 0 minutes and scored 0).
-    const elements = (liveRaw as { elements: Array<{ stats: { minutes: number; total_points: number } }> })
-      .elements.filter((e) => e.stats.minutes > 0 || e.stats.total_points !== 0);
+    const elements = (liveRaw as { elements: Array<{ stats: { minutes: number; total_points: number } }> }).elements
+      .filter((e) => e.stats.minutes > 0 || e.stats.total_points !== 0)
+      .map((e) => ({
+        ...e,
+        stats: Object.fromEntries(Object.entries(e.stats).filter(([name]) => !DROPPED_LIVE_STATS.has(name))),
+      }));
     writeJson(join(dir, "fixtures.json"), lines(fixtures));
     writeJson(join(dir, "live.json"), `{"elements": ${lines(elements)}}`);
     writeJson(join(dir, "dream-team.json"), JSON.stringify(dreamTeam, null, 2));
@@ -289,7 +319,7 @@ async function main() {
   const manifest = {
     recordedAt: new Date().toISOString(),
     source: root,
-    gameweeks,
+    gameweeks: all,
     skipped,
     players: playersOut.length,
     historyPlayers: ids.length,
@@ -298,11 +328,13 @@ async function main() {
   writeJson(join(out, "manifest.json"), JSON.stringify(manifest, null, 2));
 
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  const mb = (folderSize(out) / 1024 / 1024).toFixed(2);
+  const size = (dir: string) => `${(folderSize(dir) / 1024 / 1024).toFixed(2)} MB`;
   console.log(
     `Recorded GW${gameweeks.join(", GW")} (${ids.length} players' history, ${requests} requests, ${seconds}s) ` +
-      `into ${relative(process.cwd(), out)}: ${mb} MB.`,
+      `into ${relative(process.cwd(), out)}: ${size(out)}.`,
   );
+  for (const gw of gameweeks) console.log(`GW${gw}: ${size(join(out, gwDir(gw)))}`);
+  if (kept.length) console.log(`Kept as they were: GW${kept.join(", GW")}`);
   for (const { gameweek, reason } of skipped) console.log(`Skipped GW${gameweek}: ${reason}`);
 }
 

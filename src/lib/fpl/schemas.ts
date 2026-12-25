@@ -56,7 +56,13 @@ export const elementTypeSchema = z.object({
 });
 
 export const elementSchema = z.object({
+  /** This season's number for the player. FPL gives it to someone else next season. */
   id: z.number().int().positive(),
+  /**
+   * The player's number in every season: his page's address (playerPath).
+   * 0 when unknown: snapshots and recordings made before the site kept it.
+   */
+  code: z.number().int().nonnegative().default(0),
   first_name: z.string(),
   second_name: z.string(),
   web_name: z.string(),

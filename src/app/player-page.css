@@ -1,0 +1,504 @@
+/*
+ * The player page (src/app/players/[code]/page.tsx and
+ * src/components/features/players/). Part of the site's one stylesheet, like
+ * the charts' styles that import it, and for the same reason: there is a page
+ * per player (~700), so its elements carry a handful of short classes and
+ * everything else is styled from here, under `.pp`. Colours and the shared
+ * pieces (panel, kicker, sec-title, chip, pos, fx, stats, bar, btn) are in
+ * globals.css.
+ */
+.pp {
+  display: flex;
+  flex-direction: column;
+
+  /* ── The band: shirt tile, name, chips, actions; the next fixtures on the right. ── */
+  .band > div:first-child {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 16px;
+  }
+  .band h1 {
+    font-size: 38px;
+  }
+  .band h1.long {
+    font-size: 30px;
+  }
+  .crumb {
+    grid-column: 1 / -1;
+    margin-bottom: 6px;
+  }
+  .crumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+  }
+  .crumb li + li::before {
+    content: "/";
+    margin-right: 8px;
+    opacity: 0.7;
+  }
+  .crumb a {
+    display: inline-block;
+    padding: 6px 0;
+  }
+  /* The shirt on the position's tint, framed like a sticker. */
+  .tile {
+    position: relative;
+    display: grid;
+    grid-area: 2 / 1;
+    place-items: center;
+    height: 112px;
+    border: 5px solid #fff;
+    border-radius: 18px;
+    background: var(--pos-tint, var(--sunk));
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
+  }
+  .tile .pos {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+  }
+  .tile .shirt {
+    width: 66px;
+    height: 63px;
+    margin-top: 14px;
+  }
+  .tags,
+  .band .lead,
+  .band .actions {
+    grid-column: 1 / -1;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  /* The "?" or "!" of a flagged player. */
+  .tags b {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin-right: 7px;
+    border-radius: 10px;
+    background: #fff;
+    color: #0c5a33;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .band .lead {
+    font-size: 16px;
+  }
+  /* His availability: two lines high whatever it says, so news arriving after the page moves nothing. */
+  .band .now {
+    min-height: 2lh;
+  }
+  .band .actions .btn {
+    flex: 1;
+    padding-inline: 12px;
+  }
+  /* On a phone the star stands alone; its word is still read out. */
+  .band .actions .watch-btn {
+    flex: none;
+    width: 50px;
+    padding: 0;
+  }
+  .watch-btn span {
+    @apply sr-only;
+  }
+
+  /* The next fixtures: a card on the grass. */
+  .nx {
+    padding: 14px;
+  }
+  .nx ol {
+    margin: 10px 0 12px;
+  }
+
+  /* The model's estimate under the fixtures: three figures and where they come from. */
+  .xp {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--row-line);
+  }
+  .xp h3 {
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--subtle);
+  }
+  /* With no fixtures listed above it, the estimate is the whole card. */
+  .xp.only {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .xp dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 6px 0 8px;
+  }
+  .xp dt {
+    font-size: 13px;
+    color: var(--subtle);
+  }
+  .xp dd {
+    font-size: 22px;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+  .xp p {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--subtle);
+  }
+  .xp p b {
+    font-weight: 650;
+    color: var(--fg);
+  }
+  .xp a {
+    color: var(--brand);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  @media (width >= 48rem) {
+    .band > div:first-child {
+      grid-template-columns: 176px minmax(0, 1fr);
+      align-items: end;
+      gap: 0 28px;
+    }
+    .band h1 {
+      font-size: 54px;
+    }
+    .band h1.long {
+      font-size: 42px;
+    }
+    .crumb {
+      grid-column: 2;
+      margin-bottom: 4px;
+    }
+    .tile {
+      grid-area: 1 / 1 / span 3;
+      height: 190px;
+      border-width: 7px;
+      border-radius: 22px;
+    }
+    .tile .pos {
+      top: 8px;
+      left: 8px;
+    }
+    .tile .shirt {
+      width: 112px;
+      height: 107px;
+      margin-top: 12px;
+    }
+    .tags {
+      grid-column: 2;
+      margin-top: 14px;
+    }
+    .band .lead {
+      font-size: 18px;
+    }
+    .band .actions .btn {
+      flex: none;
+      padding-inline: 24px;
+    }
+    .band .actions .watch-btn {
+      width: auto;
+      padding-inline: 20px;
+    }
+    .watch-btn span {
+      @apply not-sr-only;
+    }
+    .nx {
+      padding: 20px 22px 22px;
+    }
+    .nx ol {
+      gap: 10px 8px;
+      margin: 12px 0 14px;
+    }
+  }
+  @media (width >= 62.5rem) {
+    .nx {
+      max-width: 470px;
+      margin-left: auto;
+    }
+  }
+
+  /* ── The six key figures: the shared figure strip, with a coloured lead in a note ("▲ £0.4m since GW1"). ── */
+  .strip b {
+    font-weight: 650;
+    color: var(--fg);
+  }
+  .strip .up {
+    color: var(--brand);
+  }
+  .strip .dn {
+    color: var(--danger);
+  }
+
+  /* ── Sections: a title on the page, then cards. ── */
+  > section {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    margin-top: 40px;
+  }
+  > section .panel {
+    min-width: 0;
+    padding: 18px 16px;
+  }
+  .panel > h3 {
+    margin-bottom: 12px;
+  }
+  .sh {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+  }
+  .two,
+  .sg {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  @media (width >= 48rem) {
+    > section {
+      gap: 18px;
+      margin-top: 52px;
+    }
+    > section .panel {
+      padding: 22px 24px;
+    }
+    .two,
+    .sg {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+  }
+  @media (width >= 68.75rem) {
+    .sg {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* Who owns him: the tracked and proven managers over everyone, one bar above the other. */
+  .own {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 14px;
+    margin-top: 18px;
+    font-size: 15px;
+  }
+  .own dd + dd {
+    min-width: 3.2em;
+    font-weight: 700;
+    text-align: right;
+  }
+  .own dd:nth-last-of-type(2) span span {
+    background: var(--subtle);
+  }
+
+  /* Three figures in wells under the price chart. */
+  .mv {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .mv div {
+    padding: 8px 10px;
+    border-radius: 14px;
+    background: var(--sunk);
+  }
+  .mv dt {
+    font-size: 13px;
+    color: var(--subtle);
+  }
+  .mv dd {
+    font-size: 15px;
+    font-weight: 750;
+  }
+  @media (width >= 48rem) {
+    .mv {
+      gap: 10px;
+    }
+    .mv div {
+      padding: 9px 14px;
+    }
+    .mv dt {
+      font-size: 14px;
+    }
+    .mv dd {
+      font-size: 17px;
+    }
+  }
+
+  /* The season's figures: two columns of rows on a phone, one in each card from there. */
+  .sg .stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 22px;
+    margin-top: -4px;
+  }
+  .sg .stats > div {
+    font-size: 15px;
+  }
+  .sg .stats > :is(:first-child, :nth-child(2)) {
+    border-top: 0;
+  }
+  .sg abbr {
+    text-decoration: none;
+  }
+  @media (width >= 48rem) {
+    .sg .stats {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sg .stats > :nth-child(2) {
+      border-top: 1px solid var(--row-line);
+    }
+  }
+
+  /*
+   * Every gameweek's figures (drawn in the browser, on request). A table from
+   * 1024 px. Below that each gameweek is two lines: its number and points,
+   * then the figures that aren't zero, each followed by its name (data-u).
+   * "All figures" adds the columns marked x.
+   */
+  .gwt {
+    width: 100%;
+    font-size: 15px;
+  }
+  .gwt thead th {
+    padding: 8px 8px 10px;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--subtle);
+  }
+  .gwt :is(td, tbody th) {
+    height: 46px;
+    padding: 0 8px;
+    border-top: 1px solid var(--row-line);
+    font-weight: 400;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .gwt tr > :first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+  .gwt tr > :last-child {
+    padding-right: 0;
+  }
+  .gwt tbody b {
+    display: inline-block;
+    min-width: 30px;
+    padding: 0 6px;
+    border-radius: 9px;
+    background: var(--sunk);
+    font-size: 14px;
+    line-height: 28px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .gwt td:nth-child(2) {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .gwt .z {
+    color: var(--subtle);
+  }
+  .gwt tbody tr:hover > * {
+    background: var(--sunk);
+  }
+  .all {
+    display: none;
+  }
+  @media (width < 64rem) {
+    .gwt,
+    .gwt tbody {
+      display: block;
+    }
+    .gwt thead {
+      display: none;
+    }
+    .gwt tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      padding: 10px 0;
+    }
+    .gwt tr + tr {
+      border-top: 1px solid var(--row-line);
+    }
+    .gwt :is(td, tbody th) {
+      height: auto;
+      padding: 0;
+      border: 0;
+    }
+    .gwt tbody th {
+      flex: 1;
+    }
+    .gwt tbody b::before {
+      content: "GW";
+    }
+    .gwt td:nth-child(2) {
+      font-size: 21px;
+    }
+    .gwt td:nth-child(2)::after {
+      content: " pts";
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: 0;
+      color: var(--subtle);
+    }
+    /* The second line starts after the points. */
+    .gwt td:nth-child(3) {
+      margin-left: 0;
+    }
+    .gwt tr::after {
+      content: "";
+      flex-basis: 100%;
+      order: 1;
+    }
+    .gwt td:nth-child(n + 3) {
+      order: 2;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .gwt td:nth-child(n + 3)::after {
+      content: " " attr(data-u);
+      font-weight: 400;
+      color: var(--subtle);
+    }
+    .gwt td:nth-child(n + 3):is(.z, .x) {
+      display: none;
+    }
+    .gwt.full td:nth-child(n + 3) {
+      display: block;
+      color: var(--fg);
+    }
+    .gwt tbody tr:hover > * {
+      background: none;
+    }
+    .all {
+      display: inline-flex;
+      justify-self: center;
+      margin-top: 12px;
+    }
+  }
+}

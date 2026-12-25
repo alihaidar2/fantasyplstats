@@ -1,30 +1,40 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { IntentLink } from "@/components/common/intent-link";
 import { ThemeToggle } from "@/components/common/theme-toggle";
-import { activeTab, buildNav, navState, normalisePath, TAB_BAR, type NavGameweeks, type NavSection } from "@/lib/nav";
+import { SearchButton } from "@/components/layout/search-button";
+import { activeTab, buildNav, currentTopLink, navState, normalisePath, TAB_BAR, TOP_LINKS, type NavGameweeks, type NavSection } from "@/lib/nav";
 import { PATHS, SITE_NAME } from "@/lib/site";
-import { cn } from "@/lib/utils";
 
-// The site's navigation, on every page.
+// The site's navigation, on every page: one header bar on the grass.
 //
-// From `md` up: a sidebar with the logo, the overview link and a group of
-// links per section (src/lib/nav.ts), and the theme toggle at the bottom.
+// From the `nav` breakpoint (1240 px) up: the logo, Home, one item per section
+// (src/lib/nav.ts), the next deadline (a link to its briefing) and the theme
+// button. A section with several pages is a <details> menu, so its links are
+// in the HTML and open without JavaScript; the browser keeps one open at a
+// time (they share a name). Script adds what <details> lacks: Escape closes a
+// menu and puts focus back on its summary, and clicking or tabbing out of it,
+// or following a link, closes it.
 //
-// Below `md`: a top bar (logo, next deadline, Menu button) and a bottom tab
+// Below that: the logo, the deadline and a Menu button, and a floating tab
 // bar (Home, Fixtures, Players, Live, More). Menu and More open the same
-// panel with every section's links (the disclosure pattern: ordinary links,
-// with aria-expanded on the buttons). Escape closes it and puts focus back on
-// the button that opened it; clicking outside it, moving focus out of it or
-// following a link closes it too. It is only in the DOM while open, so it
-// adds nothing to each page's HTML.
+// panel with every section's links and the theme choice (the disclosure
+// pattern: ordinary links, with aria-expanded on the buttons), under a button
+// for the site-wide search (search-button.tsx), which the bar has too. Escape closes
+// it and puts focus back on the button that opened it; clicking outside it,
+// moving focus out of it or following a link closes it too. Opening it from
+// More moves focus into it. It is only in the DOM while open, so it adds
+// nothing to each page's HTML.
 //
 // The current page's link gets aria-current="page". A page with no link of
-// its own (a player, a match) highlights its section's main link instead.
-// Styles are the nav-* and tab classes in globals.css.
+// its own (a player, a match) highlights its section's item instead.
+// The links fetch their page on intent, not on sight (intent-link.tsx).
+// Styles are the topbar, nav-*, tab and icon-btn classes in globals.css (the
+// icons are CSS masks there, so no page carries their SVG), joined with clsx
+// rather than cn: nothing here overrides a class, and cn would put
+// tailwind-merge (about 8 KB gzipped) on every page.
 
 export interface NavDeadline {
   gameweek: number;
@@ -41,31 +51,23 @@ function useNav(gameweeks: NavGameweeks) {
   const segment = useSelectedLayoutSegment();
   const sections = React.useMemo(() => buildNav(gameweeks), [gameweeks]);
   const tab = activeTab(pathname, segment);
-  return { sections, ...navState(sections, pathname, segment), home: tab === "home", tab, path: normalisePath(pathname) };
+  return { sections, ...navState(sections, pathname, segment), top: currentTopLink(pathname, segment), tab, path: normalisePath(pathname) };
 }
 
-function Logo({ small = false }: { small?: boolean }) {
+function Logo({ onClick }: { onClick?: () => void }) {
   return (
-    <Link href={PATHS.home} className={cn("flex items-center gap-2.5 font-bold text-fg", small ? "text-base" : "px-2 text-[17px]")}>
-      <span
-        aria-hidden
-        className={cn(
-          "inline-flex items-center justify-center rounded-md border-[1.5px] border-brand font-mono text-brand",
-          small ? "size-6 text-[10px]" : "size-[26px] text-[11px]",
-        )}
-      >
-        fs
-      </span>
+    <IntentLink href={PATHS.home} className="logo" onClick={onClick}>
       {SITE_NAME}
-    </Link>
+    </IntentLink>
   );
 }
 
+/** The phone menu's lists: the top links, then a labelled list per section. */
 function Groups({
   sections,
   active,
   current,
-  home,
+  top,
   idPrefix,
   onNavigate,
   className,
@@ -73,7 +75,8 @@ function Groups({
   sections: NavSection[];
   active: string | null;
   current: string | null;
-  home: boolean;
+  /** The current page, when it is one of the links above the sections. */
+  top: string | null;
   idPrefix: string;
   onNavigate?: () => void;
   className?: string;
@@ -81,11 +84,13 @@ function Groups({
   return (
     <div className={className}>
       <ul className="nav-list">
-        <li>
-          <Link href={PATHS.home} aria-current={home ? "page" : undefined} onClick={onNavigate}>
-            Overview
-          </Link>
-        </li>
+        {TOP_LINKS.map((link) => (
+          <li key={link.href}>
+            <IntentLink href={link.href} aria-current={link.href === top ? "page" : undefined} onClick={onNavigate}>
+              {link.label}
+            </IntentLink>
+          </li>
+        ))}
       </ul>
       {sections.map((section) => {
         const isActive = section.id === active;
@@ -98,14 +103,14 @@ function Groups({
             <ul aria-labelledby={`${idPrefix}-${section.id}`} className="nav-list">
               {section.links.map((link) => (
                 <li key={link.href}>
-                  <Link
+                  <IntentLink
                     href={link.href}
                     aria-current={link.href === current ? "page" : undefined}
                     data-active={(isActive && current === null && link.href === section.href) || undefined}
                     onClick={onNavigate}
                   >
                     {link.label}
-                  </Link>
+                  </IntentLink>
                 </li>
               ))}
             </ul>
@@ -116,140 +121,55 @@ function Groups({
   );
 }
 
-function Sidebar({ gameweeks }: Readonly<{ gameweeks: NavGameweeks }>) {
-  const { sections, active, current, home } = useNav(gameweeks);
+/** The desktop menu's items: Home, then a link or a <details> menu per section. */
+function DesktopMenu({
+  sections,
+  active,
+  current,
+  top,
+  onNavigate,
+}: Readonly<{ sections: NavSection[]; active: string | null; current: string | null; top: string | null; onNavigate: () => void }>) {
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[220px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-line px-3.5 py-5 md:flex">
-      <Logo />
-      <nav aria-label="Main">
-        <Groups sections={sections} active={active} current={current} home={home} idPrefix="nav" className="flex flex-col gap-3" />
-      </nav>
-      <ThemeToggle className="mt-auto" />
-    </aside>
-  );
-}
-
-function PhoneNav({ gameweeks, deadline }: Readonly<{ gameweeks: NavGameweeks; deadline: NavDeadline | null }>) {
-  const { sections, active, current, home, tab, path } = useNav(gameweeks);
-  const [open, setOpen] = React.useState(false);
-  const menuButton = React.useRef<HTMLButtonElement>(null);
-  const moreButton = React.useRef<HTMLButtonElement>(null);
-  const opener = React.useRef<HTMLButtonElement | null>(null);
-  const panel = React.useRef<HTMLElement>(null);
-  const id = "mnav";
-
-  const toggle = (button: HTMLButtonElement | null) => {
-    opener.current = button;
-    setOpen((o) => !o);
-  };
-
-  React.useEffect(() => {
-    if (!open) return;
-    const inside = (target: EventTarget | null) =>
-      target instanceof Node &&
-      [panel.current, menuButton.current, moreButton.current].some((el) => el?.contains(target));
-    const onPointerDown = (event: PointerEvent) => {
-      if (!inside(event.target)) setOpen(false);
-    };
-    const onFocusIn = (event: FocusEvent) => {
-      if (!inside(event.target)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        opener.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("focusin", onFocusIn);
-    document.addEventListener("keydown", onKeyDown);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = overflow;
-    };
-  }, [open]);
-
-  const close = () => setOpen(false);
-
-  return (
-    <>
-      <div className="sticky top-0 z-40 border-b border-line bg-canvas md:hidden">
-        <div className="flex items-center gap-2.5 px-4 py-2.5">
-          <Logo small />
-          {deadline && (
-            <p className="ml-auto font-mono text-[11px] font-bold text-gold">
-              <span className="sr-only">Next deadline: </span>
-              <time dateTime={deadline.time} title={`Gameweek ${deadline.gameweek} deadline: ${deadline.label}`}>
-                GW{deadline.gameweek} · {deadline.short}
-              </time>
-            </p>
-          )}
-          <button
-            ref={menuButton}
-            type="button"
-            aria-label="Menu"
-            aria-expanded={open}
-            aria-controls={`${id}-menu`}
-            onClick={() => toggle(menuButton.current)}
-            className={cn("icon-btn", !deadline && "ml-auto")}
-          >
-            {open ? <X className="size-[18px]" aria-hidden /> : <Menu className="size-[18px]" aria-hidden />}
-          </button>
-        </div>
-        {open && (
-          <nav
-            ref={panel}
-            id={`${id}-menu`}
-            aria-label="Main"
-            className="absolute inset-x-0 top-full h-[calc(100dvh-65px)] overflow-y-auto bg-canvas px-4 pt-3 pb-28"
-          >
-            <Groups
-              sections={sections}
-              active={active}
-              current={current}
-              home={home}
-              idPrefix={id}
-              onNavigate={close}
-              className="nav-list-lg mx-auto grid max-w-2xl gap-x-6 gap-y-4 sm:grid-cols-2"
-            />
-            <ThemeToggle large className="mx-auto mt-6 max-w-2xl" />
-          </nav>
-        )}
-      </div>
-
-      <nav
-        aria-label="Shortcuts"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-panel px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden"
-      >
-        {TAB_BAR.map((t) => (
-          <Link
-            key={t.id}
-            href={t.href}
-            className="tab"
-            aria-current={tab !== null && path === t.href ? "page" : undefined}
-            data-active={(!open && tab === t.id) || undefined}
-            onClick={close}
-          >
-            {t.label}
-          </Link>
-        ))}
-        <button
-          ref={moreButton}
-          type="button"
-          aria-expanded={open}
-          aria-controls={`${id}-menu`}
-          onClick={() => toggle(moreButton.current)}
-          className="tab"
-          data-active={open || tab === "more" || undefined}
-        >
-          More
-        </button>
-      </nav>
-    </>
+    <nav aria-label="Main" className="nav-d">
+      <IntentLink href={PATHS.home} className="nav-item" aria-current={top === PATHS.home ? "page" : undefined} onClick={onNavigate}>
+        Home
+      </IntentLink>
+      {sections.map((section) => {
+        const isActive = section.id === active;
+        if (section.links.length === 1) {
+          const isCurrent = section.href === current;
+          return (
+            <IntentLink
+              key={section.id}
+              href={section.href}
+              className="nav-item"
+              aria-current={isCurrent ? "page" : undefined}
+              data-active={(isActive && !isCurrent) || undefined}
+              onClick={onNavigate}
+            >
+              {section.label}
+            </IntentLink>
+          );
+        }
+        return (
+          <details key={section.id} name="nav">
+            <summary className="nav-item" data-active={isActive || undefined}>
+              {section.label}
+              {isActive && <span className="sr-only"> (current section)</span>}
+            </summary>
+            <ul>
+              {section.links.map((link) => (
+                <li key={link.href}>
+                  <IntentLink href={link.href} aria-current={link.href === current ? "page" : undefined} onClick={onNavigate}>
+                    {link.label}
+                  </IntentLink>
+                </li>
+              ))}
+            </ul>
+          </details>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -257,10 +177,180 @@ export default function SiteNav({
   gameweeks,
   deadline,
 }: Readonly<{ gameweeks: NavGameweeks; deadline: NavDeadline | null }>) {
+  const { sections, active, current, top, tab, path } = useNav(gameweeks);
+  /** Which panel is open: the phone menu or the desktop theme choice. */
+  const [open, setOpen] = React.useState<"menu" | "theme" | null>(null);
+  const bar = React.useRef<HTMLElement>(null);
+  const menuButton = React.useRef<HTMLButtonElement>(null);
+  const moreButton = React.useRef<HTMLButtonElement>(null);
+  const themeButton = React.useRef<HTMLButtonElement>(null);
+  const search = React.useRef<HTMLAnchorElement>(null);
+  const opener = React.useRef<HTMLButtonElement | null>(null);
+  const panel = React.useRef<HTMLElement>(null);
+  const themePanel = React.useRef<HTMLDivElement>(null);
+  const id = "mnav";
+  const menuOpen = open === "menu";
+
+  const toggle = (which: "menu" | "theme", button: HTMLButtonElement | null) => {
+    opener.current = button;
+    setOpen((o) => (o === which ? null : which));
+  };
+
+  /** Closes the <details> menus, except one that holds `keep`. */
+  const closeMenus = (keep?: EventTarget | null) => {
+    for (const menu of bar.current?.querySelectorAll<HTMLDetailsElement>("details[open]") ?? []) {
+      if (!(keep instanceof Node && menu.contains(keep))) menu.open = false;
+    }
+  };
+
+  // The desktop <details> menus: close on Escape (focus back on the summary), and on a click or focus outside.
+  React.useEffect(() => {
+    const onOutside = (event: Event) => closeMenus(event.target);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      for (const menu of bar.current?.querySelectorAll<HTMLDetailsElement>("details[open]") ?? []) {
+        const focused = menu.contains(document.activeElement);
+        menu.open = false;
+        if (focused) menu.querySelector("summary")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("focusin", onOutside);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("focusin", onOutside);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  // The phone menu and the theme choice.
+  React.useEffect(() => {
+    if (!open) return;
+    // The menu comes before the tab bar in the page, so from More the next Tab
+    // would leave it (and close it): start inside it instead.
+    if (opener.current === moreButton.current) panel.current?.focus();
+    const inside = (target: EventTarget | null) =>
+      target instanceof Node &&
+      [panel.current, themePanel.current, menuButton.current, moreButton.current, themeButton.current].some((el) => el?.contains(target));
+    const onOutside = (event: Event) => {
+      if (!inside(event.target)) setOpen(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(null);
+        opener.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("focusin", onOutside);
+    document.addEventListener("keydown", onKeyDown);
+    // The phone menu covers the page: don't let the page scroll behind it.
+    const overflow = document.body.style.overflow;
+    if (open === "menu") document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("focusin", onOutside);
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = overflow;
+    };
+  }, [open]);
+
+  const close = () => {
+    setOpen(null);
+    closeMenus();
+  };
+
   return (
     <>
-      <Sidebar gameweeks={gameweeks} />
-      <PhoneNav gameweeks={gameweeks} deadline={deadline} />
+      <header ref={bar} className="topbar">
+        <div>
+          <Logo onClick={close} />
+          <DesktopMenu sections={sections} active={active} current={current} top={top} onNavigate={close} />
+          <span className="max-nav:hidden flex-1" />
+          <IntentLink href={PATHS.briefing} onClick={close} className="deadline" aria-current={top === PATHS.briefing ? "page" : undefined}>
+            {deadline ? (
+              <>
+                <span className="sr-only">Deadline briefing, next deadline: </span>
+                <time dateTime={deadline.time} title={`Gameweek ${deadline.gameweek} deadline: ${deadline.label}`}>
+                  GW{deadline.gameweek} {deadline.short}
+                </time>
+              </>
+            ) : (
+              "Briefing"
+            )}
+          </IntentLink>
+          <SearchButton ref={search} sections={sections} />
+          <div className="max-nav:hidden relative">
+            <button
+              ref={themeButton}
+              type="button"
+              aria-label="Colour theme"
+              aria-expanded={open === "theme"}
+              aria-controls="theme-menu"
+              onClick={() => toggle("theme", themeButton.current)}
+              className="icon-btn"
+            />
+            {open === "theme" && (
+              <div ref={themePanel} id="theme-menu" className="popover">
+                <ThemeToggle />
+              </div>
+            )}
+          </div>
+          <button
+            ref={menuButton}
+            type="button"
+            aria-label="Menu"
+            aria-expanded={menuOpen}
+            aria-controls={`${id}-menu`}
+            onClick={() => toggle("menu", menuButton.current)}
+            className="icon-btn menu nav:hidden"
+          />
+        </div>
+        {menuOpen && (
+          <nav ref={panel} id={`${id}-menu`} aria-label="Main" tabIndex={-1} className="nav-panel">
+            <button type="button" className="menu-search" onClick={() => search.current?.click()}>
+              Search players, clubs and pages
+            </button>
+            <Groups
+              sections={sections}
+              active={active}
+              current={current}
+              top={top}
+              idPrefix={id}
+              onNavigate={close}
+              className="mx-auto grid max-w-2xl gap-x-6 gap-y-2 sm:grid-cols-2"
+            />
+            <ThemeToggle className="mx-auto mt-6 max-w-2xl" />
+          </nav>
+        )}
+      </header>
+
+      <nav aria-label="Shortcuts" className="tabs">
+        {TAB_BAR.map((t) => (
+          <IntentLink
+            key={t.id}
+            href={t.href}
+            className="tab"
+            aria-current={tab !== null && path === t.href ? "page" : undefined}
+            data-active={(!menuOpen && tab === t.id) || undefined}
+            onClick={close}
+          >
+            {t.label}
+          </IntentLink>
+        ))}
+        <button
+          ref={moreButton}
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls={`${id}-menu`}
+          onClick={() => toggle("menu", moreButton.current)}
+          className="tab"
+          data-active={menuOpen || tab === "more" || undefined}
+        >
+          More
+        </button>
+      </nav>
     </>
   );
 }

@@ -19,10 +19,9 @@ import {
   type Bootstrap,
   type ElementSummary,
   type Fixture,
-  type FplEvent,
 } from "./schemas";
 import { SNAPSHOT_VERSION, snapshotSchema, type Snapshot } from "./snapshot-schema";
-import { currentGameweek } from "./transforms";
+import { currentGameweek, isSettled } from "./transforms";
 
 /** What buildSnapshot needs from the FPL client. */
 export type SnapshotClient = FplClient &
@@ -44,11 +43,6 @@ export class SnapshotConsistencyError extends Error {
 export interface GameweekData {
   dreamTeams?: Snapshot["dreamTeams"];
   live?: Snapshot["live"];
-}
-
-/** A gameweek is settled, and its points final, once it is `finished` and `data_checked`. */
-export function isSettled(event: Pick<FplEvent, "finished" | "data_checked">): boolean {
-  return event.finished && event.data_checked;
 }
 
 const listIds = (ids: Iterable<number>, max = 5) => {
@@ -224,6 +218,54 @@ export interface RefreshPlan {
   reuse: number[];
 }
 
+/** What a player has done in the season, as opposed to who he is and what he costs. */
+const NO_TOTALS = {
+  total_points: 0,
+  points_per_game: "0.0",
+  form: "0.0",
+  minutes: 0,
+  starts: 0,
+  goals_scored: 0,
+  assists: 0,
+  clean_sheets: 0,
+  goals_conceded: 0,
+  own_goals: 0,
+  penalties_missed: 0,
+  yellow_cards: 0,
+  red_cards: 0,
+  saves: 0,
+  saves_per_90: 0,
+  bonus: 0,
+  bps: 0,
+  defensive_contribution: 0,
+  defensive_contribution_per_90: 0,
+  clearances_blocks_interceptions: 0,
+  tackles: 0,
+  recoveries: 0,
+  influence: "0.0",
+  creativity: "0.0",
+  threat: "0.0",
+  ict_index: "0.0",
+  expected_goals: "0.00",
+  expected_assists: "0.00",
+  expected_goal_involvements: "0.00",
+  expected_goals_conceded: "0.00",
+  expected_goals_per_90: 0,
+  expected_assists_per_90: 0,
+  expected_goal_involvements_per_90: 0,
+  expected_goals_conceded_per_90: 0,
+} as const satisfies Partial<Bootstrap["elements"][number]>;
+
+/**
+ * Between a new game opening in July and its first match, FPL may still send
+ * players' totals from last season. The site calls them "this season", so
+ * until a match has kicked off they are what they must be: nothing.
+ */
+export function withoutLastSeasonsTotals(bootstrap: Bootstrap, fixtures: readonly Pick<Fixture, "started">[]): Bootstrap {
+  if (fixtures.length === 0 || fixtures.some((f) => f.started)) return bootstrap;
+  return { ...bootstrap, elements: bootstrap.elements.map((e) => ({ ...e, ...NO_TOTALS })) };
+}
+
 /** Season identity: the first gameweek's deadline changes every season. */
 const seasonKey = (b: Bootstrap) => b.events.find((e) => e.id === 1)?.deadline_time ?? null;
 
@@ -252,6 +294,10 @@ export function planSummaryRefresh(args: {
     Math.min(startOfUkDay(now).getTime(), previousAt.getTime() - PLAYED_LOOKBACK_MS),
   );
   const played = teamsThatPlayed(fixtures, since, now);
+  // A match FPL hadn't confirmed when it was last read may have had bonus or corrections added since, however long ago it was.
+  const previouslyOpen = new Set(previous.fixtures.filter((f) => !f.finished).map((f) => f.id));
+  const unconfirmed = fixtures.filter((f) => previouslyOpen.has(f.id));
+  for (const team of teamsThatPlayed(unconfirmed, new Date(0), now)) played.add(team);
   const previousTeam = new Map(previous.bootstrap.elements.map((e) => [e.id, e.team]));
 
   const refetch: number[] = [];
@@ -266,7 +312,7 @@ export function planSummaryRefresh(args: {
 
   return {
     mode: "incremental",
-    reason: `match day: ${played.size} teams have played since ${since.toISOString()}`,
+    reason: `match day: ${played.size} teams have played since ${since.toISOString()} or had an unconfirmed match`,
     refetch,
     reuse,
   };
@@ -313,6 +359,24 @@ export function planDreamTeams(args: {
   return { fetch, reuse };
 }
 
+/**
+ * When each gameweek's deadline was first seen at its present time: carried
+ * over while the previous snapshot has the same deadline, and now for one that
+ * is new or has moved (or when there is no previous snapshot to ask).
+ */
+export function deadlinesSeen(
+  events: Bootstrap["events"],
+  previous: Pick<Snapshot, "bootstrap" | "deadlineSeen"> | null,
+  now: Date,
+): Record<string, string> {
+  const before = new Map(previous?.bootstrap.events.map((e) => [e.id, e.deadline_time]));
+  return Object.fromEntries(
+    events
+      .filter((e) => e.deadline_time !== null)
+      .map((e) => [e.id, (before.get(e.id) === e.deadline_time && previous?.deadlineSeen?.[e.id]) || now.toISOString()]),
+  );
+}
+
 export interface BuildSnapshotOptions {
   client: SnapshotClient;
   previous?: Snapshot | null;
@@ -333,7 +397,8 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Buil
   const { client, previous = null, now = new Date(), forceFull, log = () => {} } = options;
   const warn = (message: string) => log(`warning: ${message}`);
 
-  const [bootstrap, fixtures] = await Promise.all([client.getBootstrap(), client.getFixtures()]);
+  const [sent, fixtures] = await Promise.all([client.getBootstrap(), client.getFixtures()]);
+  const bootstrap = withoutLastSeasonsTotals(sent, fixtures);
   for (const warning of checkConsistency(bootstrap, fixtures)) warn(warning);
   log(`bootstrap: ${bootstrap.elements.length} players, ${bootstrap.teams.length} teams; ${fixtures.length} fixtures`);
   const unknownStats = unknownStatIdentifiers(fixtures);
@@ -406,6 +471,7 @@ export async function buildSnapshot(options: BuildSnapshotOptions): Promise<Buil
       dreamTeams,
       live,
       ...(previousLive ? { previousLive } : {}),
+      deadlineSeen: deadlinesSeen(bootstrap.events, previous, now),
     },
     warn,
   );

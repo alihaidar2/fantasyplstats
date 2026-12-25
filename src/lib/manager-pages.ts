@@ -3,11 +3,12 @@
 // creators among them did what they said. Pure; relative imports, not `@/`,
 // so the Vitest tests can import it.
 
-import { signed, type PageCount, type PagePlayer } from "./creator-pages";
+import { playerKits, signed, type PageCount, type PagePlayer } from "./creator-pages";
 import type { CreatorCallsFile } from "./creators/calls";
 import { MANAGERS } from "./creators/managers";
 import { firstMovers, ownershipHistory, ownershipMovers, RANK_TREND_WEEKS, saidAndDid, seasonStats, teamStats, type OwnershipMover, type TransferCount } from "./creators/team-stats";
 import type { ManagerTeams } from "./creators/teams";
+import { buildSaidDidHistory, saidDidLine, type SaidDidHistory } from "./elite-records";
 import type { Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
 import { formatSeason } from "./recaps";
@@ -196,9 +197,10 @@ export function buildTeamsPage(
   const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
   const clubs = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
   const names = new Map(MANAGERS.map((m) => [m.id, m.name]));
+  const kit = playerKits(snapshot);
   const player = (id: number): PagePlayer => {
     const e = elements.get(id);
-    return e ? { name: e.web_name, path: playerPath(id) } : { name: `Player ${id}`, path: null };
+    return e ? { name: e.web_name, path: playerPath(e), ...kit(id) } : { name: `Player ${id}`, path: null };
   };
   const share = (count: number, base: number) => (base > 0 ? Math.round((count / base) * 100) : 0);
 
@@ -282,34 +284,12 @@ export function buildTeamsPage(
   const rows = [...stats.rows].sort((a, b) => (a.overallRank ?? Infinity) - (b.overallRank ?? Infinity) || (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
 
   const file = calls.find((f) => f.season === teams.season && f.gameweek === teams.gameweek);
-  const list = (ids: readonly number[]) => (ids.length ? ids.map((id) => player(id).name).join(", ") : null);
-  const moves = (m: { in: number[]; out: number[] }) => {
-    const parts = [m.out.length ? `out ${list(m.out)}` : null, m.in.length ? `in ${list(m.in)}` : null].filter(Boolean);
-    return parts.length ? parts.join("; ") : null;
-  };
   const saidDid = (file?.calls ?? []).flatMap((call): SaidDidLine[] => {
     const manager = MANAGERS.find((m) => m.creatorId === call.creatorId);
     const row = manager && stats.rows.find((r) => r.id === manager.id);
     const result = row ? saidAndDid(call, row) : null;
     if (!result) return [];
-    const strayed = result.notMade.in.length + result.notMade.out.length + result.unannounced.in.length + result.unannounced.out.length;
-    return [
-      {
-        id: manager!.id,
-        creator: manager!.name,
-        status: call.status,
-        asSaid: result.asSaid,
-        verdict: result.asSaid ? "Did what they said" : strayed ? "Changed plans" : "Changed captain",
-        made: moves(result.made),
-        notMade: moves(result.notMade),
-        unannounced: moves(result.unannounced),
-        captain: result.captain
-          ? result.captain.same
-            ? `${player(result.captain.said).name}, as said`
-            : `said ${player(result.captain.said).name}, went ${result.captain.did ? player(result.captain.did).name : "without one"}`
-          : null,
-      },
-    ];
+    return [saidDidLine(manager!.id, result, player)];
   });
 
   // The template: the valid squad with the most combined ownership among these managers.
@@ -508,7 +488,8 @@ export interface ManagerPage {
   weeks: ManagerWeekLine[];
   /** Earlier seasons, newest first: "2025/26" and "9,100". */
   past: { season: string; rank: string | null }[];
-  saidDid: SaidDidLine | null;
+  /** For a creator: every call this season beside what they did. */
+  saidDid: SaidDidHistory | null;
 }
 
 /** The ids of the managers who have a page: those with a team in the file. Empty without one. */
@@ -535,11 +516,13 @@ export function buildManagerPage(
   const clubs = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
   const owned = new Map(page.ownership.owned.map(([element, count]) => [element, count]));
   const picks = [...team.picks].sort((a, b) => a.position - b.position);
+  const kit = playerKits(snapshot);
   const toPlayer = (pick: (typeof picks)[number]): SquadPlayer => {
     const e = elements.get(pick.element);
     return {
       name: e?.web_name ?? `Player ${pick.element}`,
-      path: e ? playerPath(pick.element) : null,
+      path: e ? playerPath(e) : null,
+      ...kit(pick.element),
       club: e ? (clubs.get(e.team) ?? "") : "",
       captain: pick.captain,
       vice: pick.vice,
@@ -584,6 +567,6 @@ export function buildManagerPage(
     season: page.season.find((s) => s.id === id) ?? null,
     weeks,
     past: [...manager.past].reverse().map((p) => ({ season: p.season, rank: p.rank === null ? null : RANK.format(p.rank) })),
-    saidDid: page.saidDid.find((s) => s.id === id) ?? null,
+    saidDid: buildSaidDidHistory(snapshot, teams, calls, id),
   };
 }

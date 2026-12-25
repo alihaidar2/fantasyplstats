@@ -1,0 +1,49 @@
+/*
+ * Pieces of the recap pages that the shared classes in src/app/globals.css
+ * don't cover. Colours are its tokens.
+ */
+
+/* The captain's shirt on the position's tint, with the armband's disc in the corner. */
+.armband {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  border-radius: 20px;
+  background: var(--pos-tint, var(--sunk));
+}
+.armband > span {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--panel);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* A run of gameweeks as blocks: filled for goals or returns, outlined for blanks, dashed for weeks without minutes. */
+.run {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: -3px;
+}
+.run > span {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--brand);
+}
+.run[data-kind="blanks"] > span {
+  background: none;
+  border: 2px solid var(--subtle);
+}
+.run[data-kind="no-minutes"] > span {
+  background: none;
+  border: 2px dashed var(--danger);
+}

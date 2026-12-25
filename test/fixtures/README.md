@@ -20,4 +20,13 @@ Unknown fields are kept on purpose: the schemas must strip them. Tests build dou
 
 The recordings are from different days, so the snapshot isn't one real moment: GW4–6 already have results, and season totals run past GW3. It is consistent enough for every page to render real-looking data with no network.
 
-`gameweeks/` holds a separate, larger recording of whole gameweeks (2026/27 GW1–10) for the recap evals; see its README.
+`npm run fetch:fixtures -- --scenario <name>` changes a few fixtures, flags and live totals of this snapshot into a situation the recording doesn't have: a double, a blank, a postponed match, a live match, the hours after a deadline, the end of the season. The scenarios are made up, are listed in `test/scenarios.ts`, and have no JSON of their own.
+
+`gameweeks/` holds a separate, larger recording of whole gameweeks (2026/27 GW1–16) for the recap evals; see its README.
+
+## The data branch (`deadline-archive/`)
+
+A small stand-in for a checkout of the `data` branch (`docs/data-branch.md`), for builds with `DEADLINE_ARCHIVE_DIR=test/fixtures/deadline-archive`:
+
+- `deadlines/2026-27/gw02.json`: a sample deadline record.
+- `prices/2026-27/2026-09.json`: a made-up price record of the sample snapshot's 40 most-owned players for 5 to 11 September. Its last prices are the snapshot's; 8 September has no changes and 10 September is missing, so the page's "no changes" and "from ... to ..." cases are built too. The figures are invented: don't study them.

@@ -8,17 +8,34 @@
 import type { Chip, CreatorCall, CreatorCallsFile } from "./creators/calls";
 import { consensusOf, type PlayerCount } from "./creators/consensus";
 import { buildRecords, HORIZONS, scoreFile, type CallScore, type Horizon, type ScoreInputs, type Tally } from "./creators/score";
-import { CREATORS } from "./creators/sources";
+import { MANAGERS } from "./creators/managers";
+import { showName } from "./creators/shows";
+import { creatorById, CREATORS } from "./creators/sources";
 import { formatDeadline } from "./deadline";
 import { settledGameweeks, type Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
 import { formatSeason } from "./recaps";
-import { playerPath } from "./site";
+import { creatorPath, managerPath, playerPath } from "./site";
+
+/** A position as the shared `pos-*` classes name it. */
+export type PagePosition = "gk" | "def" | "mid" | "fwd";
 
 export interface PagePlayer {
   name: string;
   /** The player's page, or null when the snapshot no longer has them (they left the league). */
   path: string | null;
+  /** The club's short name ("ARS") and the position, for the shirt beside the name; absent when the snapshot no longer has them. */
+  club?: string;
+  pos?: PagePosition;
+}
+
+const POSITION_KEYS: Record<number, PagePosition> = { 1: "gk", 2: "def", 3: "mid", 4: "fwd" };
+
+/** Each player's club code and position by id; nothing for a player the snapshot doesn't have. */
+export function playerKits(snapshot: Pick<Snapshot, "bootstrap">): (id: number) => Pick<PagePlayer, "club" | "pos"> {
+  const clubs = new Map(snapshot.bootstrap.teams.map((t) => [t.id, t.short_name]));
+  const kits = new Map(snapshot.bootstrap.elements.map((e) => [e.id, { club: clubs.get(e.team) ?? "", pos: POSITION_KEYS[e.element_type] }]));
+  return (id) => kits.get(id) ?? {};
 }
 
 export interface PageCount extends PagePlayer {
@@ -30,6 +47,8 @@ export interface PageCount extends PagePlayer {
 export interface PageCall {
   creatorId: string;
   creator: string;
+  /** The creator's page. */
+  path: string;
   status: CreatorCall["status"];
   out: PagePlayer[];
   in: PagePlayer[];
@@ -43,6 +62,8 @@ export interface PageCall {
 
 export interface PageGameweek {
   season: string;
+  /** From an earlier season than the snapshot's: until the new one has calls of its own. */
+  lastSeason: boolean;
   seasonLabel: string;
   gameweek: number;
   deadline: { time: string; label: string; passed: boolean };
@@ -76,7 +97,10 @@ export interface PageStat {
 }
 
 export interface PageRecord {
+  creatorId: string;
   creator: string;
+  /** The creator's page. */
+  path: string;
   /** Graded gameweeks (final teams only). */
   gameweeks: number;
   /** Their captains' average points, not doubled. */
@@ -89,6 +113,8 @@ export interface PageRecord {
 
 export interface GradedCall {
   creator: string;
+  /** The creator's page. */
+  path: string;
   status: CreatorCall["status"];
   captain: (PagePlayer & { points: number }) | null;
   /** Against the consensus captain; null with no consensus or no captain. */
@@ -112,6 +138,37 @@ export interface CreatorsPage {
   graded: GradedGameweek | null;
   /** Each creator's running record this season, from final teams; empty until a gameweek is graded. */
   records: PageRecord[];
+}
+
+/** How one call did, once its gameweek settled. */
+export interface CallResult {
+  captain: { points: number; delta: PageStat | null } | null;
+  /** The transfers' gain over each horizon that is settled. */
+  transfers: { horizon: Horizon; gain: PageStat }[];
+  /** Why the transfers weren't graded, or null. */
+  transferNote: string | null;
+}
+
+export interface CreatorWeek {
+  seasonLabel: string;
+  gameweek: number;
+  call: PageCall;
+  /** "pending" before the gameweek settles; null when it can't be graded (another season, or nothing to grade). */
+  result: CallResult | "pending" | null;
+}
+
+/** One creator's page. */
+export interface CreatorPage {
+  id: string;
+  name: string;
+  /** The podcast and its public feed; null for a creator who is no longer tracked. */
+  show: { name: string | null; feedUrl: string } | null;
+  /** Their real team's page, when they are also a tracked manager with one. */
+  team: { id: string; path: string } | null;
+  /** This season's record, from final teams; null until one is graded. */
+  record: PageRecord | null;
+  /** Every gameweek with a call, newest first. */
+  weeks: CreatorWeek[];
 }
 
 const CHIP_LABELS: Record<Chip, string> = {
@@ -175,6 +232,7 @@ function gradedGameweek(file: CreatorCallsFile, scores: readonly CallScore[], li
       const gain = score?.transfers?.gains[1] ?? null;
       return {
         creator: creatorName(call.creatorId),
+        path: creatorPath(call.creatorId),
         status: call.status,
         captain: score?.captain ? { ...link(score.captain.player), points: score.captain.points } : null,
         captainDelta: score?.captain?.delta != null ? stat(score.captain.delta, 1) : null,
@@ -184,6 +242,38 @@ function gradedGameweek(file: CreatorCallsFile, scores: readonly CallScore[], li
     }),
   };
 }
+
+type Linker = (p: { id: number; name: string }) => PagePlayer;
+
+/**
+ * Links the players a file's calls name. A file holds FPL ids, which name
+ * other players in another season, so an earlier season's calls keep their
+ * names with no links or shirts.
+ */
+function playerLinker(snapshot: Pick<Snapshot, "bootstrap" | "generatedAt">, season: string | undefined): Linker {
+  if (season !== seasonOf(snapshot)) return (p) => ({ name: p.name, path: null });
+  const elements = new Map(snapshot.bootstrap.elements.map((e) => [e.id, e]));
+  const kit = playerKits(snapshot);
+  return (p) => {
+    const e = elements.get(p.id);
+    return { name: p.name, path: e ? playerPath(e) : null, ...kit(p.id) };
+  };
+}
+
+/** A call as a card shows it. Never its transcript quotes. */
+const pageCall = (c: CreatorCall, link: Linker): PageCall => ({
+  creatorId: c.creatorId,
+  creator: creatorName(c.creatorId),
+  path: creatorPath(c.creatorId),
+  status: c.status,
+  out: c.transfersOut.map(link),
+  in: c.transfersIn.map(link),
+  captain: c.captain ? link(c.captain) : null,
+  viceCaptain: c.viceCaptain ? link(c.viceCaptain) : null,
+  chip: c.chip === null ? null : CHIP_LABELS[c.chip],
+  notes: c.notes,
+  episode: c.episode,
+});
 
 /** Tracked creators first, in the order of CREATORS; final calls before provisional ones within that. */
 function sortCalls(calls: readonly CreatorCall[]): CreatorCall[] {
@@ -196,18 +286,51 @@ function sortCalls(calls: readonly CreatorCall[]): CreatorCall[] {
   );
 }
 
+type SnapshotInput = Pick<Snapshot, "bootstrap" | "generatedAt"> & Partial<Pick<Snapshot, "summaries">>;
+
+/**
+ * This season's graded gameweeks, newest first, and each creator's record.
+ * Points come from this season's snapshot, so only this season's calls can be graded.
+ */
+function gradeSeason(snapshot: SnapshotInput, files: readonly CreatorCallsFile[]) {
+  const season = seasonOf(snapshot);
+  const inputs = scoreInputs(snapshot);
+  const scored = files
+    .filter((f) => f.season === season)
+    .map((file) => ({ file, scores: scoreFile(file, inputs) }))
+    .filter(({ scores }) => scores.some((s) => s.captain || s.transfers));
+  const order = new Map(CREATORS.map((c, i) => [c.id, i]));
+  const records = buildRecords(scored.flatMap((s) => s.scores))
+    .sort((a, b) => (order.get(a.creatorId) ?? 99) - (order.get(b.creatorId) ?? 99) || a.creatorId.localeCompare(b.creatorId))
+    .map((r): PageRecord => {
+      const transfers = {} as Record<Horizon, PageStat | null>;
+      for (const horizon of HORIZONS) transfers[horizon] = meanStat(r.transfers[horizon]);
+      return {
+        creatorId: r.creatorId,
+        creator: creatorName(r.creatorId),
+        path: creatorPath(r.creatorId),
+        gameweeks: r.gameweeks,
+        captainAverage: r.captain.mean === null ? null : stat(r.captain.mean, r.captain.n, String(Math.round(r.captain.mean * 10) / 10)),
+        captainDelta: r.captainDelta.n
+          ? { ...stat(r.captainDelta.total, r.captainDelta.n), split: `${r.captainDelta.beat}–${r.captainDelta.matched}–${r.captainDelta.lost}` }
+          : null,
+        transfers,
+      };
+    });
+  return { season, settled: inputs.settled, scored, records };
+}
+
 /**
  * The page's data. `files` is newest first (as loadCreatorCalls returns). The
  * deadline counts as passed against the snapshot's time, so a rebuilt page
  * stops calling them plans once the gameweek has started.
  */
 export function buildCreatorsPage(
-  snapshot: Pick<Snapshot, "bootstrap" | "generatedAt"> & Partial<Pick<Snapshot, "summaries">>,
+  snapshot: SnapshotInput,
   files: readonly CreatorCallsFile[],
 ): CreatorsPage {
-  const known = new Set(snapshot.bootstrap.elements.map((e) => e.id));
-  const link = (p: { id: number; name: string }): PagePlayer => ({ name: p.name, path: known.has(p.id) ? playerPath(p.id) : null });
   const [newest, ...rest] = files;
+  const link = playerLinker(snapshot, newest?.season);
 
   const latest: PageGameweek | null = newest
     ? (() => {
@@ -216,6 +339,7 @@ export function buildCreatorsPage(
         const finalCount = newest.calls.filter((c) => c.status === "final").length;
         return {
           season: newest.season,
+          lastSeason: newest.season !== seasonOf(snapshot),
           seasonLabel: formatSeason(newest.season),
           gameweek: newest.gameweek,
           deadline: {
@@ -223,18 +347,7 @@ export function buildCreatorsPage(
             label: formatDeadline(newest.deadline),
             passed: Date.parse(newest.deadline) <= Date.parse(snapshot.generatedAt),
           },
-          calls: sortCalls(newest.calls).map((c) => ({
-            creatorId: c.creatorId,
-            creator: creatorName(c.creatorId),
-            status: c.status,
-            out: c.transfersOut.map(link),
-            in: c.transfersIn.map(link),
-            captain: c.captain ? link(c.captain) : null,
-            viceCaptain: c.viceCaptain ? link(c.viceCaptain) : null,
-            chip: c.chip === null ? null : CHIP_LABELS[c.chip],
-            notes: c.notes,
-            episode: c.episode,
-          })),
+          calls: sortCalls(newest.calls).map((c) => pageCall(c, link)),
           finalCount,
           provisionalCount: newest.calls.length - finalCount,
           bought: counts(consensus.bought, newest.calls.length, link),
@@ -260,35 +373,75 @@ export function buildCreatorsPage(
     };
   });
 
-  // Points come from this season's snapshot, so only this season's calls can be graded.
-  const season = seasonOf(snapshot);
-  const inputs = scoreInputs(snapshot);
-  const scored = files
-    .filter((f) => f.season === season)
-    .map((file) => ({ file, scores: scoreFile(file, inputs) }))
-    .filter(({ scores }) => scores.some((s) => s.captain || s.transfers));
+  const { scored, records } = gradeSeason(snapshot, files);
   const newestGraded = scored[0];
-  const order = new Map(CREATORS.map((c, i) => [c.id, i]));
-  const records = buildRecords(scored.flatMap((s) => s.scores))
-    .sort((a, b) => (order.get(a.creatorId) ?? 99) - (order.get(b.creatorId) ?? 99) || a.creatorId.localeCompare(b.creatorId))
-    .map((r): PageRecord => {
-      const transfers = {} as Record<Horizon, PageStat | null>;
-      for (const horizon of HORIZONS) transfers[horizon] = meanStat(r.transfers[horizon]);
-      return {
-        creator: creatorName(r.creatorId),
-        gameweeks: r.gameweeks,
-        captainAverage: r.captain.mean === null ? null : stat(r.captain.mean, r.captain.n, String(Math.round(r.captain.mean * 10) / 10)),
-        captainDelta: r.captainDelta.n
-          ? { ...stat(r.captainDelta.total, r.captainDelta.n), split: `${r.captainDelta.beat}–${r.captainDelta.matched}–${r.captainDelta.lost}` }
-          : null,
-        transfers,
-      };
-    });
 
   return {
     latest,
     earlier,
-    graded: newestGraded ? gradedGameweek(newestGraded.file, newestGraded.scores, link) : null,
+    graded: newestGraded ? gradedGameweek(newestGraded.file, newestGraded.scores, playerLinker(snapshot, newestGraded.file.season)) : null,
     records,
+  };
+}
+
+/** The ids of the creators who have a page: everyone with a call in the files, tracked creators first. */
+export function creatorPageIds(files: readonly { calls: readonly { creatorId: string }[] }[]): string[] {
+  const have = new Set(files.flatMap((f) => f.calls.map((c) => c.creatorId)));
+  const tracked = CREATORS.map((c) => c.id).filter((id) => have.has(id));
+  return [...tracked, ...[...have].filter((id) => !tracked.includes(id)).sort()];
+}
+
+/** The route's one param when no creator has a page: a static export refuses a dynamic route with none. It renders the not-found page. */
+export const CREATOR_PLACEHOLDER_ID = "none";
+
+function callResult(score: CallScore): CallResult | null {
+  const transfers = HORIZONS.flatMap((horizon) => {
+    const gain = score.transfers?.gains[horizon] ?? null;
+    return gain === null ? [] : [{ horizon, gain: stat(gain, 1) }];
+  });
+  if (!score.captain && transfers.length === 0) return null;
+  return {
+    captain: score.captain ? { points: score.captain.points, delta: score.captain.delta === null ? null : stat(score.captain.delta, 1) } : null,
+    transfers,
+    transferNote: transfers.length === 0 && score.skipped ? SKIPPED_NOTES[score.skipped] : null,
+  };
+}
+
+/**
+ * One creator's page, or null for someone with no call in `files` (newest
+ * first). `managerIds` are the tracked managers who have a page.
+ */
+export function buildCreatorPage(
+  snapshot: SnapshotInput,
+  files: readonly CreatorCallsFile[],
+  managerIds: readonly string[],
+  id: string,
+): CreatorPage | null {
+  const { scored, records, season, settled } = gradeSeason(snapshot, files);
+  const weeks = files.flatMap((file): CreatorWeek[] => {
+    const call = file.calls.find((c) => c.creatorId === id);
+    if (!call) return [];
+    const score = scored.find((s) => s.file === file)?.scores.find((s) => s.creatorId === id);
+    const pending = file.season === season && !settled.has(file.gameweek);
+    return [
+      {
+        seasonLabel: formatSeason(file.season),
+        gameweek: file.gameweek,
+        call: pageCall(call, playerLinker(snapshot, file.season)),
+        result: pending ? "pending" : score ? callResult(score) : null,
+      },
+    ];
+  });
+  if (weeks.length === 0) return null;
+
+  const feed = creatorById(id);
+  const manager = MANAGERS.find((m) => m.creatorId === id && managerIds.includes(m.id));
+  return {
+    id,
+    name: creatorName(id),
+    show: feed ? { name: showName(feed.feedUrl), feedUrl: feed.feedUrl } : null,
+    team: manager ? { id: manager.id, path: managerPath(manager.id) } : null,
+    record: records.find((r) => r.creatorId === id) ?? null,
+    weeks,
   };
 }

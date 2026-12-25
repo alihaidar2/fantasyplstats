@@ -1,0 +1,322 @@
+// The Elite teams page's charts: small ownership charts, every manager's rank
+// through the season, and the chips each has played and still holds. Server
+// components with no hooks: inline SVG and HTML, no client JavaScript.
+//
+// The page is written several times in the export, so repeated parts are kept
+// bare and styled from their container (elite-trends.module.css), and text
+// with a number in it is one string rather than several.
+
+import Link from "next/link";
+import type { ChipState } from "@/lib/creators/chips";
+import { RANK_PLOT, SPARK, type ChipPanel, type ChipSection, type OwnershipTrends, type RankChart, type TrendChart } from "@/lib/elite-trends";
+import { cn } from "@/lib/utils";
+import { Shirt } from "@/components/common/shirt";
+import { Player, Sec } from "./creators-ui";
+import css from "./elite-trends.module.css";
+
+/** Links to the page's sections, as chips under the heading. */
+export function JumpList({ links }: { links: { id: string; label: string }[] }) {
+  return (
+    <nav aria-label="On this page" className="cr-jump">
+      <ul>
+        {links.map((l) => (
+          <li key={l.id}>
+            <a href={`#${l.id}`}>{l.label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+// ─── Ownership trends ───────────────────────────────────────────────────────
+
+function Spark({ chart, trends }: { chart: TrendChart; trends: OwnershipTrends }) {
+  return (
+    <li>
+      <h4>
+        <Shirt club={chart.club} size={22} />
+        <Player player={chart} /> <small>{chart.club}</small>
+      </h4>
+      <div>
+        <i aria-hidden="true">{trends.managers}</i>
+        <i aria-hidden="true">0</i>
+        <svg viewBox={`0 0 ${SPARK.width} ${SPARK.height}`} role="img" aria-label={chart.label}>
+          <path d={`M0 ${SPARK.pad}H${SPARK.width}M0 ${SPARK.height - SPARK.pad}H${SPARK.width}`} />
+          <path d={chart.area} />
+          <path d={chart.line} />
+          <circle cx={chart.dot[0]} cy={chart.dot[1]} r="3.5" />
+        </svg>
+      </div>
+      <p aria-hidden="true">
+        <span>{`GW${trends.from}: ${chart.start}`}</span>
+        <span>
+          {`GW${trends.to}: `}
+          <b>{chart.end}</b>
+        </span>
+      </p>
+    </li>
+  );
+}
+
+/** Small charts on one scale: how many of the managers owned a player each gameweek. */
+export function TrendsPanel({ trends }: { trends: OwnershipTrends }) {
+  return (
+    <Sec
+      id="trends"
+      title={`Who is rising and falling, GW${trends.from} to GW${trends.to}`}
+      note={`How many of the ${trends.managers} managers owned each player, gameweek by gameweek. Every chart runs from 0 to ${trends.managers}, so they compare. A Free Hit team counts as the squad held before it.`}
+    >
+      <div className={cn(css.sparks, "cr-three")}>
+        {trends.groups.map((group) => (
+          <section key={group.title} className="panel cr-card">
+            <h3 className="kicker">{group.title}</h3>
+            <ul>
+              {group.charts.map((chart) => (
+                <Spark key={chart.name + chart.club} chart={chart} trends={trends} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </Sec>
+  );
+}
+
+// ─── Rank through the season ────────────────────────────────────────────────
+
+const percent = (value: number, of: number) => `${Math.round((value / of) * 1000) / 10}%`;
+
+/**
+ * Every manager's overall rank on a log scale. The plot stretches to the width
+ * it has, so the text around it is HTML: on a phone only the picked-out lines
+ * are named, and the table under the chart has everyone.
+ */
+export function RankChartPanel({ chart }: { chart: RankChart }) {
+  const { width, height } = RANK_PLOT;
+  const of = (group: "top" | "bottom" | null) => chart.lines.filter((l) => l.group === group);
+  const picked = chart.lines.filter((l) => l.group);
+  const leaders = (lines: typeof picked) => lines.map((l) => `M0 ${l.end[1]}L13 ${l.labelY}`).join("");
+  const key = chart.highlighted > 1 ? ` ${chart.highlighted}` : "";
+  return (
+    <Sec
+      id="ranks"
+      title="Rank through the season"
+      note="Overall rank after each gameweek, best at the top. Each line down is ten times the rank above it, so a move from 20k to 10k shows as clearly as one from 2m to 1m."
+    >
+     <div className="panel cr-card">
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-subtle">
+        {(
+          [
+            [`Top${key} now`, css.top],
+            [`Bottom${key} now`, css.bottom],
+            ["Everyone else", css.muted],
+          ] as const
+        ).map(([label, group]) => (
+          <li key={label} className="flex items-center gap-2">
+            <svg aria-hidden="true" width="24" height="4" className={css.lines}>
+              <g className={group}>
+                <path d="M0 2H24" />
+              </g>
+            </svg>
+            {label}
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-4 mb-10 flex" style={{ height }}>
+        <div aria-hidden="true" className={cn(css.axis, "relative w-9 flex-none")}>
+          {chart.yTicks.map((t) => (
+            <span key={t.label} className="absolute right-1.5 -translate-y-1/2" style={{ top: t.y }}>
+              {t.label}
+            </span>
+          ))}
+        </div>
+        <div className="relative min-w-0 flex-1">
+          <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={chart.label} className={cn(css.lines, "absolute inset-0 size-full")}>
+            <path d={chart.yTicks.map((t) => `M0 ${t.y}H${width}`).join("")} className={css.grid} />
+            {/* The picked-out lines last, over the rest. */}
+            {([null, "bottom", "top"] as const).map((group) => (
+              <g key={group} className={css[group ?? "muted"]}>
+                {of(group).map((l) => (
+                  <path key={l.id} d={l.line}>
+                    <title>{l.name}</title>
+                  </path>
+                ))}
+              </g>
+            ))}
+          </svg>
+          <div aria-hidden="true" className={css.dots}>
+            {picked.map((l) => (
+              <i key={l.id} className={l.group === "bottom" ? css.bottom : undefined} style={{ left: percent(l.end[0], width), top: l.end[1] }} />
+            ))}
+          </div>
+          <div aria-hidden="true" className={css.axis}>
+            {chart.xTicks.map((t) => (
+              <span key={t.label} className="absolute top-full mt-2 -translate-x-1/2" style={{ left: percent(t.x, width) }}>
+                {t.label}
+              </span>
+            ))}
+          </div>
+        </div>
+        <svg aria-hidden="true" viewBox={`0 0 16 ${height}`} fill="none" className="h-full w-4 flex-none stroke-subtle opacity-60">
+          <path d={leaders(of(null))} className="max-md:hidden" />
+          <path d={leaders(picked)} />
+        </svg>
+        <div aria-hidden="true" className={cn(css.names, "relative w-[8.5rem] flex-none text-xs leading-none md:w-48 md:text-sm md:leading-none")}>
+          {chart.lines.map((l) => (
+            <span key={l.id} className={l.group ? css.picked : undefined} style={{ top: l.labelY }}>
+              <b>{l.name}</b>
+              <small>{l.now}</small>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <details className="cr-more">
+        <summary>Show the ranks as a table</summary>
+        <div>
+          <table className="cr-tblx cr-fit cr-nums">
+            <thead>
+              <tr>
+                <th scope="col">Manager</th>
+                <th scope="col">Now</th>
+                <th scope="col">Start</th>
+                <th scope="col">Best</th>
+                <th scope="col">Worst</th>
+              </tr>
+            </thead>
+            <tbody>
+              {chart.lines.map((l) => (
+                <tr key={l.id}>
+                  <td>{l.name}</td>
+                  <td>{l.rank}</td>
+                  <td>{l.first}</td>
+                  <td>{l.best}</td>
+                  <td>{l.worst}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+     </div>
+    </Sec>
+  );
+}
+
+// ─── Chips ──────────────────────────────────────────────────────────────────
+
+/** The tallest histogram bar, in px. */
+const BAR_HEIGHT = 44;
+/** Name who still has a chip only while they're few enough to read. */
+const NAMED = 6;
+
+function ChipTile({ panel, section }: { panel: ChipPanel; section: ChipSection }) {
+  return (
+    <li className="well min-w-0 p-4">
+      <h3 className="text-[17px] font-[750] tracking-[-0.02em]">{panel.label}</h3>
+      <p className="mt-0.5 text-sm text-fg2">{panel.summary}</p>
+      <div role="img" aria-label={panel.barsLabel} className={cn(css.bars, "mt-3")} style={{ gridTemplateColumns: `repeat(${panel.bars.length}, minmax(0, 1fr))` }}>
+        {panel.bars.map(
+          (n, i) =>
+            n > 0 && (
+              <span key={i} style={{ gridColumn: i + 1 }}>
+                {n}
+                <i style={{ height: Math.round((n / section.tallest) * BAR_HEIGHT) }} />
+              </span>
+            ),
+        )}
+      </div>
+      <p aria-hidden="true" className={cn(css.axis, "mt-1 flex justify-between")}>
+        <span>{`GW${section.from}`}</span>
+        <span>{`GW${section.to}`}</span>
+      </p>
+      {panel.left.length > 0 && panel.left.length <= NAMED && (
+        <p className="mt-2 text-sm leading-normal text-subtle">
+          Still to play it: <span className="text-fg2">{panel.left.join(", ")}</span>
+        </p>
+      )}
+    </li>
+  );
+}
+
+function ChipCell({ chip }: { chip: ChipState }) {
+  if (chip.state === "played")
+    return (
+      <>
+        {`GW${chip.gameweek} `}
+        <small>{`${chip.points} pts`}</small>
+      </>
+    );
+  return chip.state === "left" ? <span className="pill">To play</span> : <small>Not used</small>;
+}
+
+function ChipSet({ section }: { section: ChipSection }) {
+  return (
+    <>
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {section.panels.map((p) => (
+          <ChipTile key={p.name} panel={p} section={section} />
+        ))}
+      </ul>
+      <div className="mt-4">
+        <table className={cn("cr-tblx cr-fit", css.cells)}>
+          <thead>
+            <tr>
+              <th scope="col">Manager</th>
+              {section.panels.map((p) => (
+                <th key={p.name} scope="col">
+                  <span className="max-md:hidden">{p.label}</span>
+                  <abbr title={p.label} className="no-underline md:hidden">
+                    {p.code}
+                  </abbr>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {section.rows.map((row) => (
+              <tr key={row.path}>
+                <td>
+                  <Link href={row.path} prefetch={false}>
+                    {row.name}
+                  </Link>
+                </td>
+                {row.chips.map((chip, i) => (
+                  <td key={i}>
+                    <ChipCell chip={chip} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** The set of chips in play, with the one before it folded away once it has gone. */
+export function ChipsPanel({ sections: [current, ...earlier] }: { sections: ChipSection[] }) {
+  return (
+    <Sec
+      id="chips"
+      title={`Chips: ${current.title.toLowerCase()}, GW${current.from} to GW${current.to}`}
+      note={`${current.note} The bars count these managers by the gameweek they played each chip. Points are that gameweek's total after any hit, not what the chip added.`}
+    >
+      <div className="panel cr-card">
+        <ChipSet section={current} />
+        {earlier.map((section) => (
+          <details key={section.title} className="cr-more mt-4">
+            <summary>
+              {section.title}, GW{section.from} to GW{section.to}
+            </summary>
+            <p className="cr-note mb-3">{section.note}</p>
+            <ChipSet section={section} />
+          </details>
+        ))}
+      </div>
+    </Sec>
+  );
+}

@@ -1,16 +1,9 @@
 import type * as React from "react";
-import Link from "next/link";
-import type { Column, ColumnDef, SortingFn } from "@tanstack/react-table";
-import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
+import type { ColumnDef, SortingFn } from "@tanstack/react-table";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { AvailabilityBadge } from "@/components/features/players/availability-badge";
-import { getFormColor, getPositionColor } from "@/hooks/use-player-utils";
-import { cn } from "@/lib/utils";
+import { formatCompact } from "@/components/features/players/player-format";
 import {
   SET_PIECE_LABELS,
-  matchesPlayerSearch,
   type PlayerRow,
   type SetPieceDuty,
   type SetPieceKind,
@@ -21,110 +14,76 @@ import {
   formatPriceChange,
   formatSignedDecimal,
   formatSignedInteger,
-  ordinal,
   signOf,
   type Sign,
 } from "./players-table-format";
+import { ordinal } from "@/lib/stats/words";
 import type { PlayerColumnId } from "./players-table-views";
 
 // One column list for every view; players-table-views picks which are visible.
-// Cells only format: the values come ready-made from buildPlayerRows.
+// Cells only format: the values come ready-made from buildPlayerRows. The table
+// (players-data-table.tsx) draws the heading buttons and the cells, and the
+// look is in players-table.module.css: a column says only what goes in it.
 
-const STRONG = "text-gray-900 dark:text-white";
-const MUTED = "text-gray-600 dark:text-gray-400";
-
-const SIGN_COLORS: Record<Sign, string> = {
-  positive: "text-green-600 dark:text-green-400",
-  negative: "text-red-600 dark:text-red-400",
-  zero: MUTED,
+/** Rises in the action green, falls in red; the sign is always in the text too. */
+const SIGN_CLASS: Record<Sign, string | undefined> = {
+  positive: "up",
+  negative: "dn",
+  zero: "z",
 };
 
-// Column widths: each column's `size` is its fixed width in pixels. The table
-// uses `table-layout: fixed`, so widths never depend on the rows shown, and
-// overflowing text is cut off with an ellipsis.
-
-/** Width of the player column. */
-export const PLAYER_COLUMN_SIZE = 168;
+/** Width of the player column on a wide screen, in px; it takes up any room left over. */
+export const PLAYER_COLUMN_SIZE = 200;
 /** Default width of a stat column; long labels or values set their own. */
 const STAT_COLUMN_SIZE = 72;
 
-function SortableHeader({
-  column,
-  children,
-  title,
-  className,
-}: Readonly<{
-  column: Column<PlayerRow, unknown>;
-  children: React.ReactNode;
-  /** Explains the label, e.g. what an abbreviation stands for. */
-  title?: string;
-  className?: string;
-}>) {
-  const sorted = column.getIsSorted();
-  return (
-    <Button
-      variant="ghost"
-      // Unsorted columns start descending for numbers and ascending for text,
-      // then each click flips the direction.
-      onClick={() =>
-        column.toggleSorting(sorted ? sorted === "asc" : column.getFirstSortDir() === "desc")
-      }
-      className={cn("h-auto p-0 font-normal w-full min-w-0 justify-center", className)}
-      title={title}
-    >
-      <span className="truncate">{children}</span>
-      {sorted === "asc" ? (
-        <ChevronUp className="ml-1 h-3.5 w-3.5 shrink-0" />
-      ) : sorted === "desc" ? (
-        <ChevronDown className="ml-1 h-3.5 w-3.5 shrink-0" />
-      ) : (
-        <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0" />
-      )}
-    </Button>
-  );
-}
-
-interface StatOptions {
+export interface PlayerColumnSpec {
+  /** The heading. */
   header: string;
+  /** Explains the heading, e.g. what an abbreviation stands for. */
   title?: string;
-  /** Fixed column width in pixels; STAT_COLUMN_SIZE by default. */
-  size?: number;
   /** The cell's text (or element). */
   format: (row: PlayerRow) => React.ReactNode;
-  /** Classes for the cell; muted gray by default. */
-  className?: (row: PlayerRow) => string;
+  /** A short form for phones, where three columns share the width: 307,412 -> "307k". */
+  short?: (row: PlayerRow) => string;
+  /** A class for the cell: "up", "dn" or "z" (muted). A plain 0 is muted without it. */
+  className?: (row: PlayerRow) => string | undefined;
+  /** How much of a phone's width the column needs: "wd" for a price, "xl" for set pieces. */
+  phone?: "wd" | "xl";
+}
+
+interface StatOptions extends PlayerColumnSpec {
+  /** Column width in pixels on a wide screen; STAT_COLUMN_SIZE by default. */
+  size?: number;
   /** Sort value when it isn't the field itself. */
   accessor?: (row: PlayerRow) => number | string;
   sortingFn?: SortingFn<PlayerRow>;
   sortDescFirst?: boolean;
 }
 
+const specs = new Map<string, PlayerColumnSpec>();
+
 function stat(id: PlayerColumnId, options: StatOptions): ColumnDef<PlayerRow> {
+  const { size, accessor, sortingFn, sortDescFirst, ...spec } = options;
+  specs.set(id, spec);
   return {
     id,
-    accessorFn: options.accessor ?? ((row) => row[id]),
-    size: options.size ?? STAT_COLUMN_SIZE,
-    ...(options.sortingFn && { sortingFn: options.sortingFn }),
-    ...(options.sortDescFirst !== undefined && { sortDescFirst: options.sortDescFirst }),
-    header: ({ column }) => (
-      <SortableHeader column={column} title={options.title}>
-        {options.header}
-      </SortableHeader>
-    ),
-    cell: ({ row }) => (
-      <div className={cn("text-center truncate", options.className?.(row.original) ?? MUTED)}>
-        {options.format(row.original)}
-      </div>
-    ),
+    accessorFn: accessor ?? ((row) => row[id]),
+    size: size ?? STAT_COLUMN_SIZE,
+    ...(sortingFn && { sortingFn }),
+    ...(sortDescFirst !== undefined && { sortDescFirst }),
   };
 }
 
 const decimal = (digits: number) => (value: number) => value.toFixed(digits);
 const two = decimal(2);
 
-/** Signed values: green above zero, red below, gray at zero. */
-const signColor = (value: (row: PlayerRow) => number, digits: number) => (row: PlayerRow) =>
-  cn("font-medium", SIGN_COLORS[signOf(value(row), digits)]);
+/** Signed values: green above zero, red below, muted at zero. */
+const signClass = (value: (row: PlayerRow) => number, digits: number) => (row: PlayerRow) =>
+  SIGN_CLASS[signOf(value(row), digits)];
+
+/** A signed count in short form: 307412 -> "+307k". */
+const shortSigned = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + formatCompact(Math.abs(n));
 
 const SET_PIECE_SHORT: Record<SetPieceKind, string> = {
   penalties: "PEN",
@@ -142,90 +101,58 @@ function SetPieceBadges({ duties }: Readonly<{ duties: readonly SetPieceDuty[] }
     );
   }
   return (
-    <div className="flex justify-center gap-1 overflow-hidden">
+    <span className="sp">
       {duties.map((duty) => {
         const description = `${SET_PIECE_LABELS[duty.kind]}: ${ordinal(duty.order)} choice`;
         return (
-          <Badge
+          // First choice in ink, the rest plain: green is kept for actions.
+          <span
             key={duty.kind}
-            className={cn(
-              "px-1.5 text-[11px] border-transparent",
-              duty.order === 1
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200"
-                : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-            )}
+            className={duty.order === 1 ? "chip first" : "chip"}
             title={description}
+            role="img"
             aria-label={description}
           >
             {SET_PIECE_SHORT[duty.kind]} {duty.order}
-          </Badge>
+          </span>
         );
       })}
-    </div>
+    </span>
   );
 }
 
 const PER_90 = "per 90 minutes played";
 
 export const PLAYER_COLUMNS: ColumnDef<PlayerRow>[] = [
-  // Every view
-  {
-    id: "name",
-    accessorKey: "name",
-    size: PLAYER_COLUMN_SIZE,
-    header: ({ column }) => (
-      <SortableHeader column={column} className="pl-2 justify-start">
-        Player
-      </SortableHeader>
-    ),
-    // Search matches the short name, first, second and full names.
-    filterFn: (row, _columnId, query: string) => matchesPlayerSearch(row.original, query),
-    cell: ({ row }) => {
-      const player = row.original;
-      return (
-        <div className="flex items-center gap-2 pl-2 min-w-0">
-          <Link
-            href={`/players/${player.id}`}
-            title={player.fullName}
-            className={cn(
-              "font-medium truncate min-w-0 hover:text-blue-600 dark:hover:text-blue-400 transition-colors",
-              STRONG,
-            )}
-          >
-            {player.name}
-          </Link>
-          <AvailabilityBadge availability={player.availability} className="shrink-0" />
-        </div>
-      );
-    },
-  },
+  // Every view. The table draws the player cell itself: shirt, name, flag.
+  { id: "name", accessorKey: "name", size: PLAYER_COLUMN_SIZE },
   stat("position", {
-    header: "Position",
-    size: 92,
+    header: "Pos",
+    title: "Position",
+    size: 58,
     accessor: (row) => row.positionId,
     sortDescFirst: false,
-    format: (row) => (
-      <Badge className={`text-xs ${getPositionColor(row.positionId)}`}>{row.position}</Badge>
-    ),
+    format: (row) => <span className="pos">{row.position}</span>,
   }),
-  stat("team", { header: "Team", size: 72, format: (row) => row.team }),
+  stat("team", { header: "Club", size: 56, format: (row) => row.team }),
 
   // Overview
   stat("price", {
     header: "Price",
     title: "Current price",
+    size: 78,
+    phone: "wd",
     format: (row) => `£${row.price.toFixed(1)}m`,
-    className: () => STRONG,
   }),
   stat("totalPoints", {
     header: "Points",
     size: 80,
     title: "Total points this season",
     format: (row) => row.totalPoints,
-    className: () => cn("font-medium", STRONG),
   }),
   stat("pointsPerGame", {
-    header: "PPG",
+    header: "Per game",
+    size: 86,
     title: "Points per game",
     format: (row) => row.pointsPerGame.toFixed(1),
   }),
@@ -233,27 +160,33 @@ export const PLAYER_COLUMNS: ColumnDef<PlayerRow>[] = [
     header: "Form",
     title: "Average points per match over the last 30 days",
     format: (row) => row.form.toFixed(1),
-    className: (row) => cn("font-medium", getFormColor(row.form)),
   }),
   stat("selectedByPercent", {
-    header: "Ownership",
-    size: 104,
+    header: "Owned by",
+    size: 156,
     title: "Percentage of FPL managers who own the player",
-    format: (row) => `${row.selectedByPercent.toFixed(1)}%`,
+    // The bar is in the player's position colour (the row's pos-* class).
+    format: (row) => (
+      <span className="ob">
+        <span className="bar">
+          <span style={{ width: `${Math.min(100, row.selectedByPercent)}%` }} />
+        </span>
+        <b>{row.selectedByPercent.toFixed(1)}%</b>
+      </span>
+    ),
   }),
-  stat("goals", { header: "Goals", format: (row) => row.goals }),
-  stat("assists", { header: "Assists", size: 80, format: (row) => row.assists }),
-  stat("cleanSheets", { header: "CS", size: 56, title: "Clean sheets", format: (row) => row.cleanSheets }),
+  stat("goals", { header: "Goals", size: 68, format: (row) => row.goals }),
+  stat("assists", { header: "Assists", size: 78, format: (row) => row.assists }),
+  stat("cleanSheets", { header: "Clean sheets", size: 108, format: (row) => row.cleanSheets }),
 
   // Attack
-  stat("xg", { header: "xG", size: 64, title: "Expected goals", format: (row) => two(row.xg) }),
-  stat("xa", { header: "xA", size: 64, title: "Expected assists", format: (row) => two(row.xa) }),
+  stat("xg", { header: "xG", size: 60, title: "Expected goals", format: (row) => two(row.xg) }),
+  stat("xa", { header: "xA", size: 60, title: "Expected assists", format: (row) => two(row.xa) }),
   stat("xgi", {
     header: "xGI",
-    size: 64,
+    size: 66,
     title: "Expected goal involvements (xG + xA)",
     format: (row) => two(row.xgi),
-    className: () => cn("font-medium", STRONG),
   }),
   stat("xgPer90", {
     header: "xG/90",
@@ -269,20 +202,21 @@ export const PLAYER_COLUMNS: ColumnDef<PlayerRow>[] = [
   }),
   stat("xgiPer90", {
     header: "xGI/90",
-    size: 80,
+    size: 82,
     title: `Expected goal involvements ${PER_90}`,
     format: (row) => two(row.xgiPer90),
   }),
   stat("goalsMinusXg", {
     header: "G − xG",
-    size: 80,
+    size: 78,
     title: "Goals minus expected goals: positive means finishing above expectation",
     format: (row) => formatSignedDecimal(row.goalsMinusXg, 2),
-    className: signColor((row) => row.goalsMinusXg, 2),
+    className: signClass((row) => row.goalsMinusXg, 2),
   }),
   stat("setPieces", {
     header: "Set pieces",
-    size: 152,
+    size: 160,
+    phone: "xl",
     title:
       "Set-piece duties and order: PEN penalties, FK direct free kicks, CRN corners and indirect free kicks",
     accessor: (row) => row.setPieces.length,
@@ -297,7 +231,6 @@ export const PLAYER_COLUMNS: ColumnDef<PlayerRow>[] = [
     title:
       "Defensive contribution: clearances, blocks, interceptions and tackles, plus recoveries for midfielders and forwards",
     format: (row) => row.defensiveContribution,
-    className: () => cn("font-medium", STRONG),
   }),
   stat("defensiveContributionPer90", {
     header: "DC/90",
@@ -311,8 +244,8 @@ export const PLAYER_COLUMNS: ColumnDef<PlayerRow>[] = [
     title: "Clearances, blocks and interceptions",
     format: (row) => row.cbi,
   }),
-  stat("tackles", { header: "Tackles", size: 88, format: (row) => row.tackles }),
-  stat("recoveries", { header: "Recoveries", size: 108, format: (row) => row.recoveries }),
+  stat("tackles", { header: "Tackles", size: 84, format: (row) => row.tackles }),
+  stat("recoveries", { header: "Recoveries", size: 104, format: (row) => row.recoveries }),
   stat("xgcPer90", {
     header: "xGC/90",
     size: 84,
@@ -321,7 +254,7 @@ export const PLAYER_COLUMNS: ColumnDef<PlayerRow>[] = [
   }),
   stat("savesPer90", {
     header: "Saves/90",
-    size: 100,
+    size: 96,
     title: `Saves ${PER_90}`,
     format: (row) => two(row.savesPer90),
   }),
@@ -329,54 +262,56 @@ export const PLAYER_COLUMNS: ColumnDef<PlayerRow>[] = [
   // Transfers and price
   stat("transfersInEvent", {
     header: "In",
-    size: 88,
+    size: 96,
     title: "Transfers in this gameweek",
     format: (row) => formatInteger(row.transfersInEvent),
+    short: (row) => formatCompact(row.transfersInEvent),
   }),
   stat("transfersOutEvent", {
     header: "Out",
-    size: 88,
+    size: 96,
     title: "Transfers out this gameweek",
     format: (row) => formatInteger(row.transfersOutEvent),
+    short: (row) => formatCompact(row.transfersOutEvent),
   }),
   stat("netTransfersEvent", {
     header: "Net",
-    size: 96,
+    size: 104,
     title: "Net transfers this gameweek (in minus out)",
     format: (row) => formatSignedInteger(row.netTransfersEvent),
-    className: signColor((row) => row.netTransfersEvent, 0),
+    short: (row) => shortSigned(row.netTransfersEvent),
+    className: signClass((row) => row.netTransfersEvent, 0),
   }),
   stat("priceChangeEvent", {
     header: "± GW",
-    size: 80,
+    size: 84,
+    phone: "wd",
     title: "Price change this gameweek",
     format: (row) => formatPriceChange(row.priceChangeEvent),
-    className: signColor((row) => row.priceChangeEvent, 1),
+    className: signClass((row) => row.priceChangeEvent, 1),
   }),
   stat("priceChangeStart", {
     header: "± Season",
-    size: 96,
+    size: 100,
+    phone: "wd",
     title: "Price change since the start of the season",
     format: (row) => formatPriceChange(row.priceChangeStart),
-    className: signColor((row) => row.priceChangeStart, 1),
+    className: signClass((row) => row.priceChangeStart, 1),
   }),
 
   // Minutes and bonus
   stat("minutes", { header: "Minutes", size: 88, format: (row) => formatInteger(row.minutes) }),
   stat("starts", { header: "Starts", format: (row) => row.starts }),
-  stat("bonus", {
-    header: "Bonus",
-    size: 80,
-    title: "Bonus points",
-    format: (row) => row.bonus,
-    className: () => cn("font-medium", STRONG),
-  }),
+  stat("bonus", { header: "Bonus", size: 80, title: "Bonus points", format: (row) => row.bonus }),
   stat("bps", {
     header: "BPS",
-    size: 64,
+    size: 72,
     title: "Bonus points system score, which decides each match's bonus points",
     format: (row) => formatInteger(row.bps),
   }),
 ];
 
 export const PLAYER_COLUMN_IDS: readonly string[] = PLAYER_COLUMNS.map((c) => c.id!);
+
+/** What each stat column shows, by column id (every column but the player's). */
+export const PLAYER_COLUMN_SPECS: ReadonlyMap<string, PlayerColumnSpec> = specs;

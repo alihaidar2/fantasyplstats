@@ -1,0 +1,93 @@
+Fitted on 1250 tune teams (75 with squads), Gameweeks 1 to 10:
+{"weeklySpread":9.8,"skillSpread":2.2,"similarity":0.47,"drift":0.74,"driftFloor":0.1,"gameweekSpread":18,"chipBonus":{"wildcard":0,"freehit":5.3,"bboost":17.2,"3xc":7.9}}
+
+Random walk's weekly spread: 10.9. Similarity kept, measured: 0.784, 0.609, 0.441, 0.334, 0.295, 0.288, 0.248; fitted: 0.766, 0.593, 0.465, 0.37, 0.3, 0.248, 0.209
+
+| Set | Forecast | Forecasts | Model Brier / log | Random walk | Leader | Log gain over walk (95%) | Brier gain (95%) | Slope | Gap |
+|---|---|---|---|---|---|---|---|---|---|
+| squads (92 teams) | win | 31560 | 0.0612 / 0.2022 | 0.0626 / 0.2080 | 0.0956 / 0.6610 | -0.0058 (-0.0112 to -0.0001) | -0.0014 (-0.0033 to 0.0006) | 1.14 | 0.7% |
+| squads (92 teams) | above | 163020 | 0.1522 / 0.4558 | 0.1465 / 0.4449 | 0.2160 / 1.4928 | 0.0109 (-0.0063 to 0.0309) | 0.0057 (-0.0010 to 0.0132) | 1.01 | 0.9% |
+| histories (1250 teams) | win | 453800 | 0.0671 / 0.2193 | 0.0681 / 0.2233 | 0.1065 / 0.7363 | -0.0040 (-0.0061 to -0.0019) | -0.0010 (-0.0017 to -0.0004) | 1.02 | 0.2% |
+| histories (1250 teams) | above | 2411100 | 0.1383 / 0.4203 | 0.1385 / 0.4223 | 0.2042 / 1.4114 | -0.0020 (-0.0068 to 0.0032) | -0.0002 (-0.0019 to 0.0017) | 0.98 | 0.4% |
+
+Both sets, above: log gain -0.0012 (-0.0064 to 0.0040)
+
+Calibration, squads, win (stated → observed, forecasts):
+2.2% → 1.8% (22007); 14.3% → 14.1% (3563); 24.7% → 24.1% (1875); 34.4% → 34.1% (1149); 44.8% → 45.6% (780); 54.5% → 58.7% (676); 64.8% → 69.0% (465); 74.7% → 80.1% (346); 84.7% → 92.8% (319); 95.7% → 98.7% (380)
+  random walk: slope 1.37, gap 2.0%
+  strict (starts 10, 12): model 0.0520 / 0.1675, walk 0.0527 / 0.1723, 15780 forecasts
+  from GW6: model 0.0746 / 0.2551, walk 0.0774 / 0.2631, leader 0.1217 / 0.8414 (7890)
+  from GW8: model 0.0663 / 0.2188, walk 0.0677 / 0.2246, leader 0.1009 / 0.6978 (7890)
+  from GW10: model 0.0531 / 0.1729, walk 0.0545 / 0.1801, leader 0.0809 / 0.5595 (7890)
+  from GW12: model 0.0509 / 0.1621, walk 0.0509 / 0.1644, leader 0.0788 / 0.5455 (7890)
+  random 5: model 0.0971 / 0.3070, walk 0.0988 / 0.3140, leader 0.1531 / 1.0588 (10800)
+  random 10: model 0.0550 / 0.1862, walk 0.0563 / 0.1919, leader 0.0876 / 0.6060 (10800)
+  random 20: model 0.0268 / 0.0977, walk 0.0281 / 0.1032, leader 0.0383 / 0.2658 (9600)
+  similar 10: model 0.0902 / 0.3268, walk 0.0868 / 0.3105, leader 0.1333 / 0.9219 (360)
+  long run from GW4: model 0.0803 / 0.2699, walk 0.0845 / 0.2836, leader 0.1303 / 0.9009, slope 1.54, gap 2.7% (7890)
+
+Calibration, squads, above (stated → observed, forecasts):
+3.6% → 3.0% (22427); 14.9% → 14.9% (14174); 25.0% → 26.2% (14659); 35.0% → 37.5% (14690); 44.9% → 46.8% (15584); 55.0% → 53.8% (15081); 65.0% → 63.8% (14433); 75.0% → 75.0% (14743); 84.9% → 84.9% (14625); 96.3% → 97.3% (22604)
+  random walk: slope 1.33, gap 3.7%
+  strict (starts 10, 12): model 0.1230 / 0.3795, walk 0.1188 / 0.3715, 81510 forecasts
+  from GW6: model 0.2013 / 0.5814, walk 0.1938 / 0.5663, leader 0.3083 / 2.1306 (40755)
+  from GW8: model 0.1615 / 0.4828, walk 0.1546 / 0.4704, leader 0.2199 / 1.5198 (40755)
+  from GW10: model 0.1333 / 0.4079, walk 0.1281 / 0.3988, leader 0.1799 / 1.2436 (40755)
+  from GW12: model 0.1126 / 0.3511, walk 0.1095 / 0.3441, leader 0.1559 / 1.0775 (40755)
+  random 5: model 0.1516 / 0.4539, walk 0.1458 / 0.4428, leader 0.2125 / 1.4690 (21600)
+  random 10: model 0.1507 / 0.4522, walk 0.1451 / 0.4418, leader 0.2127 / 1.4699 (48600)
+  random 20: model 0.1514 / 0.4541, walk 0.1458 / 0.4431, leader 0.2149 / 1.4850 (91200)
+  similar 10: model 0.2475 / 0.6858, walk 0.2377 / 0.6662, leader 0.4253 / 2.9385 (1620)
+  long run from GW4: model 0.2047 / 0.5935, walk 0.2025 / 0.5897, leader 0.3217 / 2.2231, slope 1.18, gap 2.4% (40755)
+
+Range, squads: 80% range covered 95.9% of 31560; average width 167 points; by start GW6 92.0%, GW8 96.9%, GW10 95.2%, GW12 99.4%; long run 44.4%
+
+Calibration, histories, win (stated → observed, forecasts):
+2.0% → 2.0% (312692); 14.4% → 14.5% (52567); 24.6% → 24.9% (28659); 34.6% → 35.1% (18711); 44.7% → 44.7% (12789); 54.7% → 55.2% (9264); 64.8% → 64.8% (6733); 74.7% → 75.4% (5075); 84.8% → 83.1% (3816); 95.2% → 94.2% (3494)
+  random walk: slope 1.16, gap 1.0%
+  strict (starts 10, 12): model 0.0593 / 0.1920, walk 0.0602 / 0.1954, 226900 forecasts
+  from GW6: model 0.0787 / 0.2591, walk 0.0799 / 0.2639, leader 0.1283 / 0.8874 (113450)
+  from GW8: model 0.0712 / 0.2338, walk 0.0724 / 0.2383, leader 0.1136 / 0.7856 (113450)
+  from GW10: model 0.0620 / 0.2012, walk 0.0630 / 0.2055, leader 0.0971 / 0.6719 (113450)
+  from GW12: model 0.0566 / 0.1829, walk 0.0573 / 0.1853, leader 0.0868 / 0.6004 (113450)
+  random 5: model 0.1033 / 0.3248, walk 0.1043 / 0.3281, leader 0.1595 / 1.1028 (150000)
+  random 10: model 0.0620 / 0.2057, walk 0.0634 / 0.2111, leader 0.0996 / 0.6888 (150000)
+  random 20: model 0.0351 / 0.1229, walk 0.0358 / 0.1264, leader 0.0575 / 0.3979 (148800)
+  similar 10: model 0.0900 / 0.3242, walk 0.0899 / 0.3244, leader 0.1796 / 1.2415 (5000)
+  long run from GW4: model 0.0840 / 0.2789, walk 0.0858 / 0.2861, leader 0.1421 / 0.9823, slope 1.14, gap 0.9% (113450)
+
+Calibration, histories, above (stated → observed, forecasts):
+3.2% → 3.5% (425963); 14.8% → 15.3% (212397); 24.9% → 25.5% (192560); 35.0% → 35.3% (185187); 45.0% → 45.1% (189446); 54.9% → 54.9% (189453); 65.0% → 64.4% (185950); 75.0% → 74.4% (191857); 85.1% → 84.5% (210523); 96.7% → 96.5% (427764)
+  random walk: slope 1.17, gap 2.1%
+  strict (starts 10, 12): model 0.1152 / 0.3558, walk 0.1156 / 0.3578, 1205550 forecasts
+  from GW6: model 0.1730 / 0.5151, walk 0.1732 / 0.5177, leader 0.2602 / 1.7980 (602775)
+  from GW8: model 0.1500 / 0.4543, walk 0.1498 / 0.4561, leader 0.2197 / 1.5186 (602775)
+  from GW10: model 0.1240 / 0.3807, walk 0.1245 / 0.3841, leader 0.1820 / 1.2581 (602775)
+  from GW12: model 0.1064 / 0.3309, walk 0.1066 / 0.3314, leader 0.1549 / 1.0710 (602775)
+  random 5: model 0.1375 / 0.4185, walk 0.1376 / 0.4203, leader 0.2014 / 1.3923 (300000)
+  random 10: model 0.1375 / 0.4182, walk 0.1377 / 0.4203, leader 0.2020 / 1.3961 (675000)
+  random 20: model 0.1372 / 0.4173, walk 0.1373 / 0.4194, leader 0.2014 / 1.3917 (1413600)
+  similar 10: model 0.2497 / 0.6933, walk 0.2491 / 0.6911, leader 0.4868 / 3.3632 (22500)
+  long run from GW4: model 0.1876 / 0.5536, walk 0.1900 / 0.5607, leader 0.2874 / 1.9862, slope 1.11, gap 1.7% (602775)
+
+Range, histories: 80% range covered 87.4% of 453800; average width 162 points; by start GW6 83.0%, GW8 87.4%, GW10 83.8%, GW12 95.3%; long run 43.9%
+
+Season totals: the model implies a spread (standard deviation) of 103 points over 38 gameweeks; last season's totals of 1226 test teams had 107.
+
+Ship rule:
+  PASS  1. Better: win, squads: Brier 0.0612 against 0.0626 (walk) and 0.0956 (leader); log 0.2022 against 0.2080
+  FAIL  1. Better: above, squads: Brier 0.1522 against 0.1465 (walk) and 0.2160 (leader); log 0.4558 against 0.4449
+  PASS  1. Better: win, histories: Brier 0.0671 against 0.0681 (walk) and 0.1065 (leader); log 0.2193 against 0.2233
+  PASS  1. Better: above, histories: Brier 0.1383 against 0.1385 (walk) and 0.2042 (leader); log 0.4203 against 0.4223
+  FAIL  2. Reliably better: above, both sets: log-score gain -0.0012 (-0.0064 to 0.0040)
+  PASS  3. Calibrated: win, squads: slope 1.14, average gap 0.7 points (limit 8)
+  PASS  3. Calibrated: above, squads: slope 1.01, average gap 0.9 points (limit 5)
+  PASS  3. Calibrated: win, histories: slope 1.02, average gap 0.2 points (limit 5)
+  PASS  3. Calibrated: above, histories: slope 0.98, average gap 0.4 points (limit 5)
+  PASS  4. Strict test: win, squads: log 0.1675 against 0.1723
+  FAIL  4. Strict test: above, squads: log 0.3795 against 0.3715
+  PASS  4. Strict test: win, histories: log 0.1920 against 0.1954
+  PASS  4. Strict test: above, histories: log 0.3558 against 0.3578
+  FAIL  Range: 80% range covers 70% to 90%: squads 95.9%, histories 87.4%
+
+Chances: DO NOT SHIP. Points range: DO NOT SHIP.

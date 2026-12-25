@@ -1,0 +1,32 @@
+/*
+ * Pieces of the home page and the Deadline briefing that the shared classes
+ * in src/app/globals.css don't cover. Colours are its tokens.
+ */
+
+/*
+ * A row of player cards: a grid from 700 px, and on phones one line that
+ * swipes sideways to the edges of the screen.
+ */
+.cards {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(var(--cards, 5), minmax(0, 1fr));
+}
+@media (width < 43.75rem) {
+  .cards {
+    /* Positioned, so the cards' visually hidden text scrolls with them instead of widening the page. */
+    position: relative;
+    display: flex;
+    gap: 10px;
+    margin: 0 -16px;
+    padding: 4px 16px 14px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 16px;
+    scrollbar-width: none;
+  }
+  .cards > * {
+    flex: 0 0 136px;
+    scroll-snap-align: start;
+  }
+}

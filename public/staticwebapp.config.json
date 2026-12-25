@@ -1,4 +1,7 @@
 {
+  "platform": {
+    "apiRuntime": "node:22"
+  },
   "routes": [
     {
       "route": "/_next/static/*",
@@ -13,6 +16,10 @@
       }
     },
     {
+      "route": "/api/*",
+      "allowedRoles": ["anonymous"]
+    },
+    {
       "route": "/*",
       "headers": {
         "Cache-Control": "public, max-age=0, must-revalidate"
@@ -24,6 +31,10 @@
       "rewrite": "/404.html",
       "statusCode": 404
     }
+  },
+  "mimeTypes": {
+    ".xml": "application/xml",
+    ".ics": "text/calendar"
   },
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",

@@ -426,7 +426,7 @@ describe("the Elite teams page", () => {
     expect(page).toMatchObject({ gameweek: 3, seasonLabel: "2026/27", managers: 3, movers: 3 });
 
     const gabriel = page.owned.find((p) => p.name === "Gabriel")!;
-    expect(gabriel).toMatchObject({ path: "/players/4/", club: "ARS", position: "DEF", count: 3, elite: 100, started: 3, captained: 1 });
+    expect(gabriel).toMatchObject({ path: "/players/226597/", club: "ARS", position: "DEF", count: 3, elite: 100, started: 3, captained: 1 });
     expect(gabriel.gap).toBe(`+${Math.round(100 - gabriel.overall)}`);
     for (const p of page.owned) expect(p.count).toBeGreaterThanOrEqual(2);
     for (const p of page.backed) expect(p.elite).toBeGreaterThan(p.overall);
@@ -483,7 +483,7 @@ describe("the Elite teams page", () => {
     // Best overall rank first.
     expect(page.lines.map((l) => l.name)).toEqual(["FPL Harry", "FPL General", "Pras"]);
     expect(page.lines[0]).toMatchObject({ rank: "12,140", chip: "Bench Boost", hit: 0, url: "https://fantasy.premierleague.com/entry/3054/event/3" });
-    expect(page.lines[1]).toMatchObject({ in: [{ name: "Mount", path: "/players/430/" }], out: [{ name: "Lewis-Skelly" }] });
+    expect(page.lines[1]).toMatchObject({ in: [{ name: "Mount", path: "/players/184341/" }], out: [{ name: "Lewis-Skelly" }] });
     expect(page.lines[2]).toMatchObject({ points: 48, hit: 4 });
 
     // The sample GW3 calls: FPL General said Lewis-Skelly to Mount with Gabriel captain, and did. Pras said Mount in and Gabriel captain.
@@ -532,7 +532,7 @@ describe("the Elite teams page", () => {
     expect(page.formation).toBe(page.squad.slice(1).map((l) => l.players.length).join("-"));
     expect(xi.filter((p) => p.captain).map((p) => p.name)).toEqual(["Gabriel"]);
     expect(xi.filter((p) => p.vice).map((p) => p.name)).toEqual(["Saka"]);
-    expect(xi.find((p) => p.name === "Mount")).toMatchObject({ count: 1, path: "/players/430/" });
+    expect(xi.find((p) => p.name === "Mount")).toMatchObject({ count: 1, path: "/players/184341/" });
     // Newest gameweek first; GW3 isn't finished in the fixture snapshot, so it has no average yet.
     expect(page.weeks.map((w) => w.gameweek)).toEqual([3, 2, 1]);
     expect(page.weeks[0]).toMatchObject({ points: 48, diff: null, rank: "70,000", chip: null });
@@ -543,10 +543,10 @@ describe("the Elite teams page", () => {
       { season: "2023/24", rank: "8,500" },
     ]);
     expect(page.season).toMatchObject({ id: "fpl-general", record: "3 seasons, 2 top-10k, best 8,500" });
-    expect(page.saidDid).toMatchObject({ id: "fpl-general", verdict: "Did what they said" });
+    expect(page.saidDid!.weeks[0]).toMatchObject({ gameweek: 3, id: "fpl-general", verdict: "Did what they said" });
 
     const harry = buildManagerPage(snapshot, teams, calls, "fpl-harry")!;
-    expect(harry.saidDid).toBeNull(); // no GW3 call in the sample
+    expect(harry.saidDid!.weeks.map((w) => w.gameweek)).toEqual([2]); // no GW3 call in the sample
     expect(harry.weeks[0]).toMatchObject({ chip: "BB" });
     expect(buildManagerPage(snapshot, teams, calls, "nobody")).toBeNull();
     expect(buildManagerPage(snapshot, null, calls, "fpl-general")).toBeNull();
@@ -565,7 +565,7 @@ describe("the Elite teams page", () => {
   });
 
   it("is in the menu and the sitemap only with teams, and noindex without", async () => {
-    const base = { latest: 11, teamOfTheWeek: 10, recaps: false };
+    const base = { season: "2026-27", latest: 11, teamOfTheWeek: 10, recaps: false };
     expect(buildNav({ ...base, creators: true, teams: true }).at(-1)!.links.map((l) => l.href)).toEqual(["/creators/", "/creators/teams/"]);
     expect(buildNav({ ...base, creators: false, teams: true }).at(-1)).toMatchObject({ href: "/creators/teams/", links: [{ label: "Elite teams" }] });
     expect(buildNav({ ...base, creators: false, teams: false }).some((s) => s.id === "creators")).toBe(false);

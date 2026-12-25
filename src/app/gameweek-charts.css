@@ -1,0 +1,287 @@
+@import "./player-page.css";
+
+/*
+ * The gameweek charts (src/components/common/gameweek-charts.tsx), part of
+ * globals.css: as a CSS module this was a second stylesheet for player pages
+ * to wait for before drawing anything. The charts are on every player page
+ * (~700), so bars, lines and labels carry no classes of their own and are
+ * styled from here. Colours are the tokens in globals.css.
+ *
+ * The page is drawn before the chart's width is known, and nothing measures
+ * it afterwards. Bars and gameweek labels are flex columns; lines are a
+ * viewBox stretched to fit, with strokes that don't stretch. What has to give
+ * way on a narrow chart does so here: --n is the number of gameweeks, so
+ * 100cqw / var(--n) is the width of one, and a clamp() of that times a large
+ * number is a switch (0 below the width a thing needs, its full size above).
+ */
+.gw-charts {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+
+  /* One gameweek's figures: the latest, or the one pointed at. */
+  .readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0 14px;
+    min-height: 46px;
+    padding: 9px 12px;
+    border-radius: 14px;
+    background: var(--sunk);
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--fg2);
+  }
+  .readout b {
+    font-weight: 700;
+    color: var(--fg);
+  }
+  @media (width >= 48rem) {
+    .readout {
+      gap: 0 18px;
+      padding: 11px 16px;
+      font-size: 15px;
+    }
+  }
+
+  .stack {
+    position: relative;
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+  .stack > div {
+    min-width: 0;
+  }
+
+  /* The series tokens (TONES in gameweek-charts.tsx); any other colour arrives as --c. */
+  .s1 {
+    --c: var(--viz-s1);
+  }
+  .s2 {
+    --c: var(--viz-s2);
+  }
+  .s3 {
+    --c: var(--viz-s3);
+  }
+
+  /* The key over a plot: a line as it is drawn, or a square for bars. */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 20px;
+    margin: 0 0 6px var(--gut);
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--subtle);
+  }
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .legend li::before {
+    content: "";
+    width: 22px;
+    border-top: 3px solid var(--c);
+  }
+  .legend .s3:not(.sq)::before {
+    border-top: 2px dashed var(--c);
+  }
+  .legend .sq::before {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--c);
+  }
+
+  /* A plot, with room for the scale's labels on its left (--gut, worked out from the longest). */
+  .plot {
+    position: relative;
+    margin-left: var(--gut);
+    container-type: inline-size;
+  }
+  /* The gameweek the readout is showing, shaded in every plot (--i counts from 0). */
+  .plot::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: calc((var(--i) + 0.5) * 100% / var(--n));
+    width: min(100% / var(--n), 72px);
+    translate: -50%;
+    border-radius: 10px;
+    background: var(--fg);
+    opacity: 0.07;
+    pointer-events: none;
+  }
+
+  /*
+   * Bars: one <i> per gameweek, its figure as its text and the bar its
+   * ::after, --h px high. No scale: each bar says its number. When a gameweek
+   * is narrower than a figure (--fit below zero) the figures go and the top of
+   * the scale is named instead. Values under zero (class n) hang from the zero
+   * line, which is --z px up.
+   */
+  .bars {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    --fit: calc(100cqw / var(--n) - 16px);
+    --size: 13px;
+  }
+  @container (width >= 700px) {
+    .bars {
+      --fit: calc(100cqw / var(--n) - 18px);
+      --size: 15px;
+    }
+  }
+  .bars::before {
+    content: "up to " attr(data-max);
+    position: absolute;
+    top: 0;
+    left: 0;
+    font-size: clamp(0px, var(--fit) * -999, 12px);
+    line-height: 18px;
+    color: var(--subtle);
+  }
+  .bars::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: var(--z, 0px);
+    border-top: 1.5px solid var(--line);
+  }
+  .bars i {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    height: 100%;
+    padding-bottom: var(--z, 0px);
+    font-size: clamp(0px, var(--fit) * 999, var(--size));
+    font-style: normal;
+    font-weight: 700;
+    line-height: 22px;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    color: var(--fg);
+  }
+  .bars i::after {
+    content: "";
+    flex: none;
+    width: clamp(3px, 78%, 56px);
+    height: calc(var(--h, 0) * 1px);
+    border-radius: min(7px, 30cqw / var(--n)) min(7px, 30cqw / var(--n)) 0 0;
+    background: var(--c);
+  }
+  .bars .n {
+    padding-bottom: calc(var(--z) - var(--h) * 1px);
+  }
+  .bars .n::after {
+    border-radius: 0 0 min(7px, 30cqw / var(--n)) min(7px, 30cqw / var(--n));
+  }
+
+  /* The gameweeks under the last plot. Counting back from the latest, every second, fourth and eighth go as the chart narrows. */
+  .gws {
+    display: flex;
+    padding-top: 5px;
+    font-size: 12px;
+    line-height: 20px;
+    text-align: center;
+    color: var(--subtle);
+  }
+  @container (width >= 500px) {
+    .gws {
+      font-size: 13px;
+    }
+  }
+  .gws i {
+    flex: 1;
+    min-width: 0;
+    font-style: normal;
+    white-space: nowrap;
+  }
+  .gws i:nth-last-child(2n) {
+    font-size: clamp(0px, (100cqw / var(--n) - 19px) * 999, 1em);
+  }
+  .gws i:nth-last-child(4n + 3) {
+    font-size: clamp(0px, (200cqw / var(--n) - 19px) * 999, 1em);
+  }
+  .gws i:nth-last-child(8n + 5) {
+    font-size: clamp(0px, (400cqw / var(--n) - 19px) * 999, 1em);
+  }
+
+  /* Lines, steps and areas. */
+  .plot svg {
+    display: block;
+  }
+  .plot > svg {
+    width: 100%;
+    overflow: visible;
+    font-size: 13px;
+    fill: var(--subtle);
+  }
+  .y {
+    text-anchor: end;
+  }
+  .lines path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+  .lines g {
+    stroke: var(--c);
+    stroke-width: 2.5px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .lines .rule {
+    stroke: var(--row-line);
+    stroke-width: 1px;
+  }
+  .lines .area {
+    stroke: none;
+    fill: var(--c);
+    fill-opacity: 0.16;
+  }
+  /* The second line of a pair is dashed, with hollow points, so the two differ by more than colour. */
+  .lines .s3 {
+    stroke-width: 2px;
+    stroke-dasharray: 5 5;
+  }
+  /*
+   * A line's points (dotsPath in chart-geometry.ts): the path is drawn twice,
+   * as a ring in the card's colour and, through <use>, the point over it. They
+   * go when a gameweek is narrower than a point.
+   */
+  .lines .dots {
+    --on: calc((100cqw / var(--n) - 11px) * 999);
+    stroke: var(--panel);
+    stroke-width: clamp(0px, var(--on), 13px);
+    stroke-dasharray: none;
+  }
+  .lines .dots use {
+    stroke: var(--c);
+    stroke-width: clamp(0px, var(--on), 9px);
+  }
+  .lines .s3 .dots {
+    stroke: var(--c);
+    stroke-width: clamp(0px, var(--on), 9px);
+  }
+  .lines .s3 .dots use {
+    stroke: var(--panel);
+    stroke-width: clamp(0px, var(--on), 5px);
+  }
+
+  /* Over the plots: takes the pointer and the keyboard focus. */
+  .hit {
+    position: absolute;
+    inset: 0 0 0 var(--gut);
+    border-radius: 12px;
+    cursor: crosshair;
+    touch-action: pan-y;
+  }
+}

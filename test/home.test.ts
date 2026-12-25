@@ -6,13 +6,19 @@ import {
   easiestFixtures,
   formatDeadline,
   formatShortDeadline,
+  gameweekTitle,
   HOME_LIST_LENGTH,
   HOME_RECAP_LINES,
+  HOME_TOP_SCORERS,
   mostTransferredIn,
   nextDeadline,
+  playerKits,
   priceMoves,
   recapLine,
+  topScorers,
 } from "../src/lib/home";
+import { playerPath } from "../src/lib/site";
+import { formatCountdown } from "../src/lib/countdown";
 import { cardTitle, formatNumbersInText } from "../src/lib/recap/cards";
 import { cardToText } from "../src/lib/recap/text";
 import type { CardRecap, ParagraphRecap } from "../src/lib/recap/recap";
@@ -67,7 +73,7 @@ describe("buildHomePage", () => {
   it("is about the recap's gameweek, with FPL's numbers as KPI tiles and the chips played", () => {
     const snapshot = loadSnapshot();
     const home = buildHomePage(snapshot, [toPublishedRecap({ ...sample(), gameweek: 3 })]);
-    expect(home.gameweek).toMatchObject({ gameweek: 3, path: "/gameweeks/3/" });
+    expect(home.gameweek).toMatchObject({ gameweek: 3, path: "/gameweeks/2026-27/3/" });
     const event = snapshot.bootstrap.events.find((e) => e.id === 3)!;
     const kpis = Object.fromEntries(home.gameweek!.kpis.map((k) => [k.label, k]));
     expect(kpis.Average.value).toBe(String(event.average_entry_score));
@@ -201,7 +207,7 @@ describe("this week", () => {
     expect(risers[0]).toMatchObject({
       price: top.now_cost / 10,
       change: top.cost_change_event / 10,
-      path: `/players/${top.id}/`,
+      path: playerPath(top),
     });
   });
 
@@ -228,5 +234,179 @@ describe("this week", () => {
 
   it("says which deadline the counters run from", () => {
     expect(buildThisWeek(loadSnapshot()).sinceGameweek).toBe(4);
+  });
+});
+
+describe("the band", () => {
+  it("titles the gameweek by its state", () => {
+    expect(gameweekTitle(16, "settled")).toBe("Gameweek 16 is settled");
+    expect(gameweekTitle(16, "finished")).toBe("Gameweek 16 has finished");
+    expect(gameweekTitle(16, "in-progress")).toBe("Gameweek 16 is in progress");
+    expect(buildHomePage(loadSnapshot(), []).gameweek?.title).toMatch(/^Gameweek 4 (is|has) /);
+  });
+
+  it("says who top scored, what the most-captained player scored and which gameweek is next", () => {
+    const snapshot = loadSnapshot();
+    const { lead, kpis } = buildHomePage(snapshot, []).gameweek!;
+    const top = kpis.find((k) => k.label === "Top scorer")!;
+    expect(lead).toContain(`${top.player!.name} top scored with ${top.value}`);
+    const captain = kpis.find((k) => k.label === "Captain");
+    if (captain && captain.player!.id !== top.player!.id) expect(lead).toContain(`${captain.player!.name}, the most-captained player, scored ${captain.value}`);
+    expect(lead.endsWith("Next up, Gameweek 5.")).toBe(true);
+
+    // In a gameweek that isn't over, the scores are "so far".
+    const event = snapshot.bootstrap.events.find((e) => e.id === 4)!;
+    Object.assign(event, { finished: false, data_checked: false });
+    expect(buildHomePage(snapshot, []).gameweek!.lead).toContain("so far");
+  });
+
+  it("lists the gameweek's top scorers from FPL's team of the week, with what the points came from", () => {
+    const snapshot = loadSnapshot();
+    const scorers = topScorers(snapshot, 4);
+    expect(scorers).toHaveLength(HOME_TOP_SCORERS);
+    const team = [...snapshot.dreamTeams[4].team].sort((a, b) => b.points - a.points);
+    expect(scorers.map((s) => s.points)).toEqual(team.slice(0, HOME_TOP_SCORERS).map((p) => p.points));
+    expect(scorers[0].id).toBe(snapshot.dreamTeams[4].top_player!.id);
+    expect(buildHomePage(snapshot, []).gameweek!.topScorers).toEqual(scorers);
+
+    for (const s of scorers) {
+      const element = snapshot.bootstrap.elements.find((e) => e.id === s.id)!;
+      const club = snapshot.bootstrap.teams.find((t) => t.id === element.team)!;
+      expect(s).toMatchObject({ path: playerPath(snapshot.bootstrap.elements.find((e) => e.id === s.id)!), team: club.short_name, clubName: club.name });
+      expect(["GKP", "DEF", "MID", "FWD"][element.element_type - 1]).toBe(s.position);
+      const rows = snapshot.summaries[s.id].history.filter((h) => h.round === 4);
+      const goals = rows.reduce((n, h) => n + h.goals_scored, 0);
+      if (goals > 0) expect(s.detail.startsWith(`${goals} goal${goals === 1 ? "" : "s"}`)).toBe(true);
+      expect(s.detail.split(", ").length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("ranks from the players' histories before FPL names its team, and lists nobody without either", () => {
+    const snapshot = loadSnapshot();
+    const settled = topScorers(snapshot, 4);
+    const before = topScorers({ ...snapshot, dreamTeams: {} }, 4);
+    expect(before.map((s) => s.points)).toEqual(settled.map((s) => s.points));
+    expect(before[0].detail).toBe(settled.find((s) => s.id === before[0].id)?.detail ?? before[0].detail);
+    // Histories for only some players can't say who scored most.
+    const some = Object.fromEntries(Object.entries(snapshot.summaries).slice(0, 5));
+    expect(topScorers({ ...snapshot, dreamTeams: {}, summaries: some }, 4)).toEqual([]);
+    expect(topScorers({ ...snapshot, dreamTeams: {}, summaries: undefined }, 4)).toEqual([]);
+    // The team of the week alone still gives the scorers, without a detail line.
+    expect(topScorers({ ...snapshot, summaries: undefined }, 4).map((s) => [s.points, s.detail])).toEqual(settled.map((s) => [s.points, ""]));
+  });
+
+  it("counts a clean sheet for a defender who played an hour and conceded nothing", () => {
+    const snapshot = loadSnapshot();
+    const fixture = snapshot.fixtures.find((f) => f.event === 4 && f.team_h_score != null)!;
+    const defender = snapshot.bootstrap.elements.find((e) => e.element_type === 2 && e.team === fixture.team_h)!;
+    Object.assign(fixture, { team_a_score: 0 });
+    snapshot.summaries[defender.id] = {
+      history: [{ ...snapshot.summaries[defender.id].history[0], fixture: fixture.id, round: 4, was_home: true, minutes: 90, total_points: 30, goals_scored: 0, assists: 1, bonus: 3 }],
+    };
+    snapshot.dreamTeams[4].team[0] = { ...snapshot.dreamTeams[4].team[0], element: defender.id, points: 30 };
+    expect(topScorers(snapshot, 4)[0]).toMatchObject({ id: defender.id, points: 30, position: "DEF", detail: "1 assist, clean sheet" });
+  });
+
+  it("gives the managers ranked in the gameweek, the base of each chip's share", () => {
+    const snapshot = loadSnapshot();
+    const ranked = snapshot.bootstrap.events.find((e) => e.id === 4)!.ranked_count;
+    expect(buildHomePage(snapshot, []).gameweek!.managers).toBe(ranked > 0 ? ranked : null);
+  });
+});
+
+describe("shirts", () => {
+  it("looks up a player's club and position by their page", () => {
+    const { bootstrap } = loadSnapshot();
+    const kits = playerKits(bootstrap);
+    const haaland = bootstrap.elements.find((e) => e.id === 411)!;
+    const club = bootstrap.teams.find((t) => t.id === haaland.team)!;
+    expect(kits("/players/223094/")).toEqual({ club: club.short_name, clubName: club.name, position: "FWD" });
+    expect(kits("/players/999999/")).toBeNull();
+    expect(kits(null)).toBeNull();
+  });
+
+  it("gives price moves and transfer targets what a shirt card needs", () => {
+    const { bootstrap } = loadSnapshot();
+    const kits = playerKits(bootstrap);
+    for (const m of [...priceMoves(bootstrap).risers, ...priceMoves(bootstrap).fallers]) {
+      const element = bootstrap.elements.find((e) => e.id === m.id)!;
+      expect(m).toMatchObject({ position: kits(m.path)!.position, clubName: kits(m.path)!.clubName, ownership: Number(element.selected_by_percent) });
+    }
+    for (const p of mostTransferredIn(bootstrap)) {
+      const element = bootstrap.elements.find((e) => e.id === p.id)!;
+      expect(p).toMatchObject({ position: kits(p.path)!.position, price: element.now_cost / 10 });
+    }
+  });
+});
+
+describe("the story of the week", () => {
+  it("leads with the captaincy card and puts the next story cards beside it", () => {
+    const home = buildHomePage(loadSnapshot(), [toPublishedRecap(sample())]);
+    const cards = sample().cards;
+    const captaincy = cards.find((c) => c.type === "captaincy")!;
+    if (captaincy.type !== "captaincy") throw new Error("no captaincy card");
+    expect(home.latest!.captain).toMatchObject({
+      name: captaincy.player,
+      path: "/players/223094/",
+      kit: { position: "FWD" },
+      points: captaincy.points,
+      ownership: captaincy.ownership,
+      badge: captaincy.badge,
+      text: captaincy.text,
+    });
+    expect(home.latest!.captain!.tiles.map((t) => [t.value, t.label, t.player])).toEqual(
+      captaincy.tiles!.map((t) => [t.value, t.label, t.player ?? null]),
+    );
+
+    const stories = cards.filter((c) => c.type !== "numbers" && c.type !== "captaincy").slice(0, HOME_RECAP_LINES);
+    expect(home.latest!.stories.map((s) => [s.kind, s.title])).toEqual(stories.map((c) => [c.type, cardTitle(c)]));
+    const matches = home.latest!.stories.find((s) => s.kind === "matches");
+    const card = cards.find((c) => c.type === "matches");
+    if (matches?.kind !== "matches" || card?.type !== "matches") throw new Error("no matches card");
+    // The score with a real dash, and a shirt for each club the snapshot knows.
+    expect(matches.matches[0]).toEqual({
+      home: { name: card.matches[0].home, short: expect.stringMatching(/^[A-Z]{3}$/) },
+      away: { name: card.matches[0].away, short: expect.stringMatching(/^[A-Z]{3}$/) },
+      score: card.matches[0].score.replace("-", "–"),
+    });
+    const players = home.latest!.stories.find((s) => s.kind === "players");
+    if (players?.kind !== "players") throw new Error("no players card");
+    expect(players.players[0]).toMatchObject({ name: "João Pedro", path: "/players/475168/", points: 12, detail: "1 goal, 1 assist", kit: { club: "CHE" } });
+  });
+
+  it("shows names without links or shirts when the recap is from another season", () => {
+    const home = buildHomePage(loadSnapshot(), [toPublishedRecap({ ...sample(), season: "2025-26", gameweek: 38 })]);
+    expect(home.latest!.captain).toMatchObject({ name: "Haaland", path: null, kit: null });
+    for (const story of home.latest!.stories) {
+      if (story.kind === "matches") expect(story.matches.every((m) => m.home.short === null && m.away.short === null)).toBe(true);
+      if (story.kind === "players") expect(story.players.every((p) => p.path === null && p.kit === null)).toBe(true);
+    }
+  });
+
+  it("has no captain or story cards for a recap of paragraphs", () => {
+    const home = buildHomePage(loadSnapshot(), [toPublishedRecap(sampleV1())]);
+    expect(home.latest).toMatchObject({ captain: null, stories: [] });
+  });
+});
+
+describe("the countdown", () => {
+  const deadline = "2026-12-26T11:00:00Z";
+  const before = (ms: number) => formatCountdown(deadline, Date.parse(deadline) - ms);
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+
+  it("says how long is left in its two biggest units", () => {
+    expect(before(3 * 24 * HOUR + 6 * HOUR + 20 * MINUTE)).toBe("3 days 6 hours to go");
+    expect(before(24 * HOUR)).toBe("1 day to go");
+    expect(before(5 * HOUR + 12 * MINUTE + 30_000)).toBe("5 hours 12 minutes to go");
+    expect(before(HOUR)).toBe("1 hour to go");
+    expect(before(MINUTE)).toBe("1 minute to go");
+    expect(before(20_000)).toBe("Less than a minute to go");
+  });
+
+  it("says when the deadline has passed", () => {
+    expect(before(0)).toBe("Less than a minute to go");
+    expect(before(-1000)).toBe("Deadline passed");
+    expect(formatCountdown("not a date", Date.now())).toBe("Deadline passed");
   });
 });

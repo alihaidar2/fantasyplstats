@@ -1,0 +1,456 @@
+/*
+ * The players hub pages (hub-ui.tsx) in the Matchday design. The pages are
+ * long lists, so rows and cells carry no classes of their own beyond a short
+ * global one ("pn", "up", "dn", "z"): they are styled from the page's root
+ * here, and each table's column rules (right-aligned figures, the phone's
+ * labels) are written once per table by HubTable. Colours are the tokens in
+ * src/app/globals.css. Phones are under 48rem.
+ */
+
+.hub {
+  display: flex;
+  flex-direction: column;
+}
+.hub abbr {
+  text-decoration: none;
+}
+
+/* A line under the band's lead: "As of ...". */
+.note {
+  max-width: 62ch;
+  margin-top: 12px;
+  color: rgb(255 255 255 / 0.88);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* ─── The band's figures: the page's main thing, each a way down the page ─── */
+
+.figures p {
+  grid-column: 1 / -1;
+  font-size: 17px;
+  font-weight: 650;
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 10px;
+}
+.figures > :not(p) {
+  display: block;
+  min-width: 0;
+  border-radius: 18px;
+  background: rgb(0 0 0 / 0.2);
+  padding: 12px 16px 13px;
+}
+.figures a:hover {
+  background: rgb(0 0 0 / 0.33);
+}
+.figures b {
+  display: block;
+  font-size: 38px;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.figures span {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.figures small {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  opacity: 0.88;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── A player: shirt on the position's tint, name, flag ─── */
+
+.hub :global(.pn) {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.hub :global(.pn) :global(.shirt-tile) {
+  --shirt: 24px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+.hub :global(.pn) > a {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 24px;
+  align-items: center;
+  font-weight: 650;
+}
+.hub :global(.pn) > a:hover,
+.table td > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hub :global(.up) {
+  color: var(--brand);
+}
+.hub :global(.dn) {
+  color: var(--danger);
+}
+.hub :global(.z) {
+  color: var(--subtle);
+}
+
+/* ─── Tables: dense rows with a shirt ─── */
+
+.table td {
+  height: 45px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.table tbody tr:first-child td {
+  border-top-color: var(--field-line);
+}
+.table tbody tr:hover td {
+  background: var(--sunk);
+}
+.table :global(.pos) {
+  width: 42px;
+  padding: 0;
+  text-align: center;
+}
+.table td > a {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+}
+/* An ownership (or any share) bar beside its figure. */
+.hub :global(.ob) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.hub :global(.ob .bar) {
+  width: 62px;
+  height: 8px;
+  flex: none;
+}
+
+@media (width >= 48rem) {
+  .scroll {
+    overflow-x: auto;
+  }
+}
+
+/*
+ * Phones: a table becomes stacked rows. The player is the first line, with
+ * the table's key figure on its right; the other figures follow as a line of
+ * labelled values, and long text (the news) gets a line of its own. The
+ * labels and which column is which are in each table's own rules.
+ */
+@media (width < 48rem) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .figures[data-n="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .figures[data-n="3"] > :not(p) {
+    padding: 10px 12px 11px;
+  }
+  .figures b {
+    font-size: 29px;
+  }
+  .bench {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 8px 10px;
+  }
+  .bench h2 {
+    padding-left: 6px;
+  }
+  .figures span {
+    font-size: 13px;
+  }
+  .table,
+  .table tbody {
+    display: block;
+  }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table tr {
+    position: relative;
+    display: block;
+    border-top: 1px solid var(--row-line);
+    padding: 9px 0 10px;
+  }
+  .table tbody tr:first-child {
+    border-top: 0;
+  }
+  .table tbody tr:hover td {
+    background: none;
+  }
+  .table td {
+    display: inline-block;
+    height: auto;
+    margin-right: 12px;
+    border: 0;
+    padding: 0;
+    color: var(--fg2);
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: normal;
+  }
+  .table td:first-child {
+    display: block;
+    margin: 0 0 3px;
+    color: var(--fg);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .table td::before {
+    color: var(--subtle);
+    font-weight: 400;
+  }
+  .hub :global(.ob) {
+    display: inline;
+  }
+  .hub :global(.ob .bar) {
+    display: none;
+  }
+}
+
+/* ─── Value rankings: short lists, a 56 px row with the club under the name ─── */
+
+.value {
+  table-layout: fixed;
+}
+.value td {
+  height: 56px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.value tbody tr:first-child td {
+  border-top-color: var(--field-line);
+}
+/* Rank, player, then three figures; the widths are set on the heading row. */
+.value th:first-child {
+  width: 28px;
+}
+.value th:nth-child(n + 3) {
+  width: 64px;
+}
+.value :is(th, td):nth-child(n + 3) {
+  text-align: right;
+}
+.value :global(.pn) i {
+  display: none;
+  font-style: normal;
+}
+@media (width < 48rem) {
+  .value :is(th, td):nth-child(3) {
+    display: none;
+  }
+  .value :global(.pn) i {
+    display: inline;
+  }
+}
+.value :global(.pn) > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.value :global(.pn) a {
+  display: block;
+  overflow: hidden;
+  font-weight: 650;
+  line-height: 24px;
+  text-overflow: ellipsis;
+}
+.value :global(.pn) a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.value :global(.pn) small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--subtle);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.value :global(.flag) {
+  width: 16px;
+  height: 16px;
+  font-size: 12px;
+}
+
+/* ─── Set pieces: a card per club ─── */
+
+.takers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.takers li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.takers a {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  font-weight: 600;
+}
+.takers a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* The order of preference: first choice in ink, the rest plain. */
+.takers b {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--nav-active);
+  color: var(--fg2);
+  font-size: 12px;
+}
+.takers b:global(.first) {
+  background: var(--fg);
+  color: var(--panel);
+}
+/* The band's way to a club: twenty shirts. */
+.clubs {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+.clubs a {
+  display: grid;
+  min-height: 56px;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.clubs a:hover {
+  background: rgb(0 0 0 / 0.33);
+}
+.clubs :global(.shirt) {
+  color: rgb(255 255 255 / 0.6);
+}
+@media (width < 48rem) {
+  .clubs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* ─── Template team: the pitch in the band ─── */
+
+.pitch {
+  display: grid;
+  gap: 10px;
+  border: 2px solid rgb(255 255 255 / 0.4);
+  border-radius: 22px;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.4), rgb(255 255 255 / 0.4)) center / 100% 2px no-repeat,
+    rgb(0 0 0 / 0.14);
+  padding: 14px 8px;
+}
+.pitch ul,
+.bench ol {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.pitch li,
+.bench li {
+  min-width: 0;
+  max-width: 96px;
+  flex: 1;
+}
+.pitch a,
+.bench a {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  border-radius: 10px;
+}
+/* The name plate: a form field's colours, so it is white by day and dark at night. */
+.pitch a > span,
+.bench a > span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--field);
+  padding: 0 6px;
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pitch a:hover > span,
+.bench a:hover > span {
+  text-decoration: underline;
+}
+.pitch :global(.shirt),
+.bench :global(.shirt) {
+  color: rgb(255 255 255 / 0.6);
+}
+/* The most-captained player: a dark disc on the shirt. */
+.cap {
+  position: absolute;
+  top: -4px;
+  left: calc(50% + 10px);
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 10px;
+  background: #0b1f15;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.bench {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  border-radius: 18px;
+  background: rgb(0 0 0 / 0.2);
+  padding: 10px 8px 10px 14px;
+}
+.bench h2 {
+  font-size: 14px;
+  font-weight: 650;
+}
+.bench ol {
+  min-width: 0;
+  flex: 1;
+}
+

@@ -1,0 +1,118 @@
+/*
+ * The Expected points page: what the shared classes don't cover. The table of
+ * projections has its own sheet beside its component
+ * (src/components/features/projections/projection-table.module.css).
+ */
+
+/* The headline figures carry a sentence each, so their notes wrap and stay readable. */
+.headline > div {
+  padding-right: 16px;
+}
+.headline dd + dd {
+  margin-top: 4px;
+  max-width: 34ch;
+}
+
+/* The two test tables: figures right-aligned in tabular numerals, the row's gameweek in ink. */
+.grid :is(td, tbody th),
+.record td {
+  font-variant-numeric: tabular-nums;
+}
+.grid td {
+  text-align: right;
+}
+.grid tbody th {
+  border-top: 1px solid var(--row-line);
+  padding: 10px 16px 10px 0;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 650;
+}
+.grid tbody tr:first-child > *,
+.record tbody tr:first-child > * {
+  border-top-color: var(--field-line);
+}
+/* The model's figure in ink, what it is compared with a shade quieter. */
+.grid td:is(:nth-child(2), :nth-child(4), :nth-child(6), :nth-child(8), :nth-child(9)) {
+  color: var(--fg2);
+}
+.grid td:is(:nth-child(3), :nth-child(5), :nth-child(7)) {
+  font-weight: 650;
+}
+/* The grouped headings: each group's name over its columns, with room between the groups. */
+.grid {
+  max-width: 860px;
+}
+.grid thead tr:first-child th[colspan] {
+  padding-bottom: 0;
+  color: var(--fg);
+  text-align: center;
+}
+.grid thead tr:last-child th {
+  padding-top: 2px;
+}
+.grid td:is(:nth-child(3), :nth-child(5), :nth-child(7)),
+.grid thead tr:last-child th:is(:nth-child(1), :nth-child(3), :nth-child(5)),
+.grid thead tr:first-child th[colspan] {
+  padding-left: 20px;
+}
+.grid thead abbr {
+  text-decoration: none;
+}
+
+/* The same two tables on a phone: a block per gameweek, a short row per forecast, the site's own in ink. */
+.phone {
+  width: 100%;
+  margin-top: 12px;
+  font-size: 15px;
+}
+@media (width >= 48rem) {
+  .phone {
+    display: none;
+  }
+}
+.phone :is(td, thead th) {
+  width: 52px;
+  padding: 0 0 0 4px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.phone thead th {
+  padding-bottom: 6px;
+  color: var(--subtle);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  vertical-align: bottom;
+}
+.phone thead th:first-child {
+  width: auto;
+  padding-left: 0;
+  text-align: left;
+}
+.phone abbr {
+  text-decoration: none;
+}
+.phone th {
+  padding: 0;
+  text-align: left;
+}
+.phone tbody tr {
+  height: 28px;
+}
+.phone tbody tr:first-child > * {
+  height: 38px;
+  border-top: 1px solid var(--row-line);
+  padding-top: 6px;
+  font-weight: 750;
+}
+.phone tbody tr:last-child > * {
+  padding-bottom: 8px;
+}
+.phone tbody tr:nth-child(2) > * {
+  font-weight: 650;
+}
+.phone tbody tr:nth-child(n + 3) > * {
+  color: var(--fg2);
+  font-weight: 400;
+}
