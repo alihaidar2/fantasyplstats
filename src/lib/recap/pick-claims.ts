@@ -117,36 +117,64 @@ const NOUN: Record<PickGroupName, string> = { "tracked managers": "tracked\\s+ma
 
 // ─── Claims about managers in no form at all ────────────────────────────────
 
-/** What a manager does with a player, said of managers. */
-const PICKED = String.raw`(?:captain(?:s|ed)?|own(?:s|ed)?|b[ou]y(?:s)?|bought|sells?|sold|back(?:s|ed)?|avoid(?:s|ed)?|trust(?:s|ed)?|tip(?:s|ped)?|shun(?:s|ned)?|ignor(?:es?|ed)|dropp?(?:s|ed)?|kept|brought in|moved on|went (?:for|with|without)|(?:had|have|has) (?:him|them)|named|chose|picked|benched|handed|gave)`;
+/**
+ * What a manager does with a player. Most of these are everyday verbs too
+ * ("kept clean sheets", "dropped points", "gave little"), so they count only
+ * with a player straight after them. Players' names are read as "him" here.
+ */
+const PLAYER = String.raw`him(?!['’]s?\b)`;
+/** "Kept him quiet", "picked him out": what a defence or a team-mate does. */
+const ON_THE_PITCH = String.raw`(?!\s+(?:quiet|under|out|off|up|down|at bay|in check|waiting|guessing|honest|scoreless|goalless|from|to)\b)`;
+const PICKS = String.raw`(?:(?:own(?:s|ed)?|b[ou]ys?|bought|sells?|sold|back(?:s|ed)?|avoid(?:s|ed)?|trust(?:s|ed)?|tip(?:s|ped)?|shun(?:s|ned)?|ignor(?:es?|ed)|drops?|dropped|keeps?|kept|brought in|bring in|moved on|went (?:for|with|without)|had|have|has|chose|picks?|picked|benched)\s+${PLAYER}${ON_THE_PITCH}|captained\b(?!\s+(?:his|their|the)\s+(?:side|team|club|country)\b)|captains?\s+${PLAYER}|(?:g[ai]ves?|hand(?:s|ed)?)\s+${PLAYER}\s+(?:the|their)\s+(?:armband|captaincy)|(?:g[ai]ves?|hand(?:s|ed)?|put)\s+the(?:ir)?\s+armband\s+(?:to|on)\s+${PLAYER}|named\s+${PLAYER}\s+(?:as\s+)?(?:their\s+)?captain)`;
+/** The same said of the player: "sold by all of them". */
+const PICKED_BY = String.raw`(?:captained|owned|bought|sold|backed|avoided|trusted|tipped|shunned|ignored|dropped|kept|picked|benched)`;
 const CAPTAINED = String.raw`(?:captain(?:s|ed)?|(?:handed|gave|put|trusted)\s+(?:\S+\s+){0,3}armband|named\s+\S+\s+(?:as\s+)?captain)`;
 /** Who: a share or a number of some group that no tool returns. */
-const TOTAL = String.raw`(?:all(?: of (?:them|these|those))?|every(?:one|body)(?: else)?|every \S+|each(?: of (?:them|these))?|both(?: of them)?|none(?: of (?:them|these|the others))?|neither(?: of them)?|nobody(?: else)?|no one(?: else)?|(?:the |most of the |all the )?(?:others|rest(?! of))|the other ${NUM}|(?:only |just )?${NUM} (?:of (?:them|these|those|the others)|others))`;
+const TOTAL = String.raw`(?:(?<!\bof )all(?: of (?:them|these|those))?|every(?:one|body)(?: else)?|every \S+|each(?: of (?:them|these))?|both(?: of them)?|none(?: of (?:them|these|the others))?|neither(?: of them)?|nobody(?: else)?|no one(?: else)?|(?:the |most of the |all the )?(?:others|rest(?! of))|the other ${NUM}|(?:only |just )?${NUM} (?:of (?:them|these|those|the others)|others))`;
 const SHARE = String.raw`(?:most|many|several|some|few|plenty|half|two thirds|(?:a|one) (?:third|quarter|fifth)|the majority|a minority)`;
 const BEST = String.raw`(?:top|best|better|elite|leading|biggest|big|famous|well-known|sharp(?:est|er)?|smart(?:est|er)?|savvy|savviest|shrewd(?:est)?|good|proven|expert|serious|high-ranking|highly ranked)`;
 const PEOPLE = String.raw`(?:managers?(?!\s+scores?\b)|judges?|names|minds|squads|teams|accounts)`;
-/** Up to four words that don't start something new. */
-const NEAR = String.raw`(?:\s+(?!(?:and|but|while|as|who|that|when|after|before)\b)[\p{L}\p{N}'’-]+){0,4}?\s+`;
+/** Up to four words that don't start something new, or make the player the one it was done to ("both were bought"). */
+const NEAR = String.raw`(?:\s+(?!(?:and|but|while|as|who|that|when|after|before|is|are|was|were|been|being|got)\b)[\p{L}\p{N}'’-]+){0,4}?\s+`;
 
 const VAGUE = [
   // "Everyone else captained him", "six of them sold him".
-  new RegExp(String.raw`\b${TOTAL}${NEAR}${PICKED}\b(?!\s+(?:a|an|his|their|the)\b)`, "iu"),
+  new RegExp(String.raw`\b${TOTAL}${NEAR}${PICKS}`, "iu"),
   // "Avoided by all of them".
-  new RegExp(String.raw`\b${PICKED}\s+(?:as captain\s+)?by\s+(?:only\s+|just\s+|nearly\s+|almost\s+)?(?:${TOTAL}|(?:${SHARE}\s+(?:of\s+)?(?:the\s+)?)?(?:fpl\s+)?${BEST}\s+(?:fpl\s+)?${PEOPLE})(?![\p{L}-])`, "iu"),
+  new RegExp(String.raw`\b${PICKED_BY}\s+(?:as captain\s+)?by\s+(?:only\s+|just\s+|nearly\s+|almost\s+)?(?:the\s+)?(?:${TOTAL}|(?:${SHARE}\s+(?:of\s+)?(?:the\s+)?)?(?:fpl\s+)?${BEST}\s+(?:fpl\s+)?${PEOPLE})(?![\p{L}-])`, "iu"),
   // FPL never says how many captained anyone, so no share of managers can be checked.
   new RegExp(String.raw`\b${SHARE}\s+(?:of\s+)?(?:all\s+)?(?:the\s+)?(?:fpl\s+)?(?:managers|squads|teams|owners)${NEAR.replace("{0,4}", "{0,2}")}${CAPTAINED}\b`, "iu"),
   new RegExp(String.raw`\bcaptained\s+by\s+(?:nearly\s+|almost\s+)?${SHARE}\b`, "iu"),
   // "Top managers owned him", "the big names avoided him".
-  new RegExp(String.raw`\b${BEST}\s+(?:fpl\s+)?${PEOPLE}${NEAR}${PICKED}\b`, "iu"),
+  new RegExp(String.raw`\b${BEST}\s+(?:fpl\s+)?${PEOPLE}${NEAR}${PICKS}`, "iu"),
+  // More than half of the game's managers: no result can say so of a move or a captain.
+  new RegExp(String.raw`(?<![\p{L}-])most(?:\s+of\s+them)?(?:\s+(?:fpl\s+)?managers)?\s+(?:(?:captained|bought|sold|backed|avoided|trusted|dropped|kept|picked|benched)|went (?:for|with|without))\s+${PLAYER}${ON_THE_PITCH}`, "iu"),
+  // "Many captained him": the same, however few.
+  new RegExp(String.raw`(?<![\p{L}-])(?:${SHARE}|(?:hardly|scarcely|barely) any(?:one|body)|(?:almost|nearly) (?:nobody|no one|everyone|everybody))\s+(?:captained\s+${PLAYER}|(?:gave|handed)\s+${PLAYER}\s+the\s+armband|(?:gave|handed)\s+the\s+armband\s+to\s+${PLAYER})`, "iu"),
   /\b(?:youtubers?|bloggers?|streamers?|analysts?|insiders?|tipsters?|content (?:makers?|producers?)|tracker of note)\b/iu,
 ];
 
-/** Whether a sentence in none of the forms claims what some group of managers did. `players` are named in it, by their place. */
-function isVague(text: string, players: readonly { start: number; end: number }[]): boolean {
-  if (VAGUE.some((pattern) => pattern.test(text))) return true;
-  // "Most captained Barnes", but not "most captained for a 5th week".
-  const most = /(?<![\p{L}-])(?:most|many|several|some|few)\s+(?:captained|bought|sold|backed|avoided|trusted)\s+(?=(\S+))/iu.exec(text);
-  return most !== null && (/^him\b/i.test(most[1]) || players.some((p) => p.start <= most.index + most[0].length + 2 && p.start >= most.index + most[0].length - 1));
+/** "Many" is at least this many net transfers: about one manager in a hundred. */
+const MANY_FROM = 100_000;
+/**
+ * "Many sold him": FPL gives net transfers, which back it when enough more
+ * went out than in. Returns the net transfers in when they say otherwise.
+ * Without a player named, or with nothing on his transfers, there is nothing
+ * to hold it against, and it passes as plain talk.
+ */
+function wrongCrowd(masked: string, players: readonly (PlayerFacts | undefined)[]): number | null {
+  const said = new RegExp(String.raw`(?<![\p{L}-])(?:many|plenty|thousands|hundreds of thousands)(?:\s+of)?(?:\s+(?:fpl\s+)?(?:managers|owners))?\s+(bought|sold)\s+${PLAYER}`, "iu").exec(masked);
+  if (!said || players.length !== 1 || !players[0]) return null;
+  const way = said[1].toLowerCase() === "bought" ? 1 : -1;
+  const net = [...players[0].netTransfersIn];
+  return net.length > 0 && net.every((n) => n * way < MANY_FROM) ? net[0] : null;
+}
+
+/** The sentence with each player's name as "him". */
+function maskPlayers(text: string, players: readonly { start: number; end: number }[]): string {
+  let masked = text;
+  for (const p of [...players].sort((a, b) => b.start - a.start)) masked = `${masked.slice(0, p.start)}him${masked.slice(p.end)}`;
+  return masked;
 }
 
 /** What a word says a player did, and whether the results contradict it. */
@@ -235,8 +263,11 @@ export function checkPickSentence(
 ): PickVerdict | null {
   const { text, start } = sentence;
   const mentioned = TRIGGER.test(text) || sentence.people.length > 0;
-  const vague = !mentioned && isVague(text, sentence.mentions.filter((m) => m.mention.kind === "player").map((m) => ({ start: m.mention.start - start, end: m.mention.end - start })));
-  if (!mentioned && !vague && !(options.previous && CARRIES_ON.test(text))) return null;
+  const named = sentence.mentions.filter((m) => m.mention.kind === "player");
+  const masked = maskPlayers(text, named.map((m) => ({ start: m.mention.start - start, end: m.mention.end - start })));
+  const vague = !mentioned && VAGUE.some((pattern) => pattern.test(masked));
+  const crowd = mentioned ? null : wrongCrowd(masked, named.map((m) => (m.ids.length === 1 ? options.players.get(m.ids[0]) : undefined)));
+  if (!mentioned && !vague && crowd === null && !(options.previous && CARRIES_ON.test(text))) return null;
 
   const spans: PickVerdict["spans"] = [];
   const issues: PickVerdict["issues"] = [];
@@ -257,6 +288,10 @@ export function checkPickSentence(
       ? ` For ${name} the evidence allows: ${allowed.map((a) => `"${a}"`).join(", ")}.`
       : " Give one player, and a count exactly as elite_managers or creator_calls returned it, or leave it out.";
 
+  if (crowd !== null) {
+    reject("pick-claim", `${shown}: ${name} had ${Math.abs(crowd).toLocaleString("en-GB")} net transfers ${crowd < 0 ? "out" : "in"}, which doesn't back that many managers did. Give the net transfers, or leave it out.`);
+    return { spans, issues };
+  }
   if (vague) {
     reject(
       "pick-claim",
