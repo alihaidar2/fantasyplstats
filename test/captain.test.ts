@@ -26,6 +26,8 @@ const squad = exampleSquad(snapshot)!.flatMap((id) => data.byId.get(id) ?? []);
 describe("the captain page's data file", () => {
   it("adds up what each club has conceded, by venue, from the results", () => {
     expect(isCaptainFile(JSON.parse(JSON.stringify(file)))).toBe(true);
+    // The sample names a most-captained player for later gameweeks too: only one already played counts.
+    expect(file.crowd!.gameweek).toBe(3);
     expect(Object.keys(file.clubs)).toHaveLength(20);
     for (const team of snapshot.bootstrap.teams) {
       const over = snapshot.fixtures.filter((f) => f.finished || f.finished_provisional);

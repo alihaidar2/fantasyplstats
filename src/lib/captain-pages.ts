@@ -69,7 +69,7 @@ export function buildCaptainFile(snapshot: Snapshot, teams: ManagerTeams | null,
   const season = seasonOf(snapshot);
   const gameweek = events.find((e) => e.is_next)?.id ?? null;
   const elite = eliteStandings(snapshot, teams);
-  const crowd = events.filter((e) => e.most_captained !== null).sort((a, b) => b.id - a.id)[0];
+  const crowd = events.filter((e) => e.most_captained !== null && (gameweek === null || e.id < gameweek)).sort((a, b) => b.id - a.id)[0];
   return {
     season,
     gameweek,

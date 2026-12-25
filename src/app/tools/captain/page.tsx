@@ -85,8 +85,10 @@ export default function CaptainPage() {
               <caption className="sr-only">Points a gameweek gained or lost by captaining the highest expected points</caption>
               <thead>
                 <tr>
-                  <th scope="col">Compared with captaining</th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="whitespace-normal!">
+                    Compared with captaining
+                  </th>
+                  <th scope="col" className="num pl-3!">
                     This season
                     <small className="block font-normal">real squads</small>
                   </th>
