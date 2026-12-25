@@ -155,6 +155,25 @@ jobs:
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
+      # The tracked managers' real teams, for the elite_managers tool. Optional:
+      # without them the recap is written from FPL data alone, so a failure
+      # here never stops it. The deploy workflow saves this cache after every
+      # build, so there is usually nothing left to fetch.
+      - name: ♻️ Restore previous manager teams
+        if: ${{ steps.existing.outputs.skip == 'false' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: .data/managers.json
+          key: fpl-managers-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fpl-managers-
+
+      - name: 🧑‍🤝‍🧑 Fetch manager teams
+        if: ${{ steps.existing.outputs.skip == 'false' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npm run fetch:managers
+
       # As in recap-eval.yml: checks the repository variables, fetches the
       # first token and saves the fetch function for the next step, which
       # refreshes the file while the agent runs.

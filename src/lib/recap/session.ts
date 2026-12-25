@@ -6,7 +6,7 @@ import { z } from "zod";
 import { checkRecap } from "./checker";
 import type { GameweekContext } from "./context";
 import { recapDraftSchema, type CheckReport, type EvidenceEntry, type RecapDraft } from "./recap";
-import { RECAP_TOOLS } from "./tools";
+import { RECAP_TOOLS, recapToolsFor } from "./tools";
 import { nameIndexOf } from "./tools/shared";
 import { ToolInputError, type RecapTool } from "./tools/tool";
 
@@ -45,7 +45,7 @@ function describeIssues(error: z.ZodError): string {
   return error.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ");
 }
 
-export function createRecapSession(context: GameweekContext, tools: readonly RecapTool[] = RECAP_TOOLS): RecapSession {
+export function createRecapSession(context: GameweekContext, tools: readonly RecapTool[] = recapToolsFor(context)): RecapSession {
   const evidence: EvidenceEntry[] = [];
   const byName = new Map(tools.map((t) => [t.name, t]));
 

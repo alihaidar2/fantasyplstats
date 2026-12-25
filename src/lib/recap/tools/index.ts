@@ -1,4 +1,6 @@
+import type { GameweekContext } from "../context";
 import { captaincy } from "./captaincy";
+import { creatorCalls, eliteManagers } from "./picks";
 import { defensiveContributions } from "./defensive-contributions";
 import { disciplineAndAvailability } from "./discipline-and-availability";
 import { expectedVsActual } from "./expected-vs-actual";
@@ -15,7 +17,7 @@ import type { RecapTool } from "./tool";
 import { topPerformers } from "./top-performers";
 import { transferStory } from "./transfer-story";
 
-/** Every tool the recap agent can call, in the order they are offered. */
+/** The tools every recap has, in the order they are offered. */
 export const RECAP_TOOLS: readonly RecapTool[] = [
   gameweekSummary,
   storyCandidates,
@@ -34,10 +36,21 @@ export const RECAP_TOOLS: readonly RecapTool[] = [
   submitRecap,
 ];
 
+/** The tools for one gameweek: RECAP_TOOLS, and one for each group there are picks for, ahead of submit_recap. */
+export function recapToolsFor(context: Pick<GameweekContext, "picks">): readonly RecapTool[] {
+  const extra: RecapTool[] = [
+    ...(context.picks?.managers ? [eliteManagers] : []),
+    ...(context.picks?.creators ? [creatorCalls] : []),
+  ];
+  return extra.length ? [...RECAP_TOOLS.filter((t) => t !== submitRecap), ...extra, submitRecap] : RECAP_TOOLS;
+}
+
 export {
   captaincy,
+  creatorCalls,
   defensiveContributions,
   disciplineAndAvailability,
+  eliteManagers,
   expectedVsActual,
   findPlayers,
   gameweekSummary,
