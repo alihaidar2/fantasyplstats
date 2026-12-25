@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     name: Build for the browsers
     timeout-minutes: 10
+    outputs:
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - name: 📥 Checkout code
         uses: actions/checkout@v7
@@ -44,6 +46,10 @@ jobs:
 
       - name: 📦 Install dependencies
         run: npm ci
+
+      - name: 🔖 Read Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       # Recorded responses only: no FPL requests.
       - name: 📼 Build FPL snapshot from fixtures
@@ -74,17 +80,17 @@ jobs:
     runs-on: ubuntu-latest
     name: Smoke tests (${{ matrix.browser }})
     timeout-minutes: 20
+    # Playwright's own image, of the version in package-lock.json: it has the
+    # browsers and the 140 MB of system libraries WebKit needs. Installing those
+    # here took from 20 seconds to over 8 minutes, by how Ubuntu's mirror was.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.build.outputs.playwright }}-noble
+      options: --user 1001
     strategy:
       fail-fast: false
       matrix:
-        # The projects in playwright.config.ts, and the browser each one needs.
-        include:
-          - browser: webkit
-            engine: webkit
-          - browser: iphone
-            engine: webkit
-          - browser: firefox
-            engine: firefox
+        # The projects in playwright.config.ts.
+        browser: [webkit, iphone, firefox]
     steps:
       - name: 📥 Checkout code
         uses: actions/checkout@v7
@@ -105,30 +111,6 @@ jobs:
 
       - name: 🗜️ Unpack it
         run: tar -xzf site.tar.gz
-
-      - name: 🔖 Read Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - name: ♻️ Restore browser
-        id: browser
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ matrix.engine }}-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      - name: 🌐 Download browser
-        if: steps.browser.outputs.cache-hit != 'true'
-        timeout-minutes: 5
-        run: npx playwright install ${{ matrix.engine }}
-
-      # System libraries, which the cache doesn't hold. Ubuntu's mirror sometimes
-      # stops half way: give up on a silent download after 20 seconds and ask again.
-      - name: 🧱 Install what the browser needs
-        timeout-minutes: 8
-        run: |
-          printf 'Acquire::Retries "4";\nAcquire::http::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retries
-          npx playwright install-deps ${{ matrix.engine }}
 
       - name: 🖱️ Browser smoke tests
         id: smoke
