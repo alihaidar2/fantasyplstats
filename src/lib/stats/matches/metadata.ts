@@ -26,12 +26,14 @@ export const gameweeksMetadata = pageMetadata({
   path: MATCHES_PATHS.gameweeks,
 });
 
-export const scheduleMetadata = pageMetadata({
-  title: "FPL double and blank gameweek planner",
-  description:
-    "Which Premier League clubs play twice and which don't play in each Fantasy Premier League gameweek still to come, with every club's matches per gameweek.",
-  path: MATCHES_PATHS.schedule,
-});
+/** `season` as people write it, "2026/27"; null when the snapshot can't say. */
+export const scheduleMetadata = (season: string | null) =>
+  pageMetadata({
+    title: `FPL double and blank gameweeks${season ? ` ${season}` : ""}`,
+    description:
+      "Which Premier League clubs play twice and which don't play in each Fantasy Premier League gameweek still to come, from FPL's current fixture list.",
+    path: MATCHES_PATHS.schedule,
+  });
 
 const s = (n: number) => (n === 1 ? "" : "s");
 

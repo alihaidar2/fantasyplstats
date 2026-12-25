@@ -5,14 +5,16 @@
 // Canonicals are relative paths ending in "/" (trailingSlash: true); the root
 // layout's metadataBase turns them into absolute URLs under SITE_URL.
 //
-// Every page carries the site-wide share image (SITE_OG_IMAGE) explicitly: Next
-// only injects src/app/opengraph-image.tsx into its own segment, and a child
-// page's openGraph object replaces the inherited images.
+// Every page names its share picture explicitly (shareImageFor: its part of the
+// site's, or the site's own): Next only injects src/app/opengraph-image.tsx
+// into its own segment, and a child page's openGraph object replaces the
+// inherited images.
 
 import type { Metadata } from "next";
 import type { PlayerDetail } from "./fpl";
 import { formatSeason, type PublishedRecap } from "./recaps";
 import { absoluteUrl, creatorPath, FEED_PATH, FEED_TITLE, managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
+import { shareImageFor } from "./share-images";
 
 type OpenGraph = NonNullable<Metadata["openGraph"]>;
 
@@ -66,25 +68,27 @@ interface PageMetadataInput {
 
 /** Title, description, canonical and Open Graph for one indexable page. */
 export function pageMetadata({ title, description, path, absoluteTitle, openGraph }: PageMetadataInput): Metadata {
+  const images = [shareImageFor(path)];
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
     alternates: { canonical: path, types: FEED_ALTERNATE },
     openGraph: {
       ...BASE_OPEN_GRAPH,
+      images,
       title,
       description,
       url: path,
       ...openGraph,
     } as OpenGraph,
-    twitter: { ...BASE_TWITTER, title, description },
+    twitter: { ...BASE_TWITTER, images, title, description },
   };
 }
 
 export const homeMetadata: Metadata = pageMetadata({
-  title: `${SITE_NAME}: Fantasy Premier League fixtures and player stats`,
+  title: `${SITE_NAME}: free Fantasy Premier League tools and stats`,
   description:
-    "Free Fantasy Premier League tools: a fixture difficulty matrix for every team and stats, prices and form for every FPL player, updated through the day.",
+    "Free Fantasy Premier League tools and stats: fixture difficulty, price changes, injuries, live points, a transfer planner and figures for every player.",
   path: PATHS.home,
   absoluteTitle: true,
 });
@@ -94,7 +98,7 @@ export function briefingMetadata(gameweek: number | null): Metadata {
   return pageMetadata({
     title: gameweek ? `FPL Gameweek ${gameweek} deadline briefing` : "FPL deadline briefing",
     description:
-      "What to check before the next Fantasy Premier League deadline, on one page: what the experts and top managers are doing, fixtures, injuries, suspensions and price changes.",
+      "What to check before the next FPL deadline, on one page: what experts and top managers are doing, fixtures, injuries, suspensions and price changes.",
     path: PATHS.briefing,
   });
 }
@@ -121,7 +125,7 @@ export const rotationMetadata: Metadata = pageMetadata({
 });
 
 export const playersMetadata: Metadata = pageMetadata({
-  title: "FPL player stats",
+  title: "FPL player stats: points, price, form and xG",
   description:
     "Sortable Fantasy Premier League stats for every player: price, total points, form, ownership, goals, assists, expected goals and more.",
   path: PATHS.players,
@@ -170,7 +174,7 @@ export function truncateDescription(text: string, max = 160): string {
 /** Metadata for /recap/<season>/gw<N>/: the headline as the title, the opening (recapSummary) as the description and share text. */
 export function recapMetadata(recap: PublishedRecap): Metadata {
   return pageMetadata({
-    title: `GW${recap.gameweek} recap: ${recap.headline}`,
+    title: `FPL GW${recap.gameweek} recap: ${recap.headline}`,
     description: truncateDescription(
       `Fantasy Premier League ${formatSeason(recap.season)} Gameweek ${recap.gameweek} recap. ${recap.summary}`,
     ),
@@ -190,7 +194,7 @@ export function recapArchiveMetadata(recapCount: number): Metadata {
   const metadata = pageMetadata({
     title: "FPL gameweek recaps",
     description:
-      "Every Fantasy Premier League gameweek recap on FPL Stats: the week's biggest scores, captains, differentials and talking points, written from verified FPL data.",
+      "A short recap of every Fantasy Premier League gameweek: the biggest scores, captains, differentials and talking points, checked against FPL's data.",
     path: PATHS.recaps,
   });
   return recapCount > 0 ? metadata : { ...metadata, robots: { index: false } };
@@ -199,9 +203,9 @@ export function recapArchiveMetadata(recapCount: number): Metadata {
 /** The Creator calls page. Until the first calls are captured it is an empty page, so keep it out of search results. */
 export function creatorsMetadata(gameweeks: number): Metadata {
   const metadata = pageMetadata({
-    title: "FPL creator calls: what the experts are doing this gameweek",
+    title: "FPL creator calls: the experts' transfers and captains",
     description:
-      "The transfers, captains and chips well-known Fantasy Premier League creators say they're going with before each deadline, taken from their free podcasts, with the consensus across them.",
+      "The transfers, captains and chips well-known FPL creators say they're going with before each deadline, from their free podcasts, and where most of them agree.",
     path: PATHS.creators,
   });
   return gameweeks > 0 ? metadata : { ...metadata, robots: { index: false } };
@@ -224,9 +228,9 @@ export const creatorNotFoundMetadata: Metadata = {
 /** The Elite teams page. Without the managers' teams it is a short explanation, so keep it out of search results. */
 export function creatorTeamsMetadata(hasTeams: boolean): Metadata {
   const metadata = pageMetadata({
-    title: "FPL elite teams: what top managers own, captain and transfer",
+    title: "FPL elite teams: who top managers own and captain",
     description:
-      "The real Fantasy Premier League teams of well-known top managers after each deadline: who they own and captain against overall ownership, the transfers they made, and whether creators did what they said.",
+      "The real FPL teams of well-known top managers after each deadline: who they own and captain beside everyone else, and the transfers they made.",
     path: PATHS.creatorTeams,
   });
   return hasTeams ? metadata : { ...metadata, robots: { index: false } };
@@ -237,7 +241,7 @@ export function topManagersMetadata(hasCounts: boolean): Metadata {
   const metadata = pageMetadata({
     title: "What the top 1,000 FPL managers own, captain and buy",
     description:
-      "Ownership, effective ownership, captains, transfers and chips of the top 1,000 Fantasy Premier League managers and of managers with several top-10k finishes, counted as groups each gameweek, beside everyone else.",
+      "Ownership, captains, transfers and chips of the top 1,000 FPL managers, and of managers with several top-10k finishes, counted each gameweek.",
     path: PATHS.topManagers,
   });
   return hasCounts ? metadata : { ...metadata, robots: { index: false } };
@@ -246,9 +250,9 @@ export function topManagersMetadata(hasCounts: boolean): Metadata {
 /** The Second opinions page. With fewer than two sources it is a short explanation, so keep it out of search results. */
 export function opinionsMetadata(gameweek: number | null): Metadata {
   const metadata = pageMetadata({
-    title: gameweek ? `FPL second opinions: Gameweek ${gameweek} players, source by source` : "FPL second opinions",
+    title: gameweek ? `FPL second opinions: Gameweek ${gameweek} players compared` : "FPL second opinions",
     description:
-      "Expected points, elite managers, creators and the crowd side by side for the Fantasy Premier League players worth discussing before the next deadline, and where they disagree.",
+      "Expected points, elite managers, creators and the crowd side by side on the FPL players worth discussing before the deadline, and where they disagree.",
     path: PATHS.opinions,
   });
   return gameweek ? metadata : { ...metadata, robots: { index: false } };
