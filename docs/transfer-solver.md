@@ -240,3 +240,43 @@ Run on 24 December 2026, after the section above was committed: `scripts/eval-lo
 - Six gameweeks is little of what a Wildcard is for, and a Wildcard here is always played at the window's first deadline.
 
 Run it again: `npx tsx scripts/eval-long-plan.ts --start <gameweek> --rows <file>` for each starting gameweek (about two minutes each), then `--summarise <files> --json evals/long-plan/summary.json`. The figures on the page are `LONG_EVIDENCE` in `src/lib/stats/best-plan.ts`; a unit test fails when they differ from that file.
+
+## One gameweek or three: the test, written before it was run
+
+This section was committed on 24 December 2026 before any score below existed. Both earlier tests found plans for the next gameweek alone ahead of plans over three, but on the same Gameweeks 5 to 16 of 2026/27, so they are one piece of evidence. This one uses only gameweeks neither has seen: **2023/24, 2024/25 and 2025/26**. The question is what the panel's "Look ahead" should start on; the visitor can choose any length either way.
+
+**The data** is the public vaastav archive of those seasons in the snapshot's shape: every player's minutes, points, xG, price, ownership and net transfers in each gameweek, and every match with the gameweek it was finally played in.
+
+**What would leak, and what is done about it.**
+
+| | |
+| --- | --- |
+| The minutes trees were fitted on these seasons | Fitted again for each season without it, with the same inputs, settings and table (`evals/one-vs-three/fit.py`). A season's trees may have seen later seasons, never the season itself |
+| The priors by position and price are averages over these seasons | Worked out again without the season too. Defensive contributions exist from 2025/26 only, so that season's own prior for them comes from 2026/27 |
+| The assist and clean-sheet factors (two numbers), the half-lives and prior weights | Kept: they are the same for every length of plan |
+| The weights 1, 0.85, 0.8 | Set on 2026/27. Clean here |
+| Matches moved during the season | The archive has only the final gameweek of each match, so a plan sees every double and blank as soon as it comes into view, even one made by a late postponement. **This favours the longer plans**, slightly |
+| Injury flags | FPL keeps no history of them. As before: a player who didn't play in his club's last match isn't bought |
+| A club's blank | The earlier replays had no blanks. Here players whose club has no match stay in the data with 0 for that gameweek and their later matches, or every plan would sell them |
+
+**Rule differences between the seasons.** Every policy in every season follows today's transfer rules: one free transfer a gameweek, five kept at most (it was two in 2023/24), none paid for, no chips (nor 2024/25's assistant manager, nor the extra transfers FPL gave out in December 2025). Points are what FPL gave that season. Nobody got points for defensive contributions before 2025/26, so in those two seasons they are taken out of the expected points as well.
+
+**Starting squads.** There are none of real managers for these seasons, so they are drawn by a fixed rule with a fixed seed: for each position, players one after another with chances in proportion to their ownership at the deadline before; drawn again until the squad has three a club at most and costs £98.5m to £100.0m at the starting deadline. The rest of £100m is the bank. Every other squad starts with two free transfers, the others with one. Twelve squads for each starting gameweek, a number set from a timing run that printed no points. These are ordinary squads, not the elite managers' of the earlier tests.
+
+**What is followed.** From every starting gameweek from 5 to 33 (29 a season, 87 in all, 1,044 squad-windows), for six gameweeks, planning again at every deadline and making the plan's first-gameweek transfers, exactly as in the test above: **One**, **Two** and **Three** gameweeks ahead (the exact search, default options) and **None** (never a transfer). Near the season's end a plan covers the gameweeks that are left. The score is the same as above: the XI and captain the expected points pick, automatic substitutions, the vice-captain rule.
+
+**Is that fair to Three?** In one way not quite. A plan over three gameweeks can keep a transfer for later or buy for a run of matches, and the count stops after the sixth gameweek, before the last of that pays. So there is a second count, the **run-on**: for three more gameweeks One and Three *both* follow the three-gameweek plan, each from the squad, the bank and the free transfers it has by then, and all nine gameweeks are counted. Whatever Three had saved up or set up is then used, by the method that knows how to. (Starting gameweeks 5 to 30.) Something neither count can give Three is a value for a free transfer kept past the plan's end: the planner itself gives none, so that is the planner being tested, not the replay.
+
+**The comparison** is One minus Three over the six gameweeks, the mean over all starting gameweeks of all three seasons. Neighbouring starting gameweeks share five of six gameweeks, so resampling them one at a time, as the earlier tests did, makes the interval too narrow. Here the 95% interval resamples **runs of six neighbouring starting gameweeks within each season**. The one-at-a-time interval is reported beside it.
+
+**The rule.** One gameweek becomes the default if
+
+1. the whole run-of-six interval of One minus Three over six gameweeks is above zero, **and**
+2. One minus Three over the nine gameweeks of the run-on is above zero on average (if it isn't, One's lead was only the count stopping early).
+
+Otherwise three stays. Two gameweeks is reported and can't become the default from this test.
+
+**Also reported**, with no rule attached: Two and None; each season alone; each gameweek of the window; how many transfers each makes and how often it makes none; the free transfers left at the end; the captain's share of the difference; windows with a double or blank in them and windows without; and, for the transfers each policy made, what the players bought were expected to score over the players sold in that gameweek and the two after, beside what they did. That last one is where the cause should show:
+
+- *Why One could win.* The search picks the players whose figures are most likely too high, and a plan over three gameweeks chooses on three uncertain figures, the later ones worse than the first. It gives up points now for points later that shrink on arrival; and planning again each week, it never gets to the later moves it counted on.
+- *Why Three could win.* It sees a run of fixtures, a double or a blank coming, and it doesn't use a transfer on a player who is only good for one match.
