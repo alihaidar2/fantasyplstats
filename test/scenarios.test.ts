@@ -486,6 +486,6 @@ describe("the scenarios", () => {
       readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}/${f.name}`) : /\.(ts|tsx|mts|yml)$/.test(f.name) ? [`${dir}/${f.name}`] : []));
     const using = (dirs: string[], text: RegExp) => dirs.flatMap(files).filter((f) => text.test(readFileSync(path.join(root, f), "utf8")));
     expect(using(["src", "scripts", "api/src"], /test\/scenarios/)).toEqual(["scripts/fixture-snapshot.ts"]);
-    expect(using([".github/workflows"], /fetch:fixtures|fixture-snapshot/)).toEqual([".github/workflows/ci.yml"]);
+    expect(using([".github/workflows"], /fetch:fixtures|fixture-snapshot/)).toEqual([".github/workflows/ci.yml", ".github/workflows/cross-browser.yml"]);
   });
 });
