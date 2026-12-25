@@ -4,6 +4,7 @@
 
 import { liveTeams, type LiveTeam, type RivalPick, type RivalTeam } from "./rivals";
 import {
+  cancelTransfer,
   expectedTotal,
   LOW_START_CHANCE,
   resultingSquad,
@@ -34,6 +35,16 @@ export function deadlineSince(savedAt: string | undefined, deadlines: readonly G
   const at = Date.parse(savedAt);
   const passed = deadlines.filter((d) => Date.parse(d.time) <= now && Date.parse(d.time) > at);
   return passed.sort((a, b) => b.gameweek - a.gameweek)[0] ?? null;
+}
+
+/**
+ * A saved plan as it stands once a deadline has passed since (deadlineSince): its chip was for that
+ * gameweek only, and after a Free Hit FPL gives back the squad from before its transfers.
+ */
+export function planAfterDeadline(plan: PlannerState, passed: GameweekDeadline | null): PlannerState {
+  if (passed === null || plan.chip === "none") return plan;
+  const kept = plan.chip === "freehit" ? plan.transfers.reduce((state, t) => cancelTransfer(state, t.out), plan) : plan;
+  return { ...kept, chip: "none" };
 }
 
 // ─── The home page's card ───────────────────────────────────────────────────
