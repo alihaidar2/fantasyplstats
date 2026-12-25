@@ -113,6 +113,9 @@ const unread = (answer: RivalsAnswer, teams: readonly RecapTeam[]) => answer.riv
 export const knowsLeaders = (answer: RivalsAnswer, teams: readonly RecapTeam[], gameweek: number): boolean =>
   unread(answer, teams) === 0 && (!leagueTrimmed(answer) || (gameweek === answer.gameweek && [answer.you, ...answer.rivals].some((t) => t.rank === 1)));
 
+/** Whether these teams are the whole league, so that places among them are places in it. */
+export const wholeLeague = (answer: RivalsAnswer, teams: readonly RecapTeam[]): boolean => unread(answer, teams) === 0 && !leagueTrimmed(answer);
+
 /** Which teams the recap is about, when it isn't the whole league; null when it is. */
 export function recapScope(answer: RivalsAnswer, teams: readonly RecapTeam[]): string | null {
   const missing = unread(answer, teams);
@@ -155,12 +158,17 @@ export interface RecapInput {
   /** From recapArmbands, for the one gameweek whose picks the hub has; null for any other. */
   armbands: ReadonlyMap<number, RecapArmband> | null;
   playerName: (id: number) => string;
-  /** From knowsLeaders: without them there is no title race, and no places in the league. */
+  /** From knowsLeaders: without them there is no title race. */
   leaders: boolean;
+  /**
+   * From wholeLeague: without it nobody's climb or fall is given. A team from 25th to 18th passes others
+   * the hub hasn't read, and "up 2 places" among those it has isn't what the league's table shows.
+   */
+  whole: boolean;
 }
 
 /** The gameweek's lines in reading order. Empty when fewer than two teams played it. */
-export function leagueRecap({ teams, from, gameweek, armbands, playerName, leaders }: RecapInput): RecapLine[] {
+export function leagueRecap({ teams, from, gameweek, armbands, playerName, leaders, whole }: RecapInput): RecapLine[] {
   const histories = teams.map((t) => t.history);
   // One gameweek's "season": its points after hits, bench and hits, by the Season part's own rules.
   const summaries = seasonSummaries(histories, gameweek, gameweek);
@@ -199,12 +207,12 @@ export function leagueRecap({ teams, from, gameweek, armbands, playerName, leade
   }
 
   const race = titleRace(histories, from, gameweek);
-  const moves = rows.flatMap((r) => {
+  const moves = (whole ? rows : []).flatMap((r) => {
     const [before, now] = [race.lines.get(r.entry)!.at(-2), race.lines.get(r.entry)!.at(-1)];
     return before && now ? [{ name: r.name, up: before.place - now.place, place: now.place }] : [];
   });
   const moveText = (group: typeof moves, way: "up" | "down") =>
-    `${teamNames(group)}, ${way} ${plural(Math.abs(group[0].up), "place")}${group.length > 1 ? " each" : leaders ? ` to ${ordinal(group[0].place)}` : ""}`;
+    `${teamNames(group)}, ${way} ${plural(Math.abs(group[0].up), "place")}${group.length > 1 ? " each" : ` to ${ordinal(group[0].place)}`}`;
   const climb = most(moves, (m) => m.up);
   const fall = most(moves, (m) => -m.up);
   if (climb && climb.value > 0) add("climb", "📈", "Biggest climb", moveText(climb.rows, "up"));

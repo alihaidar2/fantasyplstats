@@ -55,6 +55,8 @@ export interface SearchProblem {
   /** The legal formations: starters by line. */
   formations: readonly (readonly number[])[];
   perClub: number;
+  /** For these clubs the limit starts only in gameweek `from`, and the caller lets nobody be bought from them before it. Left out: it always holds. */
+  overLimit?: readonly { club: number; from: number }[];
   /** Every allowed number of transfers by gameweek, with what it costs. */
   transfers: readonly { made: readonly number[]; cost: number }[];
 }
@@ -64,6 +66,9 @@ export interface FoundPlan {
   /** For each gameweek, the players (indexes into `players`) in the squad. */
   squads: number[][];
 }
+
+/** Whether a club's limit holds in a gameweek. */
+const limited = ({ overLimit }: SearchProblem, club: number, w: number) => !overLimit?.some((c) => c.club === club && w < c.from);
 
 /** The most entries a position's list may keep, the most it may go through, and the most plans looked at in one go, before the problem is split instead. */
 const MAX_LINES = 100_000;
@@ -177,7 +182,10 @@ function lowestBound(problem: SearchProblem, ways: readonly number[][], from: Fl
   // A club that can't have too many players needs no price.
   const members = new Int32Array(CLUBS);
   for (const p of players) members[p.club]++;
-  const fixed = (r: number) => r % rows.block > FREE_ROWS && members[(r % rows.block) - FREE_ROWS - 1] <= problem.perClub;
+  const fixed = (r: number) => {
+    const club = (r % rows.block) - FREE_ROWS - 1;
+    return club >= 0 && (members[club] <= problem.perClub || !limited(problem, club, Math.floor(r / rows.block)));
+  };
 
   let prices = new Float64Array(n);
   const start = from ? WARM_HEAT : COLD_HEAT;
@@ -630,7 +638,7 @@ function linesWithin(
       const slot = p.club < 10 ? 0 : 1;
       const one = 1 << (3 * (p.club % 10));
       for (let w = 0; w < horizon; w++) {
-        if ((o.way >> w) & 1) {
+        if ((o.way >> w) & 1 && limited(problem, p.club, w)) {
           clubs[2 * w + slot] += one;
           if ((clubs[2 * w + slot] / one & 7) > perClub) crowded = true;
         }
@@ -641,7 +649,7 @@ function linesWithin(
         picks.length -= 2;
       }
       for (let w = 0; w < horizon; w++) {
-        if ((o.way >> w) & 1) clubs[2 * w + slot] -= one;
+        if ((o.way >> w) & 1 && limited(problem, p.club, w)) clubs[2 * w + slot] -= one;
       }
     }
   };

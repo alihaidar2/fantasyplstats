@@ -186,7 +186,7 @@ Whether the current gameweek's points are final, per day: `status: [{ date, even
 
 Used by `npm run fetch:managers` (`getEntryHistory`) for the season table on `/creators/teams/`: `current` (`event`, `points`, `total_points`, `overall_rank`, `event_transfers`, `event_transfers_cost`, `points_on_bench`), `past` (`season_name`, `total_points`, `rank`) and `chips` (`name`, `event`). `points` is before the transfer cost; `total_points` is after.
 
-The Mini-league hub (`/tools/rivals/`) asks for the same `current` and `chips` of up to 20 teams through `GET /api/league-history` (`src/lib/stats/league-history.ts`): one request a team, kept for an hour. The answer says nothing about who was captain, which needs every gameweek's `picks/`.
+The Mini-league hub (`/tools/rivals/`) asks for the same `current` and `chips` of up to 20 teams through `GET /api/league-history` (`src/lib/stats/league-history.ts`): one request a team, kept for an hour. A kept season is read again when the league's table (kept 10 minutes) shows a total for the team that has moved since and that the season doesn't come to, so points from before a gameweek settled aren't shown as final. The answer says nothing about who was captain, which needs every gameweek's `picks/`.
 
 ### entry/{team_id}/event/{gw}/picks/
 

@@ -2,6 +2,7 @@
 
 import * as Slider from "@radix-ui/react-slider";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEarlyChoice } from "@/hooks/use-early-choice";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { Fx, FxKey } from "@/components/common/fx";
 import { Shirt } from "@/components/common/shirt";
@@ -334,20 +335,18 @@ function Range({ data, state, onChange }: Readonly<{ data: RotationData; state: 
 }
 
 /** The club or player he already has: every club, with its regulars in the position under it. */
-function OwnSelect({ data, state, onChange }: Readonly<{ data: RotationData; state: RotationState; onChange: (own: RotationState["own"]) => void }>) {
+function OwnSelect({ data, state, onChange, onEarly }: Readonly<{ data: RotationData; state: RotationState; onChange: (own: RotationState["own"]) => void; onEarly: (own: RotationState["own"]) => void }>) {
   const value = state.own === null ? "" : `${state.own.club}:${state.own.code ?? ""}`;
+  const read = (choice: string): RotationState["own"] => {
+    if (choice === "") return null;
+    const [club, code] = choice.split(":");
+    return { club: Number(club), code: code === "" ? null : Number(code) };
+  };
+  const control = useEarlyChoice<HTMLSelectElement>(value, (choice) => onEarly(read(choice)));
   return (
     <label className={`${css.control} ${css.own}`}>
       I already have
-      <select
-        className="field"
-        value={value}
-        onChange={(e) => {
-          if (e.target.value === "") return onChange(null);
-          const [club, code] = e.target.value.split(":");
-          onChange({ club: Number(club), code: code === "" ? null : Number(code) });
-        }}
-      >
+      <select ref={control} className="field" value={value} onChange={(e) => onChange(read(e.target.value))}>
         <option value="">Nobody yet</option>
         {data.clubs.map(([short, name], club) => (
           <optgroup key={short} label={name}>
@@ -391,6 +390,14 @@ export default function RotationPlanner({ data, lead, children }: Readonly<{ dat
     window.history.replaceState(window.history.state, "", `${pathname}${search ? `?${search}` : ""}${hash}`);
   };
 
+  // A choice made before the page was ready goes on top of what the address asks for, which `state` hasn't got yet.
+  const changeEarly = (part: Partial<RotationState>) => {
+    const asked = { ...decodeRotation(window.location.search, data).state, ...part, open: null };
+    change(decodeRotation(encodeRotation(asked, data), data).state);
+  };
+  const readMax = (choice: string) => (choice === "" ? null : Number(choice));
+  const maxRef = useEarlyChoice<HTMLSelectElement>(String(state.max ?? ""), (choice) => changeEarly({ max: readMax(choice) }));
+
   const weeks = useMemo(() => data.weeks.map((w) => unpackWeeks(w, data.clubs.map((c) => c[0]))), [data]);
   const view = useMemo(() => buildRotationView(data, weeks, state), [data, weeks, state]);
   const { rotations } = view;
@@ -426,7 +433,7 @@ export default function RotationPlanner({ data, lead, children }: Readonly<{ dat
         />
         <label className={css.control}>
           Price
-          <select className="field" value={state.max ?? ""} onChange={(e) => change({ max: e.target.value === "" ? null : Number(e.target.value), open: null })}>
+          <select ref={maxRef} className="field" value={state.max ?? ""} onChange={(e) => change({ max: readMax(e.target.value), open: null })}>
             {PRICE_CAPS.map((cap) => (
               <option key={cap} value={cap}>
                 {money(cap)} or less
@@ -435,7 +442,7 @@ export default function RotationPlanner({ data, lead, children }: Readonly<{ dat
             <option value="">Any price</option>
           </select>
         </label>
-        <OwnSelect data={data} state={state} onChange={(own) => change({ own, open: null })} />
+        <OwnSelect data={data} state={state} onChange={(own) => change({ own, open: null })} onEarly={(own) => changeEarly({ own })} />
         {data.cleanSheets && (
           <Segment
             label="Choose by"
