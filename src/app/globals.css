@@ -664,6 +664,17 @@
   .strip dd.word {
     @apply text-[22px] leading-[1.5] tracking-[-0.03em] md:text-[26px] md:leading-[1.6];
   }
+  /* Phones under 390 px, and pages zoomed in: names a size smaller, then two figures across, so none is cut short. */
+  @media (width < 24.375rem) {
+    .strip dd.word {
+      @apply text-[17px] leading-[1.9];
+    }
+  }
+  @media (width < 22.5rem) {
+    .strip {
+      @apply grid-cols-2;
+    }
+  }
   .strip dd a {
     @apply underline decoration-[1.5px] underline-offset-[3px];
   }

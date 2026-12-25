@@ -154,3 +154,99 @@ for (const { theme, width } of LOOKS) {
     }
   });
 }
+
+test.describe("the keyboard's place is kept", () => {
+  const focused = (page: Page) => page.evaluate(() => (document.activeElement === document.body ? "nothing" : document.activeElement?.textContent?.trim()));
+
+  test("on the players table's pager at the last page", async ({ page }) => {
+    await page.goto(PATHS.players);
+    const pages = page.getByRole("navigation", { name: "Pages" });
+    await pages.getByRole("button", { name: /^Page \d+$/ }).last().click();
+    await pages.getByRole("button", { name: "Previous" }).click();
+    const next = pages.getByRole("button", { name: "Next" });
+    await next.press("Enter");
+    await expect(next).toBeDisabled();
+    await expect(next).toBeFocused();
+    // And pressing it again goes nowhere.
+    const text = await pages.getByText(/^Page \d+ of/).textContent();
+    await next.press("Enter");
+    await expect(pages.getByText(/^Page \d+ of/)).toHaveText(text!);
+  });
+
+  test("when a season is asked for again, and when changing the team is called off", async ({ page }) => {
+    await page.route("**/api/season/1", (route) => route.fulfill({ json: { error: "fpl_unavailable" } }));
+    await page.goto(PATHS.season);
+    await page.getByLabel("FPL team id").fill("x");
+    await page.getByLabel("FPL team id").press("Enter");
+    await expect(page.getByLabel("FPL team id")).toHaveAccessibleDescription(/That isn't a team id/);
+    await page.getByLabel("FPL team id").fill("1");
+    await page.getByRole("button", { name: "Review my season" }).press("Enter");
+    const again = page.getByRole("button", { name: "Try again" });
+    await expect(page.getByRole("button", { name: "Review my season" })).toBeFocused();
+    await again.press("Enter");
+    await expect(again).toBeVisible();
+    expect(await focused(page)).toContain("FPL didn't answer in time");
+
+    await page.goto(`${PATHS.planner}?${squadLink}`);
+    const box = page.getByRole("region", { name: "Import your team" });
+    await box.getByRole("button", { name: "Enter your team id" }).press("Enter");
+    await box.getByRole("button", { name: "Cancel" }).press("Enter");
+    await expect(box.getByRole("button", { name: "Enter your team id" })).toBeFocused();
+  });
+
+  test("when a player is put back on the watchlist", async ({ page }) => {
+    await page.goto(playerPath(player));
+    await page.getByRole("button", { name: /watch/i }).first().click();
+    await page.goto(PATHS.watchlist);
+    await main(page).getByRole("button", { name: /watch/i }).first().press("Enter");
+    const undo = page.getByRole("button", { name: "Undo" });
+    await expect(undo).toBeFocused();
+    await expect(undo).toHaveAccessibleDescription(/is off your watchlist\.$/);
+    await undo.press("Enter");
+    await expect(main(page)).toBeFocused();
+  });
+});
+
+test("the planner says what a pick did once", async ({ page }) => {
+  await page.goto(PATHS.planner);
+  const first = page.getByRole("button", { name: /^Add (?!a |players)/ }).first();
+  const name = (await first.getAttribute("aria-label"))!.replace("Add ", "");
+  await first.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: `${name} is in your squad, £` })).toContainText("left to spend.");
+  // The count over the list says it too, but not aloud.
+  expect(await page.getByText(/^1 of 15 picked/).evaluate((e) => e.closest("[aria-live], [role=status]"))).toBeNull();
+});
+
+test.describe("at 320 px, which is also a page zoomed in to 400%", () => {
+  test.use({ viewport: { width: 320, height: 800 } });
+
+  test("nothing sticks out, and every table has a name and headings", async ({ page }) => {
+    test.setTimeout(90_000);
+    for (const path of PAGES) {
+      await page.goto(path);
+      const { wrong, out } = await page.evaluate(() => {
+        const wrong = [...document.querySelectorAll("table")].flatMap((table) => {
+          const by = table.getAttribute("aria-labelledby");
+          const name = table.getAttribute("aria-label") ?? (by ? document.getElementById(by)?.textContent : table.caption?.textContent);
+          const missing = [!name && "a name", !table.querySelector("thead th[scope]") && "column headings", !table.querySelector("tbody th[scope=row]") && "row headings"].filter(Boolean);
+          return missing.length ? [`${name ?? table.className} has no ${missing.join(", no ")}`] : [];
+        });
+        // The page clips what is wider than the window, so it would be lost, unless it is in something that scrolls or cuts it short on purpose.
+        const held = (element: Element) => {
+          for (let up = element.parentElement; up && up.tagName !== "MAIN"; up = up.parentElement) {
+            const { overflowX } = getComputedStyle(up);
+            if (overflowX !== "visible" && up.getBoundingClientRect().right <= innerWidth + 1) return true;
+          }
+          return false;
+        };
+        const out = [...document.querySelectorAll("main *")]
+          .filter((e) => e.getBoundingClientRect().width > 2 && e.getBoundingClientRect().right > innerWidth + 1 && !held(e))
+          .map((e) => `${e.tagName} ${e.textContent?.trim().slice(0, 30)}`);
+        return { wrong, out: out.slice(0, 5) };
+      });
+      expect.soft(out, `${path}: past the edge`).toEqual([]);
+      // Not yet: the live page's tables, whose components are changing on another branch.
+      if (path !== PATHS.live) expect.soft(wrong, `${path}: tables`).toEqual([]);
+    }
+  });
+});

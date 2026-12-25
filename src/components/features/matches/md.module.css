@@ -1385,3 +1385,29 @@ a.club:hover,
     display: none;
   }
 }
+
+/* Phones under 390 px, and pages zoomed in: the figures sit closer, so the players' names have room. */
+@media (width < 24.375rem) {
+  .squad.squad :is(td, th):not(:first-child) {
+    padding-left: 5px;
+  }
+  .squad thead th:last-child {
+    white-space: normal;
+  }
+  .bps tr > :first-child {
+    width: 22px;
+  }
+  .bps tr > :nth-child(3) {
+    width: 34px;
+  }
+  .bps tr > :nth-child(4) {
+    width: 48px;
+  }
+  .bps tr > :nth-child(5) {
+    width: 58px;
+  }
+  .bps tbody th a {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

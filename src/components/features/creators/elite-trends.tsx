@@ -175,7 +175,7 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
 
       <details className="cr-more">
         <summary>Show the ranks as a table</summary>
-        <div>
+        <div className="scroll-x" tabIndex={0} role="group" aria-label="Overall ranks this season">
           <table aria-label="Overall ranks this season" className="cr-tblx cr-fit cr-nums">
             <thead>
               <tr>

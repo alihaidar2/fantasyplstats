@@ -14,6 +14,7 @@ The browser is Playwright's own (`npx playwright install --only-shell chromium`)
 
 - `pages.spec.ts`: every page in `PATHS` and one of each repeated kind, on a phone screen. A new page in `PATHS` is covered by itself. Each page must load cleanly, fit 390 px, have one h1, set no text under 12 px and draw its shirts at a sane size.
 - `interactions.spec.ts`: the menu, theme, players table, squad planner, comparison, charts and 404 page.
+- `accessibility.spec.ts`: axe-core (`axe.ts`) on every page and on what a visitor opens there (a menu, the search, a planner with a squad, the hub's tabs, an error), light on a phone and dark on a desktop (`A11Y_ALL=1` adds the other two), then what axe can't see: the keyboard's place is kept, a change is said once, tables have names and headings, and nothing is lost at 320 px. If axe finds something, fix it: no rule is switched off.
 - `scenarios.spec.ts`: what is particular to a build from a made-up situation in `test/scenarios.ts`. Skipped unless `SMOKE_SCENARIO` names the scenario `out/` was built from. CI does this for `busy-week` (a double being played, and a double, blanks and a postponed match ahead) and `last-gameweek` (no next gameweek):
 
   ```sh

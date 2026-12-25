@@ -675,3 +675,10 @@
     line-height: 1.25;
   }
 }
+
+/* Zoomed in, or a very small phone: two figures instead of three (the sorted one stays), so the names aren't cut short. */
+@media (width < 22.5rem) {
+  .wrap :is(thead, tbody) tr > :nth-last-child(1 of :global(.on):not(:global(.sorted), [aria-sort], .empty)) {
+    display: none;
+  }
+}
