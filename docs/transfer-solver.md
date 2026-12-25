@@ -1,6 +1,6 @@
 # Best plan: the transfer solver
 
-The squad planner's "Best plan" panel finds the transfers, line-ups and captains over the next one to six gameweeks with the most expected points for your squad, bank and free transfers, and can put a Wildcard in one of those gameweeks. For one to three gameweeks without a Wildcard the search is exact. Beyond three, or with a Wildcard, it is a search that isn't proven best ("Beyond three gameweeks"). The expected points it searches over are estimates ([projections.md](projections.md)). Whether following the plans helps has been tested twice, and the panel says what the tests found: the first, of one move then nothing, showed nothing ("Does following it help?"); the second, of planning again every week for six gameweeks, found the plans ahead of never making a transfer and behind the managers' own transfers, with three gameweeks ahead of six and one ahead of both ("Six gameweeks and a Wildcard: what happened").
+The squad planner's "Best plan" panel finds the transfers, line-ups and captains over the next one to six gameweeks with the most expected points for your squad, bank and free transfers, and can put a Wildcard in one of those gameweeks. For one to three gameweeks without a Wildcard the search is exact. Beyond three, or with a Wildcard, it is a search that isn't proven best ("Beyond three gameweeks"). The expected points it searches over are estimates ([projections.md](projections.md)). Whether following the plans helps has been tested three times, and the panel says what the tests found: the first, of one move then nothing, showed nothing ("Does following it help?"); the second, of planning again every week for six gameweeks, found the plans ahead of never making a transfer and behind the managers' own transfers, with three gameweeks ahead of six and one ahead of both ("Six gameweeks and a Wildcard: what happened"); the third, on three earlier seasons, found one gameweek behind three, though not clearly, so the panel starts on three ("One gameweek or three: what happened").
 
 ```mermaid
 flowchart LR
@@ -21,7 +21,7 @@ flowchart LR
 | `transfer-solver.ts` | The problem written out in full, who is worth buying, and a plan worked out from its squads by FPL's rules. |
 | `transfer-search.ts` | The search. |
 | `transfer-long.ts` | The search for four to six gameweeks and for a plan with a Wildcard. Not exact. |
-| `best-plan.ts` | From the planner's state to the solver's input, and from a plan back to the planner. `LONG_PLAN_SHOWN`, `WILDCARD_PLAN_SHOWN` and `LONG_EVIDENCE` (the second test's figures on the page). |
+| `best-plan.ts` | From the planner's state to the solver's input, and from a plan back to the planner. `LONG_PLAN_SHOWN`, `WILDCARD_PLAN_SHOWN`, `LONG_EVIDENCE` and `HORIZON_EVIDENCE` (the second and third tests' figures on the page). |
 
 The expected points are an argument (`PointsByWeek` in `planInput`), so other figures can be planned with: a changed start chance, or someone's own numbers.
 
@@ -108,7 +108,7 @@ Other settings, tried on the same gameweeks:
 | Up to 2 paid transfers | +1.1 (−1.1 to 3.5), −0.6 (−4.2 to 3.3) | −0.3 (−0.5 to −0.1), −0.3 (−0.9 to 0.0) |
 | One gameweek ahead only | +3.0 (1.1 to 5.0), +2.4 (−2.2 to 7.0) | +1.6 (0.6 to 2.9), +2.6 (0.2 to 5.1) |
 
-Paid transfers did slightly worse, so the default is none. Looking one gameweek ahead did better than three. It is the best of five settings on eleven gameweeks, so it may be luck, and the default hasn't been changed for it; test it again first.
+Paid transfers did slightly worse, so the default is none. Looking one gameweek ahead did better than three. It is the best of five settings on eleven gameweeks, so it may be luck, and the default hasn't been changed for it. (Tested again since on other seasons, where it did worse: "One gameweek or three".)
 
 What the test can't say:
 
@@ -226,7 +226,7 @@ Run on 24 December 2026, after the section above was committed: `scripts/eval-lo
 
 **What else it found.**
 
-- **Looking one gameweek ahead did best again**: 5.6 more than Three over six gameweeks (0.5 to 10.8) and 7.9 more than Six. The first test found the same on the same season, with another design. Two tests on one set of gameweeks are not two pieces of evidence, so the default stays at three here, but the next test should be set up to decide this, with the rule written first: if one gameweek wins again on gameweeks neither test has seen, make it the default.
+- **Looking one gameweek ahead did best again**: 5.6 more than Three over six gameweeks (0.5 to 10.8) and 7.9 more than Six. The first test found the same on the same season, with another design. Two tests on one set of gameweeks are not two pieces of evidence, so the default stays at three here, but the next test should be set up to decide this, with the rule written first: if one gameweek wins again on gameweeks neither test has seen, make it the default. (It didn't: "One gameweek or three: what happened".)
 - **Why would looking further do worse?** The test can't say. What fits: the estimates for later gameweeks are worth less than the weights give them credit for when they are used to choose (the players a search picks are the ones whose figures are most likely too high), and a plan made again every week never gets to the later gameweeks it planned for anyway.
 - **Planning again every week is not the first test.** There, one move was made and the squad left alone, and nothing was shown against making no transfer. Here every policy gets about seven transfers in six gameweeks and None gets none; that any sensible use of seven free transfers beats none is no surprise.
 
@@ -280,3 +280,52 @@ Otherwise three stays. Two gameweeks is reported and can't become the default fr
 
 - *Why One could win.* The search picks the players whose figures are most likely too high, and a plan over three gameweeks chooses on three uncertain figures, the later ones worse than the first. It gives up points now for points later that shrink on arrival; and planning again each week, it never gets to the later moves it counted on.
 - *Why Three could win.* It sees a run of fixtures, a double or a blank coming, and it doesn't use a transfer on a player who is only good for one match.
+
+## One gameweek or three: what happened
+
+Run on 24 December 2026, after the section above was committed: 1,044 squad-windows from 87 starting gameweeks. Points over the six gameweeks, on average: One 340.7, Two 342.5, Three 343.4, None 301.2. The brackets are 95% intervals from resampling runs of six neighbouring starting gameweeks; "one at a time" is the earlier tests' interval.
+
+| Comparison | First gameweek | First three | All six | All six, one at a time |
+| --- | --- | --- | --- | --- |
+| **One minus Three** | +0.9 (0.3 to 1.4) | −0.8 (−2.8 to 1.4) | **−2.8 (−7.2 to 1.4)** | −2.8 (−5.7 to 0.2) |
+| One minus Two | +1.1 (0.5 to 1.7) | −0.3 (−2.3 to 1.8) | −1.8 (−5.5 to 1.8) | −1.8 (−4.5 to 0.8) |
+| Two minus Three | −0.2 (−0.7 to 0.3) | −0.5 (−1.3 to 0.3) | −1.0 (−2.5 to 0.5) | −1.0 (−2.7 to 0.7) |
+| One minus None | +5.2 (4.4 to 6.0) | +17.1 (14.0 to 20.3) | +39.5 (32.7 to 46.6) | +39.5 (35.5 to 43.5) |
+| Two minus None | +4.1 (3.4 to 4.7) | +17.4 (14.5 to 20.2) | +41.3 (35.9 to 47.3) | +41.3 (37.6 to 45.1) |
+| Three minus None | +4.3 (3.5 to 5.1) | +17.9 (14.7 to 21.0) | +42.3 (36.2 to 48.4) | +42.3 (38.1 to 46.4) |
+
+| One minus Three | Starting gameweeks | |
+| --- | --- | --- |
+| **The run-on**: three more gameweeks, both following the three-gameweek plan, all nine counted | 78 | **−6.6 (−12.4 to −0.9)** |
+| The same 78, the first six only | 78 | −3.5 (−8.4 to 1.1) |
+| 2023/24 | 29 | +1.4 (−2.1 to 5.6) |
+| 2024/25 | 29 | −5.7 (−18.0 to 5.8) |
+| 2025/26 | 29 | −4.0 (−7.7 to 0.0) |
+| Windows with a double or a blank in them | 58 | −1.5 (−6.7 to 3.9) |
+| Windows without | 29 | −5.3 (−8.9 to −1.7) |
+
+**What the rule decided: three stays the default.** Neither part of the rule is met: the interval isn't above zero, and in the run-on One is behind. Nothing says one gameweek is clearly worse over six gameweeks either, so it stays on offer like the others. The Mini-league hub's catch-up plan and the chip planner share the default and are unchanged.
+
+**Where the difference comes from.** For each transfer made, the players bought minus the players sold:
+
+| | Transfers in six gameweeks | That gameweek: expected, scored | The next | The one after |
+| --- | --- | --- | --- | --- |
+| One | 6.50 | 3.75, **3.51** | 2.11, **1.57** | 2.26, **1.16** |
+| Two | 6.48 | 3.47, **3.01** | 3.02, **2.52** | 2.28, **1.04** |
+| Three | 6.47 | 3.39, **3.02** | 2.89, **2.20** | 2.85, **1.65** |
+
+- **The later figures do shrink, as feared, and are still worth using.** Three's transfers delivered 89% of what they were expected to add at once, 76% a gameweek later and 58% two later (the plan counts those at 85% and 80%). But they gave up only 0.5 of a point in the first gameweek for 0.6 and 0.5 more in the two after. One leads in the window's first gameweek (+0.9) and is behind on average in each of the other five.
+- **Not from saving transfers.** All three make the same number, and Three leaves a transfer unused in only 0.13 of six gameweeks. The run-on's bigger gap is the squads Three has built, not transfers in hand (1.03 left against 1.00).
+- **Not only from doubles and blanks**, where a longer look has the most to see and this replay knows them too early: Three did better in the windows without any.
+- About a third of it is the armband (−0.9 of the −2.8, −2.8 to 0.8).
+
+**Beside the earlier tests.** On Gameweeks 5 to 16 of 2026/27 One was 5.6 ahead (0.5 to 10.8); on these three seasons it was 2.8 behind. The earlier result was one season's seven overlapping starts, with an interval that took them as separate; single stretches here swing further than that either way (seven neighbouring starts of 2024/25 average 28 points behind, six others 19 ahead). Taken together there is no good sign that one gameweek is better.
+
+**What the test can't say.**
+
+- Drawn squads are weaker than real managers'. That is why every plan is about 40 points ahead of None here against 10 to 18 before: a first transfer mends a hole. A squad with fewer holes may gain differently from looking ahead.
+- Three seasons are few, and they disagree: 2023/24 alone has One slightly ahead. The run-on's windows are nine gameweeks long, so runs of six starts still leave its interval a little narrow.
+- Every double and blank was known as soon as it came into view, and there were no injury flags, list prices both ways, no paid transfers and no chips.
+- The minutes trees were fitted without the season tested, but on seasons after it as well as before.
+
+**Run it again.** The seasons' files and the fits come from `evals/one-vs-three/` (its README says what each needs). Then `npx tsx scripts/eval-horizon.ts --prepare <season file> --fit <fit file> --work <folder>` for each season, `--season <season> --work <folder>` until it says nothing is left (it stops after `--minutes` and carries on where it was), and `--summarise --work <folder> --json evals/one-vs-three/summary.json`. The run used a working copy of the exact search with a quicker inner loop and earlier splitting for all but the first eight starting gameweeks; on 18 other squad-windows it gave the same squad at every one of 432 deadlines. The figures on the page are `HORIZON_EVIDENCE` in `src/lib/stats/best-plan.ts`; a unit test holds them, and the default, to the summary.

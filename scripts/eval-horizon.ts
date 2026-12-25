@@ -351,7 +351,6 @@ function summarise(rows: Row[], marks: Record<string, StoredSeason>, json: strin
     armband: both((r) => r.followed.one.armband - r.followed.three.armband),
     withDoublesOrBlanks: both(gap("one", "three", WINDOW), odd),
     without: both(gap("one", "three", WINDOW), (r) => !odd(r)),
-    firstMoveDiffers: round2(mean(rows.map((r) => Number(r.followed.one.scores[0] !== r.followed.three.scores[0] || r.followed.one.made[0] !== r.followed.three.made[0])))),
     oneAhead: round2(mean(rows.map((r) => Number(gap("one", "three", WINDOW)(r) > 0)))),
     level: round2(mean(rows.map((r) => Number(gap("one", "three", WINDOW)(r) === 0)))),
     policies: perPolicy,

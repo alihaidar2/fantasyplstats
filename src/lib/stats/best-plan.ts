@@ -61,6 +61,22 @@ export const LONG_EVIDENCE = {
   wildcardMinusSix: { value: -0.3, low: -15.7, high: 14.8 },
 } as const;
 
+/**
+ * The test of what "Look ahead" should start on (docs/transfer-solver.md, "One gameweek or three";
+ * evals/one-vs-three/summary.json, which test/transfer-long.test.ts holds these to): squads drawn by
+ * ownership, followed for six gameweeks of seasons neither earlier test had seen. Change them only with a
+ * new run of scripts/eval-horizon.ts.
+ */
+export const HORIZON_EVIDENCE = {
+  seasons: "2023/24 to 2025/26",
+  starts: 87,
+  squadWindows: 1044,
+  /** Points over six gameweeks, with the 95% interval from resampling runs of six neighbouring starts. */
+  oneMinusThree: { value: -2.8, low: -7.2, high: 1.4 },
+  /** The same after three more gameweeks in which both follow the three-gameweek plan. */
+  runOn: { value: -6.6, low: -12.4, high: -0.9 },
+} as const;
+
 /** The most gameweeks the exact search plans for (HORIZON in projections/constants.ts). Beyond it, and with a Wildcard, the longer search answers. */
 export const EXACT_GAMEWEEKS = 3;
 
@@ -81,7 +97,11 @@ export interface BestPlanOptions {
   wildcard?: number | null;
 }
 
-/** No paid transfers unless asked for: in the test, plans allowed one did slightly worse (docs/transfer-solver.md). */
+/**
+ * Three gameweeks: one did better in both tests on 2026/27 and worse on the three seasons before it, where
+ * the rule for changing this was written first (HORIZON_EVIDENCE). No paid transfers unless asked for: in
+ * the test, plans allowed one did slightly worse (docs/transfer-solver.md).
+ */
 export const DEFAULT_PLAN_OPTIONS: BestPlanOptions = { horizon: 3, maxTransfers: null, maxHits: 0, keep: [], avoid: [] };
 
 /**

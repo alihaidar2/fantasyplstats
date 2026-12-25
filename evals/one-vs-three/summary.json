@@ -1,0 +1,612 @@
+{
+ "seasons": [
+  "2023-24",
+  "2024-25",
+  "2025-26"
+ ],
+ "starts": 87,
+ "squadWindows": 1044,
+ "comparisons": {
+  "one minus three": {
+   "1": {
+    "starts": 87,
+    "blocks": {
+     "value": 0.87,
+     "low": 0.33,
+     "high": 1.44
+    },
+    "singles": {
+     "value": 0.87,
+     "low": 0.25,
+     "high": 1.54
+    }
+   },
+   "3": {
+    "starts": 87,
+    "blocks": {
+     "value": -0.75,
+     "low": -2.83,
+     "high": 1.44
+    },
+    "singles": {
+     "value": -0.75,
+     "low": -2.45,
+     "high": 0.93
+    }
+   },
+   "6": {
+    "starts": 87,
+    "blocks": {
+     "value": -2.77,
+     "low": -7.21,
+     "high": 1.42
+    },
+    "singles": {
+     "value": -2.77,
+     "low": -5.74,
+     "high": 0.18
+    }
+   }
+  },
+  "one minus two": {
+   "1": {
+    "starts": 87,
+    "blocks": {
+     "value": 1.08,
+     "low": 0.54,
+     "high": 1.66
+    },
+    "singles": {
+     "value": 1.08,
+     "low": 0.3,
+     "high": 1.95
+    }
+   },
+   "3": {
+    "starts": 87,
+    "blocks": {
+     "value": -0.27,
+     "low": -2.25,
+     "high": 1.78
+    },
+    "singles": {
+     "value": -0.27,
+     "low": -2.01,
+     "high": 1.47
+    }
+   },
+   "6": {
+    "starts": 87,
+    "blocks": {
+     "value": -1.8,
+     "low": -5.47,
+     "high": 1.83
+    },
+    "singles": {
+     "value": -1.8,
+     "low": -4.46,
+     "high": 0.8
+    }
+   }
+  },
+  "two minus three": {
+   "1": {
+    "starts": 87,
+    "blocks": {
+     "value": -0.22,
+     "low": -0.73,
+     "high": 0.25
+    },
+    "singles": {
+     "value": -0.22,
+     "low": -0.84,
+     "high": 0.29
+    }
+   },
+   "3": {
+    "starts": 87,
+    "blocks": {
+     "value": -0.47,
+     "low": -1.3,
+     "high": 0.31
+    },
+    "singles": {
+     "value": -0.47,
+     "low": -1.39,
+     "high": 0.43
+    }
+   },
+   "6": {
+    "starts": 87,
+    "blocks": {
+     "value": -0.97,
+     "low": -2.54,
+     "high": 0.54
+    },
+    "singles": {
+     "value": -0.97,
+     "low": -2.66,
+     "high": 0.72
+    }
+   }
+  },
+  "one minus none": {
+   "1": {
+    "starts": 87,
+    "blocks": {
+     "value": 5.16,
+     "low": 4.35,
+     "high": 6.02
+    },
+    "singles": {
+     "value": 5.16,
+     "low": 4.12,
+     "high": 6.29
+    }
+   },
+   "3": {
+    "starts": 87,
+    "blocks": {
+     "value": 17.14,
+     "low": 13.99,
+     "high": 20.25
+    },
+    "singles": {
+     "value": 17.14,
+     "low": 15.07,
+     "high": 19.3
+    }
+   },
+   "6": {
+    "starts": 87,
+    "blocks": {
+     "value": 39.51,
+     "low": 32.69,
+     "high": 46.55
+    },
+    "singles": {
+     "value": 39.51,
+     "low": 35.54,
+     "high": 43.52
+    }
+   }
+  },
+  "two minus none": {
+   "1": {
+    "starts": 87,
+    "blocks": {
+     "value": 4.08,
+     "low": 3.4,
+     "high": 4.72
+    },
+    "singles": {
+     "value": 4.08,
+     "low": 3.3,
+     "high": 4.87
+    }
+   },
+   "3": {
+    "starts": 87,
+    "blocks": {
+     "value": 17.41,
+     "low": 14.54,
+     "high": 20.24
+    },
+    "singles": {
+     "value": 17.41,
+     "low": 15.07,
+     "high": 19.86
+    }
+   },
+   "6": {
+    "starts": 87,
+    "blocks": {
+     "value": 41.31,
+     "low": 35.85,
+     "high": 47.3
+    },
+    "singles": {
+     "value": 41.31,
+     "low": 37.63,
+     "high": 45.14
+    }
+   }
+  },
+  "three minus none": {
+   "1": {
+    "starts": 87,
+    "blocks": {
+     "value": 4.3,
+     "low": 3.5,
+     "high": 5.11
+    },
+    "singles": {
+     "value": 4.3,
+     "low": 3.37,
+     "high": 5.32
+    }
+   },
+   "3": {
+    "starts": 87,
+    "blocks": {
+     "value": 17.89,
+     "low": 14.68,
+     "high": 21.02
+    },
+    "singles": {
+     "value": 17.89,
+     "low": 15.39,
+     "high": 20.45
+    }
+   },
+   "6": {
+    "starts": 87,
+    "blocks": {
+     "value": 42.28,
+     "low": 36.24,
+     "high": 48.42
+    },
+    "singles": {
+     "value": 42.28,
+     "low": 38.14,
+     "high": 46.4
+    }
+   }
+  }
+ },
+ "runOn": {
+  "one minus three": {
+   "starts": 78,
+   "blocks": {
+    "value": -6.58,
+    "low": -12.38,
+    "high": -0.95
+   },
+   "singles": {
+    "value": -6.58,
+    "low": -10.18,
+    "high": -2.91
+   }
+  },
+  "first six of the same": {
+   "starts": 78,
+   "blocks": {
+    "value": -3.52,
+    "low": -8.4,
+    "high": 1.14
+   },
+   "singles": {
+    "value": -3.52,
+    "low": -6.79,
+    "high": -0.31
+   }
+  }
+ },
+ "bySeason": {
+  "2023-24": {
+   "starts": 29,
+   "blocks": {
+    "value": 1.43,
+    "low": -2.14,
+    "high": 5.6
+   },
+   "singles": {
+    "value": 1.43,
+    "low": -1.93,
+    "high": 5.03
+   }
+  },
+  "2024-25": {
+   "starts": 29,
+   "blocks": {
+    "value": -5.71,
+    "low": -17.96,
+    "high": 5.75
+   },
+   "singles": {
+    "value": -5.71,
+    "low": -13.08,
+    "high": 1.47
+   }
+  },
+  "2025-26": {
+   "starts": 29,
+   "blocks": {
+    "value": -4.03,
+    "low": -7.67,
+    "high": -0.01
+   },
+   "singles": {
+    "value": -4.03,
+    "low": -7.82,
+    "high": -0.29
+   }
+  }
+ },
+ "byStart": {
+  "2023-24": [
+   -8.92,
+   -1.92,
+   5.42,
+   7.58,
+   -5.58,
+   5.42,
+   3.75,
+   0.67,
+   -3.17,
+   -8.33,
+   -3.58,
+   -7.67,
+   -2.83,
+   0.83,
+   4.08,
+   10.83,
+   -6.92,
+   1.42,
+   1.92,
+   -14.75,
+   -11.67,
+   6,
+   5.25,
+   10.5,
+   -11,
+   6.08,
+   6.08,
+   31.33,
+   20.67
+  ],
+  "2024-25": [
+   0.5,
+   15.75,
+   -2,
+   -27.33,
+   -5.83,
+   -1.25,
+   -6.67,
+   -10.17,
+   -15.08,
+   -48.42,
+   -44.83,
+   -52.83,
+   -17.83,
+   5.08,
+   2.67,
+   4.58,
+   -20.58,
+   -23.75,
+   -3.58,
+   22.33,
+   21.08,
+   31.5,
+   17.92,
+   16.33,
+   2.83,
+   1.67,
+   -12,
+   -2.25,
+   -13.42
+  ],
+  "2025-26": [
+   -34.92,
+   -14.17,
+   -8.08,
+   1.08,
+   -4.83,
+   0.58,
+   -3,
+   3.92,
+   -10.58,
+   -3.75,
+   -11.58,
+   -8.92,
+   -0.58,
+   6.33,
+   14.58,
+   -9.58,
+   3.42,
+   17.33,
+   -10.83,
+   -3.17,
+   12,
+   -12,
+   -3.75,
+   -15.33,
+   -13.08,
+   -11.25,
+   5.83,
+   -4.83,
+   2.42
+  ]
+ },
+ "byWeek": [
+  {
+   "starts": 87,
+   "blocks": {
+    "value": 0.87,
+    "low": 0.33,
+    "high": 1.44
+   },
+   "singles": {
+    "value": 0.87,
+    "low": 0.25,
+    "high": 1.54
+   }
+  },
+  {
+   "starts": 87,
+   "blocks": {
+    "value": -0.5,
+    "low": -1.56,
+    "high": 0.49
+   },
+   "singles": {
+    "value": -0.5,
+    "low": -1.51,
+    "high": 0.47
+   }
+  },
+  {
+   "starts": 87,
+   "blocks": {
+    "value": -1.11,
+    "low": -2.19,
+    "high": -0.02
+   },
+   "singles": {
+    "value": -1.11,
+    "low": -2.22,
+    "high": 0.02
+   }
+  },
+  {
+   "starts": 87,
+   "blocks": {
+    "value": -1.04,
+    "low": -2.57,
+    "high": 0.29
+   },
+   "singles": {
+    "value": -1.04,
+    "low": -2.36,
+    "high": 0.24
+   }
+  },
+  {
+   "starts": 87,
+   "blocks": {
+    "value": -0.34,
+    "low": -1.37,
+    "high": 0.67
+   },
+   "singles": {
+    "value": -0.34,
+    "low": -1.56,
+    "high": 0.9
+   }
+  },
+  {
+   "starts": 87,
+   "blocks": {
+    "value": -0.65,
+    "low": -1.74,
+    "high": 0.34
+   },
+   "singles": {
+    "value": -0.65,
+    "low": -1.78,
+    "high": 0.43
+   }
+  }
+ ],
+ "armband": {
+  "starts": 87,
+  "blocks": {
+   "value": -0.9,
+   "low": -2.84,
+   "high": 0.84
+  },
+  "singles": {
+   "value": -0.9,
+   "low": -2.01,
+   "high": 0.17
+  }
+ },
+ "withDoublesOrBlanks": {
+  "starts": 58,
+  "blocks": {
+   "value": -1.52,
+   "low": -6.66,
+   "high": 3.89
+  },
+  "singles": {
+   "value": -1.52,
+   "low": -5.28,
+   "high": 2.14
+  }
+ },
+ "without": {
+  "starts": 29,
+  "blocks": {
+   "value": -5.27,
+   "low": -8.94,
+   "high": -1.67
+  },
+  "singles": {
+   "value": -5.27,
+   "low": -10.25,
+   "high": -0.7
+  }
+ },
+ "oneAhead": 0.47,
+ "level": 0.02,
+ "policies": {
+  "one": {
+   "points": 340.67,
+   "armband": 44.28,
+   "transfers": 6.5,
+   "weeksWithout": 0,
+   "freeLeft": 1,
+   "expectedPerTransfer": [
+    3.75,
+    2.11,
+    2.26
+   ],
+   "scoredPerTransfer": [
+    3.51,
+    1.57,
+    1.16
+   ]
+  },
+  "two": {
+   "points": 342.47,
+   "armband": 44.67,
+   "transfers": 6.48,
+   "weeksWithout": 0.1,
+   "freeLeft": 1.02,
+   "expectedPerTransfer": [
+    3.47,
+    3.02,
+    2.28
+   ],
+   "scoredPerTransfer": [
+    3.01,
+    2.52,
+    1.04
+   ]
+  },
+  "three": {
+   "points": 343.44,
+   "armband": 45.19,
+   "transfers": 6.47,
+   "weeksWithout": 0.13,
+   "freeLeft": 1.03,
+   "expectedPerTransfer": [
+    3.39,
+    2.89,
+    2.85
+   ],
+   "scoredPerTransfer": [
+    3.02,
+    2.2,
+    1.65
+   ]
+  },
+  "none": {
+   "points": 301.16,
+   "armband": 40.07,
+   "transfers": 0,
+   "weeksWithout": 6,
+   "freeLeft": 5,
+   "expectedPerTransfer": [
+    0,
+    0,
+    0
+   ],
+   "scoredPerTransfer": [
+    0,
+    0,
+    0
+   ]
+  }
+ }
+}
