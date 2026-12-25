@@ -261,7 +261,7 @@ describe("the example's recap", () => {
     const teams = [answer.you, ...answer.rivals].map((t) => ({ entry: t.entry, team: t.team, history: byEntry.get(t.entry)! }));
     const armbands = recapArmbands(answer, teams, new Map(points))!;
     expect(armbands.size).toBe(teams.length);
-    const lines = leagueRecap({ teams, from: 1, gameweek: answer.gameweek, armbands, playerName: String, leaders: knowsLeaders(answer, teams, answer.gameweek) });
+    const lines = leagueRecap({ teams, from: 1, gameweek: answer.gameweek, armbands, playerName: String, leaders: knowsLeaders(answer, teams, answer.gameweek), whole: wholeLeague(answer, teams) });
     expect(lines.map((l) => l.id)).toEqual(expect.arrayContaining(["top", "low", "captain", "worst-captain", "race"]));
   });
 });

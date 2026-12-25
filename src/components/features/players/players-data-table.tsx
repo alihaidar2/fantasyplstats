@@ -17,6 +17,7 @@ import { HubNav } from "@/components/features/players-hub/hub-nav";
 import { WatchButton } from "@/components/features/watchlist/watch-button";
 import { useWatchedCodes } from "@/components/features/watchlist/watch-store";
 import { Band } from "@/components/layout/band";
+import { useEarlyChoice } from "@/hooks/use-early-choice";
 import { matchesPlayerSearch, type PlayerRow } from "@/lib/fpl/transforms";
 import { PATHS, playerPath, teamPath } from "@/lib/site";
 import { watchable } from "@/lib/stats/watchlist";
@@ -284,6 +285,24 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
   const pageCount = Math.max(1, table.getPageCount());
   const page = pageIndex + 1;
 
+  // What each control does with a value, whether React hears of the change or finds it made already.
+  const pickPrice = (value: string) => setMaxPrice(value ? Number(value) : null);
+  const pickSort = (value: string) => {
+    const column = table.getColumn(value);
+    if (column) setSorting([{ id: column.id, desc: firstSortIsDescending(column) }]);
+  };
+  const pickPageSize = (value: string) => {
+    const size = parsePageSize(value);
+    // Keep the first player on the page in view.
+    setPageIndex(Math.floor((pageIndex * pageSize) / size));
+    setPageSize(size);
+  };
+  const queryRef = useEarlyChoice<HTMLInputElement>(query, setQuery);
+  const clubRef = useEarlyChoice<HTMLSelectElement>(club, setClub);
+  const priceRef = useEarlyChoice<HTMLSelectElement>(String(maxPrice ?? ""), pickPrice);
+  const sortRef = useEarlyChoice<HTMLSelectElement>(sortedId ?? "", pickSort);
+  const pageSizeRef = useEarlyChoice<HTMLSelectElement>(String(pageSize), pickPageSize);
+
   const ariaSort = (column: Column<PlayerRow, unknown>) => {
     const sorted = column.getIsSorted();
     return sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined;
@@ -304,6 +323,7 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
           <div className={css.search}>
             <label>
               <input
+                ref={queryRef}
                 type="search"
                 placeholder="Search by name"
                 aria-label="Search players by name"
@@ -312,6 +332,7 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
               />
             </label>
             <select
+              ref={clubRef}
               className="field"
               aria-label="Filter by club"
               value={club}
@@ -325,10 +346,11 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
               ))}
             </select>
             <select
+              ref={priceRef}
               className="field"
               aria-label="Filter by price"
               value={maxPrice ?? ""}
-              onChange={(event) => setMaxPrice(event.target.value ? Number(event.target.value) : null)}
+              onChange={(event) => pickPrice(event.target.value)}
             >
               <option value="">Any price</option>
               {caps.map((cap) => (
@@ -392,12 +414,10 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
           <label className={css.sort}>
             Sort by
             <select
+              ref={sortRef}
               className="field"
               value={sortedId ?? ""}
-              onChange={(event) => {
-                const column = table.getColumn(event.target.value);
-                if (column) setSorting([{ id: column.id, desc: firstSortIsDescending(column) }]);
-              }}
+              onChange={(event) => pickSort(event.target.value)}
             >
               <option value={nameColumn.id}>Player</option>
               {statColumns.map((column) => (
@@ -520,15 +540,11 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
           <label>
             Show
             <select
+              ref={pageSizeRef}
               className="field"
               aria-label="Players per page"
               value={pageSize}
-              onChange={(event) => {
-                const size = parsePageSize(event.target.value);
-                // Keep the first player on the page in view.
-                setPageIndex(Math.floor((pageIndex * pageSize) / size));
-                setPageSize(size);
-              }}
+              onChange={(event) => pickPageSize(event.target.value)}
             >
               {PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>

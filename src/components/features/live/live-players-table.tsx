@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useEarlyChoice } from "@/hooks/use-early-choice";
 import { Shirt } from "@/components/common/shirt";
 import { md } from "@/components/features/matches/md";
 import { matchesPlayerSearch } from "@/lib/fpl/transforms";
@@ -80,11 +81,17 @@ export function LivePlayersTable({
   const doubleInFilter = match !== "all" && rows.some((p) => p.matches.length > 1);
   const toggleSort = (key: SortKey) =>
     setSort(sort.key === key ? { key, desc: !sort.desc } : { key, desc: true });
+  const pickSort = (key: string) => setSort({ key: key as SortKey, desc: true });
+  const queryRef = useEarlyChoice<HTMLInputElement>(query, setQuery);
+  const matchRef = useEarlyChoice<HTMLSelectElement>(match, setMatch);
+  const positionRef = useEarlyChoice<HTMLSelectElement>(position, setPosition);
+  const sortRef = useEarlyChoice<HTMLSelectElement>(sort.key, pickSort);
 
   return (
     <div className={`flex flex-col gap-3.5 ${md.livemenus}`}>
       <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <input
+          ref={queryRef}
           type="search"
           placeholder="Search by name"
           aria-label="Search players by name"
@@ -92,7 +99,7 @@ export function LivePlayersTable({
           onChange={(e) => setQuery(e.target.value)}
           className="field"
         />
-        <select aria-label="Filter by match" value={match} onChange={(e) => setMatch(e.target.value)} className="field">
+        <select ref={matchRef} aria-label="Filter by match" value={match} onChange={(e) => setMatch(e.target.value)} className="field">
           <option value="all">All matches</option>
           {matches.map((m) => (
             <option key={m.id} value={String(m.id)}>
@@ -100,7 +107,7 @@ export function LivePlayersTable({
             </option>
           ))}
         </select>
-        <select aria-label="Filter by position" value={position} onChange={(e) => setPosition(e.target.value)} className="field">
+        <select ref={positionRef} aria-label="Filter by position" value={position} onChange={(e) => setPosition(e.target.value)} className="field">
           <option value="all">All positions</option>
           <option value="1">Goalkeepers</option>
           <option value="2">Defenders</option>
@@ -119,7 +126,7 @@ export function LivePlayersTable({
       {/* Phones show three figures, so the rest are sorted from this menu. */}
       <label className={md.livesort}>
         Sort by
-        <select className="field" value={sort.key} onChange={(e) => setSort({ key: e.target.value as SortKey, desc: true })}>
+        <select ref={sortRef} className="field" value={sort.key} onChange={(e) => pickSort(e.target.value)}>
           {columns.map((c) => (
             <option key={c.key} value={c.key}>
               {c.name}

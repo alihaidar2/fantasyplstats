@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEarlyChoice } from "@/hooks/use-early-choice";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { Fx } from "@/components/common/fx";
 import { POS_CLASS } from "@/components/common/pos";
@@ -74,6 +75,13 @@ function subscribe(onChange: () => void) {
 const readSearch = () => window.location.search;
 const serverSearch = () => "";
 
+/** The view an address asks for, as far as the data has it. */
+function viewOf(search: string, groups: number): DifferentialsView {
+  const decoded = decodeView(search);
+  const known = (decoded.sort !== "group0" || groups > 0) && (decoded.sort !== "group1" || groups > 1);
+  return known ? decoded : { ...decoded, sort: DEFAULT_VIEW.sort, desc: true };
+}
+
 /** The players, with the filters over them. Filtering and sorting run in the browser on the rows it is given. */
 export function DifferentialsTable({ data }: Readonly<{ data: DifferentialsData }>) {
   const { gameweeks, clubs, groups, rows } = data;
@@ -89,19 +97,25 @@ export function DifferentialsTable({ data }: Readonly<{ data: DifferentialsData 
     ...groups.map((g, i): Column => ({ key: i === 0 ? "group0" : "group1", label: g.short, title: `Share of the ${g.teams.toLocaleString("en-GB")} teams counted that own him` })),
     { key: "price", label: "Price", title: "Price now" },
   ];
-  const view = useMemo(() => {
-    const decoded = decodeView(search);
-    const known = (decoded.sort !== "group0" || groups.length > 0) && (decoded.sort !== "group1" || groups.length > 1);
-    return known ? decoded : { ...decoded, sort: DEFAULT_VIEW.sort, desc: true };
-  }, [search, groups.length]);
+  const view = useMemo(() => viewOf(search, groups.length), [search, groups.length]);
   const listed = useMemo(() => differentials(rows, view), [rows, view]);
 
   const change = (part: Partial<DifferentialsView>) => {
-    const query = encodeView({ ...view, ...part });
+    // From the address itself: as the page starts, `view` is still the default one.
+    const query = encodeView({ ...viewOf(readSearch(), groups.length), ...part });
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
     window.dispatchEvent(new Event(CHANGED));
   };
   const toggle = (key: FigureKey) => change(view.sort === key ? { desc: !view.desc } : { sort: key, desc: true });
+
+  const sorted = `${view.sort}:${view.desc ? "desc" : "asc"}`;
+  const pickPrice = (value: string) => change({ price: Number(value) || null });
+  const pickSort = (value: string) => {
+    const [key, direction] = value.split(":");
+    change({ sort: key as FigureKey, desc: direction === "desc" });
+  };
+  const priceRef = useEarlyChoice<HTMLSelectElement>(String(view.price ?? ""), pickPrice);
+  const sortRef = useEarlyChoice<HTMLSelectElement>(sorted, pickSort);
 
   const onPhones = phoneColumns(view.sort);
   const cellClass = (key: FigureKey) => [onPhones.includes(key) && "on", key === view.sort && "sorted"].filter(Boolean).join(" ") || undefined;
@@ -122,7 +136,7 @@ export function DifferentialsTable({ data }: Readonly<{ data: DifferentialsData 
         </div>
         <label className={css.field}>
           Price
-          <select className="field" value={view.price ?? ""} onChange={(event) => change({ price: Number(event.target.value) || null })}>
+          <select ref={priceRef} className="field" value={view.price ?? ""} onChange={(event) => pickPrice(event.target.value)}>
             <option value="">Any price</option>
             {PRICE_LIMITS.map((limit) => (
               <option key={limit} value={limit}>
@@ -144,11 +158,9 @@ export function DifferentialsTable({ data }: Readonly<{ data: DifferentialsData 
         Sort by
         <select
           className="field"
-          value={`${view.sort}:${view.desc ? "desc" : "asc"}`}
-          onChange={(event) => {
-            const [key, direction] = event.target.value.split(":");
-            change({ sort: key as FigureKey, desc: direction === "desc" });
-          }}
+          ref={sortRef}
+          value={sorted}
+          onChange={(event) => pickSort(event.target.value)}
         >
           {columns.flatMap((c) => [
             <option key={`${c.key}:desc`} value={`${c.key}:desc`}>

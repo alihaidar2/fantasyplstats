@@ -544,12 +544,8 @@ test.describe("the players table", () => {
 
   test("filters by price", async ({ page }) => {
     const prices = async () => (await column(page, /price/i)).map((text) => Number(text.replace(/[^\d.]/g, "")));
-    // A choice made before React has taken over the static page is lost (see "Later" in PLAN.md), so it is made again.
-    await expect(async () => {
-      await page.getByLabel("Filter by price").selectOption("");
-      await page.getByLabel("Filter by price").selectOption({ label: "Up to £4.5m" });
-      expect(Math.max(...(await prices()))).toBeLessThanOrEqual(4.5);
-    }).toPass({ timeout: 10_000 });
+    await page.getByLabel("Filter by price").selectOption({ label: "Up to £4.5m" });
+    await expect.poll(async () => Math.max(...(await prices()))).toBeLessThanOrEqual(4.5);
     expect((await prices()).length).toBeGreaterThan(1);
   });
 
@@ -575,6 +571,74 @@ test.describe("the players table", () => {
     await expect.poll(async () => (await names()).filter((name) => !first.includes(name)).length).toBe(first.length);
     await page.getByRole("button", { name: "Previous" }).click();
     await expect.poll(names).toEqual(first);
+  });
+});
+
+// ─── Choices made before the page is ready ──────────────────────────────────
+
+/** Opens a page and holds back its scripts, so that it shows but React hasn't started. The function returned lets them through. */
+async function openBeforeScripts(page: Page, path: string): Promise<() => Promise<void>> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_next\/.*\.js(\?|$)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(path, { waitUntil: "commit" });
+  return async () => {
+    release();
+    // React has a control of the page once it has put its own notes on it.
+    await page.waitForFunction(() => Object.keys(document.querySelector("main select") ?? {}).some((key) => key.startsWith("__reactProps")));
+  };
+}
+
+test.describe("a choice made before the page's scripts have run", () => {
+  test("filters the players table by everything its controls show", async ({ page }) => {
+    const ready = await openBeforeScripts(page, PATHS.players);
+    const search = page.getByLabel("Search players by name");
+    const price = page.getByLabel("Filter by price");
+    const clubFilter = page.getByLabel("Filter by club");
+    const rows = page.getByRole("table").getByRole("rowheader");
+    // One cheap player, by what each control can narrow the list to.
+    const cheap = tools.players.find((p) => p.price <= 45)!;
+    const letters = cheap.name.slice(0, 2);
+    await search.fill(letters);
+    await price.selectOption({ label: "Up to £4.5m" });
+    await clubFilter.selectOption(cheap.team);
+    await page.getByLabel("Players per page").selectOption("50");
+    // Nothing has answered yet: the page is still the one that was sent.
+    await expect(rows).toHaveCount(25);
+    await ready();
+    const wanted = tools.players.filter((p) => p.price <= 45 && p.team === cheap.team).map((p) => p.name);
+    await expect.poll(() => rows.count()).toBeLessThan(25);
+    const names = await rows.getByRole("link").allTextContents();
+    expect(names).toContain(cheap.name);
+    for (const name of names) expect(wanted).toContain(name);
+    // The controls say what the table shows.
+    await expect(search).toHaveValue(letters);
+    await expect(price).toHaveValue("4.5");
+    await expect(clubFilter).toHaveValue(cheap.team);
+    await expect(page.getByLabel("Players per page")).toHaveValue("50");
+  });
+
+  test("filters the differentials, and keeps the rest of a shared view", async ({ page }) => {
+    const ready = await openBeforeScripts(page, `${PATHS.differentials}?pos=mid`);
+    const price = page.getByLabel(/^Price/);
+    await price.selectOption({ index: 1 });
+    const chosen = await price.inputValue();
+    await ready();
+    await expect(page).toHaveURL(/pos=mid/);
+    await expect(page).toHaveURL(/price=/);
+    await expect(price).toHaveValue(chosen);
+  });
+
+  test("sets the rotation planner's price and club together", async ({ page }) => {
+    const ready = await openBeforeScripts(page, PATHS.rotation);
+    await page.getByLabel("Price").selectOption("");
+    await page.getByLabel("I already have").selectOption({ index: 1 });
+    await ready();
+    await expect(page).toHaveURL(/max=any/);
+    await expect(page).toHaveURL(/own=/);
   });
 });
 
