@@ -17,29 +17,27 @@ export function generateMetadata(): Metadata {
 
 function Captain({ captain }: { captain: ArchiveCaptain }) {
   return (
-    <div className="well flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5">
-      {captain.team && (
-        <span
-          className={`shirt-tile shirt-tile-sm bg-panel! ${captain.position ? `pos-${captain.position}` : ""}`}
-        >
-          <Shirt club={captain.team} />
-        </span>
-      )}
-      <div className="min-w-0">
-        <dt className="truncate text-[13px] text-subtle">
-          <span className="sr-only">Captain </span>
-          <span className="font-[650] text-fg">{captain.player}</span> <span aria-hidden>(C)</span>
-        </dt>
-        <dd className={FIGURE}>
-          {captain.points}{" "}
-          <abbr
-            title="points"
-            className="text-sm font-[650] tracking-normal no-underline"
+    <div className={`well relative min-w-0 flex-1 px-3 py-2.5 ${captain.team ? "pl-14" : ""}`}>
+      <dt className="truncate text-[13px] text-subtle">
+        {captain.team && (
+          <span
+            className={`shirt-tile shirt-tile-sm absolute top-1/2 left-3 -translate-y-1/2 bg-panel! ${captain.position ? `pos-${captain.position}` : ""}`}
           >
-            pts
-          </abbr>
-        </dd>
-      </div>
+            <Shirt club={captain.team} />
+          </span>
+        )}
+        <span className="sr-only">Captain </span>
+        <span className="font-[650] text-fg">{captain.player}</span> <span aria-hidden>(C)</span>
+      </dt>
+      <dd className={FIGURE}>
+        {captain.points}{" "}
+        <abbr
+          title="points"
+          className="text-sm font-[650] tracking-normal no-underline"
+        >
+          pts
+        </abbr>
+      </dd>
     </div>
   );
 }

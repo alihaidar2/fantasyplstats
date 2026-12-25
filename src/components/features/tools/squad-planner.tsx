@@ -616,7 +616,7 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
                   <button
                     type="button"
                     className={quiet}
-                    aria-label={`Undo selling ${selectedPlayer.name}`}
+                    aria-label={`Undo sale of ${selectedPlayer.name}`}
                     onClick={() => {
                       focusNext.current = playerKey(selectedPlayer.id);
                       setSelected(playerKey(selectedPlayer.id));

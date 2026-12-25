@@ -190,10 +190,12 @@
 .wrap th[aria-sort="descending"] button::before {
   font-size: 12px;
   content: "▼";
+  content: "▼" / "";
 }
 .wrap th[aria-sort="ascending"] button::before {
   font-size: 12px;
   content: "▲";
+  content: "▲" / "";
 }
 .wrap tbody :is(td, th) {
   height: 44px;
@@ -569,6 +571,10 @@
   }
   .wrap thead :global(.n1) button {
     padding-left: 2px;
+  }
+  /* The "No results" row spans the hidden columns too, which would share this heading's room. */
+  .wrap table:has(.empty) thead :global(.n1) {
+    width: 24% !important;
   }
   .wrap tbody :is(td, th) {
     height: 56px;

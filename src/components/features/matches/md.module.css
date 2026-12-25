@@ -857,6 +857,8 @@ a.club:hover,
   text-decoration: underline;
 }
 .rows li > :nth-child(2) > a {
+  /* 24 px tall at least, over the gameweek's link. */
+  padding: 1px 0;
   font-weight: 650;
 }
 .rows small {

@@ -11,9 +11,9 @@ import css from "./top-managers.module.css";
 /** A share as text: "41%", and "under 1%" rather than a misleading 0. */
 export const percentText = (value: number) => (value > 0 && value < 1 ? "<1%" : `${Math.round(value)}%`);
 
-function ShareList({ id, title, rows, of, sign = 0, empty }: { id: string; title: string; rows: ShareRow[]; of: number; sign?: -1 | 0 | 1; empty: string }) {
+function ShareList({ group, id, title, rows, of, sign = 0, empty }: { group: string; id: string; title: string; rows: ShareRow[]; of: number; sign?: -1 | 0 | 1; empty: string }) {
   return (
-    <section aria-labelledby={id} className="panel cr-card">
+    <section aria-labelledby={`${id} ${group}`} className="panel cr-card">
       <h4 id={id} className="kicker">
         <span className={signClass[sign]}>
           <Arrow sign={sign} />
@@ -53,11 +53,11 @@ export function GroupWeek({ group }: { group: GroupView }) {
         {group.title} <small>{`${group.teams.toLocaleString("en-GB")} teams`}</small>
       </h3>
       <div className="cr-three">
-        <ShareList id={`${group.id}-captains`} title="Captains" rows={group.captains} of={group.teams} empty="No captains counted." />
+        <ShareList group={`${group.id}-week`} id={`${group.id}-captains`} title="Captains" rows={group.captains} of={group.teams} empty="No captains counted." />
         {group.bought && group.sold && (
           <>
-            <ShareList id={`${group.id}-bought`} title="Most bought" sign={1} rows={group.bought} of={group.movers} empty="Nobody made a transfer." />
-            <ShareList id={`${group.id}-sold`} title="Most sold" sign={-1} rows={group.sold} of={group.movers} empty="Nobody made a transfer." />
+            <ShareList group={`${group.id}-week`} id={`${group.id}-bought`} title="Most bought" sign={1} rows={group.bought} of={group.movers} empty="Nobody made a transfer." />
+            <ShareList group={`${group.id}-week`} id={`${group.id}-sold`} title="Most sold" sign={-1} rows={group.sold} of={group.movers} empty="Nobody made a transfer." />
           </>
         )}
       </div>

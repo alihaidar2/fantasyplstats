@@ -1214,12 +1214,15 @@
   margin-left: 4px;
   font-size: 12px;
   content: "=";
+  content: "=" / ", level with the group or no result yet";
 }
 .cr-grid [data-d="1"]::after {
   content: "▲";
+  content: "▲" / ", gained on the group";
 }
 .cr-grid [data-d="-1"]::after {
   content: "▼";
+  content: "▼" / ", lost to the group";
 }
 .cr-grid sup {
   position: static;
