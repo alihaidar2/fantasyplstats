@@ -85,7 +85,7 @@ export default function ComparePage() {
       <PlayerCompare version={generatedAt} />
       <section aria-labelledby="about-compare" className="mt-10 md:mt-[52px]">
         <h2 id="about-compare" className="sec-title">
-          What a comparison shows
+          Choosing between players
         </h2>
         <div className="mt-3 flex max-w-prose flex-col gap-3 text-base leading-normal text-fg2">
           <p>

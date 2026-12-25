@@ -73,8 +73,8 @@ test("each tool explains itself without JavaScript and leads on to another", () 
 test("every player's page can be reached by links from the club pages", () => {
   const sitemap = readFileSync(join(OUT, "sitemap.xml"), "utf8");
   const paths = (pattern: RegExp) => [...sitemap.matchAll(pattern)].map((m) => m[1]);
-  const linked = new Set(paths(/<loc>[^<]*?(\/teams\/[^/<]+\/)<\/loc>/g).flatMap((c) => [...read(c).matchAll(/href="(\/players\/\d+\/)"/g)].map((m) => m[1])));
-  const players = paths(/<loc>[^<]*?(\/players\/\d+\/)<\/loc>/g);
+  const linked = new Set(paths(/<loc>https:\/\/[^/]+(\/teams\/[^/<]+\/)<\/loc>/g).flatMap((c) => [...read(c).matchAll(/href="(\/players\/\d+\/)"/g)].map((m) => m[1])));
+  const players = paths(/<loc>https:\/\/[^/]+(\/players\/\d+\/)<\/loc>/g);
   expect(players.length).toBeGreaterThan(20);
   expect(players.filter((p) => !linked.has(p))).toEqual([]);
 });
