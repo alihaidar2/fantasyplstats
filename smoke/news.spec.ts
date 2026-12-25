@@ -215,12 +215,10 @@ for (const width of [1280, 320]) {
     });
 
     test("the home page takes new prices, and says the expected points are from before a flag", async ({ page }) => {
-      await page.goto(PATHS.home);
       const expected = page.getByRole("region", { name: "Highest expected points" });
-      // The first visit's own request is over before the next one is counted.
-      await page.waitForLoadState("networkidle");
-      const top = Number((await expected.getByRole("link").nth(1).getAttribute("href"))!.match(/\d+/)![0]);
-      const best = bootstrap.elements.find((e) => e.code === top)!;
+      // Read from the file, not from a first visit: a slow one can still ask while this test is counting.
+      const [, top] = /id="expected"[\s\S]*?<li[\s\S]*?href="\/players\/(\d+)\/"/.exec(readFileSync(join(OUT, "index.html"), "utf8"))!;
+      const best = bootstrap.elements.find((e) => e.code === Number(top))!;
       const api = await serveNews(page, news({ ...Object.fromEntries(bootstrap.elements.map((e) => [e.id, { now_cost: e.now_cost + 1 }])), [best.id]: { ...out, now_cost: best.now_cost + 1 } }));
       await page.goto(PATHS.home);
       await page.evaluate(() => document.fonts.ready);
@@ -268,12 +266,23 @@ test("a new flag in a saved squad is on the home page's card, with its points sa
   await page.addInitScript((text) => localStorage.setItem("fplstats-planner", text), JSON.stringify({ season, search }));
   const api = await serveNews(page, CHANGED);
   api.answer();
+  // A slow page: its scripts come one after another, and the card's own, which uses the news too, after the answer.
+  let scripts = 0;
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 40 * (scripts++ % 8)));
+    return route.fallback();
+  });
+  await page.route("**/tools/data.json*", async (route) => {
+    await expect(page.getByRole("region", { name: "Highest expected points" })).toContainText("Injury news updated");
+    return route.fallback();
+  });
   await page.goto(PATHS.home);
   const card = page.getByRole("region", { name: "Your squad", exact: true });
   await expect(card).toContainText(`${well.web_name} (now doubt)`);
   await expect(card).toContainText(/with figures from \d+ \w+, \d\d:\d\d\./);
   await expect(card).toContainText(`From before the news on ${well.web_name}`);
   await expect(card).toContainText(/Injuries and prices updated [67] minutes ago, with news on/);
+  expect(api.asked()).toBe(1);
 });
 
 test("the pages with lists keep their own figures without usable news", async ({ page }) => {
@@ -308,7 +317,11 @@ test("a page with nothing to update doesn't ask", async ({ page }) => {
   api.answer();
   for (const path of [PATHS.fixtures, PATHS.value, PATHS.teams]) {
     await page.goto(path);
-    await page.waitForLoadState("networkidle");
+    // The search is a link until the page's scripts run, which is when a page asks. (The network can take a minute to go quiet.)
+    await expect(page.getByRole("banner").getByRole("button", { name: "Search", exact: true })).toBeVisible();
+    expect(api.asked(), path).toBe(0);
   }
-  expect(api.asked()).toBe(0);
+  // The same wait on a page that does ask finds its request.
+  await page.goto(PATHS.prices);
+  await expect.poll(api.asked).toBe(1);
 });
