@@ -9,7 +9,7 @@ import type { ChipName } from "../creators/chips";
 /**
  * Whether the page shows a Free Hit's and a Wildcard's value in expected points, found by the exact
  * searches in chip-search.ts. OFF: in the test below the squads the searches found were expected to
- * beat good managers' own by 5.1 and 6.2 points, and came out +0.7 and -8.1. A figure goes on the
+ * beat good managers' own by 4.8 and 5.7 points, and came out -1.0 and -2.9. A figure goes on the
  * site only if it held up on past gameweeks, and these didn't. While it is off the page loads neither
  * the cards that show the figures (chip-search-cards.tsx) nor the search's Web Worker, and the two
  * chips' cards show what is known instead. Turn it on only when a new run of the test meets the
@@ -31,6 +31,8 @@ export interface ValueTest {
   /** The page's figure, on average, and what the same players then scored. */
   expected: Measured;
   happened: Measured;
+  /** What happened minus the figure: a sum held up if this interval includes zero. */
+  difference: Measured;
   /** Half of the results were within this many points of the figure. */
   typicalMiss: number;
   /** Eight results in ten were between the figure plus `low` and the figure plus `high`. */
@@ -43,7 +45,8 @@ export interface ValueTest {
 /**
  * The test of the page's values: `npx tsx scripts/eval-chip-planner.ts`, the tracked managers' real
  * squads before each deadline, valued from what was known then (docs/chip-planner.md). Run on
- * 24 December 2026. The Wildcard's needs three gameweeks after its deadline, so it stops two short.
+ * 25 December 2026 with model rules-2; copied from evals/chips/this-season.json, and a unit test
+ * checks that they agree. The Wildcard's needs three gameweeks after its deadline, so it stops two short.
  * Nearly every squad had the same best starter each gameweek, so Triple Captain's 320 squad-weeks
  * are 12 results: `CAPTAIN_RESULTS` says so on the page instead of a spread.
  */
@@ -59,10 +62,10 @@ export const CHIP_VALUE_TEST: {
   to: 16,
   managers: 28,
   chips: {
-    bboost: { n: 320, gameweeks: 12, expected: { value: 10.0, low: 9.5, high: 10.4 }, happened: { value: 11.3, low: 9.5, high: 13.5 }, typicalMiss: 4.1, low: -5.8, high: 10.1, belowZero: null },
-    "3xc": { n: 320, gameweeks: 12, expected: { value: 6.2, low: 6.0, high: 6.5 }, happened: { value: 5.9, low: 4.1, high: 7.8 }, typicalMiss: 2.3, low: -4.1, high: 2.3, belowZero: null },
-    freehit: { n: 320, gameweeks: 12, expected: { value: 5.1, low: 4.4, high: 5.9 }, happened: { value: 0.7, low: -5.9, high: 7.0 }, typicalMiss: 10.5, low: -22.7, high: 15.0, belowZero: 0.45 },
-    wildcard: { n: 265, gameweeks: 10, expected: { value: 6.2, low: 5.1, high: 7.5 }, happened: { value: -8.1, low: -17.8, high: 1.2 }, typicalMiss: 15.7, low: -42.0, high: 10.8, belowZero: 0.61 },
+    bboost: { n: 320, gameweeks: 12, expected: { value: 9.7, low: 9.3, high: 10.2 }, happened: { value: 11.6, low: 10.0, high: 13.6 }, difference: { value: 1.8, low: 0.2, high: 3.8 }, typicalMiss: 3.6, low: -5.0, high: 10.2, belowZero: null },
+    "3xc": { n: 320, gameweeks: 12, expected: { value: 5.9, low: 5.7, high: 6.1 }, happened: { value: 5.8, low: 3.6, high: 8.1 }, difference: { value: -0.1, low: -2.1, high: 2.1 }, typicalMiss: 3.6, low: -4.1, high: 6.4, belowZero: null },
+    freehit: { n: 320, gameweeks: 12, expected: { value: 4.8, low: 4.1, high: 5.5 }, happened: { value: -1.0, low: -8.1, high: 5.0 }, difference: { value: -5.8, low: -13.2, high: 0.4 }, typicalMiss: 9.0, low: -25.0, high: 10.9, belowZero: 0.49 },
+    wildcard: { n: 265, gameweeks: 10, expected: { value: 5.7, low: 4.6, high: 7.0 }, happened: { value: -2.9, low: -13.9, high: 8.1 }, difference: { value: -8.6, low: -20.4, high: 2.9 }, typicalMiss: 16.5, low: -42.3, high: 21.0, belowZero: 0.52 },
   },
 };
 

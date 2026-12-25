@@ -68,6 +68,12 @@ export function TestLine({ test, unit, captain }: Readonly<{ test: ValueTest; un
       <b className="font-[650] text-fg">How it has done.</b> Tested on the real squads of {managers} good managers before {test.gameweeks} deadlines (Gameweeks{" "}
       {from} to {to}, {season}; {test.n} squad-weeks): {unit} averaged {signed(test.expected.value)}, and what happened averaged{" "}
       {signed(test.happened.value)} ({signed(test.happened.low)} to {signed(test.happened.high)}).{" "}
+      {!searched && (test.difference.low > 0 || test.difference.high < 0) && (
+        <>
+          The gap between the two is {signed(test.difference.low)} to {signed(test.difference.high)} (95% interval), so in this test the figure was too{" "}
+          {test.difference.low > 0 ? "low" : "high"}.{" "}
+        </>
+      )}
       {searched && (
         <>
           {notShown ? "So the gain it promised didn't show up: the range includes nothing at all. " : ""}
