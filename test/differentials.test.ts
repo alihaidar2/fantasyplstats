@@ -130,6 +130,7 @@ describe("the test it reports", () => {
     expect(rows).toEqual({ points: side(ten.points), returns: side(ten.ret), hauls: side(ten.haul), blanks: side(ten.blank), spread: side(ten.sd) });
     expect(rest.at5).toEqual(results.limits["5"].points.difference);
     expect(rest.at15).toEqual(results.limits["15"].points.difference);
+    expect(rest.didNotPlay).toEqual(side(ten.zero_minutes));
     expect(rest.againstBestPopular).toEqual(results.checks_at_10.the_models_first_choice_among_the_popular.points.difference);
     expect(rest.againstRegulars).toEqual(results.checks_at_10.popular_who_started_all_of_last_3.points.difference);
     expect(rest.expectedDifference).toEqual(ten.expected.difference);
@@ -139,12 +140,21 @@ describe("the test it reports", () => {
     expect([rest.byExpectedPoints, rest.byForm, rest.expectedPointsMinusForm]).toEqual([form.model, form.form, form.difference]);
   });
 
-  it("still supports the page's words: every interval at 10% includes no difference, and expected points beat form", () => {
-    for (const [, , [, low, high]] of Object.values(DIFFERENTIALS_TEST.rows)) expect(low <= 0 && high >= 0).toBe(true);
+  it("still supports the page's words: at 10% only the share on 2 points or fewer differs, and expected points beat form", () => {
+    const { blanks, ...others } = DIFFERENTIALS_TEST.rows;
+    for (const [, , [, low, high]] of Object.values(others)) expect(low <= 0 && high >= 0).toBe(true);
+    // "The exception: low-owned players scored 2 or fewer less often", partly because more of the popular players didn't play.
+    expect(blanks[2][2]).toBeLessThan(0);
+    expect(DIFFERENTIALS_TEST.didNotPlay[2][2]).toBeLessThan(0);
+    // The seasons kept back when the model was chosen say the same of the points.
+    const [, low, high] = results.held_out.limits["10"].points.difference;
+    expect(low <= 0 && high >= 0).toBe(true);
+    expect(results.held_out.model_against_form["10"].difference[0]).toBeGreaterThan(0);
     for (const [, low, high] of [DIFFERENTIALS_TEST.at5, DIFFERENTIALS_TEST.at15, DIFFERENTIALS_TEST.againstRegulars]) expect(low <= 0 && high >= 0).toBe(true);
     expect(DIFFERENTIALS_TEST.expectedPointsMinusForm[1]).toBeGreaterThan(0);
-    // "The model rates them too high beside popular players."
+    // "The model may rate them too high beside popular players": expected more of them, and the shortfall isn't clear of zero.
     expect(DIFFERENTIALS_TEST.expectedDifference[1]).toBeGreaterThan(0);
-    expect(DIFFERENTIALS_TEST.beyondExpected[2][2]).toBeLessThan(0);
+    expect(DIFFERENTIALS_TEST.beyondExpected[2][0]).toBeLessThan(0);
+    expect(DIFFERENTIALS_TEST.beyondExpected[2][2]).toBeGreaterThanOrEqual(0);
   });
 });
