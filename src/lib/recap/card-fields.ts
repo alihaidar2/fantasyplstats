@@ -101,8 +101,8 @@ export function checkCardFields(card: RecapCard, cited: GameweekFacts, all: Game
       if (card.ownership !== undefined) ownership("ownership", card.player, card.ref, card.ownership);
       card.tiles?.forEach((tile, i) => {
         const token = extractNumbers(tile.value)[0];
-        // A count of managers ("1,787,071 Triple Captains") is no player's score.
-        if (!token || token.kind !== "plain" || token.value >= 1000 || !/captain|armband|doubled|tripled/i.test(tile.label)) return;
+        // A count of managers ("1,787,071 Triple Captains", "12 of 18") is no player's score.
+        if (!token || !/^\s*[-−]?\d+\s*$/.test(tile.value) || /manager|creator/i.test(tile.label) || token.kind !== "plain" || token.value >= 1000 || !/captain|armband|doubled|tripled/i.test(tile.label)) return;
         const times = /triple/i.test(tile.label) ? 3 : 2;
         const name = tile.player ?? card.player;
         const own = player(tile.player ? tile.ref : card.ref)?.points;

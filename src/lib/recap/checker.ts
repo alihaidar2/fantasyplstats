@@ -481,7 +481,7 @@ function textChecker(options: CheckOptions, recapText: string, citer = "claim"):
           numbers: numbers.filter(within),
         },
         pickRows,
-        { gameweek: options.gameweek, source, previous: aboutPicks },
+        { gameweek: options.gameweek, source, previous: aboutPicks, players: gameweekFacts.players },
       );
       aboutPicks = verdict !== null;
       if (!verdict) continue;

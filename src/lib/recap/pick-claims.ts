@@ -12,10 +12,18 @@
 //   3 of the 9 creators named Barnes as a buy.                (or "as a sale")
 //
 // Any other mention of either group, or of one of the people, is rejected,
-// and so is anything else a sentence adds beyond the player's own gameweek.
+// and so is anything else a sentence adds beyond the player's own gameweek,
+// or adds that the results contradict ("... and blanked").
+//
+// So is a claim about some of the game's managers that nothing could back:
+// "everyone else captained Barnes", "six of them sold him", "top managers
+// avoided Haaland". Plain talk of owners and sellers ("the managers who sold
+// him", "many managers owned him") is the recap's own and stays.
 // This holds with no such data too: then no form can be right.
 
 import type { NameMention, PersonMention } from "./names";
+import { BLANK_TO, HAUL_FROM } from "./claims";
+import type { PlayerFacts } from "./gameweek-facts";
 import { fold } from "./names";
 import { GROUP_ACTIONS, PICK_GROUPS, type PickAction, type PickGroupName } from "./picks";
 
@@ -107,6 +115,54 @@ const VERBS: Record<PickGroupName, (object: string, by: string) => { pattern: st
 };
 const NOUN: Record<PickGroupName, string> = { "tracked managers": "tracked\\s+managers?", creators: "creators?" };
 
+// ─── Claims about managers in no form at all ────────────────────────────────
+
+/** What a manager does with a player, said of managers. */
+const PICKED = String.raw`(?:captain(?:s|ed)?|own(?:s|ed)?|b[ou]y(?:s)?|bought|sells?|sold|back(?:s|ed)?|avoid(?:s|ed)?|trust(?:s|ed)?|tip(?:s|ped)?|shun(?:s|ned)?|ignor(?:es?|ed)|dropp?(?:s|ed)?|kept|brought in|moved on|went (?:for|with|without)|(?:had|have|has) (?:him|them)|named|chose|picked|benched|handed|gave)`;
+const CAPTAINED = String.raw`(?:captain(?:s|ed)?|(?:handed|gave|put|trusted)\s+(?:\S+\s+){0,3}armband|named\s+\S+\s+(?:as\s+)?captain)`;
+/** Who: a share or a number of some group that no tool returns. */
+const TOTAL = String.raw`(?:all(?: of (?:them|these|those))?|every(?:one|body)(?: else)?|every \S+|each(?: of (?:them|these))?|both(?: of them)?|none(?: of (?:them|these|the others))?|neither(?: of them)?|nobody(?: else)?|no one(?: else)?|(?:the |most of the |all the )?(?:others|rest(?! of))|the other ${NUM}|(?:only |just )?${NUM} (?:of (?:them|these|those|the others)|others))`;
+const SHARE = String.raw`(?:most|many|several|some|few|plenty|half|two thirds|(?:a|one) (?:third|quarter|fifth)|the majority|a minority)`;
+const BEST = String.raw`(?:top|best|better|elite|leading|biggest|big|famous|well-known|sharp(?:est|er)?|smart(?:est|er)?|savvy|savviest|shrewd(?:est)?|good|proven|expert|serious|high-ranking|highly ranked)`;
+const PEOPLE = String.raw`(?:managers?(?!\s+scores?\b)|judges?|names|minds|squads|teams|accounts)`;
+/** Up to four words that don't start something new. */
+const NEAR = String.raw`(?:\s+(?!(?:and|but|while|as|who|that|when|after|before)\b)[\p{L}\p{N}'’-]+){0,4}?\s+`;
+
+const VAGUE = [
+  // "Everyone else captained him", "six of them sold him".
+  new RegExp(String.raw`\b${TOTAL}${NEAR}${PICKED}\b(?!\s+(?:a|an|his|their|the)\b)`, "iu"),
+  // "Avoided by all of them".
+  new RegExp(String.raw`\b${PICKED}\s+(?:as captain\s+)?by\s+(?:only\s+|just\s+|nearly\s+|almost\s+)?(?:${TOTAL}|(?:${SHARE}\s+(?:of\s+)?(?:the\s+)?)?(?:fpl\s+)?${BEST}\s+(?:fpl\s+)?${PEOPLE})(?![\p{L}-])`, "iu"),
+  // FPL never says how many captained anyone, so no share of managers can be checked.
+  new RegExp(String.raw`\b${SHARE}\s+(?:of\s+)?(?:all\s+)?(?:the\s+)?(?:fpl\s+)?(?:managers|squads|teams|owners)${NEAR.replace("{0,4}", "{0,2}")}${CAPTAINED}\b`, "iu"),
+  new RegExp(String.raw`\bcaptained\s+by\s+(?:nearly\s+|almost\s+)?${SHARE}\b`, "iu"),
+  // "Top managers owned him", "the big names avoided him".
+  new RegExp(String.raw`\b${BEST}\s+(?:fpl\s+)?${PEOPLE}${NEAR}${PICKED}\b`, "iu"),
+  /\b(?:youtubers?|bloggers?|streamers?|analysts?|insiders?|tipsters?|content (?:makers?|producers?)|tracker of note)\b/iu,
+];
+
+/** Whether a sentence in none of the forms claims what some group of managers did. `players` are named in it, by their place. */
+function isVague(text: string, players: readonly { start: number; end: number }[]): boolean {
+  if (VAGUE.some((pattern) => pattern.test(text))) return true;
+  // "Most captained Barnes", but not "most captained for a 5th week".
+  const most = /(?<![\p{L}-])(?:most|many|several|some|few)\s+(?:captained|bought|sold|backed|avoided|trusted)\s+(?=(\S+))/iu.exec(text);
+  return most !== null && (/^him\b/i.test(most[1]) || players.some((p) => p.start <= most.index + most[0].length + 2 && p.start >= most.index + most[0].length - 1));
+}
+
+/** What a word says a player did, and whether the results contradict it. */
+const ADDED: [RegExp, (p: PlayerFacts) => boolean][] = [
+  [/\bblank(?:ed)?\b/i, (p) => all(p.points, (n) => n > BLANK_TO)],
+  [/\bhauled\b/i, (p) => all(p.points, (n) => n < HAUL_FROM)],
+  [/\breturn(?:ed|ing)\b/i, (p) => all(p.outcome, (o) => /blanked|no goal or assist|did not play/.test(o))],
+  [/\bplayed\b/i, (p) => all(p.minutes, (n) => n === 0)],
+  [/\b(?:a|the)\s+goal\b|\bscored(?=\s*(?:$|[.,;]|and\b|again\b))/i, (p) => all(p.goals, (n) => n === 0)],
+  [/\b(?:an|the)\s+assist\b/i, (p) => all(p.assists, (n) => n === 0)],
+  [/\bclean sheet\b/i, (p) => all(p.cleanSheets, (n) => n === 0)],
+];
+function all<T>(values: ReadonlySet<T>, test: (value: T) => boolean): boolean {
+  return values.size > 0 && [...values].every(test);
+}
+
 /** Every statement in the sentence that is in one of the forms. `player` is the player's name as written there. */
 function readClaims(sentence: string, player: string | null, people: readonly string[]): Claim[] {
   const claims: Claim[] = [];
@@ -175,11 +231,12 @@ export interface PickVerdict {
 export function checkPickSentence(
   sentence: PickSentence,
   rows: readonly PickRow[],
-  options: { gameweek: number; source: string; previous: boolean },
+  options: { gameweek: number; source: string; previous: boolean; players: ReadonlyMap<number, PlayerFacts> },
 ): PickVerdict | null {
   const { text, start } = sentence;
   const mentioned = TRIGGER.test(text) || sentence.people.length > 0;
-  if (!mentioned && !(options.previous && CARRIES_ON.test(text))) return null;
+  const vague = !mentioned && isVague(text, sentence.mentions.filter((m) => m.mention.kind === "player").map((m) => ({ start: m.mention.start - start, end: m.mention.end - start })));
+  if (!mentioned && !vague && !(options.previous && CARRIES_ON.test(text))) return null;
 
   const spans: PickVerdict["spans"] = [];
   const issues: PickVerdict["issues"] = [];
@@ -200,6 +257,14 @@ export function checkPickSentence(
       ? ` For ${name} the evidence allows: ${allowed.map((a) => `"${a}"`).join(", ")}.`
       : " Give one player, and a count exactly as elite_managers or creator_calls returned it, or leave it out.";
 
+  if (vague) {
+    reject(
+      "pick-claim",
+      `${shown} says what a group of managers did, and no result can back it: FPL gives how many own a player and the net transfers, never who captained whom or what the best managers did. ` +
+        `Give the ownership or net transfers a tool returned, or leave it out.${allowed.length > 0 ? suggestion : ""}`,
+    );
+    return { spans, issues };
+  }
   if (!mentioned) {
     reject("pick-claim", `${shown} carries on about the managers or creators in the sentence before it. Say only what a tool returned about them, in a sentence of its own form.`);
     return { spans, issues };
@@ -275,6 +340,14 @@ export function checkPickSentence(
     if (active && /^[\s,]*(?:and|but|then)\s+(?!(?:he|who|was)\b)\p{L}/iu.test(text.slice(claim.end))) {
       reject("pick-claim", `${shown} reads as if the managers or creators did what follows. Write "and he ...", or give it a sentence of its own.`);
     }
+  }
+  // True counts don't make the rest of the sentence true.
+  const facts = options.players.get(playerId);
+  for (const [pattern, wrong] of ADDED) {
+    const word = pattern.exec(rest);
+    // A figure beside the word ("scored 2 goals") is checked as a figure.
+    if (!word || !facts || !wrong(facts)) continue;
+    reject("wrong-outcome", `"${word[0].trim()}" in ${shown} is not what the results say of ${name}: ${[...facts.points].join(" or ")} points this gameweek. Say what a tool returned, or end the sentence at the count.`);
   }
   const other = sentence.numbers.find((n) => n.kind === "gameweek" && n.value !== options.gameweek);
   if (other) reject("pick-claim", `${shown} is about another gameweek: what the tools say about these managers and creators is for Gameweek ${options.gameweek} only.`);
