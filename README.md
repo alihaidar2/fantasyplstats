@@ -15,7 +15,7 @@
 **Follow your season**
 
 - **Mini-league hub**: the title race, who owns what, the chips left, a head to head with any rival, a catch-up plan with the transfers to weigh, and a weekly recap to paste into the group chat.
-- **Your season**: where your points were won and lost, by captains, transfers, bench, hits and chips.
+- **Your season**: where your points were won and lost, by captains, transfers, bench, hits and chips, with a picture of it to share.
 - **Live points**: scores and provisional bonus, updated about once a minute during matches.
 
 **Choose players**
