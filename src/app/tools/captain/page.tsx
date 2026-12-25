@@ -88,13 +88,13 @@ export default function CaptainPage() {
                   <th scope="col" className="whitespace-normal!">
                     Compared with captaining
                   </th>
-                  <th scope="col" className="num pl-3!">
+                  <th scope="col" className="num pl-3! whitespace-normal!">
                     This season
-                    <small className="block font-normal">real squads</small>
+                    <small className="block text-xs font-normal">real squads</small>
                   </th>
-                  <th scope="col" className="num">
+                  <th scope="col" className="num pl-3! whitespace-normal!">
                     Earlier
-                    <small className="block font-normal">made-up squads</small>
+                    <small className="block text-xs font-normal">made-up squads</small>
                   </th>
                 </tr>
               </thead>
