@@ -1093,6 +1093,30 @@ test("the squad planner enforces the budget and the club limit", async ({ page }
   await expect(list.getByRole("button", { name: `Add ${four[MAX_PER_CLUB].name}`, exact: true })).toHaveCount(0);
 });
 
+test("every opponent under a shirt fits its cell, beside the text and on a small phone", async ({ page }) => {
+  const [captain, vice] = dearest.state.starters;
+  for (const width of [320, 390, 768, 1024, 1040, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${PATHS.planner}?${encodePlannerState({ ...dearest.state, captain, vice }, tools.season)}`);
+    const cells = page.locator("[data-slot] [class*='fdr-']");
+    await expect(cells.first()).toBeVisible();
+    const { shown, cut } = await cells.evaluateAll((all) => {
+      const seen = all.filter((cell) => cell.getClientRects().length > 0);
+      // The text's own boxes: the cell clips what runs out of it, so its size alone wouldn't tell.
+      const runsOut = (cell: Element) => {
+        const box = cell.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(cell);
+        return [...text.getClientRects()].some((r) => r.width > 1.5 && (r.left < box.left - 0.5 || r.right > box.right + 0.5));
+      };
+      return { shown: seen.length, cut: seen.filter(runsOut).map((cell) => cell.textContent) };
+    });
+    expect(shown, `cells at ${width} px`).toBeGreaterThanOrEqual(SQUAD_SIZE);
+    expect(cut, `cut off at ${width} px`).toEqual([]);
+  }
+  await expect(onPitch(page, dearest.players[0])).toHaveAccessibleName(/Next: Gameweek \d+ [A-Z]{3} (home|away); Gameweek \d+ [A-Z]{3} (home|away)/);
+});
+
 /** A full squad with four from one club, as a real-life transfer can leave one, and the club. */
 function squadWithFour(): { state: PlannerState; four: ToolPlayer[]; others: ToolPlayer[] } {
   const priced = named.filter((p) => !p.availability).sort((a, b) => a.price - b.price);
