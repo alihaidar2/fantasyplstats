@@ -374,18 +374,25 @@ export function createHandlers(options: HandlerOptions) {
       const found = await getEntry(id);
       const gameweek = found.current_event;
       if (gameweek === null) throw new ApiError("no_team_yet");
-      const history = await Promise.race([getHistory(id, gameweek).then((kept) => kept.file), late]).catch((error) => {
-        log(`season history left out: ${errorCode(error)}`);
-        return null;
-      });
+      // The newest gameweek can still change (points, substitutions), and rival analysis and the import ask for it too.
+      const newest = () => cache.get(cacheKeys.picks(id, gameweek), CACHE_TTL_MS, () => client.getEntryPicks(id, gameweek));
+      const history = await Promise.race([getHistory(id, gameweek).then((kept) => kept.file), late])
+        .then(async (kept) => {
+          // Kept for an hour, it can be from before FPL settled the gameweek; the picks, kept 10 minutes, tell (as the table does in getLeagueHistory).
+          const total = await Promise.race([newest(), late]).then((picks) => picks.entry_history.total_points, () => undefined);
+          return Promise.race([getLeagueHistory(id, gameweek, 1, total), late]).catch(() => kept);
+        })
+        .catch((error) => {
+          log(`season history left out: ${errorCode(error)}`);
+          return null;
+        });
       const first = Math.max(1, found.started_event ?? 1);
       const asked = history
         ? history.weeks.map((w) => w[0]).filter((gw) => gw >= 1 && gw <= gameweek)
         : Array.from({ length: Math.max(0, gameweek - first + 1) }, (_, i) => first + i);
       const read = async (gw: number): Promise<{ team: SeasonTeam; week: SeasonWeek }> => {
         const pack = (picks: EntryPicks) => ({ team: toSeasonTeam(gw, picks), week: weekOfPicks(picks) });
-        // The newest can still change (points, substitutions), and rival analysis and the import ask for it too.
-        if (gw >= gameweek) return pack(await cache.get(cacheKeys.picks(id, gw), CACHE_TTL_MS, () => client.getEntryPicks(id, gw)));
+        if (gw >= gameweek) return pack(await newest());
         return seasonCache.get(cacheKeys.seasonTeam(id, gw), SEASON_TTL_MS, async () => pack(await client.getEntryPicks(id, gw)));
       };
       const results = await Promise.allSettled(asked.map((gw) => Promise.race([read(gw), late])));
@@ -403,7 +410,8 @@ export function createHandlers(options: HandlerOptions) {
         weeks: history ? history.weeks.map(([gw, points, cost, total, bench, transfers, rank]): SeasonWeek => [gw, points, cost, total, bench, transfers, rank]) : teams.map((t) => t.week),
         chips: history ? history.chips : teams.flatMap(({ team: [gw, chip] }) => (chip ? [[chip, gw] as [string, number]] : [])),
         teams: teams.map((t) => t.team),
-        missing: asked.length - teams.length,
+        // For a while after a deadline FPL has the gameweek but not its teams: nothing is missing then.
+        missing: results.filter((r, i) => r.status === "rejected" && !(asked[i] === gameweek && isNotFound(r.reason))).length,
       };
     } finally {
       clearTimeout(timer);

@@ -173,6 +173,13 @@ export function planInput(
   };
 }
 
+/** The Wildcard that can be in the plan: not in the next gameweek when the planner has a chip set for it, since one gameweek takes one chip. */
+export function wildcardIn(options: Pick<BestPlanOptions, "wildcard">, plan: Pick<PlannerState, "mode" | "chip">, horizon: number): number | null {
+  const { wildcard } = options;
+  if (wildcard == null || wildcard >= horizon) return null;
+  return wildcard === 0 && plan.mode === "transfers" && plan.chip !== "none" ? null : wildcard;
+}
+
 /** Why there is no plan to look for, in words for the visitor, or null when there is one. `overLimit` as in `inputProblem`: the longer search can't plan for such a squad. */
 export function planBlock(state: PlannerState, data: Pick<ToolsData, "players" | "byId" | "projections">, overLimit: "refuse" | "allow" = "refuse"): string | null {
   if (!data.projections) return "There are no expected points right now, so there is nothing to plan with.";
