@@ -8,6 +8,7 @@
 
 - **Squad planner**: load your team by its FPL id, then plan transfers on a pitch. **Best plan** finds the transfers, line-ups and captains with the most expected points over 1 to 6 gameweeks: exactly for up to three, as a longer look beyond that or with a Wildcard.
 - **Chip planner**: what a Bench Boost or Triple Captain is worth to your squad in each of the next three gameweeks, and the doubles and blanks ahead.
+- **Captain comparison**: what is known about each likely captain in your squad, side by side.
 - **Rotation planner**: pairs of clubs whose fixtures fit together, for two cheap goalkeepers or defenders.
 - **Fixtures**: difficulty for any range of gameweeks, doubles and blanks, and runs about to turn.
 - **Deadlines**: a briefing for the next one, and a calendar of the rest to subscribe to.
