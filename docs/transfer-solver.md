@@ -118,6 +118,21 @@ Processor time on a shared two-core server, for the whole answer (the best plan 
 
 A mid-range phone is perhaps four times slower (not measured): about a second typically, and under 5 seconds in roughly nine cases in ten, but 20 seconds or more in the worst. It runs in a Web Worker, so the page stays usable, and can be cancelled.
 
+**Faster on 25 December 2026, with the same answers.** Most of a hard search went into lists that turned out too long to use, and into tidying up after them. The search now looks one step ahead before taking it, keeps a list in plain memory, and works out what an entry is worth only when a plan is made with it. The order it looks in, and so what it returns, is untouched. Processor time against the version before, each case run by both, one after the other:
+
+| Cases | | Median | 90% within | 99% within | Slowest | All together |
+| --- | --- | --- | --- | --- | --- | --- |
+| The 28 tracked squads: 1 to 3 gameweeks, 1, 2, 3 and 5 free transfers, 0 to 2 paid (1,008) | before | 0.11 s | 0.42 s | 2.8 s | 14.7 s | 263 s |
+| | now | 0.10 s | 0.39 s | 2.7 s | 11.8 s | 228 s |
+| Squads drawn by ownership at 96 deadlines of 2023/24 to 2025/26, three gameweeks (384) | before | 0.35 s | 1.2 s | 14.7 s | 39.7 s | 370 s |
+| | now | 0.34 s | 0.9 s | 10.1 s | 21.3 s | 286 s |
+
+All 1,392 answers are the same, player for player: the best plan, the other plans and the line-ups. Single timings on a shared machine vary by a third either way; the cases that looked slower were run again, and none was.
+
+**Splitting hard searches sooner: tried, not used.** Lists ten times shorter (10,000 entries) in place of 100,000 were faster on the very worst searches and slower on ordinary ones: 2.2 s became 6.7 s on a tracked squad with three free transfers. Shorter lists only once a search has had to split leave the ordinary ones alone, and brought the slowest from 28 to 17–19 s on the 238 drawn squads tried. But some searches in the middle took longer (4.1 s became 7.2 s), and in one of the 238 a second-choice plan sold a different player in its second gameweek for exactly the same value. The rule was the same answers and nothing ordinary slower, so it isn't in. To try it again, give the two halves in `searchPlans` their own `SearchLimits`.
+
+A search that had split until every player had one way left was dropped without being looked at. No list that long can be left by then with today's limits, so no answer is known to have been wrong; it is looked at now, and a test splits searches into the smallest pieces and compares.
+
 ## Does following it help?
 
 The test: before each deadline from Gameweek 5 to 15 of 2026/27, the plan's first-gameweek transfers were made in the real squads of the 28 tracked managers (308 squad-weeks), with only what was known then: the site's expected points worked out walk-forward, each manager's real free transfers, £0.5m in the bank, default options. Then the squad was left alone. A squad's score is what it really earned over the next 1 and 3 gameweeks, with the line-up and captain that the expected points at that deadline would pick and FPL's automatic substitutions, minus paid transfers. Every choice below is scored the same way, so only the transfers differ. Brackets are 95% intervals from resampling gameweeks; one that includes zero means "not shown".
