@@ -1,5 +1,24 @@
 /* Pieces of "Your season" (your-season.tsx) the shared classes don't cover. Colours are the tokens in globals.css. */
 
+/*
+ * A saved team's season replaces the example once it has loaded.
+ * data-season-team on <html>, set before the first paint (seasonTeamScript),
+ * keeps the example and the form away until then and holds the room, so
+ * nothing on the screen moves.
+ */
+.opening {
+  display: none;
+}
+:global(html[data-season-team]) .opening {
+  display: block;
+}
+:global(html[data-season-team]) :is(.form, .example) {
+  display: none;
+}
+:global(html[data-season-team]) .results {
+  min-height: 100vh;
+}
+
 /* A gain and a loss: the sign is in the text too, so colour is never the only cue. */
 .up {
   color: var(--brand);
