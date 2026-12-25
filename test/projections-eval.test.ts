@@ -252,6 +252,28 @@ describe("reading the snapshot", () => {
     expect(asOfInput(snapshot, 30)).toBeNull();
   });
 
+  it("adds the players of clubs with a blank only when asked, with their later matches", () => {
+    // Club 1's gameweek 3 match never happened, and its players have no row for it.
+    const gone = snapshot.fixtures.find((f) => f.event === 3 && (f.team_h === 1 || f.team_a === 1))!;
+    const blank: Snapshot = {
+      ...snapshot,
+      fixtures: snapshot.fixtures.filter((f) => f !== gone),
+      summaries: Object.fromEntries(Object.entries(snapshot.summaries).map(([id, { history }]) => [id, { history: history.filter((h) => h.fixture !== gone.id) }])),
+    };
+    const without = asOfInput(blank, 3)!;
+    const withBlanks = asOfInput(blank, 3, { blanks: true })!;
+    const added = withBlanks.input.players.filter((p) => !without.input.players.some((q) => q.id === p.id));
+    expect(new Set(added.map((p) => p.team))).toEqual(new Set([gone.team_h, gone.team_a]));
+    expect(withBlanks.outcomes).toEqual(without.outcomes);
+    const raya = project(withBlanks.input).players.find((p) => p.id === 1)!;
+    expect(raya.gameweeks[0]).toMatchObject({ fixtures: 0, points: 0 });
+    expect(raya.gameweeks[1].points).toBeGreaterThan(1);
+    const last = blank.summaries["1"].history.filter((h) => h.round < 3).at(-1)!;
+    expect(added.find((p) => p.id === 1)).toMatchObject({ price: last.value, crowd: { netTransfers: 0, priceChange: 0 } });
+    // In a gameweek everyone plays there is nobody to add.
+    expect(asOfInput(snapshot, 3, { blanks: true })!.input.players).toEqual(asOfInput(snapshot, 3)!.input.players);
+  });
+
   it("walks forward over past gameweeks and scores the model beside form and the template", () => {
     const result = walkForward(snapshot, [2, 3]);
     expect(result.gameweeks.map((g) => g.gameweek)).toEqual([2, 3]);
