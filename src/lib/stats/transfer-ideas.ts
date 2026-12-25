@@ -157,9 +157,9 @@ export interface TransferIdeas {
   ideas: TransferIdea[];
   /**
    * Squad players with a problem who can't be the next one sold: the squad has more than three from another
-   * club, and FPL confirms no transfers until it is back to three. Empty for any other squad.
+   * club, and FPL confirms no transfers until it is back to three. Left out for any other squad.
    */
-  waiting: ToolPlayer[];
+  waiting?: ToolPlayer[];
   /** Squad players with a problem but no legal replacement that is better by these rules, worst problem first. */
   stuck: ToolPlayer[];
 }
@@ -363,7 +363,7 @@ interface Problem {
   text: string;
 }
 
-const NONE: TransferIdeas = { ideas: [], waiting: [], stuck: [] };
+const NONE: TransferIdeas = { ideas: [], stuck: [] };
 
 /**
  * Suggests single transfers for a full squad, worst problem first. Each is
@@ -485,7 +485,7 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
   ];
   // With a club over the limit, its players are the only ones who can go.
   const outgoing = over.length > 0 ? ordered.filter((o) => fromFull(o.player)) : ordered;
-  const waiting = over.length > 0 ? ordered.filter((o) => !fromFull(o.player) && !onlyFixtures(o.problems)).map((o) => o.player) : [];
+  const waiting = ordered.filter((o) => !fromFull(o.player) && !onlyFixtures(o.problems)).map((o) => o.player);
 
   // Replacements have none of the problems themselves, so a swap can't trade one for another.
   const barred = new Set([...squad.map((p) => p.id), ...(input.excluded ?? [])]);
@@ -566,7 +566,7 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
       fixturesOnly: problems.length > 0 && onlyFixtures(problems),
     });
   }
-  return { ideas, waiting, stuck };
+  return { ideas, ...(over.length > 0 ? { waiting } : {}), stuck };
 }
 
 // ─── In the planner ─────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ import {
   checkSquad,
   decodeToolsData,
   EMPTY_STATE,
+  keepBlockReason,
   resultingSquad,
   startTransfers,
   transferSummary,
@@ -495,6 +496,24 @@ describe("the best plan in the planner", () => {
     expect(planBlock(state({ chip: "bench" }), data)).toBeNull();
     expect(planBlock(state({ squad: SQUAD.slice(1) }), data)).toMatch(/full squad/);
     expect(planBlock(state({ transfers: [{ out: 305, in: null }] }), data)).toMatch(/full squad/);
+  });
+
+  it("plans for a squad a real-life move left with four from a club, but not after transfers that keep all four", () => {
+    // 202 (club 4), 303 (club 2) and 304 (club 3) have moved to club 1, where 101 is already.
+    const data = world(two);
+    for (const id of [202, 303, 304]) Object.assign(data.byId.get(id)!, { teamId: 1, team: "T1" });
+    expect(clubsOverLimit(SQUAD.map((id) => data.byId.get(id)!)).get(1)).toBeGreaterThan(3);
+    const over = clubsOverLimit(SQUAD.map((id) => data.byId.get(id)!)).get(1)! - 3;
+    expect(planBlock(state(), data)).toBeNull();
+    const i = planInput(state({ freeTransfers: over }), data)!;
+    const { best } = solved(i);
+    expect(best.weeks[0].out.filter((id) => data.byId.get(id)!.teamId === 1)).toHaveLength(over);
+    // Applied in the planner, it can be kept.
+    const applied = applyFirstMove(state({ freeTransfers: over }), best, data.byId);
+    expect(resultingSquad(applied).filter((id) => data.byId.get(id)!.teamId === 1)).toHaveLength(3);
+    expect(keepBlockReason(applied, data.byId)).toBeNull();
+    // A transfer that leaves the club as it was is one FPL wouldn't confirm: nothing is planned on top of it.
+    expect(planBlock(state({ transfers: [{ out: 305, in: 311 }] }), data)).toMatch(/leave you with \d T1 players, so FPL wouldn't confirm them/);
   });
 
   it("makes the first gameweek's transfers with the planner's own functions", () => {
