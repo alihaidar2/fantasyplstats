@@ -8,7 +8,7 @@ import { CHIP_RULES_SEASON, CHIP_SETS } from "../src/lib/creators/chips";
 import { managerTeamsSchema } from "../src/lib/creators/teams";
 import { nextProjections } from "../src/lib/projection-pages";
 import { planInput } from "../src/lib/stats/best-plan";
-import { CHIP_BENCHMARKS, CHIP_SEARCH_SHOWN, CHIP_VALUE_TEST } from "../src/lib/stats/chip-benchmarks";
+import { CAPTAIN_RESULTS, CHIP_BENCHMARKS, CHIP_SEARCH_SHOWN, CHIP_VALUE_TEST } from "../src/lib/stats/chip-benchmarks";
 import {
   CHIP_ORDER,
   chipOpen,
@@ -657,6 +657,27 @@ describe("what is known for Free Hit and Wildcard", () => {
 // ─── The figures from recorded data ─────────────────────────────────────────
 
 describe("the recorded figures", () => {
+  it("are those of the test's last run, and the page's words still fit them", () => {
+    const run = JSON.parse(readFileSync(path.join(__dirname, "../evals/chips/this-season.json"), "utf8"));
+    const one = (n: number) => Number(n.toFixed(1));
+    const measured = (m: { value: number; low: number; high: number }) => ({ value: one(m.value), low: one(m.low), high: one(m.high) });
+    expect([CHIP_VALUE_TEST.from, CHIP_VALUE_TEST.to]).toEqual(run.gameweeks);
+    expect(CHIP_VALUE_TEST.managers).toBe(run.managers);
+    for (const [chip, key] of [["bboost", "bench"], ["3xc", "captain"], ["freehit", "freeHit"], ["wildcard", "wildcard"]] as const) {
+      const { belowZero, ...test } = CHIP_VALUE_TEST.chips[chip];
+      const r = run[key];
+      expect(test).toEqual({ n: r.n, gameweeks: r.gameweeks, expected: measured(r.expected), happened: measured(r.happened), difference: measured(r.difference), typicalMiss: one(r.typicalMiss), low: one(r.tenth), high: one(r.ninetieth) });
+      expect(belowZero).toBe(chip === "freehit" || chip === "wildcard" ? Number(r.belowZero.toFixed(2)) : null);
+    }
+    expect([CAPTAIN_RESULTS.gameweeks, CAPTAIN_RESULTS.lowest, CAPTAIN_RESULTS.highest]).toEqual([run.captain.gameweeks, ...run.captainRange]);
+    // "Nearly every squad had the same best starter."
+    expect(run.sameCaptain).toBeGreaterThanOrEqual(0.85);
+    // "Triple Captain's held up on average ... Bench Boost's came out too low."
+    const { "3xc": captain, bboost } = CHIP_VALUE_TEST.chips;
+    expect(captain.difference.low <= 0 && captain.difference.high >= 0).toBe(true);
+    expect(bboost.difference.low).toBeGreaterThan(0);
+  });
+
   it("has a test result and a yardstick for each chip, each inside its own interval", () => {
     for (const chip of CHIP_ORDER) {
       const test = CHIP_VALUE_TEST.chips[chip];

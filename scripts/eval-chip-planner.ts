@@ -3,8 +3,11 @@
 // from only what was known then (the expected points worked out walk-forward),
 // and set beside what the same players then scored. No network.
 //
-//   npx tsx scripts/eval-chip-planner.ts [--from 5] [--to 16] [--json <file>] [--later]
+//   npx tsx scripts/eval-chip-planner.ts [--from 5] [--to 16] [--json <file>] [--linear] [--anyone] [--later]
 //
+// `--linear` uses the earlier linear minutes model ("rules-1") instead of the
+// published trees, and `--anyone` lets the searches buy players who missed
+// their club's last match: for comparison, neither is what the page reports.
 // `--later` also measures what transfers after a Wildcard would add to its
 // plan (WILDCARD_LATER_TRANSFERS): much slower.
 
@@ -16,7 +19,7 @@ import { DEFAULT_SNAPSHOT_FILE, parseSnapshot } from "../src/lib/fpl";
 import { FIRST_TESTED_GAMEWEEK, testedGameweeks } from "../src/lib/projection-pages";
 import { solveFreeHit, solveWildcard } from "../src/lib/stats/chip-search";
 import { lineupOf, quickValues } from "../src/lib/stats/chip-planner";
-import { asOfInput, bootstrap, HORIZON_WEIGHTS, mean, project, type Interval } from "../src/lib/stats/projections";
+import { asOfInput, bootstrap, HORIZON_WEIGHTS, mean, MINUTES_MODEL, project, type Interval } from "../src/lib/stats/projections";
 import type { PositionId } from "../src/lib/stats/tools";
 import type { PlanWeek, SolveInput, SolverPlayer } from "../src/lib/stats/transfer-plan";
 
@@ -30,6 +33,7 @@ interface Row {
   /** [expected, happened] */
   bench: [number, number];
   captain: [number, number];
+  captainId: number;
   freeHit: [number, number];
   wildcard: [number, number] | null;
   wildcardLater: number | null;
@@ -45,6 +49,8 @@ function main() {
       from: { type: "string", default: String(FIRST_TESTED_GAMEWEEK) },
       to: { type: "string" },
       json: { type: "string" },
+      linear: { type: "boolean", default: false },
+      anyone: { type: "boolean", default: false },
       later: { type: "boolean", default: false },
     },
   });
@@ -63,7 +69,7 @@ function main() {
   for (const gameweek of gameweeks) {
     const asOf = asOfInput(snapshot, gameweek);
     if (!asOf) continue;
-    const projections = project(asOf.input);
+    const projections = project(asOf.input, values.linear ? { minutesModel: MINUTES_MODEL } : {});
     const horizon = Math.min(projections.gameweeks.length, last - gameweek + 1);
     const expected = new Map(projections.players.map((p) => [p.id, p.gameweeks.map((w) => round2(w.points))]));
     const players: SolverPlayer[] = asOf.input.players.map((p) => ({
@@ -73,7 +79,7 @@ function main() {
       price: asOf.outcomes.find((o) => o.id === p.id)?.price ?? p.price,
       points: Array.from({ length: horizon }, (_, w) => expected.get(p.id)?.[w] ?? 0),
       // FPL keeps no history of injury flags. The nearest thing known then: he played in his club's last match.
-      buyable: (p.rows[p.rows.length - 1]?.minutes ?? 0) > 0,
+      buyable: values.anyone || (p.rows[p.rows.length - 1]?.minutes ?? 0) > 0,
     }));
     const byId = new Map(players.map((p) => [p.id, p]));
     const happened = (ids: readonly number[], week: number) => ids.reduce((sum, id) => sum + (scored(gameweek + week).get(id) ?? 0), 0);
@@ -103,6 +109,7 @@ function main() {
         manager: manager.id,
         bench: [quick.bench, happened(quick.lineup.bench, 0)],
         captain: [quick.captain, happened([quick.lineup.captain], 0)],
+        captainId: quick.lineup.captain,
         freeHit: [freeHit.value, real(freeHit.squad, 0) - real(own, 0)],
         wildcard,
         wildcardLater,
@@ -142,8 +149,15 @@ function main() {
     };
   };
   const summary = {
+    minutes: values.linear ? "linear (rules-1)" : "trees (rules-2)",
     gameweeks: [Math.min(...weeks), Math.max(...weeks)],
     managers: teams.managers.length,
+    /** The share of squad-weeks whose best starter was their gameweek's most common one, and the lowest and highest he scored. */
+    sameCaptain: weeks.reduce((sum, gw) => {
+      const ids = rows.filter((r) => r.gameweek === gw).map((r) => r.captainId);
+      return sum + Math.max(...ids.map((id) => ids.filter((x) => x === id).length));
+    }, 0) / rows.length,
+    captainRange: [Math.min(...rows.map((r) => r.captain[1])), Math.max(...rows.map((r) => r.captain[1]))],
     bench: over((r) => r.bench),
     captain: over((r) => r.captain),
     freeHit: over((r) => r.freeHit),
@@ -157,6 +171,7 @@ function main() {
       `${name}: ${s.n} squad-weeks over ${s.gameweeks} gameweeks; expected ${range(s.expected)}, happened ${range(s.happened)}, difference ${range(s.difference)}; half within ${s.typicalMiss.toFixed(1)}, eight in ten from ${s.tenth.toFixed(1)} to ${s.ninetieth.toFixed(1)}; below zero ${(100 * s.belowZero).toFixed(0)}%`,
     );
   }
+  console.log(`The gameweek's most common best starter in ${(100 * summary.sameCaptain).toFixed(0)}% of squad-weeks; best starters scored ${summary.captainRange.join(" to ")}`);
   if (summary.wildcardLater) console.log(`Transfers after a Wildcard would add ${range(summary.wildcardLater)} to its plan's sum`);
   if (values.json) writeFileSync(values.json, JSON.stringify({ summary, rows }));
 }
