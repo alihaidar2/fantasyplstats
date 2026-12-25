@@ -704,3 +704,22 @@
     line-height: 1.25;
   }
 }
+
+/* The narrowest phones: the flag is a badge on the shirt, opposite the star, so the name keeps its room. */
+@media (width < 22.5rem) {
+  .wrap :global(.pn) {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+  .wrap :global(.pn .shirt-tile) {
+    grid-column: 1;
+  }
+  .wrap :global(.pn .flag) {
+    z-index: 1;
+    grid-column: 1;
+    align-self: start;
+    justify-self: start;
+    margin: 4px 0 0 1px;
+    scale: 0.8;
+    pointer-events: none;
+  }
+}
