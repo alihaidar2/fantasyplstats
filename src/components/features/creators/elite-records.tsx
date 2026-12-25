@@ -64,7 +64,7 @@ function Differed({ stat }: { stat: DifferedStat }) {
 
 function CaptaincyTable({ lines }: { lines: CaptaincyLine[] }) {
   return (
-    <table className="cr-tblx cr-stack cr-cap cr-wrap mt-2">
+    <table aria-labelledby="captaincy-record" className="cr-tblx cr-stack cr-cap cr-wrap mt-2">
       <thead>
         <tr>
           <th scope="col">Manager</th>
@@ -136,7 +136,7 @@ export function CaptaincyPanel({ captaincy }: { captaincy: CaptaincyPage }) {
 
         <details className="cr-more mt-4">
           <summary>How the group split each gameweek</summary>
-          <table className="cr-tblx cr-wrap cr-fit">
+          <table aria-label="How the group split each gameweek" className="cr-tblx cr-wrap cr-fit">
             <thead>
               <tr>
                 <th scope="col">GW</th>
@@ -190,7 +190,7 @@ export function SaidDidSeasonPanel({ season }: { season: SaidDidSeason }) {
       <h3 id="said-did-season" className="kicker">
         Said and did this season · {gameweeksSoFar(season.gameweeks)}
       </h3>
-      <table className="cr-tblx cr-stack cr-sds cr-nums mt-2">
+      <table aria-labelledby="said-did-season" className="cr-tblx cr-stack cr-sds cr-nums mt-2">
         <thead>
           <tr>
             <th scope="col">Creator</th>
@@ -258,7 +258,7 @@ export function ManagerCaptaincyPanel({ captaincy }: { captaincy: ManagerCaptain
           .
         </p>
       )}
-      <table className="cr-tblx cr-fit cr-mcap mt-2">
+      <table aria-labelledby="captaincy" className="cr-tblx cr-fit cr-mcap mt-2">
         <thead>
           <tr>
             <th scope="col">GW</th>

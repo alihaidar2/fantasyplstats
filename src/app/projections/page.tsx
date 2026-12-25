@@ -347,8 +347,8 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
                 const score = grade.forecasts[name];
                 return (
                   <tr key={`${grade.gameweek}-${name}`}>
-                    <td>{name === "model" ? grade.gameweek : ""}</td>
-                    <td className={name === "model" ? "font-[650] text-fg" : "text-fg2"}>{GRADED_LABELS[name]}</td>
+                    <td>{name === "model" ? grade.gameweek : <span className="sr-only">{grade.gameweek}</span>}</td>
+                    <th scope="row" className={name === "model" ? "as-cell font-[650]! text-fg!" : "as-cell text-fg2!"}>{GRADED_LABELS[name]}</th>
                     <td className="num">{fixed(score.spearman, 2)}</td>
                     <td className="num">{fixed(score.absoluteError / Math.max(1, score.players), 2)}</td>
                     <td className="num">{fixed(grade.maeAll[name], 2)}</td>
@@ -358,8 +358,12 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
                 );
               }),
               <tr key={`${grade.gameweek}-template`}>
-                <td />
-                <td className="text-fg2">Most-owned XI</td>
+                <td>
+                  <span className="sr-only">{grade.gameweek}</span>
+                </td>
+                <th scope="row" className="as-cell text-fg2!">
+                  Most-owned XI
+                </th>
                 <td className="num text-subtle">–</td>
                 <td className="num text-subtle">–</td>
                 <td className="num text-subtle">–</td>

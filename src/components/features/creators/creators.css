@@ -470,6 +470,15 @@
 .cr-rows .bar {
   margin-top: 5px;
 }
+/* Lines that are cut short draw their link's ring (as .truncate does in globals.css). */
+:is(.cr-picks b, .cr-bench b, .cr-mc h3):has(a:focus-visible) {
+  border-radius: 4px;
+  outline: 3px solid var(--fg);
+  outline-offset: 2px;
+}
+:is(.cr-picks b, .cr-bench b, .cr-mc h3) a:focus-visible {
+  outline: none;
+}
 /* The figure on the right: "5" over "of 18", or "▲ 70". */
 .cr-rows > * > :last-child:not(:nth-child(2)) {
   flex: none;

@@ -558,8 +558,9 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
             <button
               type="button"
               className={css.step}
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
+              // aria-disabled, not disabled: at the first or last page the keyboard stays on the button.
+              onClick={() => table.getCanPreviousPage() && table.previousPage()}
+              aria-disabled={!table.getCanPreviousPage()}
             >
               Previous
             </button>
@@ -586,8 +587,8 @@ export function PlayersDataTable({ packed, clubs, opinions, season }: PlayersDat
             <button
               type="button"
               className={css.step}
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
+              onClick={() => table.getCanNextPage() && table.nextPage()}
+              aria-disabled={!table.getCanNextPage()}
             >
               Next
             </button>

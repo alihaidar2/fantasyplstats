@@ -125,7 +125,7 @@ export function OwnershipShiftsPanel({ shifts }: { shifts: OwnershipShifts }) {
 export function OwnershipTable({ players, managers }: { players: OwnedPlayer[]; managers: number }) {
   return (
     <div className="panel cr-card">
-      <table className="cr-tblx cr-own">
+      <table aria-label="Players these managers own" className="cr-tblx cr-own">
         <thead>
           <tr>
             <th scope="col">Player</th>
@@ -331,7 +331,7 @@ export function SeasonTable({ lines, trendWeeks }: { lines: SeasonLine[]; trendW
   const recent = `Last ${trendWeeks} weeks`;
   return (
     <div className="panel cr-card">
-      <table className="cr-tblx cr-stack cr-sea" style={{ "--recent": `"${recent}"` } as React.CSSProperties}>
+      <table aria-label="Each manager's season" className="cr-tblx cr-stack cr-sea" style={{ "--recent": `"${recent}"` } as React.CSSProperties}>
         <thead>
           <tr>
             <th scope="col">Manager</th>
@@ -392,7 +392,7 @@ export function WeeksTable({ weeks }: { weeks: ManagerWeekLine[] }) {
       <h3 id="weeks" className="kicker">
         Gameweek by gameweek
       </h3>
-      <table className="cr-tblx cr-fit cr-nums mt-2">
+      <table aria-labelledby="weeks" className="cr-tblx cr-fit cr-nums mt-2">
         <thead>
           <tr>
             <th scope="col">GW</th>

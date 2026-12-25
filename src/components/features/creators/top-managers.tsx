@@ -101,7 +101,7 @@ export function GroupTable({ rows, groups }: { rows: TopTableRow[]; groups: Grou
   return (
     <div className="panel cr-card">
       <div className="scroll-x" tabIndex={0} role="group" aria-label="Ownership by group">
-        <table className={cn("tbl", css.table)}>
+        <table aria-label="Ownership by group" className={cn("tbl", css.table)}>
           <thead>
             <tr>
               <th scope="col" rowSpan={2}>
@@ -151,7 +151,7 @@ export function GroupChips({ chips, groups }: { chips: TopManagersPage["chips"];
   return (
     <div className="panel cr-card">
       <div className="scroll-x" tabIndex={0} role="group" aria-label="Chips played by group">
-        <table className={cn("tbl", css.table)}>
+        <table aria-label="Chips played by group" className={cn("tbl", css.table)}>
           <thead>
             <tr>
               <th scope="col">Chip</th>

@@ -426,7 +426,7 @@
   background: var(--soft);
   padding: 0 18px;
 }
-.pager :disabled {
+.pager [aria-disabled="true"] {
   background: var(--sunk);
   color: var(--subtle);
   cursor: default;

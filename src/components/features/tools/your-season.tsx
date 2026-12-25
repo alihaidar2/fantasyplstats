@@ -61,6 +61,7 @@ const number = (n: number) => n.toLocaleString("en-GB");
 export default function YourSeason({ season, version, benchmark, example }: Readonly<SeasonPage>) {
   const input = React.useRef<HTMLInputElement>(null);
   const results = React.useRef<HTMLDivElement>(null);
+  const changeTeam = React.useRef<HTMLButtonElement>(null);
   // Counts requests, so an answer that arrives after a newer question is dropped.
   const latest = React.useRef(0);
   const [state, setState] = React.useState<State>({ status: "idle" });
@@ -130,6 +131,12 @@ export default function YourSeason({ season, version, benchmark, example }: Read
     void load(id, true);
   };
 
+  /** "Try again" goes away with its own press, so the keyboard waits where the answer will be. */
+  const retry = () => {
+    results.current?.focus({ preventScroll: true });
+    submit();
+  };
+
   const cancel = () => {
     opened.current = true;
     latest.current++;
@@ -181,16 +188,23 @@ export default function YourSeason({ season, version, benchmark, example }: Read
                       autoComplete="off"
                       placeholder="1234567"
                       defaultValue={changing ? readTeamId(season) : undefined}
-                      aria-describedby="team-id-help"
+                      aria-describedby={state.status === "error" && state.field ? "team-id-help team-id-error" : "team-id-help"}
                       aria-invalid={(state.status === "error" && state.field) || undefined}
                       className="h-[60px] w-full min-w-0 rounded-[20px] bg-field px-5 text-lg font-semibold text-fg placeholder:font-normal placeholder:text-subtle"
                     />
                   </label>
-                  <button type="submit" disabled={loading} className="btn btn-brand min-h-[60px] disabled:opacity-70 max-sm:flex-1">
+                  <button type="submit" aria-disabled={loading} className="btn btn-brand min-h-[60px] aria-disabled:opacity-70 max-sm:flex-1">
                     {loading ? "Reading…" : "Review my season"}
                   </button>
                   {review && (
-                    <button type="button" onClick={() => setChanging(false)} className="btn min-h-[60px]!">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChanging(false);
+                        requestAnimationFrame(() => changeTeam.current?.focus());
+                      }}
+                      className="btn min-h-[60px]!"
+                    >
                       Cancel
                     </button>
                   )}
@@ -210,6 +224,7 @@ export default function YourSeason({ season, version, benchmark, example }: Read
               <p className="mt-0.5 text-[22px] leading-tight font-[800] tracking-[-0.03em] wrap-anywhere">{review.team}</p>
               <div className="mt-3.5 flex flex-wrap gap-2.5">
                 <button
+                  ref={changeTeam}
                   type="button"
                   className="btn"
                   onClick={() => {
@@ -235,9 +250,9 @@ export default function YourSeason({ season, version, benchmark, example }: Read
               !
             </span>
             <div className="min-w-0">
-              <p className="max-w-prose">{state.text}</p>
+              <p id="team-id-error" className="max-w-prose">{state.text}</p>
               {state.retry && (
-                <button type="button" onClick={submit} className="btn mt-4">
+                <button type="button" onClick={retry} className="btn mt-4">
                   Try again
                 </button>
               )}
@@ -245,7 +260,7 @@ export default function YourSeason({ season, version, benchmark, example }: Read
           </div>
         )}
         {review ? (
-          <Review review={review} season={season} onRetry={submit} />
+          <Review review={review} season={season} onRetry={retry} />
         ) : (
           example && (
             <div className={styles.example}>
@@ -442,7 +457,7 @@ function Review({ review, season, example = false, onRetry }: Readonly<{ review:
           <details className="mt-4">
             <summary className="more cursor-pointer">Every gameweek&apos;s figures</summary>
             <div className="scroll-x mt-3" role="group" tabIndex={0} aria-label="Every gameweek's figures">
-              <table className="tbl min-w-[520px]">
+              <table aria-label="Every gameweek's figures" className="tbl min-w-[520px]">
                 <thead>
                   <tr>
                     <th scope="col">Gameweek</th>
@@ -497,7 +512,7 @@ function Review({ review, season, example = false, onRetry }: Readonly<{ review:
           title="Beside the tracked managers"
           text={`The same figures for the ${compare.managers} well-known managers whose real teams this site follows, up to Gameweek ${compare.through}. They are followed for their records over several seasons, so this is a high bar, not the average manager.`}
         >
-          <table className="tbl">
+          <table aria-labelledby="tracked" className="tbl">
             <thead>
               <tr>
                 <th scope="col">Figure</th>
@@ -541,7 +556,7 @@ function Captains({ rows }: Readonly<{ rows: readonly CaptainRow[] }>) {
   const ordered = [...rows].reverse();
   return (
     <>
-      <table className={`tbl ${styles.wide} max-sm:hidden`}>
+      <table aria-labelledby="captains" className={`tbl ${styles.wide} max-sm:hidden`}>
         <thead>
           <tr>
             <th scope="col" className={styles.gw}>
@@ -621,7 +636,7 @@ function Transfers({ rows }: Readonly<{ rows: readonly TransferRow[] }>) {
   const ordered = [...rows].reverse();
   return (
     <>
-      <table className={`tbl ${styles.wide} max-sm:hidden`}>
+      <table aria-labelledby="transfers" className={`tbl ${styles.wide} max-sm:hidden`}>
         <thead>
           <tr>
             <th scope="col" className={styles.gw}>

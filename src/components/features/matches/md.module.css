@@ -541,7 +541,7 @@ a.club:hover,
 .bps th:nth-child(2) {
   text-align: left;
 }
-.bps td {
+.bps tbody :is(td, th) {
   height: 56px;
   border-top: 1px solid var(--row-line);
   text-align: right;
@@ -560,8 +560,14 @@ a.club:hover,
 .bps tr > :nth-child(5) {
   width: 68px;
 }
+.bps tbody th {
+  padding-bottom: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+}
 /* Two lines on a phone: the name, then the club. One line from md. */
-.bps td:nth-child(2) > span {
+.bps tbody th > span {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   align-items: center;
@@ -569,21 +575,21 @@ a.club:hover,
   text-align: left;
   line-height: 1.25;
 }
-.bps td:nth-child(2) i {
+.bps tbody th i {
   grid-row: span 2;
 }
-.bps td:nth-child(2) a {
+.bps tbody th a {
   align-self: end;
 }
-.bps td:nth-child(2) small {
+.bps tbody th small {
   align-self: start;
 }
-.bps td:nth-child(2) a {
+.bps tbody th a {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bps td small {
+.bps tbody small {
   color: var(--subtle);
   font-size: 13px;
 }
@@ -1140,9 +1146,13 @@ a.club:hover,
   font-size: 14px;
   text-align: left;
 }
-.lines td {
+.lines tbody :is(td, th) {
   padding: 7px 0;
   border-top: 1px solid var(--row-line);
+}
+.lines tbody th {
+  font-weight: 400;
+  text-align: left;
 }
 .lines td:last-child {
   font-weight: 750;
@@ -1187,6 +1197,14 @@ a.club:hover,
 }
 .weeklist a:hover {
   text-decoration: underline;
+}
+/* Lines that are cut short draw their link's ring (as .truncate does in globals.css). */
+:is(.weeklist dd, .squad tbody th):has(a:focus-visible) {
+  outline: 3px solid var(--fg);
+  outline-offset: -2px;
+}
+:is(.weeklist dd, .squad tbody th) a:focus-visible {
+  outline: none;
 }
 .chips {
   display: grid;
@@ -1317,14 +1335,14 @@ a.club:hover,
     grid-template-columns: 24px minmax(0, 1fr) auto;
     min-height: 48px;
   }
-  .bps td {
+  .bps tbody :is(td, th) {
     height: 46px;
   }
-  .bps td:nth-child(2) > span {
+  .bps tbody th > span {
     display: flex;
     gap: 10px;
   }
-  .bps td:nth-child(2) :is(a, small) {
+  .bps tbody th :is(a, small) {
     align-self: center;
   }
   .squad.squad td,

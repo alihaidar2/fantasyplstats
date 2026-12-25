@@ -52,14 +52,17 @@ export function Watchlist({ version }: Readonly<{ version: string }>) {
     <>
       {isRemoved && (
         <div role="status" className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
-          <p>{removed.name} is off your watchlist.</p>
+          <p id="off-watchlist">{removed.name} is off your watchlist.</p>
           <button
             ref={undo}
             type="button"
+            aria-describedby="off-watchlist"
             className="btn"
             onClick={() => {
               updateWatchlist((now) => withPlayer(now, removed));
               setRemoved(null);
+              // This button goes with the notice: on to the list, which has the player again.
+              document.getElementById("main")?.focus({ preventScroll: true });
             }}
           >
             Undo
