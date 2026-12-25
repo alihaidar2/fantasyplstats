@@ -165,7 +165,7 @@ export function LivePlayersTable({
                 const [position, positionClass] = POSITIONS[p.positionId] ?? ["—", ""];
                 return (
                   <tr key={p.id}>
-                    <td>
+                    <th scope="row">
                       <span className={positionClass}>
                         <i className="shirt-tile shirt-tile-sm">
                           <Shirt club={p.team} />
@@ -182,13 +182,14 @@ export function LivePlayersTable({
                           </small>
                         </span>
                       </span>
-                    </td>
+                    </th>
                     {columns.map((c) => (
                       <td key={c.key} className={cellClass(onPhones.includes(c.key) && "on", sort.key === c.key ? "sorted" : p[c.key] === 0 && "text-subtle")}>
                         {c.key === "bonus" && p.provisionalBonus > 0 ? (
                           <span title={`${p.provisionalBonus} provisional`}>
                             {p.bonus}
                             <span aria-hidden>*</span>
+                            <span className="sr-only">{`, ${p.provisionalBonus} of it provisional`}</span>
                           </span>
                         ) : (
                           (p[c.key] ?? <abbr title="FPL's breakdown doesn't say which match a forward's clean sheet was in">–</abbr>)
@@ -202,6 +203,8 @@ export function LivePlayersTable({
           </tbody>
         </table>
       </div>
+
+      {shown.some((p) => p.provisionalBonus > 0) && <p className={md.note}>* Bonus isn&apos;t final: the projected points count what BPS would give so far.</p>}
 
       {rows.length > PAGE && (
         <button type="button" className="btn self-center" onClick={() => setShowAll((v) => !v)}>

@@ -5,6 +5,8 @@
 import type { Page } from "@playwright/test";
 import { creatorPath, gameweekPath, managerPath, matchPath, PATHS, playerPath, recapPath } from "../src/lib/site";
 import { addBlockReason, addPlayer, EMPTY_STATE, encodePlannerState, startTransfers } from "../src/lib/stats/tools";
+import { packLiveFeed } from "../src/lib/stats/live-feed";
+import { sampleGameweek } from "../test/live-sample";
 import { axe } from "./axe";
 import { club, creatorId, gameweek, loadTools, managerId, matchId, player, recap, season } from "./site";
 import { expect, test } from "./test";
@@ -197,6 +199,50 @@ test.describe("the keyboard's place is kept", () => {
     await expect(box.getByRole("button", { name: "Enter your team id" })).toBeFocused();
   });
 
+  test("in the mini-league hub, when FPL doesn't answer and when changing the team is called off", async ({ page }) => {
+    const league = { id: 5, name: "Sample league", size: 2, rank: 1 };
+    const team = (entry: number) => ({ entry, team: `Team ${entry}`, rank: entry, total: 100 - entry, chip: null, cost: 0, picks: full.squad.map((id, i) => [id, i === 0 ? 2 : i < 11 ? 1 : 0]) });
+    /** Fails once, then answers. */
+    const second = (json: object) => {
+      let asked = 0;
+      return () => (asked++ === 0 ? { error: "fpl_unavailable" } : json);
+    };
+    const entry = second({ id: 1, team: "Team 1", manager: "Sam Sample", leagues: [league], publicLeagues: 0 });
+    const rivals = second({ gameweek, league, you: team(1), rivals: [team(2)], missing: 0 });
+    await page.route("**/api/entry/1", (route) => route.fulfill({ json: entry() }));
+    await page.route("**/api/rivals?*", (route) => route.fulfill({ json: rivals() }));
+    await page.route("**/api/league-history?*", (route) => route.fulfill({ json: { error: "fpl_unavailable" } }));
+    await page.goto(PATHS.rivals);
+    const id = page.getByLabel("FPL team id");
+    const find = page.getByRole("button", { name: "Find my leagues" });
+    const again = page.getByRole("button", { name: "Try again" });
+
+    await id.fill("x");
+    await id.press("Enter");
+    await expect(id).toHaveAccessibleDescription(/That isn't a team id/);
+    await id.fill("1");
+    await find.press("Enter");
+    await expect(again).toBeVisible();
+    await expect(find).toBeFocused();
+    await again.press("Enter");
+    await expect(page.getByRole("heading", { name: "Pick a league" })).toBeVisible();
+    expect(await focused(page)).toContain("Pick a league");
+
+    await page.getByRole("button", { name: /Sample league/ }).press("Enter");
+    await again.press("Enter");
+    await expect(page.getByRole("tablist", { name: "Parts of the hub" })).toBeVisible();
+    expect(await focused(page)).toContain("Sample league: Gameweek");
+
+    await page.getByRole("tab", { name: "Season" }).press("Enter");
+    await again.press("Enter");
+    await expect(again).toBeVisible();
+    await expect(page.getByRole("tabpanel", { name: "Season" })).toBeFocused();
+
+    await page.getByRole("button", { name: "Change team" }).press("Enter");
+    await page.getByRole("button", { name: "Cancel" }).press("Enter");
+    await expect(page.getByRole("button", { name: "Change team" })).toBeFocused();
+  });
+
   test("when a player is put back on the watchlist", async ({ page }) => {
     await page.goto(playerPath(player));
     await page.getByRole("button", { name: /watch/i }).first().click();
@@ -208,6 +254,16 @@ test.describe("the keyboard's place is kept", () => {
     await undo.press("Enter");
     await expect(main(page)).toBeFocused();
   });
+});
+
+test("the live table says which bonus is provisional, in words too", async ({ page }) => {
+  const recorded = sampleGameweek(gameweek + 1, ["live", ...Array(9).fill("upcoming")]);
+  await page.route("**/api/live", (route) => route.fulfill({ json: { ...packLiveFeed({ ...recorded, fetchedAt: Date.now() - 20_000 }), season, sentAt: Date.now() } }));
+  await page.goto(PATHS.live);
+  const table = page.getByRole("table", { name: "Players this gameweek" });
+  await expect(table.getByRole("cell", { name: /^3 ?\*?, 3 of it provisional$/ }).first()).toBeVisible();
+  await expect(page.getByText(/^\* Bonus isn't final/)).toBeVisible();
+  await expect(page.getByRole("table", { name: /^Provisional bonus, .+ v .+/ }).getByRole("rowheader").first()).toBeVisible();
 });
 
 test("a figure shown with an arrow in place of its sign says the sign", async ({ page }) => {
@@ -263,8 +319,7 @@ test.describe("at 320 px, which is also a page zoomed in to 400%", () => {
         return { wrong, out: out.slice(0, 5) };
       });
       expect.soft(out, `${path}: past the edge`).toEqual([]);
-      // Not yet: the live page's tables, whose components are changing on another branch.
-      if (path !== PATHS.live) expect.soft(wrong, `${path}: tables`).toEqual([]);
+      expect.soft(wrong, `${path}: tables`).toEqual([]);
     }
   });
 });

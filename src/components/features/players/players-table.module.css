@@ -716,4 +716,11 @@
   .wrap :is(thead, tbody) tr > :nth-last-child(1 of :global(.on):not(:global(.sorted), [aria-sort], .empty)) {
     display: none;
   }
+  /* Room for a long name beside a flag. */
+  .wrap :global(.pn) {
+    column-gap: 6px;
+  }
+  .wrap :global(.pn) a {
+    font-size: 14px;
+  }
 }

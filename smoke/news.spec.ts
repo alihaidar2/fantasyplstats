@@ -173,6 +173,8 @@ for (const width of [1280, 320]) {
       const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: well.web_name, exact: true }) });
       await expect(row.getByRole("img", { name: "Now doubtful, 50%: Knock" })).toBeVisible();
       await expect(row.getByText(`£${((well.now_cost + 1) / 10).toFixed(1)}m`).filter({ visible: true })).toHaveCount(1);
+      // The flag and the arrow leave his name whole.
+      expect(await row.getByRole("link", { name: well.web_name, exact: true }).evaluate((a) => a.scrollWidth - a.clientWidth)).toBeLessThanOrEqual(0);
       // Starred now, he is watched from the price on the page.
       await row.getByRole("button", { name: `Watch ${well.web_name}` }).click();
       expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.endsWith("watchlist"))![1])).toContain(`${well.now_cost + 1},"doubtful",50`);

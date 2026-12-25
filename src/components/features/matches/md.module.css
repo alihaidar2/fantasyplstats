@@ -1024,18 +1024,24 @@ a.club:hover,
   padding-bottom: 0;
   line-height: 44px;
 }
-.live td:first-child > span {
+/* The row's heading is the player, whose name alone is bold. */
+.live tbody th,
+.bonus tbody th {
+  font-weight: 400;
+  text-align: left;
+}
+.live tbody th > span {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
-.live td:first-child a {
+.live tbody th a {
   overflow: hidden;
   font-weight: 650;
   text-overflow: ellipsis;
 }
-.live td small {
+.live tbody small {
   color: var(--subtle);
   font-size: 13px;
 }
@@ -1085,11 +1091,11 @@ a.club:hover,
   .live thead :global(.on) {
     width: 58px;
   }
-  .live td {
+  .live tbody :is(td, th) {
     height: 56px;
   }
 }
-.bonus td {
+.bonus tbody :is(td, th) {
   height: 38px;
   font-size: 15px;
 }
@@ -1103,6 +1109,17 @@ a.club:hover,
 }
 .bonus a {
   font-weight: 650;
+}
+/* As tall as the row, for fingers; padding on a link in a line moves nothing. */
+@media (pointer: coarse) {
+  .bonus a {
+    padding-block: 9px;
+  }
+  .live tbody th a {
+    position: relative;
+    margin-block: -8px -14px;
+    padding-block: 8px 14px;
+  }
 }
 .bonus a:hover {
   text-decoration: underline;
