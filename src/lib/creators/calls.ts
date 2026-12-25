@@ -5,6 +5,7 @@
 // was read from.
 
 import { z } from "zod";
+import { SPEAKER_LABEL } from "./speakers";
 
 export const CREATOR_CALLS_VERSION = 1;
 
@@ -25,6 +26,8 @@ export const quoteSchema = z.object({
   /** Where in the episode, "mm:ss". */
   at: z.string().regex(/^\d{1,3}:\d{2}$/),
   text: z.string().min(1).max(400),
+  /** The voice that says it, "S1", "S2" ..., when the transcript had speaker labels (see speakers.ts). */
+  speaker: z.string().regex(SPEAKER_LABEL).optional(),
 });
 
 export const creatorCallSchema = z.object({
@@ -94,15 +97,41 @@ export function mergeCall(calls: readonly CreatorCall[], next: CreatorCall): Cre
 
 /**
  * Creators whose calls quote the same words from the same episode. One
- * sentence has one speaker, so when a shared pod (three hosts, no speaker
- * labels in the transcript) yields the same quote for two of them, at least
- * one attribution is wrong and nothing says which: neither call is kept.
+ * sentence has one speaker, so when a shared pod yields the same quote for two
+ * of its hosts, at least one attribution is wrong and nothing says which:
+ * neither call is kept. This is the only guard for a transcript without
+ * speaker labels; sharedSpeakerConflicts is stricter when there are some.
  */
 export function sharedQuoteConflicts(calls: readonly CreatorCall[]): string[] {
   const owners = new Map<string, Set<string>>();
   for (const call of calls) {
     for (const quote of call.evidence) {
       const key = `${call.episode.url}\n${quote.at}\n${quote.text.trim().toLowerCase()}`;
+      owners.set(key, (owners.get(key) ?? new Set()).add(call.creatorId));
+    }
+  }
+  const conflicted = new Set<string>();
+  for (const creators of owners.values()) if (creators.size > 1) for (const id of creators) conflicted.add(id);
+  return calls.map((c) => c.creatorId).filter((id) => conflicted.has(id));
+}
+
+/**
+ * Creators whose calls from the same episode quote the same speaker label.
+ * One voice is one person, so as with a shared quote at least one of them is
+ * wrong, even when the quotes differ: neither call is kept. Calls without
+ * labels never conflict here.
+ *
+ * Labels belong to one download of an episode: its adverts can change, and the
+ * voices in them are numbered too. Calls read weeks or a lost cache apart
+ * could therefore clash by accident, which drops good calls but never keeps a
+ * bad one; reading the episode's creators again together (the force option) settles it.
+ */
+export function sharedSpeakerConflicts(calls: readonly CreatorCall[]): string[] {
+  const owners = new Map<string, Set<string>>();
+  for (const call of calls) {
+    for (const { speaker } of call.evidence) {
+      if (!speaker) continue;
+      const key = `${call.episode.url}\n${speaker}`;
       owners.set(key, (owners.get(key) ?? new Set()).add(call.creatorId));
     }
   }
