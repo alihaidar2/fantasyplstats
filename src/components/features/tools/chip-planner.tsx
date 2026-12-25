@@ -41,6 +41,7 @@ import {
   formatTenths,
   isOtherSeason,
   MAX_FREE_TRANSFERS,
+  overLimitFor,
   lastingSquad,
   SQUAD_SIZE,
   TOOLS_PATHS,
@@ -514,7 +515,7 @@ function Outlook({
       </header>
       <div className="panel px-4 py-2 md:px-5">
         <div className="scroll-x" role="group" tabIndex={0} aria-label="Every gameweek still to come for your squad">
-          <table className={`tbl ${styles.outlook}`}>
+          <table aria-labelledby="chips-ahead" className={`tbl ${styles.outlook}`}>
             <thead>
               <tr>
                 <th scope="col">Gameweek</th>
@@ -590,7 +591,9 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
     () => (plan ? planInput({ ...plan, chip: "none", freeTransfers }, data, DEFAULT_PLAN_OPTIONS) : null),
     [plan, freeTransfers, data],
   );
-  const problem = input ? inputProblem(input) : null;
+  // The chips are for the squad as it will stand, whichever transfers led to it.
+  const problem = input ? inputProblem({ ...input, justBought: [] }) : null;
+  const overLimit = own && plan ? overLimitFor(plan, data) : null;
   const gameweeks = input ? (data.projections?.gameweeks ?? []).slice(0, input.weights.length) : [];
   const quick = React.useMemo(() => (input && !problem ? quickValues(input) : []), [input, problem]);
   const key = input ? JSON.stringify([data.generatedAt, input.squad, input.bank, input.freeTransfers]) : "";
@@ -651,6 +654,7 @@ function Planner({ data, calendar, deadlines, example }: Readonly<Omit<Props, "v
                     : "The squad saved in this browser by the squad planner, with the transfers planned there."}{" "}
                 {formatTenths(input?.bank ?? plan.bank)} in the bank. Prices are today&apos;s, not your selling prices.
               </p>
+              {overLimit && <p className="max-w-prose text-[15px] leading-normal text-fg2">{overLimit} A Wildcard or Free Hit squad has to meet that limit too.</p>}
               <ul className={styles.squad}>
                 {squad.map((p) => (
                   <li key={p.id} className={POS_CLASS[p.position]}>

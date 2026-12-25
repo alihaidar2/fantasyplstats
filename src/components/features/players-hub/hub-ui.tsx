@@ -1,9 +1,11 @@
 import { POS_CLASS } from "@/components/common/pos";
 import Link from "next/link";
 import type * as React from "react";
+import { JsonLd } from "@/components/common/json-ld";
 import { Shirt } from "@/components/common/shirt";
 import { AvailabilityFlag } from "@/components/common/availability-flag";
 import { playerPath } from "@/lib/site";
+import { pageBreadcrumb } from "@/lib/structured-data";
 import type { HubPlayer } from "@/lib/stats/players-hub";
 import { Band } from "@/components/layout/band";
 import { getOpinions } from "@/lib/data";
@@ -52,6 +54,7 @@ export function HubPage({
       <Band title={title} lead={intro} aside={aside}>
         {note && <p className={css.note}>{note}</p>}
       </Band>
+      <JsonLd data={pageBreadcrumb(path)} />
       <HubNav current={path} />
       {children}
     </div>
@@ -162,8 +165,9 @@ export function TeamName({ player }: Readonly<{ player: Pick<HubPlayer, "team" |
 export function PlayerCell({
   player,
   showAvailability = true,
+  flag = <AvailabilityFlag availability={player.availability} />,
   children,
-}: Readonly<{ player: HubPlayer; showAvailability?: boolean; children?: React.ReactNode }>) {
+}: Readonly<{ player: HubPlayer; showAvailability?: boolean; /** Instead of the build's flag: one that keeps up with FPL's news. */ flag?: React.ReactNode; children?: React.ReactNode }>) {
   const link = (
     <Link href={playerPath(player)} prefetch={false} title={player.fullName}>
       {player.name}
@@ -182,7 +186,7 @@ export function PlayerCell({
       ) : (
         link
       )}
-      {showAvailability && !children && <AvailabilityFlag availability={player.availability} />}
+      {showAvailability && !children && flag}
     </span>
   );
 }
@@ -239,7 +243,7 @@ function columnCss<T>(id: string, columns: readonly Column<T>[]): string {
   const wide: string[] = [];
   const phone: string[] = [];
   columns.forEach((c, i) => {
-    const cell = `#${id} td:nth-child(${i + 1})`;
+    const cell = `#${id} tbody>tr>:nth-child(${i + 1})`;
     if (c.numeric) wide.push(`#${id} :is(th,td):nth-child(${i + 1}){text-align:right}`);
     if (c.tone) always.push(`${cell}{color:var(--${c.tone === "muted" ? "subtle" : "fg2"})}`);
     if (c.strong) always.push(`${cell}{font-weight:750}`);
@@ -255,7 +259,7 @@ function columnCss<T>(id: string, columns: readonly Column<T>[]): string {
       phone.push(
         `${cell}{position:absolute;top:8px;right:0;margin:0;text-align:right;font-size:16px;font-weight:750;line-height:1.2;color:var(--fg)}`,
         `${cell}::before{display:block;font-size:12px}`,
-        `#${id} td:first-child{padding-right:88px}`,
+        `#${id} tbody th{padding-right:88px}`,
       );
     }
   });
@@ -293,7 +297,7 @@ export function HubTable<T extends { id: number; positionId?: number }>({
             <tr key={row.id} className={row.positionId ? POSITION_CLASS[row.positionId] : undefined}>
               {columns.map((c, i) => (
                 // Index keys: the columns never change order, and a key is written into the page for every cell.
-                <td key={i}>{c.cell(row)}</td>
+                i === 0 ? <th key={i} scope="row">{c.cell(row)}</th> : <td key={i}>{c.cell(row)}</td>
               ))}
             </tr>
           ))}

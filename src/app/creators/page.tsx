@@ -120,7 +120,7 @@ export default function CreatorsPage() {
         {earlier.length > 0 && (
           <Sec id="earlier" title="Earlier gameweeks">
             <div className="panel cr-card">
-              <table className="cr-tblx cr-stack two cr-ear">
+              <table aria-labelledby="earlier" className="cr-tblx cr-stack two cr-ear">
                 <thead>
                   <tr>
                     <th scope="col">Gameweek</th>

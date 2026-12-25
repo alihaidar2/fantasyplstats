@@ -7,6 +7,7 @@ import {
   cancelTransfer,
   expectedTotal,
   LOW_START_CHANCE,
+  overLimitFor,
   resultingSquad,
   SQUAD_SIZE,
   transferSummary,
@@ -67,6 +68,8 @@ export interface SquadReport {
   prices: { id: number; change: number }[] | null;
   blank: number[];
   double: number[];
+  /** What the next transfers have to do when the squad has more than three from a club; null for any other. */
+  overLimit: string | null;
   /** Players whose figures are the visitor's own ("Your view"). */
   own: number;
 }
@@ -98,6 +101,7 @@ export function squadReport(plan: PlannerState, data: ToolsData, savedPrices: re
             .sort((a, b) => Math.abs(b.change) - Math.abs(a.change) || b.change - a.change),
     blank: ids((p) => matches(p.teamId) === 0),
     double: ids((p) => (matches(p.teamId) ?? 0) > 1),
+    overLimit: overLimitFor(plan, data, true),
     own: players.filter((p) => p.own).length,
   };
 }

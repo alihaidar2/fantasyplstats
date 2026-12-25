@@ -25,14 +25,14 @@ const toStep = <T,>(result: Result<T>): Step<T> =>
 /** Trying again can't help with these: the visitor has to change something. */
 const FINAL: readonly ApiErrorCode[] = ["bad_request", "not_found", "public_league", "not_in_league"];
 
-function ErrorPanel({ error, onRetry }: Readonly<{ error: ApiErrorCode; onRetry: () => void }>) {
+function ErrorPanel({ id, error, onRetry }: Readonly<{ id?: string; error: ApiErrorCode; onRetry: () => void }>) {
   return (
     <div role="alert" className="panel flex items-start gap-3 p-[18px] text-[15.5px] leading-normal text-fg2 md:p-6">
       <span aria-hidden className="mt-0.5 grid size-5 flex-none place-items-center rounded-full bg-gold text-xs font-extrabold text-panel">
         !
       </span>
       <div className="min-w-0">
-        <p className="max-w-prose">{API_ERRORS[error]}</p>
+        <p id={id} className="max-w-prose">{API_ERRORS[error]}</p>
         {!FINAL.includes(error) && (
           <button type="button" onClick={onRetry} className="btn mt-4">
             Try again
@@ -53,16 +53,20 @@ export default function RivalAnalysis({
   version,
   season,
   settled,
+  kickoffs,
   example,
 }: Readonly<{
   version: string;
   season: string;
   /** The newest gameweek whose points were final when the page was built; 0 before the first. */
   settled: number;
+  /** The kick-offs still to come when the page was built. */
+  kickoffs: readonly number[];
   example: RivalExample | null;
 }>) {
   const input = React.useRef<HTMLInputElement>(null);
   const results = React.useRef<HTMLDivElement>(null);
+  const changeTeam = React.useRef<HTMLButtonElement>(null);
   // Counts requests, so an answer that arrives after a newer question is dropped.
   const latest = React.useRef(0);
   const [entry, setEntry] = React.useState<Step<EntryAnswer>>(IDLE);
@@ -152,6 +156,9 @@ export default function RivalAnalysis({
   const showForm = changing === "team" || (teamName === null && !opening);
   const choosing = entry.status === "ready" && (league === null || changing === "league" || rivals.status === "error");
 
+  /** "Try again" goes away with its own press, so the keyboard waits where the answer will be. */
+  const waitHere = () => results.current?.focus({ preventScroll: true });
+
   const askForTeam = () => {
     setChanging("team");
     // Once the form is there.
@@ -178,7 +185,7 @@ export default function RivalAnalysis({
                 className="mt-3 flex flex-wrap items-end gap-3"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void findTeam();
+                  if (entry.status !== "loading") void findTeam();
                 }}
               >
                 <label className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5 text-[15px] font-[650]">
@@ -190,16 +197,24 @@ export default function RivalAnalysis({
                     autoComplete="off"
                     placeholder="1234567"
                     defaultValue={changing === "team" ? readTeamId(season) : undefined}
-                    aria-describedby="team-id-help"
+                    aria-describedby={badId ? "team-id-help team-id-error" : "team-id-help"}
                     aria-invalid={badId || undefined}
                     className="h-[60px] w-full min-w-0 rounded-[20px] bg-field px-5 text-lg font-semibold text-fg placeholder:font-normal placeholder:text-subtle"
                   />
                 </label>
-                <button type="submit" disabled={entry.status === "loading"} className="btn btn-brand min-h-[60px] disabled:opacity-70 max-sm:flex-1">
+                <button type="submit" aria-disabled={entry.status === "loading"} className="btn btn-brand min-h-[60px] aria-disabled:opacity-70 max-sm:flex-1">
                   {entry.status === "loading" ? "Finding…" : "Find my leagues"}
                 </button>
                 {teamName !== null && (
-                  <button type="button" onClick={() => setChanging(null)} className="btn min-h-[60px]!">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChanging(null);
+                      // Once it is back in the form's place.
+                      requestAnimationFrame(() => changeTeam.current?.focus());
+                    }}
+                    className="btn min-h-[60px]!"
+                  >
                     Cancel
                   </button>
                 )}
@@ -223,7 +238,7 @@ export default function RivalAnalysis({
                     Change league
                   </button>
                 )}
-                <button type="button" className="btn" onClick={askForTeam}>
+                <button ref={changeTeam} type="button" className="btn" onClick={askForTeam}>
                   Change team
                 </button>
               </div>
@@ -234,7 +249,16 @@ export default function RivalAnalysis({
       <div ref={results} tabIndex={-1} className="flex flex-col gap-3 outline-none md:gap-[18px]">
         {entry.status === "idle" && example && <Example example={example} season={season} version={version} />}
         {entry.status === "loading" && league === null && <Loading>Looking up the team…</Loading>}
-        {entry.status === "error" && league === null && <ErrorPanel error={entry.error} onRetry={() => void findTeam()} />}
+        {entry.status === "error" && league === null && (
+          <ErrorPanel
+            id="team-id-error"
+            error={entry.error}
+            onRetry={() => {
+              waitHere();
+              void findTeam();
+            }}
+          />
+        )}
         {choosing && (
           <LeaguePicker
             answer={entry.data}
@@ -251,6 +275,7 @@ export default function RivalAnalysis({
           <ErrorPanel
             error={rivals.error}
             onRetry={() => {
+              waitHere();
               const id = entryId ?? parseTeamInput(readTeamId(season));
               if (id !== null) void compare(id, league, rival);
             }}
@@ -262,6 +287,7 @@ export default function RivalAnalysis({
             history={history}
             version={version}
             settled={settled}
+            kickoffs={kickoffs}
             rival={rival}
             onRival={pickRival}
             onRetryHistory={() => league !== null && void loadHistory(rivals.data.you.entry, league)}
@@ -287,7 +313,7 @@ function Results({ version, ...hub }: Readonly<{ version: string } & Omit<React.
  */
 function Example({ example, season, version }: Readonly<{ example: RivalExample; season: string; version: string }>) {
   const [rival, setRival] = React.useState<number | null>(null);
-  const { answer, history, players, next, points } = example;
+  const { answer, history, players, next, points, live } = example;
   const data = React.useMemo((): LeagueData => ({ byId: new Map(players.map((p) => [p.id, p])), next, elite: null, season, points: points && new Map(points), version, example: true }), [players, next, season, points, version]);
   const state = React.useMemo((): HistoryState => ({ status: "ready", data: history }), [history]);
   return (
@@ -302,7 +328,7 @@ function Example({ example, season, version }: Readonly<{ example: RivalExample;
           your own: up to {MAX_TEAMS} teams from any of your mini-leagues, with their points as each gameweek is played.
         </p>
       </div>
-      <LeagueHub answer={answer} history={state} data={data} settled={answer.gameweek} rival={rival} onRival={setRival} example />
+      <LeagueHub answer={answer} history={state} data={data} settled={answer.gameweek} rival={rival} onRival={setRival} example liveExample={live} />
     </section>
   );
 }

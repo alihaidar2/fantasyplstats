@@ -43,39 +43,52 @@ const KEYS: Record<string, PitchMove> = {
 /** What a shirt shows under the name: the club's next fixtures, or the player's expected points for the next gameweek. */
 export type ShirtsShow = "fixtures" | "expected";
 
-/** How many gameweeks a shirt shows under the name: three, one on a phone. */
+/** How many gameweeks a shirt shows under the name: three, two where three opponents don't fit side by side, one on a phone. */
 const WEEKS_SHOWN = 3;
 
 const describeWeek = (week: readonly MatrixFixture[]) =>
   week.length === 0 ? "no fixture" : week.map((f) => `${f.opponent} ${f.home ? "home" : "away"}`).join(" and ");
 
-/** The next fixtures under a shirt, in the difficulty colours: one cell a gameweek. */
+/**
+ * The next fixtures under a shirt, in the difficulty colours: one cell a gameweek. What fits goes by the
+ * shirt's own width (the container), not the screen's: the pitch is narrowest beside the planner's text on a
+ * small laptop. Nothing is lost to a screen reader, because the button's name has all three in full.
+ */
 function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
   if (weeks.length === 0) return null;
   return (
-    <span className="grid auto-cols-fr grid-flow-col gap-px overflow-hidden rounded-b-[10px] bg-(--plate-ink)/25">
-      {weeks.map((week, i) => (
-        <span key={i} className={cn("flex min-w-0 flex-col", i > 0 && "max-sm:hidden")}>
-          {week.length === 0 ? (
-            <span className="fdr-3 flex-1 px-0.5 py-1 text-[13px] leading-tight">—</span>
-          ) : (
-            week.map((f, j) => (
-              <span
-                key={j}
-                className={cn(
-                  "flex-1 overflow-hidden px-px leading-[1.15] whitespace-nowrap",
-                  week.length > 1 ? "py-px text-xs" : "py-1 text-[13px] sm:pt-[3px] sm:pb-1",
-                  fdr(f.difficulty),
-                )}
-              >
-                <b className="font-[650]">{f.opponent}</b>{" "}
-                {/* Two matches share the cell in a double gameweek: H or A, since "home" wouldn't fit (the button's name says it in full). */}
-                <span className={cn("text-xs", week.length === 1 && "sm:block")}>{week.length > 1 ? (f.home ? "H" : "A") : f.home ? "home" : "away"}</span>
-              </span>
-            ))
-          )}
-        </span>
-      ))}
+    <span aria-hidden className="@container block">
+      <span className="grid auto-cols-fr grid-flow-col gap-px overflow-hidden rounded-b-[10px] bg-(--plate-ink)/25">
+        {weeks.map((week, i) => (
+          <span key={i} className={cn("flex min-w-0 flex-col", i > 0 && "max-sm:hidden", i > 1 && "@max-[100px]:hidden")}>
+            {week.length === 0 ? (
+              <span className="fdr-3 flex-1 px-0.5 py-1 text-[13px] leading-tight">—</span>
+            ) : (
+              week.map((f, j) => (
+                <span
+                  key={j}
+                  className={cn(
+                    "flex-1 overflow-hidden px-px leading-[1.15] whitespace-nowrap",
+                    week.length > 1 ? "py-px text-xs" : "py-1 text-[13px] sm:pt-[3px] sm:pb-1",
+                    fdr(f.difficulty),
+                  )}
+                >
+                  <b className="font-[650]">{f.opponent}</b>{" "}
+                  {/* H or A where "home" wouldn't fit: beside the opponent on a small phone, and in a double gameweek, whose two matches share the cell. There a narrow cell has room for the opponent only. */}
+                  {week.length > 1 ? (
+                    <span className="text-xs sm:@max-[130px]:hidden">{f.home ? "H" : "A"}</span>
+                  ) : (
+                    <>
+                      <span className="text-xs @max-[68px]:hidden sm:block">{f.home ? "home" : "away"}</span>
+                      <span className="hidden text-xs @max-[68px]:inline">{f.home ? "H" : "A"}</span>
+                    </>
+                  )}
+                </span>
+              ))
+            )}
+          </span>
+        ))}
+      </span>
     </span>
   );
 }
@@ -84,7 +97,7 @@ function Fixtures({ weeks }: Readonly<{ weeks: readonly MatrixFixture[][] }>) {
 function Expected({ player }: Readonly<{ player: ToolPlayer }>) {
   const chance = player.startChance;
   return (
-    <span className="block overflow-hidden rounded-b-[10px] bg-(--plate)/85 px-0.5 py-1 text-[13px] leading-[1.15] whitespace-nowrap text-(--plate-ink) sm:pt-[3px] sm:pb-1">
+    <span aria-hidden className="block overflow-hidden rounded-b-[10px] bg-(--plate)/85 px-0.5 py-1 text-[13px] leading-[1.15] whitespace-nowrap text-(--plate-ink) sm:pt-[3px] sm:pb-1">
       <b className="font-[750] tabular-nums">{(player.xp ?? 0).toFixed(1)}</b>{" "}
       <span className="text-xs max-sm:hidden sm:block">
         {chance === null || chance === undefined ? "no match" : `${Math.round(chance * 100)}% start`}
@@ -134,7 +147,7 @@ function PlayerTile({
   const next = data.gameweeks.slice(0, WEEKS_SHOWN).map((gw, i) => `Gameweek ${gw} ${describeWeek(weeks[i] ?? [])}`);
 
   const label = [
-    open ? `${player.name}, sold: no replacement yet` : player.name,
+    open ? `${player.name}, sold: pick a ${rule.short} to replace him` : player.name,
     `${data.teams.get(player.teamId)?.name ?? player.team} ${rule.plural.toLowerCase().replace(/s$/, "")}`,
     starter ? "starting" : "on the bench",
     captain && "captain",
@@ -165,7 +178,8 @@ function PlayerTile({
         mark && !mark.swap && "opacity-75",
       )}
     >
-      <span className="relative mx-auto -mb-[5px] block w-fit">
+      {/* The button's name says all of this in words: read aloud, only the player's name is left of what it shows. */}
+      <span aria-hidden className="relative mx-auto -mb-[5px] block w-fit">
         <PlannerShirt
           team={player.team}
           size={62}
@@ -210,14 +224,14 @@ function PlayerTile({
         {player.name}
       </span>
       {open ? (
-        <span className="mt-px block truncate text-xs leading-[1.6rem] font-semibold">Pick a {rule.short}</span>
+        <span aria-hidden className="mt-px block truncate text-xs leading-[1.6rem] font-semibold">Pick a {rule.short}</span>
       ) : show === "expected" ? (
         <Expected player={player} />
       ) : (
         <Fixtures weeks={weeks} />
       )}
       {mark?.swap && (
-        <span className="absolute top-0 left-1/2 -translate-x-1/2 rounded-full bg-(--plate) px-1.5 text-xs leading-5 font-bold text-(--plate-ink)">
+        <span aria-hidden className="absolute top-0 left-1/2 -translate-x-1/2 rounded-full bg-(--plate) px-1.5 text-xs leading-5 font-bold text-(--plate-ink)">
           Swap
         </span>
       )}
@@ -238,11 +252,11 @@ function EmptyTile({
       type="button"
       data-slot={slot.key}
       tabIndex={tabIndex}
-      aria-label={`Add a ${one}${starter ? "" : " to the bench"}`}
+      aria-label={`Add a ${one}${starter ? "" : " to the bench"} (${rule.short})`}
       onClick={onPress}
       className={tile}
     >
-      <span className="mx-auto -mb-[5px] grid h-[46px] w-12 place-items-center rounded-2xl border-2 border-dashed border-(--chalk) text-2xl leading-none font-light sm:h-[59px] sm:w-[62px]">
+      <span aria-hidden className="mx-auto -mb-[5px] grid h-[46px] w-12 place-items-center rounded-2xl border-2 border-dashed border-(--chalk) text-2xl leading-none font-light sm:h-[59px] sm:w-[62px]">
         +
       </span>
       <span className="relative block truncate rounded-[10px] border border-dashed border-(--chalk) bg-[#000]/15 px-1 text-[12.5px] leading-[1.6rem] font-semibold sm:text-[15px]">
@@ -358,7 +372,7 @@ export function PlannerPitch({
           <div className="absolute -top-[3px] left-1/4 h-[4.5rem] w-1/2 border-[3px] border-(--chalk) sm:h-24" />
           <div className="absolute -top-[3px] left-[38%] h-7 w-[24%] border-[3px] border-(--chalk) sm:h-9" />
         </div>
-        <div className="relative grid gap-2 sm:gap-2.5">
+        <div className="relative grid grid-cols-1 gap-2 sm:gap-2.5">
           {layout.lines.map((line, i) => (
             <div
               key={i}

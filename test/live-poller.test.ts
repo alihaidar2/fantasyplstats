@@ -18,6 +18,7 @@ function tab(startAt: number, { offset = 0 } = {}) {
   let stages: Stage[] = [];
   let failing = false;
   let age = 0;
+  let gameweek = 3;
   const timers = new Map<number, { at: number; run: () => void }>();
   let ids = 0;
   let listener: (() => void) | null = null;
@@ -25,7 +26,7 @@ function tab(startAt: number, { offset = 0 } = {}) {
   const load = vi.fn(async (): Promise<LiveFeed> => {
     asked.push(time);
     if (failing) throw new Error("down");
-    return { ...packLiveFeed({ ...sampleGameweek(3, stages), fetchedAt: time - age }), sentAt: time };
+    return { ...packLiveFeed({ ...sampleGameweek(gameweek, stages), fetchedAt: time - age }), sentAt: time };
   });
   const poller = createLivePoller({
     now: () => time + offset,
@@ -51,6 +52,7 @@ function tab(startAt: number, { offset = 0 } = {}) {
     listening: () => listener !== null,
     now: () => time + offset,
     play: (next: Stage[]) => void (stages = next),
+    turnTo: (next: number) => void (gameweek = next),
     fail: (on: boolean) => void (failing = on),
     serveOld: (ms: number) => void (age = ms),
     async start(options: WatchOptions) {
@@ -207,6 +209,57 @@ describe("the live poller", () => {
     await t.start({ kickoffs: [], always: true });
     await t.advance(HOUR);
     expect(t.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps asking while the API is still on the gameweek before the page's", async () => {
+    const t = tab(KICKOFF - 60 * MINUTE);
+    t.turnTo(2);
+    t.play(Array<Stage>(10).fill("confirmed"));
+    // Teams of Gameweek 3, read just after its deadline.
+    await t.start({ kickoffs: [], always: true, gameweek: 3 });
+    expect(t.poller.getState().feed?.gameweek).toBe(2);
+    await t.advance(10 * MINUTE);
+    const asked = t.load.mock.calls.length;
+    expect(asked).toBeGreaterThan(5);
+    expect(asked).toBeLessThanOrEqual(11);
+    t.turnTo(3);
+    t.play(Array<Stage>(10).fill("upcoming"));
+    await t.advance(2 * MINUTE);
+    expect(t.poller.getState().feed?.gameweek).toBe(3);
+    // Then only when there is something to ask about: nothing until the match is near.
+    const caughtUp = t.load.mock.calls.length;
+    await t.advance(30 * MINUTE);
+    expect(t.load).toHaveBeenCalledTimes(caughtUp);
+    t.play(["live", ...Array<Stage>(9).fill("upcoming")]);
+    await t.advance(25 * MINUTE);
+    expect(t.load.mock.calls.length).toBeGreaterThan(caughtUp);
+    expect(t.poller.getState().status).toBe("live");
+  });
+
+  it("asks again at once when the page's teams move on to the next gameweek", async () => {
+    const t = tab(KICKOFF - 3 * HOUR);
+    t.turnTo(2);
+    t.play(Array<Stage>(10).fill("confirmed"));
+    const stop = await t.start({ kickoffs: [], always: true, gameweek: 2 });
+    await t.advance(2 * HOUR);
+    expect(t.load).toHaveBeenCalledTimes(1);
+    t.turnTo(3);
+    t.play(Array<Stage>(10).fill("upcoming"));
+    stop();
+    await t.start({ kickoffs: [], always: true, gameweek: 3 });
+    await t.advance(5 * SECOND);
+    expect(t.poller.getState().feed?.gameweek).toBe(3);
+  });
+
+  it("notices the next gameweek in a tab nobody has touched since before the deadline", async () => {
+    const t = tab(KICKOFF - 3 * HOUR);
+    t.turnTo(2);
+    t.play(Array<Stage>(10).fill("confirmed"));
+    await t.start({ kickoffs: [KICKOFF], always: true, gameweek: 2 });
+    t.turnTo(3);
+    t.play(Array<Stage>(10).fill("upcoming"));
+    await t.advance(3 * HOUR);
+    expect(t.poller.getState().feed?.gameweek).toBe(3);
   });
 
   it("stops when the page is left, dropping an answer on its way", async () => {

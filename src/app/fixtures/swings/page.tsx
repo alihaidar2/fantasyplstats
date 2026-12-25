@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NextSteps } from "@/components/common/next-steps";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { BiggestSwings, RunsPanel, SwingPanel } from "@/components/features/fixtures/fixture-swings";
 import { FxKey, Message, md } from "@/components/features/matches/md";
@@ -80,6 +81,7 @@ export default function FixtureSwingsPage() {
       )}
 
       {horizon && runs.length > 0 && <RunsPanel runs={runs} horizon={horizon} minRun={MIN_RUN} />}
+      <NextSteps from={PATHS.swings} />
     </div>
   );
 }

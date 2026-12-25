@@ -9,20 +9,23 @@
 // For each creator it reads their podcast feed, picks their newest team
 // episode published since the previous deadline (a "final" episode over a
 // "provisional" one), downloads the audio, transcribes it
-// (scripts/transcribe.py: ffmpeg and faster-whisper), and has a model read
-// the creator's moves, which src/lib/creators/extract.ts checks against FPL's
-// players and the transcript. Calls already captured from the same episode
-// are kept; a newer episode replaces a creator's call.
+// (scripts/transcribe.py: ffmpeg and faster-whisper), labels who is speaking
+// (scripts/diarize.py; the run goes on without labels if that fails), and has a
+// model read the creator's moves, which src/lib/creators/extract.ts checks
+// against FPL's players and the transcript. Calls already captured from the same episode
+// are kept; a newer episode replaces a creator's call. With --force the new
+// reading's word goes: a saved call it no longer finds is removed (src/lib/creators/settle.ts).
 //
 // Options:
 //   --gameweek <n>        capture this gameweek (default: the next deadline)
 //   --creator <ids>       only these creators (comma-separated ids from src/lib/creators/sources.ts)
 //   --model <id>          the reader (default claude-sonnet-5-5)
 //   --whisper-model <m>   faster-whisper model (default base.en)
-//   --work-dir <dir>      audio and transcripts cache (default .data/creators)
+//   --work-dir <dir>      audio and transcripts cache; read/ holds each transcript as the model saw it (default .data/creators)
 //   --content-dir <dir>   default content/creator-calls
 //   --dry-run             print the file and write nothing
-//   --force               re-read episodes already captured
+//   --force               re-read episodes already captured, and remove calls the new reading doesn't support.
+//                         Two hosts of one show: read both together
 //   --fake                scripted model that finds no calls (needs --dry-run or another --content-dir)
 //   --due-within-hours <n> do nothing (status not-due) unless the deadline is within n hours
 //   --pr-body <file>      also write the gameweek's calls as Markdown, for a pull request
@@ -38,7 +41,7 @@
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
@@ -53,19 +56,20 @@ import {
   creatorCallsPath,
   directAudioUrl,
   creatorById,
-  mergeCall,
-  sharedQuoteConflicts,
+  settleCalls,
   parseFeed,
   teamEpisodes,
   callsToText,
   type CreatorCall,
   type CreatorCallsFile,
   type FeedItem,
+  type Reading,
 } from "../src/lib/creators";
 import { checkTables, extractCall, SUBMIT_TOOL } from "../src/lib/creators/extract";
 import { anthropicModel } from "../src/lib/recap/anthropic-model";
 import { seasonOf } from "../src/lib/recap/context";
 import { scriptedModel, type RecapModel } from "../src/lib/recap/model";
+import { EpisodeTranscripts } from "./episode-transcript";
 
 const { values } = parseArgs({
   options: {
@@ -105,13 +109,10 @@ async function download(url: string, file: string): Promise<void> {
   writeFileSync(file, Buffer.from(await res.arrayBuffer()));
 }
 
-function transcribe(audio: string, out: string, promptFile: string): void {
-  const run = spawnSync(
-    "python3",
-    ["scripts/transcribe.py", audio, out, "--model", values["whisper-model"]!, "--prompt-file", promptFile],
-    { stdio: ["ignore", "inherit", "inherit"] },
-  );
-  if (run.status !== 0) throw new CaptureError(`Transcription failed for ${audio} (exit ${run.status}).`);
+function runPython(script: string, args: string[], timeout?: number): boolean {
+  const run = spawnSync("python3", [script, ...args], { stdio: ["ignore", "inherit", "inherit"], timeout });
+  if (run.status !== 0) log(`${script} failed (${run.error?.message ?? run.signal ?? `exit ${run.status}`}).`);
+  return run.status === 0;
 }
 
 const hashOf = (text: string) => createHash("sha1").update(text).digest("hex").slice(0, 12);
@@ -165,11 +166,10 @@ async function main(): Promise<number> {
   const existing: CreatorCallsFile | null = existsSync(file)
     ? creatorCallsFileSchema.parse(JSON.parse(readFileSync(file, "utf8")))
     : null;
-  let calls: CreatorCall[] = existing?.calls ?? [];
+  const saved: readonly CreatorCall[] = existing?.calls ?? [];
 
   const workDir = path.resolve(values["work-dir"]!);
-  mkdirSync(path.join(workDir, "audio"), { recursive: true });
-  mkdirSync(path.join(workDir, "transcripts"), { recursive: true });
+  mkdirSync(workDir, { recursive: true });
   // Names to help the transcriber spell players: the most-owned 150 and every club.
   const promptFile = path.join(workDir, "names.txt");
   const top = [...bootstrap.elements].sort((a, b) => Number(b.selected_by_percent) - Number(a.selected_by_percent)).slice(0, 150);
@@ -182,9 +182,10 @@ async function main(): Promise<number> {
     ? scriptedModel("fake", [{ calls: [{ name: SUBMIT_TOOL, input: { mentioned: false, status: "provisional", transfersOut: [], transfersIn: [], captain: null, viceCaptain: null, chip: null, notes: "" } }] }])
     : anthropicModel(values.model!, new Anthropic());
   const tables = checkTables(bootstrap);
+  const transcripts = new EpisodeTranscripts(workDir, promptFile, values["whisper-model"]!);
 
   const feeds = new Map<string, FeedItem[]>();
-  const captured: string[] = [];
+  const readings: Reading[] = [];
   const missing: string[] = [];
   const rejected: string[] = [];
   for (const creator of creators) {
@@ -192,7 +193,7 @@ async function main(): Promise<number> {
     const episode = bestEpisode(teamEpisodes(creator, feeds.get(creator.feedUrl)!, window.gameweek, window));
     if (!episode) {
       log(`${creator.name}: no team episode yet.`);
-      if (!calls.some((c) => c.creatorId === creator.id)) missing.push(creator.id);
+      if (!saved.some((c) => c.creatorId === creator.id)) missing.push(creator.id);
       continue;
     }
     if (!episode.item.audioUrl) {
@@ -200,35 +201,33 @@ async function main(): Promise<number> {
       continue;
     }
     const url = directAudioUrl(episode.item.audioUrl);
-    if (!values.force && calls.some((c) => c.creatorId === creator.id && c.episode.url === url)) {
+    if (!values.force && saved.some((c) => c.creatorId === creator.id && c.episode.url === url)) {
       log(`${creator.name}: already captured from "${episode.item.title}".`);
       continue;
     }
     const key = hashOf(episode.item.guid);
     const audio = path.join(workDir, "audio", `${key}.mp3`);
-    const transcriptFile = path.join(workDir, "transcripts", `${key}.txt`);
-    if (!existsSync(transcriptFile)) {
-      if (!existsSync(audio)) {
-        log(`${creator.name}: downloading "${episode.item.title}".`);
-        await download(url, audio);
-      }
-      // Written beside the audio and moved when complete: a transcript cut
-      // short by a failure or a cancelled run must not be reused (or cached).
-      const partial = path.join(workDir, "audio", `${key}.txt.part`);
-      transcribe(audio, partial, promptFile);
-      renameSync(partial, transcriptFile);
-    }
+    const transcript = await transcripts.get(key, {
+      audio: async () => {
+        if (!existsSync(audio)) {
+          log(`${creator.name}: downloading "${episode.item.title}".`);
+          await download(url, audio);
+        }
+        return audio;
+      },
+      run: runPython,
+      log,
+    });
     const result = await extractCall({
       model,
       creator,
       episode,
       episodeUrl: url,
       gameweek: window.gameweek,
-      check: { ...tables, transcript: readFileSync(transcriptFile, "utf8") },
+      check: { ...tables, transcript },
     });
+    readings.push({ creatorId: creator.id, episodeUrl: url, call: result.call });
     if (result.call) {
-      calls = mergeCall(calls, result.call);
-      captured.push(creator.id);
       log(`${creator.name}: ${describe(result.call)}`);
     } else {
       log(`${creator.name}: no call (${result.reason}).`);
@@ -236,25 +235,24 @@ async function main(): Promise<number> {
     }
   }
 
-  // A shared pod can yield the same sentence for two hosts: drop both (see sharedQuoteConflicts).
-  const conflicts = sharedQuoteConflicts(calls);
-  if (conflicts.length) {
-    const names = conflicts.map((id) => creatorById(id)?.name ?? id).join(", ");
-    log(`Dropped ${names}: their calls quote the same words from one episode, so who said them is unclear.`);
-    calls = calls.filter((c) => !conflicts.includes(c.creatorId));
-    for (const id of conflicts) {
-      if (captured.includes(id)) captured.splice(captured.indexOf(id), 1);
-      if (!rejected.includes(id)) rejected.push(id);
-    }
+  // A shared pod can yield the same sentence, the same voice or the same moves
+  // for two hosts, and a forced re-read can find a saved call wrong.
+  const { calls, added, removed, refused } = settleCalls(saved, readings, { force: values.force! });
+  const nameOf = (id: string) => creatorById(id)?.name ?? id;
+  if (refused.length) {
+    log(`Dropped ${refused.map(nameOf).join(", ")}: the same words, voice or moves as another creator's call from the same episode, so who said them is unclear.`);
+    rejected.push(...refused);
   }
+  for (const { creatorId, reason } of removed) log(`Removed ${nameOf(creatorId)}'s saved call: ${reason}.`);
 
   if (rejected.length) log(`Rejected by the checker: ${rejected.join(", ")}.`);
-  if (captured.length === 0) {
+  const order = new Map(CREATORS.map((c, i) => [c.id, i]));
+  const sorted = (list: readonly CreatorCall[]) => [...list].sort((a, b) => (order.get(a.creatorId) ?? 99) - (order.get(b.creatorId) ?? 99));
+  if (JSON.stringify(sorted(calls)) === JSON.stringify(sorted(saved))) {
     console.log("Nothing new to save.");
     setOutputs({ status: "nothing-new", season, gameweek: window.gameweek });
     return 0;
   }
-  const order = new Map(CREATORS.map((c, i) => [c.id, i]));
   const out: CreatorCallsFile = creatorCallsFileSchema.parse({
     version: CREATOR_CALLS_VERSION,
     season,
@@ -262,17 +260,20 @@ async function main(): Promise<number> {
     deadline: window.to.toISOString(),
     updatedAt: now.toISOString(),
     model: model.id,
-    calls: [...calls].sort((a, b) => (order.get(a.creatorId) ?? 99) - (order.get(b.creatorId) ?? 99)),
+    calls: sorted(calls),
   });
   const json = `${JSON.stringify(out, null, 2)}\n`;
-  if (values["pr-body"]) writeFileSync(values["pr-body"], callsToText(out, missing));
+  if (values["pr-body"]) {
+    const gone = removed.length ? `Removed after reading the episode again: ${removed.map((r) => `${nameOf(r.creatorId)} (${r.reason})`).join("; ")}.\n\n` : "";
+    writeFileSync(values["pr-body"], gone + callsToText(out, missing));
+  }
   if (values["dry-run"]) {
     console.log(json);
     console.log(`Dry run: nothing written (it would go to ${rel}).`);
   } else {
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, json);
-    console.log(`Wrote ${rel} (${captured.length} new or updated: ${captured.join(", ")}).`);
+    console.log(`Wrote ${rel} (new or updated: ${added.join(", ") || "none"}; removed: ${removed.map((r) => r.creatorId).join(", ") || "none"}).`);
   }
   setOutputs({ status: "captured", season, gameweek: window.gameweek, file: rel });
   return 0;

@@ -9,13 +9,15 @@ import * as React from "react";
 import { CHIP_RULES_SEASON } from "@/lib/creators/chips";
 import { nextRival } from "@/lib/stats/head-to-head";
 import { decodeHistories, type LeagueHistoryAnswer } from "@/lib/stats/league-history";
+import type { LiveFeed } from "@/lib/stats/live-feed";
 import { API_ERRORS, compareRivals, leagueTrimmed, MAX_TEAMS, type ApiErrorCode, type RivalsAnswer } from "@/lib/stats/rivals";
 import { LeagueChips } from "./league-chips";
 import { LeagueDuel } from "./league-duel";
+import { LeagueLive, useHubLive } from "./league-live";
 import { LeaguePlayers } from "./league-players";
 import { LeagueRecap } from "./league-recap";
 import { LeagueSeason, type SeasonTeam } from "./league-season";
-import { GameweekPoints, LeagueTable } from "./league-table";
+import { LeagueTable } from "./league-table";
 import { nameOf, number, plural, STACK, type LeagueData } from "./league-ui";
 import styles from "./rivals.module.css";
 
@@ -79,6 +81,12 @@ function Tabs({ parts, selected, onSelect, panel }: Readonly<{ parts: readonly (
   );
 }
 
+/** "Try again" goes away with its own press, so the keyboard waits on the open part, where the answer will be. */
+function fromPanel(event: React.MouseEvent, retry: () => void) {
+  event.currentTarget.closest<HTMLElement>("[role=tabpanel]")?.focus({ preventScroll: true });
+  retry();
+}
+
 /** What was compared, and what was left out. */
 function scope(answer: RivalsAnswer): string {
   const { league, rivals, missing } = answer;
@@ -94,26 +102,34 @@ function scope(answer: RivalsAnswer): string {
     .join(" ");
 }
 
+const NO_KICKOFFS: readonly number[] = [];
+
 export function LeagueHub({
   answer,
   history,
   data,
   settled,
+  kickoffs = NO_KICKOFFS,
   rival: wanted,
   onRival,
   onRetryHistory,
   example = false,
+  liveExample,
 }: Readonly<{
   answer: RivalsAnswer;
   history: HistoryState;
   data: LeagueData;
   /** The newest gameweek whose points are final, as this build knew it. */
   settled: number;
+  /** The kick-offs still to come when the page was built (openKickoffs). */
+  kickoffs?: readonly number[];
   /** The rival chosen before; anyone not in the league any more is ignored. */
   rival: number | null;
   onRival: (entry: number) => void;
   onRetryHistory?: () => void;
   example?: boolean;
+  /** The example's made-up gameweek in play, in place of the live feed. */
+  liveExample?: LiveFeed | null;
 }>) {
   const comparison = React.useMemo(() => compareRivals(answer), [answer]);
   const rival = answer.rivals.some((r) => r.entry === wanted) ? wanted : nextRival(answer.you, answer.rivals);
@@ -150,6 +166,10 @@ export function LeagueHub({
     return { teams, from: history.data.from, gameweek: history.data.gameweek, settled: Math.min(settled, history.data.gameweek), missing: answer.rivals.length + 1 - teams.length };
   }, [history, answer, settled]);
 
+  // The gameweek as it is being played: above everything during it, in the League part otherwise.
+  const live = useHubLive(answer, data, seasons, kickoffs, liveExample);
+  const liveNow = <LeagueLive live={live} answer={answer} data={data} seasonStatus={history.status} example={example} />;
+
   const captain = comparison.captains.find((c) => c.yours);
   const threat = comparison.theyHave[0];
   const figures = [
@@ -185,6 +205,8 @@ export function LeagueHub({
         )}
       </div>
 
+      {live.top && liveNow}
+
       <dl className="strip">
         {figures.map((f) => (
           <div key={f.label}>
@@ -204,7 +226,7 @@ export function LeagueHub({
           <div className="panel flex flex-wrap items-center justify-between gap-3 p-[18px] text-[15px] text-fg2">
             <p>{`${plural(seasons.missing, "team's season", "teams' seasons")} couldn't be read, so ${seasons.missing === 1 ? "it isn't" : "they aren't"} in the season figures.`}</p>
             {onRetryHistory && (
-              <button type="button" className="btn" onClick={onRetryHistory}>
+              <button type="button" className="btn" onClick={(event) => fromPanel(event, onRetryHistory)}>
                 Try again
               </button>
             )}
@@ -213,7 +235,7 @@ export function LeagueHub({
         {part === "league" && (
           <div className={example ? STACK : "grid items-start gap-3 md:gap-[18px] lg:grid-cols-2"}>
             <LeagueTable comparison={comparison} answer={answer} data={data} selected={rival} onCompare={compare} />
-            {!example && <GameweekPoints answer={answer} data={data} />}
+            {!example && !live.top && liveNow}
           </div>
         )}
         {part === "head-to-head" && (
@@ -223,9 +245,9 @@ export function LeagueHub({
           </>
         )}
         {part === "season" && needsSeason((s) => <LeagueSeason {...s} rival={rival} />)}
-        {part === "recap" && needsSeason((s) => <LeagueRecap {...s} answer={answer} data={data} />)}
+        {part === "recap" && needsSeason((s) => <LeagueRecap {...s} answer={answer} data={data} live={live.state} />)}
         {part === "chips" && needsSeason((s) => <LeagueChips {...s} season={data.season} />)}
-        {part === "players" && <LeaguePlayers comparison={comparison} data={data} gameweek={answer.gameweek} />}
+        {part === "players" && <LeaguePlayers comparison={comparison} data={data} gameweek={answer.gameweek} inPlay={live.facts !== null && !live.facts.over} />}
       </div>
     </div>
   );
@@ -244,7 +266,7 @@ function SeasonStatus({ history, onRetry }: Readonly<{ history: HistoryState; on
     <div role="alert" className="panel px-4 py-10 text-center text-[15px] text-fg2">
       <p>The teams&apos; seasons couldn&apos;t be read. {API_ERRORS[history.error]}</p>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="btn mt-4">
+        <button type="button" onClick={(event) => fromPanel(event, onRetry)} className="btn mt-4">
           Try again
         </button>
       )}

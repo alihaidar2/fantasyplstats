@@ -10,6 +10,7 @@
 // bundles the SDK.
 
 export * from "./context";
+export * from "./picks";
 export * from "./recap";
 export * from "./cards";
 export * from "./text";

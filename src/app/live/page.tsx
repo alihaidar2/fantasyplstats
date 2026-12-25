@@ -20,7 +20,7 @@ export function generateMetadata(): Metadata {
   return pageMetadata({
     title: page ? `FPL live points: Gameweek ${page.gameweek}` : "FPL live gameweek points",
     description: page
-      ? `Fantasy Premier League Gameweek ${page.gameweek} live points: top scorers so far, provisional bonus from BPS in every match, and every player's points, minutes, goals, assists and BPS.`
+      ? `Fantasy Premier League Gameweek ${page.gameweek} live points: top scorers so far, provisional bonus in every match, and every player's points, goals, assists and BPS.`
       : "Fantasy Premier League live gameweek points with provisional bonus from BPS, updated through every match day.",
     path: LIVE_PATHS.live,
   });

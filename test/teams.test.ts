@@ -365,6 +365,18 @@ describe("buildClubPage", () => {
     expect(buildClubPage(gone, "arsenal")!.topPlayers.map((p) => p.id)).not.toContain(4);
   });
 
+  it("lists everyone else at the club once, so every player's page has a link to it", () => {
+    const gone = clone(snapshot);
+    const left = gone.bootstrap.elements.find((e) => e.id === 4)!;
+    left.status = "u";
+    const page = buildClubPage(gone, "arsenal")!;
+    const others = page.otherPlayers.flatMap((g) => g.players);
+    const squad = gone.bootstrap.elements.filter((e) => e.team === page.club.id && e.code > 0).map((e) => e.code);
+    expect([...page.topPlayers.map((p) => p.code), ...others.map((p) => p.code)].sort()).toEqual(squad.sort());
+    expect(others.find((p) => p.code === left.code)).toEqual({ name: "Gabriel", code: left.code, gone: true });
+    expect(page.otherPlayers.map((g) => g.position)).not.toContain(undefined);
+  });
+
   it("builds upcoming fixtures and a strip with blanks and doubles", () => {
     const future = clone(snapshot);
     const unplay = (f: Fixture) =>

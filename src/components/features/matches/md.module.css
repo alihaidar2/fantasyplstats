@@ -541,7 +541,7 @@ a.club:hover,
 .bps th:nth-child(2) {
   text-align: left;
 }
-.bps td {
+.bps tbody :is(td, th) {
   height: 56px;
   border-top: 1px solid var(--row-line);
   text-align: right;
@@ -560,8 +560,14 @@ a.club:hover,
 .bps tr > :nth-child(5) {
   width: 68px;
 }
+.bps tbody th {
+  padding-bottom: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+}
 /* Two lines on a phone: the name, then the club. One line from md. */
-.bps td:nth-child(2) > span {
+.bps tbody th > span {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   align-items: center;
@@ -569,21 +575,21 @@ a.club:hover,
   text-align: left;
   line-height: 1.25;
 }
-.bps td:nth-child(2) i {
+.bps tbody th i {
   grid-row: span 2;
 }
-.bps td:nth-child(2) a {
+.bps tbody th a {
   align-self: end;
 }
-.bps td:nth-child(2) small {
+.bps tbody th small {
   align-self: start;
 }
-.bps td:nth-child(2) a {
+.bps tbody th a {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bps td small {
+.bps tbody small {
   color: var(--subtle);
   font-size: 13px;
 }
@@ -793,6 +799,48 @@ a.club:hover,
   padding: 0;
   text-align: center;
 }
+/* The rest of a club's squad: a line of names for each position, each with room to tap. */
+.others {
+  display: grid;
+  gap: 6px;
+}
+.others > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+}
+.others dt {
+  width: 100%;
+  color: var(--subtle);
+  font-size: 14px;
+}
+.others dd {
+  color: var(--subtle);
+  font-size: 14px;
+}
+.others a {
+  display: inline-block;
+  padding: 7px 0;
+  color: var(--fg);
+  font-size: 16px;
+  font-weight: 650;
+}
+.others a:hover {
+  text-decoration: underline;
+}
+@media (min-width: 768px) {
+  .others > div {
+    position: relative;
+    padding-left: 128px;
+  }
+  .others dt {
+    position: absolute;
+    top: 9px;
+    left: 0;
+    width: auto;
+  }
+}
 /* The league table: position and club pinned; phones leave out W, D, L, GF and GA (the club pages have them). */
 .league {
   min-width: max-content;
@@ -857,6 +905,8 @@ a.club:hover,
   text-decoration: underline;
 }
 .rows li > :nth-child(2) > a {
+  /* 24 px tall at least, over the gameweek's link. */
+  padding: 1px 0;
   font-weight: 650;
 }
 .rows small {
@@ -974,18 +1024,24 @@ a.club:hover,
   padding-bottom: 0;
   line-height: 44px;
 }
-.live td:first-child > span {
+/* The row's heading is the player, whose name alone is bold. */
+.live tbody th,
+.bonus tbody th {
+  font-weight: 400;
+  text-align: left;
+}
+.live tbody th > span {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
-.live td:first-child a {
+.live tbody th a {
   overflow: hidden;
   font-weight: 650;
   text-overflow: ellipsis;
 }
-.live td small {
+.live tbody small {
   color: var(--subtle);
   font-size: 13px;
 }
@@ -1035,11 +1091,11 @@ a.club:hover,
   .live thead :global(.on) {
     width: 58px;
   }
-  .live td {
+  .live tbody :is(td, th) {
     height: 56px;
   }
 }
-.bonus td {
+.bonus tbody :is(td, th) {
   height: 38px;
   font-size: 15px;
 }
@@ -1053,6 +1109,17 @@ a.club:hover,
 }
 .bonus a {
   font-weight: 650;
+}
+/* As tall as the row, for fingers; padding on a link in a line moves nothing. */
+@media (pointer: coarse) {
+  .bonus a {
+    padding-block: 9px;
+  }
+  .live tbody th a {
+    position: relative;
+    margin-block: -8px -14px;
+    padding-block: 8px 14px;
+  }
 }
 .bonus a:hover {
   text-decoration: underline;
@@ -1138,9 +1205,13 @@ a.club:hover,
   font-size: 14px;
   text-align: left;
 }
-.lines td {
+.lines tbody :is(td, th) {
   padding: 7px 0;
   border-top: 1px solid var(--row-line);
+}
+.lines tbody th {
+  font-weight: 400;
+  text-align: left;
 }
 .lines td:last-child {
   font-weight: 750;
@@ -1185,6 +1256,14 @@ a.club:hover,
 }
 .weeklist a:hover {
   text-decoration: underline;
+}
+/* Lines that are cut short draw their link's ring (as .truncate does in globals.css). */
+:is(.weeklist dd, .squad tbody th):has(a:focus-visible) {
+  outline: 3px solid var(--fg);
+  outline-offset: -2px;
+}
+:is(.weeklist dd, .squad tbody th) a:focus-visible {
+  outline: none;
 }
 .chips {
   display: grid;
@@ -1315,14 +1394,14 @@ a.club:hover,
     grid-template-columns: 24px minmax(0, 1fr) auto;
     min-height: 48px;
   }
-  .bps td {
+  .bps tbody :is(td, th) {
     height: 46px;
   }
-  .bps td:nth-child(2) > span {
+  .bps tbody th > span {
     display: flex;
     gap: 10px;
   }
-  .bps td:nth-child(2) :is(a, small) {
+  .bps tbody th :is(a, small) {
     align-self: center;
   }
   .squad.squad td,
@@ -1363,5 +1442,31 @@ a.club:hover,
 @media (max-width: 47.99rem) {
   .wide {
     display: none;
+  }
+}
+
+/* Phones under 390 px, and pages zoomed in: the figures sit closer, so the players' names have room. */
+@media (width < 24.375rem) {
+  .squad.squad :is(td, th):not(:first-child) {
+    padding-left: 5px;
+  }
+  .squad thead th:last-child {
+    white-space: normal;
+  }
+  .bps tr > :first-child {
+    width: 22px;
+  }
+  .bps tr > :nth-child(3) {
+    width: 34px;
+  }
+  .bps tr > :nth-child(4) {
+    width: 48px;
+  }
+  .bps tr > :nth-child(5) {
+    width: 58px;
+  }
+  .bps tbody th a {
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 }

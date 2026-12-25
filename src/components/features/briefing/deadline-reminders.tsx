@@ -32,7 +32,7 @@ export function DeadlineReminders() {
             </a>
           </li>
         </ul>
-        <div className="mt-5 grid max-w-prose gap-3 text-fg2">
+        <div className="mt-5 grid max-w-prose grid-cols-1 gap-3 text-fg2">
           <p>
             Subscribe once. When FPL moves a deadline, your calendar moves it too the next time it checks (most look about once a
             day), and next season&apos;s deadlines appear once FPL sets them.

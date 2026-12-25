@@ -1,3 +1,5 @@
+import { JsonLd } from "@/components/common/json-ld";
+import { pageBreadcrumb } from "@/lib/structured-data";
 import type { Metadata } from "next";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { Strip } from "@/components/common/strip";
@@ -35,9 +37,9 @@ import {
 const METHOD_URL = "https://github.com/alihaidar2/fantasyplstats/blob/master/docs/projections.md";
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL expected points: how they are made and how they have done",
+  title: "FPL expected points for every player, and their record",
   description:
-    "Expected points and start chances for every Fantasy Premier League player, how the model works, how accurate it has been over 130 gameweeks, and its graded record beside FPL's own numbers.",
+    "Expected points and a start chance for every FPL player, how the model works, how accurate it has been and its graded record beside FPL's own numbers.",
   path: PATHS.projections,
 });
 
@@ -347,8 +349,8 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
                 const score = grade.forecasts[name];
                 return (
                   <tr key={`${grade.gameweek}-${name}`}>
-                    <td>{name === "model" ? grade.gameweek : ""}</td>
-                    <td className={name === "model" ? "font-[650] text-fg" : "text-fg2"}>{GRADED_LABELS[name]}</td>
+                    <td>{name === "model" ? grade.gameweek : <span className="sr-only">{grade.gameweek}</span>}</td>
+                    <th scope="row" className={name === "model" ? "as-cell font-[650]! text-fg!" : "as-cell text-fg2!"}>{GRADED_LABELS[name]}</th>
                     <td className="num">{fixed(score.spearman, 2)}</td>
                     <td className="num">{fixed(score.absoluteError / Math.max(1, score.players), 2)}</td>
                     <td className="num">{fixed(grade.maeAll[name], 2)}</td>
@@ -358,8 +360,12 @@ function RecordTables({ record }: Readonly<{ record: GradedRecord }>) {
                 );
               }),
               <tr key={`${grade.gameweek}-template`}>
-                <td />
-                <td className="text-fg2">Most-owned XI</td>
+                <td>
+                  <span className="sr-only">{grade.gameweek}</span>
+                </td>
+                <th scope="row" className="as-cell text-fg2!">
+                  Most-owned XI
+                </th>
                 <td className="num text-subtle">–</td>
                 <td className="num text-subtle">–</td>
                 <td className="num text-subtle">–</td>
@@ -435,6 +441,7 @@ export default function ProjectionsPage() {
 
   return (
     <div className={`${hubCss.hub} gap-(--stack-gap) [--stack-gap:12px] md:[--stack-gap:18px]`}>
+      <JsonLd data={pageBreadcrumb(PATHS.projections)} />
       <Band
         overlap
         long

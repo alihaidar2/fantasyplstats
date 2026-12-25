@@ -40,8 +40,17 @@ export interface UnknownName {
   end: number;
 }
 
+/** A tracked manager or a creator (picks.ts) named in the text, in full as the tools give them. */
+export interface PersonMention {
+  name: string;
+  start: number;
+  end: number;
+}
+
 export interface NameScan {
   mentions: NameMention[];
+  /** Empty unless the dictionary has people in it. */
+  people: PersonMention[];
   unknown: UnknownName[];
 }
 
@@ -226,7 +235,13 @@ export function createNameIndex(entries: readonly NameEntry[]): NameIndex {
     else if (!ids.includes(id)) ids.push(id);
   };
 
+  const people: string[] = [];
+
   for (const entry of entries) {
+    if (entry.kind === "person") {
+      people.push(entry.name);
+      continue;
+    }
     if (entry.kind === "team") {
       const names = [entry.name, ...(TEAM_ALIASES[entry.name] ?? [])];
       const stem = CLUB_SUFFIX.exec(entry.name);
@@ -285,7 +300,27 @@ export function createNameIndex(entries: readonly NameEntry[]): NameIndex {
     return ids?.length === 1 ? ids[0] : null;
   }
 
-  function scan(text: string): NameScan {
+  /** Longest first, so one name inside another is never taken for it. Accents may be left off. */
+  const personPatterns = people
+    .toSorted((a, b) => b.length - a.length)
+    .map((name) => {
+      const spellings = [...new Set([name, fold(name)])].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      return { name, pattern: new RegExp(`(?<![\\p{L}\\p{N}])(?:${spellings.join("|")})(?![\\p{L}\\p{N}])`, "gu") };
+    });
+
+  function scan(original: string): NameScan {
+    // The people come out first, blanked to keep every offset, so that "FPL
+    // Harry" is not read as some player called Harry.
+    const found: PersonMention[] = [];
+    let text = original;
+    for (const { name, pattern } of personPatterns) {
+      text = text.replace(pattern, (match, at: number) => {
+        found.push({ name, start: at, end: at + match.length });
+        return "x".repeat(match.length);
+      });
+    }
+    found.sort((a, b) => a.start - b.start);
+
     const words = wordsOf(text);
     const mentions: NameMention[] = [];
     const unknown: UnknownName[] = [];
@@ -409,7 +444,7 @@ export function createNameIndex(entries: readonly NameEntry[]): NameIndex {
         a = b;
       }
     }
-    return { mentions, unknown };
+    return { mentions, people: found, unknown };
   }
 
   return { scan, lookupPlayer, lookupTeam };
