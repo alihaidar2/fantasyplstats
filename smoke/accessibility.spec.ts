@@ -207,6 +207,21 @@ test.describe("the keyboard's place is kept", () => {
   });
 });
 
+test("a figure shown with an arrow in place of its sign says the sign", async ({ page }) => {
+  await page.goto(PATHS.creatorTeams);
+  const gaps = await main(page).evaluate((element) => {
+    // What a screen reader reads: the text without what is hidden from it.
+    const read = (from: Element) => {
+      const copy = from.cloneNode(true) as Element;
+      for (const hidden of copy.querySelectorAll("[aria-hidden=true]")) hidden.remove();
+      return copy.textContent!.trim();
+    };
+    return [...element.querySelectorAll(".cr-up, .cr-dn")].filter((e) => /^[▲▼]\s/.test(e.textContent!) && /\d/.test(e.textContent!)).map(read);
+  });
+  expect(gaps.length).toBeGreaterThan(0);
+  expect(gaps.filter((gap) => !/^(plus |minus |[+−-])/.test(gap))).toEqual([]);
+});
+
 test("the planner says what a pick did once", async ({ page }) => {
   await page.goto(PATHS.planner);
   const first = page.getByRole("button", { name: /^Add (?!a |players)/ }).first();

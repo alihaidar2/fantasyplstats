@@ -54,7 +54,7 @@ function Differed({ stat }: { stat: DifferedStat }) {
   return (
     <>
       <span className={signClass[stat.sign]}>
-        <Arrow sign={stat.sign} />
+        <Arrow sign={stat.sign} signs />
         {unsigned(stat.gain)}
       </span>{" "}
       <span className="cr-mut">({stat.weeks})</span>
@@ -287,7 +287,7 @@ export function ManagerCaptaincyPanel({ captaincy }: { captaincy: ManagerCaptain
                   <>
                     {w.against.gain !== null && (
                       <b className={signClass[w.against.sign]}>
-                        <Arrow sign={w.against.sign} />
+                        <Arrow sign={w.against.sign} signs />
                         {unsigned(w.against.gain)}{" "}
                       </b>
                     )}

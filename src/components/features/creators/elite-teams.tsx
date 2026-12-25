@@ -39,7 +39,7 @@ export function GapList({ id, title, players, managers }: { id: string; title: s
                   </span>
                 </span>
                 <span className={signClass[p.gapSign]}>
-                  <Arrow sign={p.gapSign} />
+                  <Arrow sign={p.gapSign} signs />
                   {unsigned(p.gap)}
                 </span>
               </li>
@@ -179,7 +179,7 @@ export function OwnershipTable({ players, managers }: { players: OwnedPlayer[]; 
                   </div>
                 </td>
                 <td className={signClass[p.gapSign]}>
-                  <Arrow sign={p.gapSign} />
+                  <Arrow sign={p.gapSign} signs />
                   {unsigned(p.gap)}
                 </td>
                 <td>{p.started}</td>
@@ -359,7 +359,7 @@ export function SeasonTable({ lines, trendWeeks }: { lines: SeasonLine[]; trendW
               <td className={signClass[line.rankGainSign]}>
                 {line.rankGain ? (
                   <>
-                    <Arrow sign={line.rankGainSign} />
+                    <Arrow sign={line.rankGainSign} signs />
                     {unsigned(line.rankGain)}
                   </>
                 ) : (
