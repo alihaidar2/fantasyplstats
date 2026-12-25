@@ -141,6 +141,36 @@ What the test can't say:
 
 The figures are `CHIP_VALUE_TEST` in `src/lib/stats/chip-benchmarks.ts`. Update them when the test is run again.
 
+## Tested again on rules-2: the plan
+
+Written and committed on 25 December 2026, before any figure below was looked at. The test above was run with the linear minutes model (`rules-1`); the site has used the trees (`rules-2`) since 24 December.
+
+**First, the old figures again.** `npx tsx scripts/eval-chip-planner.ts --linear` gives every figure in the table above to the decimal shown, on the same 320 and 265 squad-weeks. Two published figures it doesn't give: the Free Hit's "scored less in 45% of squad-weeks" is 46% (45.6%; the 45% belonged to the first run, which bought anyone), and that first run's Free Hit (`--anyone`) is +0.7 (−5.7 to +7.0), not +0.8 (−5.6 to +7.0).
+
+**What is held out.** All of it, for `rules-2`: the trees and the priors were fitted on 2022/23 to 2025/26, the test is 2026/27. That wasn't true of the run above: the linear model's last fit had seen Gameweeks 1 to 12 of this season. What isn't new is the season itself: these twelve gameweeks have been looked at for the captain page and the transfer solver, both on `rules-2`, so roughly how the best starter did is already known.
+
+**The run.** The same script without `--linear`: the same squads, bank, free transfer, gameweeks, scoring and intervals (gameweeks resampled).
+
+**What decides each thing the page says:**
+
+| The page says | It stays if | Otherwise |
+| --- | --- | --- |
+| The figures in `CHIP_VALUE_TEST` and `CAPTAIN_RESULTS` | They are the same at the decimals shown | Replaced by the new ones: the page describes the model it uses |
+| Bench Boost and Triple Captain "held up on average" | For each, the 95% interval of happened minus expected includes zero | The page says which one didn't, and in which direction |
+| "Nearly every squad had the same best starter" | At least 85% of squad-weeks have their gameweek's most common best starter | The page gives the share, and the spread like the other chips' |
+| Free Hit and Wildcard "did not hold up" | For each, the interval of what happened reaches zero or below, or what happened is under half of what was promised | The page says the test is too short to show a figure |
+| No figure for either | Always, here: twelve gameweeks without a double or blank can't meet the condition for the switch | |
+
+The change from `rules-1` to `rules-2` on the same squad-weeks is reported and decides nothing.
+
+**Not run again:** the 0.5 points that later transfers would add to a Wildcard (over a minute a squad; that the figure can only be low doesn't depend on the model), and the two sections on exactness and time, which are about the search and not the model.
+
+### More gameweeks and ordinary squads: the plan
+
+The same two searched values on 102 gameweeks: 5 to 38 of 2023/24, 2024/25 and 2025/26, doubles and blanks included (`scripts/eval-chips-past.ts`). Expected points are `rules-2` with trees and priors fitted again without the season tested, as prepared for [transfer-solver.md](transfer-solver.md) ("One gameweek or three"); that section lists what still leaks, chiefly that a season's trees have seen *later* seasons and that every double and blank is known as soon as it is in view. Twelve squads a gameweek, drawn by ownership at the deadline before (£98.5m to £100.0m, the rest in the bank), one free transfer. The Free Hit is scored on Gameweeks 5 to 38 and the Wildcard on 5 to 36. The Wildcard's interval resamples runs of three neighbouring gameweeks within a season, because its windows overlap.
+
+It is held to conditions 1 to 3 of "Turning the searched figures on", each chip by itself. Seasons, and gameweeks with and without a double or blank, are reported and decide nothing. **Whatever comes out, nothing is switched on**: drawn squads are nobody's, and the condition asks for the real squads' test as well. The page keeps describing the test on real squads.
+
 ## What a chip has usually been worth
 
 A yardstick beside the visitor's own figures. From FPL's public histories of the first 2,500 teams registered in 2026/27 (entry ids 1 to 2,500, read on 23 December 2026 for [top-managers.md](top-managers.md)), Gameweeks 1 to 16, so the first set of chips only. **These managers registered within a minute or so of the game opening: keener than most, not the average manager.** "Proven" are the 148 of them with three or more top-10,000 finishes, whose teams were read for every gameweek, so their benches and captains can be added up. No names or ids are kept.

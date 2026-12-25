@@ -72,6 +72,29 @@ The ten low-owned players with the most expected points against the ten with the
 | 10% | 4.51 | 3.74 | +0.77 (0.53 to 1.01) |
 | 15% | 4.76 | 3.73 | +1.03 (0.79 to 1.28) |
 
+## Tested again on rules-2: the plan
+
+Written and committed on 25 December 2026, before any figure of this test on `rules-2` was looked at. The results above are `rules-1`'s; the site has used `rules-2` (boosted trees for minutes) since 24 December.
+
+**First, the old figures again.** The script gives every figure above again exactly (`evals/differentials/results-rules-1.json`).
+
+**The projections.** The minutes study saved `rules-2`'s walk-forward forecasts: each gameweek's trees fitted on earlier matches only, six fits a season. `evals/differentials/rules2.py` puts them through the backtest's points model. These aren't the trees the site ships, which were fitted on all of 2022/23 to 2025/26 and would flatter themselves on those seasons. Everything else in the test stays: gameweeks, limits, matching, figures, resampling, seeds.
+
+**What is held out.** No forecast saw its own gameweek or a later one. But the *form* of the model (60 trees, 35 inputs) was chosen on 2023/24 and 2024/25, so only 2025/26 and 2026/27 (54 gameweeks) are clean of every choice. They are reported on their own beside all 130.
+
+**What decides each thing the page says** (at 10% unless said, 95% intervals):
+
+| The page says | It stays if | Otherwise |
+| --- | --- | --- |
+| The figures in `DIFFERENTIALS_TEST` | They are the same | Replaced by the new ones |
+| "About as well, on average, and no better" | The interval of the difference in points includes zero, over all 130 gameweeks and in the held-out 54 | Better or worse, as it falls; if only one of the two includes zero, the page says so |
+| "Every one includes zero" | All five rows and the points at 5% and 15% do | The rows that don't are named |
+| "Their scores didn't swing more" | The interval of the difference in standard deviation isn't wholly above zero | They did |
+| "The model rates them too high beside popular players" | The expected difference is wholly above zero and points minus expected points, low-owned minus popular, wholly below it; and the second is below zero in the held-out seasons too | Softened to what is left |
+| "Expected points did pick better than form" | The interval is wholly above zero, and the held-out difference is above zero | Dropped |
+
+Reported, deciding nothing: 5% and 15%, the checks, each season, `rules-2`'s ten against `rules-1`'s ten, and the same test with the site's own inputs (each season on its own, from Gameweek 5).
+
 ## What it doesn't show
 
 - FPL keeps no history of injury flags. Some popular players in the test were known to be out, and no manager would have started them; some low-owned players too. The "started the last three" check is the nearest thing to a fair comparison, and its middle figure is a little lower.
