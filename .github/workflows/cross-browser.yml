@@ -122,10 +122,13 @@ jobs:
         timeout-minutes: 5
         run: npx playwright install ${{ matrix.engine }}
 
-      # System libraries, which the cache doesn't hold.
+      # System libraries, which the cache doesn't hold. Ubuntu's mirror sometimes
+      # stops half way: give up on a silent download after 20 seconds and ask again.
       - name: 🧱 Install what the browser needs
-        timeout-minutes: 5
-        run: npx playwright install-deps ${{ matrix.engine }}
+        timeout-minutes: 8
+        run: |
+          printf 'Acquire::Retries "4";\nAcquire::http::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-retries
+          npx playwright install-deps ${{ matrix.engine }}
 
       - name: 🖱️ Browser smoke tests
         id: smoke
