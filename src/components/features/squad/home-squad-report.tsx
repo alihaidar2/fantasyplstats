@@ -12,7 +12,7 @@ import type { SavedPlan } from "@/components/features/tools/planner-storage";
 import { useToolsData } from "@/components/features/tools/use-tools-data";
 import { readViews } from "@/components/features/tools/view-storage";
 import { applyNews } from "@/lib/stats/planner-news";
-import { LOW_START_LABEL, squadReport, type GameweekDeadline, type SquadReport } from "@/lib/stats/saved-squad";
+import { deadlineSince, LOW_START_LABEL, planAfterDeadline, squadReport, type GameweekDeadline, type SquadReport } from "@/lib/stats/saved-squad";
 import { decodePlannerState, resultingSquad, type ToolsData } from "@/lib/stats/tools";
 import { applyViews } from "@/lib/stats/your-view";
 import { SquadCells, SquadWait, type Cell } from "./squad-card";
@@ -92,10 +92,11 @@ function Figures({ built, saved, deadlines }: Readonly<{ built: ToolsData; saved
     const ready = applyNews(built, news?.data ?? null);
     // The visitor's own figures count here as they do in the planner.
     const data = applyViews(ready, readViews(ready.season, ready.projections?.gameweek));
-    const { state: plan, dropped } = decodePlannerState(saved.search, data.byId);
+    const { state, dropped } = decodePlannerState(saved.search, data.byId);
+    const plan = planAfterDeadline(state, deadlineSince(saved.at, deadlines, now));
     const fresh = resultingSquad(plan).filter((id) => data.byId.get(id)?.fresh);
     return { data, dropped, fresh, report: dropped === 0 ? squadReport(plan, data, saved.prices) : null };
-  }, [built, news, saved]);
+  }, [built, news, saved, deadlines, now]);
 
   if (!found?.report) {
     return (
