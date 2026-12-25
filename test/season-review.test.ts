@@ -455,6 +455,41 @@ describe("GET /api/season/{id}", () => {
     expect(client.getEntryPicks).toHaveBeenLastCalledWith(ME, GW);
   });
 
+  it("reads a kept history again when the newest gameweek's picks show the team's total has moved", async () => {
+    let now = 0;
+    let bonus = 0;
+    const settled = (h: ReturnType<typeof history>) => ({ ...h, current: h.current.map((w) => (w.event === GW ? { ...w, total_points: w.total_points + bonus } : w)) });
+    const { api, client } = setup(
+      {
+        getEntryHistory: async () => settled(history()),
+        getEntryPicks: async (_id, gw) => {
+          const picks = picksOf(gw);
+          const total = history().current.find((w) => w.event === gw)!.total_points;
+          return { ...picks, entry_history: { ...picks.entry_history, total_points: total + (gw === GW ? bonus : 0) } };
+        },
+      },
+      { cache: createCache({ now: () => now }), seasonCache: createCache({ now: () => now }) },
+    );
+    const last = async () => ((await api.season("a", String(ME))).body as SeasonAnswer).weeks.at(-1)!;
+    const before = (await last())[3];
+    // Half an hour on, inside the hour a history is kept: bonus has been added.
+    now = 30 * 60_000;
+    bonus = 7;
+    expect((await last())[3]).toBe(before + 7);
+    expect(client.getEntryHistory).toHaveBeenCalledTimes(2);
+    // Standing still, nothing more is asked.
+    now += 11 * 60_000;
+    await last();
+    expect(client.getEntryHistory).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't call the new gameweek's team missing while FPL hasn't opened it", async () => {
+    const { api } = setup({ getEntryPicks: async (_id, gw) => (gw === GW ? Promise.reject(http(404)) : picksOf(gw)) });
+    const body = (await api.season("a", String(ME))).body as SeasonAnswer;
+    expect(body).toMatchObject({ missing: 0 });
+    expect(body.teams).toHaveLength(GW - 1);
+  });
+
   it("asks only for the gameweeks a late starter played", async () => {
     const { api, client } = setup({ getEntryHistory: async () => history(3) });
     const body = (await api.season("a", String(ME))).body as SeasonAnswer;

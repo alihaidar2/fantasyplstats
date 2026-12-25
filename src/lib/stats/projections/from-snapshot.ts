@@ -228,8 +228,12 @@ const DAY_MS = 86_400_000;
  * gameweek's own history row). No injury flags: FPL keeps no history of them.
  * Only players who had a match in the gameweek are included, with what they
  * went on to do. Null when the gameweek has no rows.
+ *
+ * `blanks` adds the players whose club has no match in the gameweek, as they
+ * were at their club's last one (price and ownership; no transfers), without
+ * an outcome: a plan has to know them, because they play again later.
  */
-export function asOfInput(snapshot: ProjectionSnapshot, gameweek: number): AsOf | null {
+export function asOfInput(snapshot: ProjectionSnapshot, gameweek: number, { blanks = false }: { blanks?: boolean } = {}): AsOf | null {
   const prepared = prepare(snapshot);
   const managers = prepared.managers.get(gameweek) ?? 0;
   if (!(managers > 0)) return null;
@@ -238,13 +242,23 @@ export function asOfInput(snapshot: ProjectionSnapshot, gameweek: number): AsOf 
   // The backtest's clock: the gameweek's first kickoff.
   const now = Math.min(...kickoffs);
 
+  const busy = new Set(snapshot.fixtures.filter((f) => f.event === gameweek).flatMap((f) => [f.team_h, f.team_a]));
+
   const players: ProjectionPlayer[] = [];
   const outcomes: Outcome[] = [];
   for (const element of snapshot.bootstrap.elements) {
     if (!isPosition(element.element_type)) continue;
     const history = [...(snapshot.summaries[String(element.id)]?.history ?? [])].sort(byTime);
     const target = history.filter((h) => h.round === gameweek);
-    if (!target.length) continue;
+    if (!target.length) {
+      const last = blanks ? history.filter((h) => h.round < gameweek).at(-1) : undefined;
+      const club = last ? clubOf(last, prepared.fixtures) : null;
+      if (!last || club === null || busy.has(club)) continue;
+      const rows = history.filter((h) => h.round < gameweek).map((h) => toMatchRow(element.id, h, prepared));
+      const ownership = (100 * last.selected) / (prepared.managers.get(last.round) || managers);
+      players.push({ id: element.id, position: element.element_type, team: club, price: last.value, crowd: { ownership, netTransfers: 0, priceChange: 0 }, rows });
+      continue;
+    }
     const team = clubOf(target[0], prepared.fixtures);
     if (team === null) continue;
     const before = history.filter((h) => h.round < gameweek);

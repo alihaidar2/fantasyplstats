@@ -10,7 +10,7 @@ import { packLiveFeed, unpackLiveFeed, type LiveFeed } from "../src/lib/stats/li
 import { sampleGameweek } from "../test/live-sample";
 import { addBlockReason, addPlayer, EMPTY_STATE, encodePlannerState } from "../src/lib/stats/tools";
 import { gameweek, loadTools, season } from "./site";
-import { expect, test } from "./test";
+import { allowClipboard, expect, pastedText, test } from "./test";
 
 const MINUTE = 60_000;
 const GW = gameweek + 1;
@@ -223,7 +223,7 @@ test("the mini-league hub re-ranks the league while a match is in play", async (
 });
 
 test("the mini-league hub's recap: a settled gameweek in lines to copy, share or select", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await allowClipboard(context);
   // The phone's share sheet, which this browser doesn't have.
   await page.addInitScript(() => {
     navigator.share = async (data) => void ((window as unknown as { shared?: string }).shared = data?.text);
@@ -270,8 +270,7 @@ test("the mini-league hub's recap: a settled gameweek in lines to copy, share or
   const captain = `${known.get(you.picks[0][0])!.name} scored ${points.get(you.picks[0][0])} (Red Rovers)`;
   await recap.getByRole("button", { name: "Copy recap" }).click();
   await expect(recap.getByRole("status")).toContainText("Copied");
-  const read = () => page.evaluate(() => navigator.clipboard.readText());
-  const text = await read();
+  const text = await pastedText(page);
   expect(text.split("\n")[0]).toBe(`Gameweek ${FINAL} recap: Sample league`);
   expect(text).toContain(`🏆 Top score: Red Rovers, ${you.scored} points`);
   expect(text).toContain(`🥄 Lowest score: ${names[2]}, `);

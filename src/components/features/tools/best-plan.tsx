@@ -17,9 +17,11 @@ import {
   applyFirstMove,
   DEFAULT_PLAN_OPTIONS,
   EXACT_GAMEWEEKS,
+  HORIZON_EVIDENCE,
   lineupChange,
   LONG_EVIDENCE,
   planBlock,
+  wildcardIn,
   planGameweeks,
   planInput,
   WILDCARD_PLAN_SHOWN,
@@ -283,7 +285,7 @@ export function BestPlan({
   /** Every gameweek a plan can cover: three, and up to three more as a longer look. */
   const weeks = planGameweeks(data);
   const horizon = Math.max(1, Math.min(options.horizon, weeks.length));
-  const wildcard = WILDCARD_PLAN_SHOWN && options.wildcard != null && options.wildcard < horizon ? options.wildcard : null;
+  const wildcard = WILDCARD_PLAN_SHOWN ? wildcardIn(options, plan, horizon) : null;
   /** What the plan starts from, as the planner has it: said under the options, because a plan is only as good as these. */
   const holding = block ? null : transferSummary(startTransfers(plan, data.byId), data.byId);
   /** Players whose expected points are the visitor's own (your-view.ts). */
@@ -292,7 +294,8 @@ export function BestPlan({
   const asked = (next: BestPlanOptions) => JSON.stringify([plan.squad, plan.transfers, plan.mode === "transfers" && [plan.bank, plan.freeTransfers, plan.chip], next, data.generatedAt, own.map((p) => [p.id, p.xpWeeks, p.xpFurther])]);
   const key = asked(options);
 
-  const start = (next: BestPlanOptions) => {
+  const start = (chosen: BestPlanOptions) => {
+    const next = { ...chosen, wildcard: wildcardIn(chosen, plan, chosen.horizon) };
     const input = planInput(plan, data, next);
     if (!input) return;
     setOptions(next);
@@ -582,6 +585,13 @@ export function BestPlan({
                 {moreOrFewer(LONG_EVIDENCE.oneMinusThree.value)} than three. The managers&apos; own transfers beat the six-gameweek plans
                 by {Math.abs(LONG_EVIDENCE.sixMinusManager.value).toFixed(1)} points. One season, {LONG_EVIDENCE.squadWindows} squads-and-starting-weeks
                 that overlap: a guide, not proof.
+              </p>
+              <p>
+                A third test asked whether to start on one gameweek instead of three. It followed squads drawn by ownership, not real
+                managers&apos;, from {HORIZON_EVIDENCE.starts} starting gameweeks of {HORIZON_EVIDENCE.seasons}. There, plans for the next
+                gameweek alone scored {moreOrFewer(HORIZON_EVIDENCE.oneMinusThree.value)} points over six gameweeks than plans over three
+                (anywhere from {moreOrFewer(HORIZON_EVIDENCE.oneMinusThree.low)} to {moreOrFewer(HORIZON_EVIDENCE.oneMinusThree.high)}). The
+                two tests point opposite ways and neither gap is big, so this starts on three.
               </p>
               <p>
                 The plan adds up the XI&apos;s expected points with the highest counted twice, a tenth of what the three

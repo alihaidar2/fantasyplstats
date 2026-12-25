@@ -36,6 +36,7 @@ const signed = (value: number, digits: number) => {
 /** "−0.1 (−0.6 to +0.4)". */
 const difference = ([value, low, high]: Range, scale = 1, digits = 1) =>
   [signed(value * scale, digits), `(${signed(low * scale, digits)} to ${signed(high * scale, digits)})`] as const;
+const percentOf = (range: Range) => `${Math.round(range[0] * 100)}%`;
 const inText = (range: Range) => difference(range).join(" ");
 
 const TEST_ROWS: { key: keyof typeof TEST.rows; label: string; percent?: boolean }[] = [
@@ -192,15 +193,20 @@ export default function DifferentialsPage() {
         </table>
         <ul className="max-w-prose list-disc space-y-2 pl-5 text-[15px] leading-normal text-fg2">
           <li>
-            In brackets are 95% intervals. Every one includes zero, so no difference is shown either way. At 5% ownership the gap in points was {inText(TEST.at5)}, at 15% it was{" "}
+            In brackets are 95% intervals. All but one include zero, so they show no difference either way. At 5% ownership the gap in points was {inText(TEST.at5)}, at 15% it was{" "}
             {inText(TEST.at15)}.
+          </li>
+          <li>
+            The exception: low-owned players scored 2 or fewer less often. Part of that is that fewer of them didn&apos;t play at all ({percentOf(TEST.didNotPlay[0])} against{" "}
+            {percentOf(TEST.didNotPlay[1])}). It didn&apos;t bring them more points on average that the test can show.
           </li>
           <li>
             Their scores didn&apos;t swing more than popular players&apos; scores. The risk in a differential comes from your rivals not having him, not from the player.
           </li>
           <li>
-            The model rates them too high beside popular players. It had expected them to score more, by {inText(TEST.expectedDifference)} points a gameweek; the popular players
-            made that up. So a higher figure here than a popular player&apos;s isn&apos;t evidence that he will score more.
+            The model may rate them too high beside popular players. It had expected them to score more, by {inText(TEST.expectedDifference)} points a gameweek; they came out{" "}
+            {inText(TEST.rows.points[2])}. The test is too small to say whether that shortfall is chance. So a higher figure here than a popular player&apos;s is weak evidence that
+            he will score more.
           </li>
           <li>
             Expected points did pick better among low-owned players than form did: {TEST.byExpectedPoints[0].toFixed(1)} points a gameweek against {TEST.byForm[0].toFixed(1)}, a

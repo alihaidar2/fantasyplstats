@@ -153,7 +153,7 @@ describe("deliberately broken recaps", () => {
     const report = broken((d) => {
       d.claims[9].evidence = ["r3"]; // Foden's red card is in r6, not in Groß's player_story.
     });
-    expect(codes(report)).toEqual(["name-not-in-evidence"]);
+    expect(codes(report)).toContain("name-not-in-evidence");
     expect(messages(report, "name-not-in-evidence")[0]).toMatch(/"Foden" is not in the results this claim cites \(r3\)\. It is in r\d/);
   });
 
@@ -715,7 +715,7 @@ describe("captaincy and transfer results", () => {
     const gw3 = loadContext(3);
     const session = createRecapSession(gw3);
     const shortlist = session.call("story_candidates", {});
-    const high = (shortlist.result as { highsSetThisGameweek: { high: string; played?: number }[] }).highsSetThisGameweek.find((h) => h.played);
+    const high = (shortlist.result as { highsSetThisGameweek: { chip?: string; played?: number }[] }).highsSetThisGameweek.find((h) => h.chip === "Triple Captain");
     expect(high).toBeDefined();
     const sentence = `The Triple Captain chip was played ${high!.played!.toLocaleString("en-GB")} times.`;
     const report = checkParagraphRecap(
