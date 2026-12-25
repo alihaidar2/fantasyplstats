@@ -125,8 +125,7 @@ describe("the catch-up plan", () => {
     expect(plan(fine, theirs).open.moves[0].in.id).toBe(211);
     // Yours: 211 is the better buy, but he would be a fifth from the club, or a fourth for one of the four.
     const state = stateOf(SQUAD, 0, 1);
-    expect(planBlock(state, data)).toMatch(/more than 3/);
-    expect(planBlock(state, data, "allow")).toBeNull();
+    expect(planBlock(state, data)).toBeNull();
     const view = plan(data, swap(SQUAD, 205, 211));
     expect(view.open.moves.map((m) => m.in.id)).toEqual([212]);
     // Without one of the four there are three.

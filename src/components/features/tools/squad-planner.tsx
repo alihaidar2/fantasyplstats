@@ -1252,7 +1252,7 @@ function Issues({ issues, complete }: Readonly<{ issues: SquadIssue[]; complete:
   const label: Record<SquadIssue["severity"], string> = { error: "Rule broken", todo: "To do", warning: "Check" };
   const done = complete && (
     <p className="flex items-center gap-2 text-base font-[650]">
-      <span aria-hidden>✓</span> Your squad meets every FPL rule
+      <span aria-hidden>✓</span> {issues.some((i) => i.code === "club-limit") ? "Your squad is complete" : "Your squad meets every FPL rule"}
     </p>
   );
   if (issues.length === 0) {

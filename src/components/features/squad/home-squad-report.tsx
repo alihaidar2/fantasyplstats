@@ -100,6 +100,7 @@ export function HomeSquadReport({ saved, version, deadlines }: Readonly<{ saved:
           {report.gameweek !== null && `For Gameweek ${report.gameweek}. `}
           {savedLine(saved.at, deadlines, now)}
           {report.planned > 0 && ` Counts your ${count(report.planned, "planned transfer")}${report.hit > 0 ? `, before their ${report.hit}-point hit` : ""}.`}
+          {report.overLimit && ` ${report.overLimit}`}
           {report.own > 0 && ` Uses your own figures for ${count(report.own, "player")}.`}
         </>
       }
