@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 17,
   "deadline": "2026-12-26T11:00:00.000Z",
-  "updatedAt": "2026-12-24T20:00:56.976Z",
+  "updatedAt": "2026-12-25T09:07:33.561Z",
   "model": "claude-sonnet-5-5",
   "calls": [
     {
@@ -258,20 +258,28 @@
       "creatorId": "fpl-raptor",
       "status": "provisional",
       "episode": {
-        "title": "BUY ROGERS & THIAGO? 🚀 | MY FPL GW17 TRANSFER PLANS 🚨 | Fantasy Premier League Tips 2026/27",
-        "url": "https://traffic.megaphone.fm/COMG3014810005.mp3",
-        "published": "2026-12-20T19:45:00.000Z"
+        "title": "MERRY CHRISTMAS 🎄| MY FPL GW17 FINAL DECISIONS 🤔 | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG7081779911.mp3",
+        "published": "2026-12-25T07:30:00.000Z"
       },
       "transfersOut": [
         {
-          "id": 68,
-          "name": "Tavernier"
+          "id": 166,
+          "name": "N.Jackson"
+        },
+        {
+          "id": 496,
+          "name": "Kinsky"
         }
       ],
       "transfersIn": [
         {
-          "id": 40,
-          "name": "Rogers"
+          "id": 106,
+          "name": "Thiago"
+        },
+        {
+          "id": 497,
+          "name": "Dubravka"
         }
       ],
       "captain": {
@@ -280,15 +288,23 @@
       },
       "viceCaptain": null,
       "chip": "none",
-      "notes": "3 FTs, 1.6m. Tavernier to Rogers is the likeliest move. He is also tempted by bigger moves: Tavernier and Jackson to Rogers and Tiago (unaffordable), Palmer and Barry, or a triple move that also sells Ødegaard. Unlikely to free hit in GW17; GW18 or 19 more likely.",
+      "notes": "Already made Tavernier to Rogers this week. Still has two transfers he \"probably\" will use: Thiago in for Jackson, funded (needs £0.5m) by Kinsky to Dúbravka (most likely) or alternatively Vuskovic to Ajer. Thiago is preferred to João Pedro. Free Hit is still available but not used. No vice-captain named.",
       "evidence": [
         {
-          "at": "19:20",
-          "text": "Tavenir to Rogers does just make the most sense."
+          "at": "34:46",
+          "text": "if I put Tiago in for Jackson, you will see that I can't afford that, right?"
         },
         {
-          "at": "13:12",
-          "text": "Harland will probably be my captain again because I just don't think there is a standout alternative."
+          "at": "34:58",
+          "text": "right now is to do Kintzky to the Bravka."
+        },
+        {
+          "at": "34:41",
+          "text": "I want Tiago. I think I also want Jau Pedro, but I think I am leaning towards Tiago."
+        },
+        {
+          "at": "23:35",
+          "text": "for me I am going to be catening Erling Harlan"
         }
       ]
     }
