@@ -162,8 +162,9 @@ export function TeamName({ player }: Readonly<{ player: Pick<HubPlayer, "team" |
 export function PlayerCell({
   player,
   showAvailability = true,
+  flag = <AvailabilityFlag availability={player.availability} />,
   children,
-}: Readonly<{ player: HubPlayer; showAvailability?: boolean; children?: React.ReactNode }>) {
+}: Readonly<{ player: HubPlayer; showAvailability?: boolean; /** Instead of the build's flag: one that keeps up with FPL's news. */ flag?: React.ReactNode; children?: React.ReactNode }>) {
   const link = (
     <Link href={playerPath(player)} prefetch={false} title={player.fullName}>
       {player.name}
@@ -182,7 +183,7 @@ export function PlayerCell({
       ) : (
         link
       )}
-      {showAvailability && !children && <AvailabilityFlag availability={player.availability} />}
+      {showAvailability && !children && flag}
     </span>
   );
 }

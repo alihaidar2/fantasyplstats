@@ -118,6 +118,25 @@
 .sort {
   display: none;
 }
+/* When the figures are from, and what is new: room for its longest words, so the table never moves. */
+.news {
+  min-height: 42px;
+  padding: 0 4px 6px;
+  color: var(--subtle);
+  font-size: 14px;
+  line-height: 18px;
+}
+.news:focus {
+  outline: 0;
+}
+.news button {
+  min-height: 24px;
+  margin: -3px 0;
+  color: var(--fg);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 /* The compact-rows switch: a small pill, in ink when on. */
 .compactButton {
   display: inline-flex;
@@ -325,6 +344,9 @@
 .wrap :global(.flag) {
   margin-left: -3px;
 }
+.wrap :global(.flag-new) {
+  margin-left: 0;
+}
 /* Ownership: a small bar beside the figure. */
 .wrap :global(.ob) {
   display: flex;
@@ -466,6 +488,12 @@
 
 /* ─── Narrower screens ─── */
 
+@media (width >= 77.5rem) {
+  .news {
+    min-height: 24px;
+  }
+}
+
 @media (width < 77.5rem) {
   .wrap {
     overflow-x: auto;
@@ -476,6 +504,10 @@
 }
 
 @media (width < 48rem) {
+  .news {
+    min-height: 78px;
+    padding: 0 2px 6px;
+  }
   .search label {
     height: 54px;
     border-radius: 18px;
@@ -614,6 +646,9 @@
     grid-column: 3;
     margin: 0;
   }
+  .wrap :global(.flag-new) {
+    margin-right: 2px;
+  }
   .wrap :global(.s) {
     display: block;
     grid-column: 2;
@@ -667,5 +702,24 @@
   }
   .compact .wrap :global(.pn) a {
     line-height: 1.25;
+  }
+}
+
+/* The narrowest phones: the flag is a badge on the shirt, opposite the star, so the name keeps its room. */
+@media (width < 22.5rem) {
+  .wrap :global(.pn) {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+  .wrap :global(.pn .shirt-tile) {
+    grid-column: 1;
+  }
+  .wrap :global(.pn .flag) {
+    z-index: 1;
+    grid-column: 1;
+    align-self: start;
+    justify-self: start;
+    margin: 4px 0 0 1px;
+    scale: 0.8;
+    pointer-events: none;
   }
 }

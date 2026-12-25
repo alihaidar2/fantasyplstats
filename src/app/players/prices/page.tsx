@@ -16,9 +16,11 @@ import {
   type Column,
   TeamName,
 } from "@/components/features/players-hub/hub-ui";
+import { PriceNews } from "@/components/features/players-hub/price-news";
+import { FlagNow, PriceMoved, PriceNow, type Built } from "@/components/features/news/news-figures";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import { getSnapshot } from "@/lib/data";
-import { currentGameweek, formatUpdatedAt, seasonOfEvents } from "@/lib/fpl";
+import { currentGameweek, formatFrom, seasonOfEvents } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
 import { loadRecentPriceDays } from "@/lib/price-record-pages";
 import { projectionArchiveDir } from "@/lib/projection-pages";
@@ -32,8 +34,11 @@ import {
   type PriceLogRow,
   type PriceRow,
 } from "@/lib/stats/players-hub";
+import { builtPrices } from "@/lib/stats/table-news";
 
 const PATH = PLAYERS_HUB_PATHS.prices;
+
+const tenths = (millions: number) => Math.round(millions * 10);
 
 export const metadata: Metadata = pageMetadata({
   title: "FPL price changes: risers and fallers",
@@ -42,51 +47,56 @@ export const metadata: Metadata = pageMetadata({
   path: PATH,
 });
 
-const player: Column<PriceRow> = { header: "Player", cell: (p) => <PlayerCell player={p} /> };
-const team: Column<PriceRow> = { header: "Club", tone: "muted", bare: true, cell: (p) => <TeamName player={p} /> };
-const price: Column<PriceRow> = { header: "Price", numeric: true, cell: (p) => formatPrice(p.price) };
-const changeEvent: Column<PriceRow> = {
-  header: "Change",
-  title: "Price change since the last deadline",
-  numeric: true,
-  cell: (p) => <Signed sign={signOf(p.changeEvent, 1)}>{formatPriceChange(p.changeEvent)}</Signed>,
-};
-const changeStart: Column<PriceRow> = {
-  header: "Season",
-  title: "Price change since the start of the season",
-  numeric: true,
-  cell: (p) => <Signed sign={signOf(p.changeStart, 1)}>{formatPriceChange(p.changeStart)}</Signed>,
-};
-const owned: Column<PriceRow> = {
-  header: "Owned by",
-  title: "Percentage of FPL managers who own the player",
-  numeric: true,
-  cell: (p) => formatOwnership(p.ownership),
-};
-const net: Column<PriceRow> = {
-  header: "Net",
-  title: "Transfers in minus out since the last deadline",
-  numeric: true,
-  cell: (p) => <Signed sign={signOf(p.netTransfers)}>{formatSignedInteger(p.netTransfers)}</Signed>,
-};
-const transfers: Column<PriceRow>[] = [
-  { header: "In", title: "Transfers in since the last deadline", numeric: true, cell: (p) => formatNumber(p.transfersIn) },
-  { header: "Out", title: "Transfers out since the last deadline", numeric: true, cell: (p) => formatNumber(p.transfersOut) },
-];
+/** The lists' columns. Flags and prices keep up with FPL's news since the build; transfers and ownership are the build's. */
+function priceColumns(built: Built) {
+  const player: Column<PriceRow> = { header: "Player", cell: (p) => <PlayerCell player={p} flag={<FlagNow id={p.id} built={built} flag={p.availability ?? undefined} />} /> };
+  const team: Column<PriceRow> = { header: "Club", tone: "muted", bare: true, cell: (p) => <TeamName player={p} /> };
+  const price: Column<PriceRow> = { header: "Price", numeric: true, cell: (p) => <PriceNow id={p.id} built={built} price={tenths(p.price)} /> };
+  const changeEvent: Column<PriceRow> = {
+    header: "Change",
+    title: "Price change since the last deadline",
+    numeric: true,
+    cell: (p) => <PriceMoved id={p.id} built={built} price={tenths(p.price)} change={tenths(p.changeEvent)} />,
+  };
+  const changeStart: Column<PriceRow> = {
+    header: "Season",
+    title: "Price change since the start of the season",
+    numeric: true,
+    cell: (p) => <PriceMoved id={p.id} built={built} price={tenths(p.price)} change={tenths(p.changeStart)} />,
+  };
+  const owned: Column<PriceRow> = {
+    header: "Owned by",
+    title: "Percentage of FPL managers who own the player",
+    numeric: true,
+    cell: (p) => formatOwnership(p.ownership),
+  };
+  const net: Column<PriceRow> = {
+    header: "Net",
+    title: "Transfers in minus out since the last deadline",
+    numeric: true,
+    cell: (p) => <Signed sign={signOf(p.netTransfers)}>{formatSignedInteger(p.netTransfers)}</Signed>,
+  };
+  const transfers: Column<PriceRow>[] = [
+    { header: "In", title: "Transfers in since the last deadline", numeric: true, cell: (p) => formatNumber(p.transfersIn) },
+    { header: "Out", title: "Transfers out since the last deadline", numeric: true, cell: (p) => formatNumber(p.transfersOut) },
+  ];
 
-/** The column a list is about: bolder, and beside the player on a phone. */
-const key = (column: Column<PriceRow>): Column<PriceRow> => ({ ...column, strong: true, phone: "key" });
+  /** The column a list is about: bolder, and beside the player on a phone. */
+  const key = (column: Column<PriceRow>): Column<PriceRow> => ({ ...column, strong: true, phone: "key" });
 
-const THIS_WEEK: Column<PriceRow>[] = [player, team, price, key(changeEvent), changeStart, owned, ...transfers, net];
-const SEASON: Column<PriceRow>[] = [
-  player,
-  team,
-  { header: "Start", title: "Price at the start of the season", numeric: true, cell: (p) => formatPrice(p.startPrice) },
-  price,
-  key(changeStart),
-  owned,
-];
-const TRANSFERS: Column<PriceRow>[] = [player, team, price, changeEvent, owned, ...transfers, key(net)];
+  const THIS_WEEK: Column<PriceRow>[] = [player, team, price, key(changeEvent), changeStart, owned, ...transfers, net];
+  const SEASON: Column<PriceRow>[] = [
+    player,
+    team,
+    { header: "Start", title: "Price at the start of the season", numeric: true, cell: (p) => formatPrice(p.startPrice) },
+    price,
+    key(changeStart),
+    owned,
+  ];
+  const TRANSFERS: Column<PriceRow>[] = [player, team, price, changeEvent, owned, ...transfers, key(net)];
+
+  return { THIS_WEEK, SEASON, TRANSFERS };
+}
 
 const NIGHT: Column<PriceLogRow>[] = [
   { header: "Player", cell: (p) => <PlayerCell player={p} /> },
@@ -130,8 +140,11 @@ function List({
 export default function PricesPage() {
   const { bootstrap, generatedAt } = getSnapshot();
   const prices = buildPriceChanges(bootstrap);
+  const season = seasonOfEvents(bootstrap.events);
+  const built: Built = { season: season ?? "", at: generatedAt };
+  const { THIS_WEEK, SEASON, TRANSFERS } = priceColumns(built);
   // Empty until the daily price record has two days to compare: the section is then left out.
-  const nights = buildPriceLog(loadRecentPriceDays(projectionArchiveDir(), seasonOfEvents(bootstrap.events)), bootstrap);
+  const nights = buildPriceLog(loadRecentPriceDays(projectionArchiveDir(), season), bootstrap);
   const gameweek = currentGameweek(bootstrap.events);
   const sinceShort = gameweek ? `Since GW${gameweek} deadline` : "Before the first deadline";
   const since = gameweek ? `since the Gameweek ${gameweek} deadline` : "before the first deadline";
@@ -150,8 +163,8 @@ export default function PricesPage() {
       }
       note={
         <>
-          As of <time dateTime={generatedAt}>{formatUpdatedAt(generatedAt)}</time>. These are changes FPL has
-          already made; this page doesn&apos;t predict the next ones.
+          These are changes FPL has already made; this page doesn&apos;t predict the next ones. Transfers and ownership are from{" "}
+          <time dateTime={generatedAt}>{formatFrom(generatedAt)}</time>.
         </>
       }
       aside={
@@ -164,6 +177,8 @@ export default function PricesPage() {
         />
       }
     >
+      <PriceNews built={built} prices={builtPrices(bootstrap.elements)} />
+
       <Section
         id="this-gameweek"
         title="This gameweek"

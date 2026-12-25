@@ -639,6 +639,11 @@ const updatedFormat = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+const shortFormat = new Intl.DateTimeFormat("en-GB", { timeZone: UK_TIME_ZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** "21 Nov, 17:20", in UK time: when a page's figures are from, where there is little room. */
+export const formatFrom = (iso: string): string => shortFormat.format(new Date(iso));
+
 /** "21 Nov 2026, 17:20 UK time". Fixed to UK time so builds are reproducible. */
 export function formatUpdatedAt(iso: string): string {
   return `${updatedFormat.format(new Date(iso))} UK time`;

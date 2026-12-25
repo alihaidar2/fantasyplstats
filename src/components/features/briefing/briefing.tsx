@@ -10,7 +10,8 @@ import { EmptyCard, EmptyLine } from "@/components/common/empty-card";
 import { fdr, FxKey } from "@/components/common/fx";
 import { IntentLink } from "@/components/common/intent-link";
 import { Shirt } from "@/components/common/shirt";
-import { FlaggedPlayers, PriceNow, type Built } from "./briefing-news";
+import type { Built } from "@/components/features/news/news-figures";
+import { FlaggedPlayers } from "./briefing-news";
 import { Countdown } from "@/components/features/home/countdown";
 import {
   CARD,
@@ -541,7 +542,7 @@ export function PricesBlock({ prices, built }: { prices: BriefingPrices; built: 
         title="Prices on the move"
         note={prices.sinceGameweek ? `Since the Gameweek ${prices.sinceGameweek} deadline` : "Since the last deadline"}
       />
-      <PricesPanel data={prices} figure={(m) => <PriceNow id={m.id} price={m.price} change={m.change} built={built} />} />
+      <PricesPanel data={prices} built={built} />
     </section>
   );
 }
