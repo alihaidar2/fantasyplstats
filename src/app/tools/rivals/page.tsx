@@ -6,6 +6,7 @@ import { settledGameweeks } from "@/lib/fpl";
 import { playerExpected } from "@/lib/projection-pages";
 import { seasonOf } from "@/lib/recap/context";
 import { buildRivalExample, gameweekScores } from "@/lib/rival-example";
+import { openKickoffs } from "@/lib/stats/live-feed";
 import { TOOLS_PATHS } from "@/lib/stats/tools";
 
 export const metadata: Metadata = pageMetadata({
@@ -29,6 +30,7 @@ export default function RivalsPage() {
       version={snapshot.generatedAt}
       season={seasonOf(snapshot)}
       settled={settled}
+      kickoffs={openKickoffs(snapshot.fixtures, [settled + 1, settled + 2])}
       example={buildRivalExample(snapshot.bootstrap, playerExpected(snapshot), scored, snapshot.fixtures)}
     />
   );

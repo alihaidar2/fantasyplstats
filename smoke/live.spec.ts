@@ -222,6 +222,35 @@ test("the mini-league hub re-ranks the league while a match is in play", async (
   await expect.poll(asked).toBeGreaterThan(soFar);
 });
 
+test("the mini-league hub keeps asking when the points are still last gameweek's", async ({ page }) => {
+  await page.clock.install();
+  const last = sampleGameweek(GW - 1, []);
+  let asked = 0;
+  // What the API says for a while after a deadline, then the new gameweek.
+  await page.route("**/api/live", (route) => {
+    const now = Date.now();
+    return route.fulfill({ json: asked++ < 2 ? { ...packLiveFeed({ ...last, fetchedAt: now - 20_000 }), season, sentAt: now } : feedAt(now) });
+  });
+  const picks = loadTools().players.slice(0, 15).map((p, i) => [p.id, i === 0 ? 2 : i < 11 ? 1 : 0]);
+  const team = (entry: number) => ({ entry, team: `Team ${entry}`, rank: entry, total: 500 - entry, chip: null, cost: 0, picks });
+  const league = { id: 5, name: "Sample league", size: 2, rank: 1 };
+  await page.route("**/api/entry/1", (route) => route.fulfill({ json: { id: 1, team: "Team 1", manager: "Sam Sample", leagues: [league], publicLeagues: 0 } }));
+  await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek: GW, league, you: team(1), rivals: [team(2)], missing: 0 } }));
+  await page.route("**/api/league-history?*", (route) => route.fulfill({ json: { error: "fpl_unavailable" } }));
+  await page.goto(PATHS.rivals);
+  await page.getByLabel("FPL team id").fill("1");
+  await page.getByRole("button", { name: "Find my leagues" }).click();
+  await page.getByRole("button", { name: /Sample league/ }).click();
+  await expect(page.getByText(`The points for Gameweek ${GW} aren't in yet. This page keeps checking.`)).toBeVisible();
+  await expect(async () => {
+    await page.clock.runFor(MINUTE);
+    await expect(page.getByRole("heading", { name: "Live table" })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  expect(asked).toBe(3);
+  await page.getByRole("tab", { name: "Players" }).click();
+  await expect(page.getByText("As named at the deadline.")).toBeVisible();
+});
+
 test("the mini-league hub's recap: a settled gameweek in lines to copy, share or select", async ({ page, context }) => {
   await allowClipboard(context);
   // The phone's share sheet, which this browser doesn't have.

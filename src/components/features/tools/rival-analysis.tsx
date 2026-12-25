@@ -53,12 +53,15 @@ export default function RivalAnalysis({
   version,
   season,
   settled,
+  kickoffs,
   example,
 }: Readonly<{
   version: string;
   season: string;
   /** The newest gameweek whose points were final when the page was built; 0 before the first. */
   settled: number;
+  /** The kick-offs still to come when the page was built. */
+  kickoffs: readonly number[];
   example: RivalExample | null;
 }>) {
   const input = React.useRef<HTMLInputElement>(null);
@@ -262,6 +265,7 @@ export default function RivalAnalysis({
             history={history}
             version={version}
             settled={settled}
+            kickoffs={kickoffs}
             rival={rival}
             onRival={pickRival}
             onRetryHistory={() => league !== null && void loadHistory(rivals.data.you.entry, league)}

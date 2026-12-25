@@ -16,8 +16,6 @@ import type { LiveState } from "@/lib/stats/live-poller";
 import type { RivalsAnswer } from "@/lib/stats/rivals";
 import { CHIP_LABELS, nameOf, number, Player, plural, STACK, type LeagueData } from "./league-ui";
 
-// The page has no points of its own, so it asks once even with nothing on.
-const FOLLOW = { kickoffs: [], always: true };
 // The example has its own made-up gameweek and asks for nothing.
 const QUIET = { kickoffs: [] };
 
@@ -26,11 +24,12 @@ export type SeasonStatus = "loading" | "error" | "ready";
 export interface HubLive {
   /**
    * - loading: no answer yet.
-   * - missed: the feed can't be read, or is about an older gameweek.
+   * - missed: the feed can't be read.
+   * - behind: the feed is still on an earlier gameweek than the teams, as it can be for a while after a deadline.
    * - moved: the feed is on a later gameweek than the teams.
    * - ready: `league`, `cheer` and `facts` are there.
    */
-  status: "loading" | "missed" | "moved" | "ready";
+  status: "loading" | "missed" | "behind" | "moved" | "ready";
   league: LiveLeague | null;
   cheer: Cheer | null;
   facts: GameweekFacts | null;
@@ -39,9 +38,13 @@ export interface HubLive {
   top: boolean;
 }
 
-/** The hub's one follower of the live feed. `example` is a made-up feed that takes its place. */
-export function useHubLive(answer: RivalsAnswer, data: LeagueData, seasons: LeagueSeasons | null, example: LiveFeed | null | undefined): HubLive {
-  const state = useLive(example ? QUIET : FOLLOW, data.season);
+/**
+ * The hub's one follower of the live feed. `example` is a made-up feed that takes its place. The page has no
+ * points of its own, so it asks even with nothing on, until the feed is about the teams' gameweek; `kickoffs`
+ * (openKickoffs) are why a tab left open over a deadline asks again and finds the next one.
+ */
+export function useHubLive(answer: RivalsAnswer, data: LeagueData, seasons: LeagueSeasons | null, kickoffs: readonly number[], example: LiveFeed | null | undefined): HubLive {
+  const state = useLive(example ? QUIET : { kickoffs, always: true, gameweek: answer.gameweek }, data.season);
   const made = React.useMemo(() => (example ? unpackLiveFeed(example) : null), [example]);
   const feed = made ?? state.data;
   const current = feed?.live.gameweek === answer.gameweek ? feed : null;
@@ -52,7 +55,7 @@ export function useHubLive(answer: RivalsAnswer, data: LeagueData, seasons: Leag
     return { facts, league: liveLeague(answer, projectedPoints(current), facts, position, seasons), cheer: cheerFor(answer, facts, position) };
   }, [current, answer, data, seasons]);
   if (worked) return { status: "ready", ...worked, state, top: worked.facts.inPlay };
-  const status = feed && feed.live.gameweek > answer.gameweek ? "moved" : state.status === "failing" || feed ? "missed" : "loading";
+  const status = feed && feed.live.gameweek > answer.gameweek ? "moved" : state.status === "failing" ? "missed" : feed ? "behind" : "loading";
   return { status, league: null, cheer: null, facts: null, state, top: false };
 }
 
@@ -165,6 +168,8 @@ function LiveTable({
           <LiveLine state={state} builtAt={new Date(state.feed.fetchedAt).toISOString()} />
         ) : live.status === "moved" ? (
           `A new gameweek has begun since these teams were read. FPL shows everyone's Gameweek ${answer.gameweek + 1} team some time after the deadline: reload the page in a while to see them.`
+        ) : live.status === "behind" ? (
+          `The points for Gameweek ${answer.gameweek} aren't in yet. This page keeps checking.`
         ) : live.status === "missed" ? (
           "The gameweek's points can't be read right now. The rest of the page still works."
         ) : (

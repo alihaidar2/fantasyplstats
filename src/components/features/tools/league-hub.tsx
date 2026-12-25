@@ -96,11 +96,14 @@ function scope(answer: RivalsAnswer): string {
     .join(" ");
 }
 
+const NO_KICKOFFS: readonly number[] = [];
+
 export function LeagueHub({
   answer,
   history,
   data,
   settled,
+  kickoffs = NO_KICKOFFS,
   rival: wanted,
   onRival,
   onRetryHistory,
@@ -112,6 +115,8 @@ export function LeagueHub({
   data: LeagueData;
   /** The newest gameweek whose points are final, as this build knew it. */
   settled: number;
+  /** The kick-offs still to come when the page was built (openKickoffs). */
+  kickoffs?: readonly number[];
   /** The rival chosen before; anyone not in the league any more is ignored. */
   rival: number | null;
   onRival: (entry: number) => void;
@@ -156,7 +161,7 @@ export function LeagueHub({
   }, [history, answer, settled]);
 
   // The gameweek as it is being played: above everything during it, in the League part otherwise.
-  const live = useHubLive(answer, data, seasons, liveExample);
+  const live = useHubLive(answer, data, seasons, kickoffs, liveExample);
   const liveNow = <LeagueLive live={live} answer={answer} data={data} seasonStatus={history.status} example={example} />;
 
   const captain = comparison.captains.find((c) => c.yours);
@@ -236,7 +241,7 @@ export function LeagueHub({
         {part === "season" && needsSeason((s) => <LeagueSeason {...s} rival={rival} />)}
         {part === "recap" && needsSeason((s) => <LeagueRecap {...s} answer={answer} data={data} live={live.state} />)}
         {part === "chips" && needsSeason((s) => <LeagueChips {...s} season={data.season} />)}
-        {part === "players" && <LeaguePlayers comparison={comparison} data={data} gameweek={answer.gameweek} />}
+        {part === "players" && <LeaguePlayers comparison={comparison} data={data} gameweek={answer.gameweek} inPlay={live.facts !== null && !live.facts.over} />}
       </div>
     </div>
   );
