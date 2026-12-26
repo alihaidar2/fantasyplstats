@@ -267,6 +267,7 @@ describe("who to cheer for", () => {
       "A Saka assist gains you 3 on 3 rivals and costs you 3 against 3 more.",
     );
     expect(swingWords("Saka", "goal", [swing(1, 0)])).toBe("A Saka goal changes nothing for you.");
+    expect(swingWords("Ødegaard", "goal", [swing(1, 0)])).toBe("An Ødegaard goal changes nothing for you.");
   });
 
   it("is ready before the first kick-off, from the picks alone", () => {

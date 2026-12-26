@@ -10,9 +10,9 @@ import { openKickoffs } from "@/lib/stats/live-feed";
 import { TOOLS_PATHS } from "@/lib/stats/tools";
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL mini-league hub: rivals, title race and chips",
+  title: "FPL mini-league hub: live table, rivals and title race",
   description:
-    "Your FPL mini-league in one place: the title race, a weekly recap to share, a head to head with any rival, chips left, and who your rivals own that you don't.",
+    "Your FPL mini-league in one place: a live table, who to cheer for, the title race, a recap to share, head to heads, chips left and what your rivals own.",
   path: TOOLS_PATHS.rivals,
 });
 

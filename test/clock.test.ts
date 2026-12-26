@@ -176,10 +176,12 @@ describe("the deadline archive", () => {
   const deadline = at("2027-01-16T11:00:00Z");
   const on = { startsArchive: true };
 
-  it("is left alone for now", () => {
-    // Turning it on is a decision for after 26 December 2026, 12:00 UTC: docs/clock.md.
-    expect(CLOCK_STARTS_DEADLINE_ARCHIVE).toBe(false);
-    for (const hours of [71, 23, 5, 3]) expect(due(plus(deadline, -hours * HOUR))).not.toContain("archive");
+  it("is started by the clock, unless the switch is off", () => {
+    expect(CLOCK_STARTS_DEADLINE_ARCHIVE).toBe(true);
+    for (const hours of [71, 23, 5, 3]) {
+      expect(due(plus(deadline, -hours * HOUR))).toContain("archive");
+      expect(due(plus(deadline, -hours * HOUR), {}, { startsArchive: false })).not.toContain("archive");
+    }
   });
 
   it("would be started at each mark when no run has come since, and never beside another", () => {
@@ -259,7 +261,8 @@ describe("a simulated clock", () => {
     expect(of(out, "topManagers")[1].toISOString()).toMatch(/^2026-12-26T11:4[5-9]/);
     expectOneAtATime(out);
     expect(perDay(out)).toBeLessThan(RUNNER_LIMITS.dispatchesPerDay);
-    expect(of(out, "archive")).toEqual([]);
+    // The capture of 4 hours before the deadline, late, and the next gameweek's first, 72 hours before.
+    expect(of(out, "archive")).toEqual([at("2026-12-26T08:00:00Z"), at("2026-12-26T18:00:00Z")]);
   });
 
   it("is never up in a week without matches, but starts what is due when its cron comes by", async () => {

@@ -93,7 +93,7 @@ export default function CreatorsPage() {
             <Sec
               id="calls"
               title="Each creator’s call"
-              note={latest.missing.length > 0 && !latest.lastSeason ? `Final teams first. No team episode yet from ${latest.missing.join(", ")}.` : "Final teams first."}
+              note={latest.missing.length > 0 && !latest.lastSeason ? `Final teams first. No clear call yet from ${latest.missing.join(", ")}.` : "Final teams first."}
             >
               <CallCards calls={latest.calls} />
             </Sec>
