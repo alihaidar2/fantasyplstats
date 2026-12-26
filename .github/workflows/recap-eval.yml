@@ -90,6 +90,23 @@ jobs:
       - name: 📦 Install dependencies
         run: npm ci
 
+      # The tracked managers' real teams, for the elite_managers tool. Optional:
+      # without them the recap is written from FPL data alone, so a failure
+      # here never stops it. The deploy workflow saves this cache after every
+      # build, so there is usually nothing left to fetch.
+      - name: ♻️ Restore previous manager teams
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: .data/managers.json
+          key: fpl-managers-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fpl-managers-
+
+      - name: 🧑‍🤝‍🧑 Fetch manager teams
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npm run fetch:managers
+
       # Fails early, before any token is requested, if the run can't sign in:
       # not started from master (the federation rule would refuse it) or a
       # repository variable is missing. Then fetches the first token and saves

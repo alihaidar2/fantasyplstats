@@ -1,7 +1,8 @@
 // Reads one creator's calls out of an episode transcript with a model, then
 // checks them before anything is saved:
 //   - every player resolves to exactly one FPL player (a club can settle ties),
-//   - every pick cites a quote that is really in the transcript,
+//   - every pick cites a quote that is really in the transcript, and when the
+//     transcript has speaker labels, one said by the creator's own voice,
 //   - nobody is both bought and sold, and the captain is someone they'd own.
 // On a failed check the model gets one retry with the errors; after that the
 // call is dropped rather than saved wrong.
@@ -15,6 +16,7 @@ import type { ToolDefinition } from "../recap/session";
 import { CHIPS, type CreatorCall, type PlayerRef } from "./calls";
 import type { TeamEpisode } from "./feed";
 import type { CreatorFeed } from "./sources";
+import { parseTranscript } from "./speakers";
 
 const pickSchema = z.object({
   player: z.string().min(1).describe("The player's usual name, spelled correctly, e.g. \"Calvert-Lewin\" (transcripts misspell names)."),
@@ -25,6 +27,11 @@ const pickSchema = z.object({
 
 const submitSchema = z.object({
   mentioned: z.boolean().describe("False when this creator doesn't share their own moves in the episode."),
+  speaker: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('The creator\'s speaker label, e.g. "S2". Required when the transcript has labels and mentioned is true.'),
   status: z.enum(["final", "provisional"]).describe("final if they've settled on it; provisional if they're still deciding."),
   transfersOut: z.array(pickSchema),
   transfersIn: z.array(pickSchema),
@@ -55,7 +62,25 @@ export function submitTool(): ToolDefinition {
   };
 }
 
-export function systemPrompt(creator: CreatorFeed, gameweek: number): string {
+/** What the model is told about who is speaking, with and without speaker labels in the transcript. */
+function speakerRules(name: string, labelled: boolean): string[] {
+  if (!labelled) {
+    return [
+      `Several people may speak, and the transcript doesn't say who. Record a move only when the transcript shows it is ${name}'s own (they're named, or the host hands over to them). If you'd be guessing which speaker is ${name}, submit with mentioned false.`,
+    ];
+  }
+  return [
+    'Each transcript line starts with a speaker label after its timestamp, like "[12:34] S2: ...". Labels come from the sound of the voices: S1 and S2 are different people, and the same label is the same person throughout. They are numbered in the order the voices are first heard, adverts included, so the numbers say nothing about who is who.',
+    `First work out which label is ${name}: how the hosts introduce and address each other (someone who says "over to you, Sam" is not Sam, and the next label to answer usually is), who says "my team" when it is ${name}'s turn, and on a solo show the one label that does nearly all the talking. Hosts' names are misspelled by the transcript too, often as ordinary words that sound alike. Give that label as speaker.`,
+    `Then record only moves said by that label about their own team, and quote only that label's lines. A quote may run across lines only when they all have that label. Another host's words are never evidence, even when they are talking about ${name}'s team.`,
+    `${name} may not be on the episode at all: others sometimes read out an absent host's team or message. Then no label is ${name}: submit with mentioned false.`,
+    `If you can't tell which label is ${name}, or you'd be guessing, submit with mentioned false.`,
+    "The labels can be a word or two off where one voice takes over from another: when a line doesn't fit its label, don't rely on it.",
+  ];
+}
+
+/** `labelled`: whether the transcript's lines carry speaker labels. */
+export function systemPrompt(creator: CreatorFeed, gameweek: number, labelled = false): string {
   return [
     `You read a Fantasy Premier League podcast transcript and record ${creator.name}'s own plans for gameweek ${gameweek}:`,
     "the players they're selling and buying, their captain and vice-captain, and any chip.",
@@ -67,7 +92,7 @@ export function systemPrompt(creator: CreatorFeed, gameweek: number): string {
     "Each pick needs a quote and its mm:ss timestamp from the transcript line it's on.",
     "When they name no transfers and no captain (they're rolling the transfer, or haven't decided), give planQuote: the words where they say so.",
     "Give a club only when two players share the name, and take it from the transcript, not from memory: players move.",
-    `Several people may speak, and the transcript doesn't say who. Record a move only when the transcript shows it is ${creator.name}'s own (they're named, or the host hands over to them). If you'd be guessing which speaker is ${creator.name}, submit with mentioned false.`,
+    ...speakerRules(creator.name, labelled),
     "Mark the call provisional when they're still deciding, or a move depends on news.",
     `If ${creator.name} doesn't share their own plans, submit with mentioned false and empty lists.`,
     `Reply only by calling ${SUBMIT_TOOL}.`,
@@ -81,6 +106,15 @@ export function normaliseForQuote(text: string): string {
 
 /** The fewest words a quote may have to count as evidence. */
 export const MIN_QUOTE_WORDS = 3;
+
+/** Timestamps and speaker labels copied along with a quote: they aren't words anyone said. */
+const LINE_PREFIXES = /\[\d{1,3}:\d{2}\]\s*(?:S\d{1,2}:\s)?|^\s*S\d{1,2}:\s/g;
+
+/** "77:24" as seconds; 0 when it isn't a time. */
+function secondsOf(at: string | null): number {
+  const m = at?.match(/^(\d{1,3}):(\d{2})$/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+}
 
 export interface PlayerInfo {
   id: number;
@@ -106,35 +140,79 @@ export interface CheckResult {
 export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): CheckResult {
   const errors: string[] = [];
   const index = createNameIndex(ctx.names);
-  const lines = ctx.transcript.split("\n").map((line) => {
-    const m = line.match(/^\[(\d{1,3}:\d{2})\]\s*(.*)$/);
-    return { at: m?.[1] ?? null, text: normaliseForQuote(m ? m[2] : line) };
-  });
-  // Timestamps left out, so a quote can run across two lines.
-  const transcript = lines.map((l) => l.text).filter(Boolean).join(" ");
+  // The transcript as one string of words, so a quote can run across lines,
+  // and where in it each line sits.
+  let transcript = "";
+  const lines: { at: string | null; speaker: string | null; from: number; to: number }[] = [];
+  for (const line of parseTranscript(ctx.transcript)) {
+    const text = normaliseForQuote(line.text);
+    if (!text) continue;
+    if (transcript) transcript += " ";
+    lines.push({ at: line.at, speaker: line.speaker, from: transcript.length, to: transcript.length + text.length });
+    transcript += text;
+  }
+  const labels = new Set(lines.flatMap((l) => (l.speaker ? [l.speaker] : [])));
+  const speaker = submitted.speaker?.trim().toUpperCase() || null;
+  if (submitted.mentioned && labels.size && (!speaker || !labels.has(speaker))) {
+    errors.push(
+      speaker
+        ? `speaker: "${submitted.speaker}" is not a label in the transcript. Give the creator's label, or submit with mentioned false if you can't tell which it is.`
+        : "speaker: this transcript has speaker labels. Give the creator's, or submit with mentioned false if you can't tell which it is.",
+    );
+  }
   const evidence: CreatorCall["evidence"] = [];
   const shortNames = new Map([...ctx.teamsByShortName].map(([short, id]) => [id, short]));
 
-  /** Checks a quote is in the transcript and keeps it, stamped with the line it starts on. */
-  const keepQuote = (quoted: string, what: string): void => {
+  /** Every place the words appear, as the lines each one touches. */
+  const placesOf = (quote: string) => {
+    const places: (typeof lines)[] = [];
+    for (let i = transcript.indexOf(quote); i >= 0; i = transcript.indexOf(quote, i + 1)) {
+      places.push(lines.filter((l) => l.from < i + quote.length && l.to > i));
+    }
+    return places;
+  };
+
+  /**
+   * Checks a quote is in the transcript, said by the creator when it has
+   * labels, and keeps it stamped with the line it starts on. The model's own
+   * timestamp only chooses between places where the same words are said.
+   */
+  const keepQuote = ({ quote: raw, at }: { quote: string; at: string }, what: string): void => {
+    const quoted = raw.replace(LINE_PREFIXES, "").trim();
     const quote = normaliseForQuote(quoted);
     if (quote.split(" ").length < MIN_QUOTE_WORDS) {
       // A word or two is in any transcript: it proves nothing.
       errors.push(`${what}: the quote "${quoted}" is too short. Quote at least ${MIN_QUOTE_WORDS} words.`);
-    } else if (!transcript.includes(quote)) {
-      errors.push(`${what}: the quote "${quoted}" is not in the transcript. Copy it exactly.`);
-    } else {
-      // The timestamp comes from the transcript line the quote starts on, not from the model.
-      const head = quote.split(" ").slice(0, 3).join(" ");
-      const line = lines.find((l) => l.text.includes(quote)) ?? lines.find((l) => l.text && l.text.includes(head));
-      const entry = { at: line?.at ?? "0:00", text: quoted.slice(0, 400) };
-      // One quote often covers both sides of a move ("Jackson to Calvert-Lewin").
-      if (!evidence.some((e) => e.at === entry.at && e.text === entry.text)) evidence.push(entry);
+      return;
     }
+    const places = placesOf(quote);
+    if (!places.length) {
+      errors.push(`${what}: the quote "${quoted}" is not in the transcript. Copy it exactly.`);
+      return;
+    }
+    const oneVoice = places.filter((touched) => new Set(touched.map((l) => l.speaker)).size === 1);
+    if (!oneVoice.length) {
+      const voices = places[0].map((l) => `${l.speaker ?? "no label"} at ${l.at ?? "?"}`).join(", ");
+      errors.push(`${what}: the quote "${quoted}" runs across two speakers' lines (${voices}). Quote words said by one speaker, the creator.`);
+      return;
+    }
+    const own = labels.size ? oneVoice.filter(([l]) => l.speaker === speaker) : oneVoice;
+    if (!own.length) {
+      // Without a valid label there is nothing to compare with, and that is already an error.
+      if (speaker && labels.has(speaker)) {
+        errors.push(`${what}: the quote "${quoted}" is said by ${oneVoice[0][0].speaker ?? "a voice with no label"}, not by ${speaker}. Quote only the creator's own words.`);
+      }
+      return;
+    }
+    const claimed = secondsOf(at);
+    const [line] = own.reduce((a, b) => (Math.abs(secondsOf(b[0].at) - claimed) < Math.abs(secondsOf(a[0].at) - claimed) ? b : a));
+    const entry = { at: line.at ?? "0:00", text: quoted.slice(0, 400), ...(line.speaker ? { speaker: line.speaker } : {}) };
+    // One quote often covers both sides of a move ("Jackson to Calvert-Lewin").
+    if (!evidence.some((e) => e.at === entry.at && e.text === entry.text)) evidence.push(entry);
   };
 
   const resolve = (pick: z.infer<typeof pickSchema>, role: string): PlayerRef | null => {
-    keepQuote(pick.quote, `${role} ${pick.player}`);
+    keepQuote(pick, `${role} ${pick.player}`);
     const named = index.lookupPlayer(pick.player);
     let ids = named;
     if (pick.club) {
@@ -184,7 +262,7 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
     errors.push("Nothing recorded: if they don't share their plans, submit with mentioned false.");
   }
 
-  if (submitted.planQuote) keepQuote(submitted.planQuote.quote, "planQuote");
+  if (submitted.planQuote) keepQuote(submitted.planQuote, "planQuote");
   // A call with no picks (rolling the transfer, or still undecided) has no pick quotes: it needs this one.
   if (!errors.length && evidence.length === 0) {
     errors.push("No quote backs this call. Give planQuote: words copied from the transcript where they talk about their own plans.");
@@ -226,7 +304,7 @@ export async function extractCall(args: {
 }): Promise<ExtractResult> {
   const { model, creator, episode, gameweek, check } = args;
   const tools = [submitTool()];
-  const system = systemPrompt(creator, gameweek);
+  const system = systemPrompt(creator, gameweek, parseTranscript(check.transcript).some((line) => line.speaker));
   const messages: ModelMessage[] = [
     {
       role: "user",

@@ -59,7 +59,7 @@ export function callsToText(file: CreatorCallsFile, missing: readonly string[] =
   lines.push("", "<details><summary>Quotes and episodes</summary>", "");
   for (const call of file.calls) {
     lines.push(`**${creatorName(call.creatorId)}**: [${cell(call.episode.title).replace(/[[\]]/g, "\\$&")}](${call.episode.url})`);
-    for (const q of call.evidence) lines.push(`- ${q.at}: "${cell(q.text)}"`);
+    for (const q of call.evidence) lines.push(`- ${q.at}${q.speaker ? ` (${q.speaker})` : ""}: "${cell(q.text)}"`);
     lines.push("");
   }
   lines.push("</details>", "", "Read the calls against the quotes, then merge to keep them. Quotes come from a machine transcript, so names can be misspelled.");

@@ -57,7 +57,8 @@ function listFiles(dir: string, prefix = ""): string[] {
  * then gameweek). A missing folder means none. Throws a
  * CreatorCallsContentError listing every problem if a file is misplaced,
  * invalid or in the wrong folder for its season and gameweek. Files that
- * aren't .json are ignored.
+ * aren't .json are ignored, and a gameweek with no calls left (a forced
+ * re-read can remove the last one) counts as none.
  */
 export function loadCreatorCalls(dir: string): CreatorCallsFile[] {
   if (!existsSync(dir)) return [];
@@ -92,5 +93,5 @@ export function loadCreatorCalls(dir: string): CreatorCallsFile[] {
     } else files.push(file);
   }
   if (problems.length) throw new CreatorCallsContentError(problems, dir);
-  return files.sort((a, b) => b.season.localeCompare(a.season) || b.gameweek - a.gameweek);
+  return files.filter((f) => f.calls.length > 0).sort((a, b) => b.season.localeCompare(a.season) || b.gameweek - a.gameweek);
 }

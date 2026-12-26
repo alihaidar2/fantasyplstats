@@ -21,6 +21,7 @@ import type {
   HistoryEntry,
   Team,
 } from "../fpl";
+import { buildPicks, pickNames, type GameweekPicks, type PickSources } from "./picks";
 
 /**
  * The parts of a snapshot the context reads. A full `Snapshot` fits, and so
@@ -72,6 +73,8 @@ export interface GameweekSources {
   dreamTeam: DreamTeam;
   /** event-status/. It describes only the current gameweek, so it is ignored for any other. */
   eventStatus: EventStatus | null;
+  /** The tracked managers' teams and the creators' calls (picks.ts). Optional: without them the recap is FPL data only. */
+  picks?: PickSources | null;
 }
 
 export interface ContextTeam {
@@ -234,7 +237,9 @@ export type NameEntry =
       secondName: string;
       knownName: string;
     }
-  | { kind: "team"; id: number; name: string; shortName: string };
+  | { kind: "team"; id: number; name: string; shortName: string }
+  /** A tracked manager or a creator, under the name they publish under. Only those this gameweek's picks name. */
+  | { kind: "person"; name: string };
 
 export interface GameweekContext {
   /** "2026-27" */
@@ -271,7 +276,9 @@ export interface GameweekContext {
   pointsStatus: PointsStatus | null;
   /** Injury and suspension news as of the snapshot. Null unless `isLatest`. */
   availability: ReadonlyMap<number, Availability> | null;
-  /** Every player and club in the snapshot, for the checker's name dictionary. */
+  /** Who the tracked managers and the creators picked this gameweek. Null when there is no data for it. */
+  picks: GameweekPicks | null;
+  /** Every player and club in the snapshot, and the people `picks` names, for the checker's name dictionary. */
   names: NameEntry[];
 }
 
@@ -531,8 +538,14 @@ export function buildGameweekContext(gameweek: number, sources: GameweekSources)
     pointsStatus = { days, final: days.every((d) => d.points === "r" && d.bonusAdded) };
   }
 
+  const season = seasonOf(snapshot);
+  const picks = buildPicks(sources.picks, season, gameweek, {
+    previous: bootstrap.events.find((e) => e.id === gameweek - 1)?.deadline_time ?? null,
+    own: event.deadline_time,
+  });
+
   return {
-    season: seasonOf(snapshot),
+    season,
     gameweek,
     isLatest,
     hasTransfers,
@@ -583,6 +596,7 @@ export function buildGameweekContext(gameweek: number, sources: GameweekSources)
           ),
         )
       : null,
+    picks,
     names: [
       ...bootstrap.elements.map(
         (e): NameEntry => ({
@@ -595,6 +609,7 @@ export function buildGameweekContext(gameweek: number, sources: GameweekSources)
         }),
       ),
       ...bootstrap.teams.map((t): NameEntry => ({ kind: "team", id: t.id, name: t.name, shortName: t.short_name })),
+      ...pickNames(picks).map((name): NameEntry => ({ kind: "person", name })),
     ],
   };
 }
