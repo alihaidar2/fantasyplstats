@@ -159,10 +159,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
               Compare
             </Link>
             {season && (
-              <WatchPlayerButton
-                p={availability ? [player.code, player.name, Math.round(player.price * 10), availability.status, availability.chance] : [player.code, player.name, Math.round(player.price * 10)]}
-                season={season}
-              />
+              <WatchPlayerButton code={player.code} name={player.name} now={now} />
             )}
           </>
         }

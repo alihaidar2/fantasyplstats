@@ -110,6 +110,9 @@
   .four .note {
     min-height: 84px;
   }
+  .six .note {
+    min-height: 105px;
+  }
 }
 @media (width >= 48rem) and (width < 64rem) {
   .six .cells {
@@ -139,8 +142,5 @@
   .six .cells,
   .six .wait {
     min-height: 104px;
-  }
-  .note {
-    min-height: 21px;
   }
 }
