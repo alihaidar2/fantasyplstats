@@ -76,7 +76,7 @@ function PositionList({
             {players.map((p, i) => (
               <tr key={p.id}>
                 <td className="z">{i + 1}</td>
-                <td>
+                <th scope="row">
                   <PlayerCell player={p}>
                     <small>
                       <TeamName player={p} />
@@ -85,7 +85,7 @@ function PositionList({
                       <AvailabilityFlag availability={p.availability} />
                     </small>
                   </PlayerCell>
-                </td>
+                </th>
                 <td>{formatPrice(p.price)}</td>
                 <td>{baseFormat[metric.id](p.base)}</td>
                 <td className="sorted">{formatNumber(p.value, 2)}</td>

@@ -21,8 +21,8 @@ const byOwned = [...bootstrap.elements].sort((a, b) => Number(b.selected_by_perc
 const well = byOwned.find((e) => e.status === "a" && e.chance_of_playing_next_round === null)!;
 const hurt = byOwned.find((e) => e.status === "i" || e.status === "d")!;
 
-/** The page is hours old, whenever it was built: its clock says so. */
-const NOW = Date.parse(generatedAt) + 5 * 60 * MINUTE;
+/** The page is hours old, whenever it was built: its clock says so. It starts with a minute, so "6 minutes ago" stays true while a test runs. */
+const NOW = Math.floor(Date.parse(generatedAt) / MINUTE) * MINUTE + 5 * 60 * MINUTE;
 const news = (edits: Record<number, NewsEdit>, change: Partial<NewsFeed> = {}): NewsFeed => ({
   ...packNewsFeed(sampleNews(edits, bootstrap), season, NOW - 6 * MINUTE),
   sentAt: NOW,
@@ -173,6 +173,8 @@ for (const width of [1280, 320]) {
       const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: well.web_name, exact: true }) });
       await expect(row.getByRole("img", { name: "Now doubtful, 50%: Knock" })).toBeVisible();
       await expect(row.getByText(`£${((well.now_cost + 1) / 10).toFixed(1)}m`).filter({ visible: true })).toHaveCount(1);
+      // The flag and the arrow leave his name whole.
+      expect(await row.getByRole("link", { name: well.web_name, exact: true }).evaluate((a) => a.scrollWidth - a.clientWidth)).toBeLessThanOrEqual(0);
       // Starred now, he is watched from the price on the page.
       await row.getByRole("button", { name: `Watch ${well.web_name}` }).click();
       expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.endsWith("watchlist"))![1])).toContain(`${well.now_cost + 1},"doubtful",50`);
@@ -326,4 +328,15 @@ test("a page with nothing to update doesn't ask", async ({ page }) => {
   // The same wait on a page that does ask finds its request.
   await page.goto(PATHS.prices);
   await expect.poll(api.asked).toBe(1);
+});
+
+test("new flags leave the players' names whole on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const api = await serveNews(page, news(Object.fromEntries(bootstrap.elements.map((e) => [e.id, { ...out, now_cost: e.now_cost + 1 }]))));
+  await page.goto(PATHS.players);
+  api.answer();
+  const names = page.getByRole("table").locator("tbody th a");
+  await expect(page.getByRole("table").getByRole("img", { name: /^Now injured/ }).first()).toBeVisible();
+  expect(await names.evaluateAll((all) => all.filter((a) => a.scrollWidth > a.clientWidth).map((a) => a.textContent))).toEqual([]);
+  await page.screenshot({ path: "/tmp/h360.png" });
 });

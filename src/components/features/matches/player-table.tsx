@@ -44,7 +44,7 @@ export default function PlayerTable({
           {shown.map(([code, name, side, rank, bps, bonus, dc]) => (
             <tr key={`${code} ${name}`}>
               <td>{rank}</td>
-              <td>
+              <th scope="row">
                 <span>
                   <i className="shirt-tile">
                     <Shirt club={clubs[side]} />
@@ -52,7 +52,7 @@ export default function PlayerTable({
                   <a href={playerPath({ code })}>{name}</a>
                   <small>{clubs[side]}</small>
                 </span>
-              </td>
+              </th>
               <td>{bps}</td>
               <td>{bonus || ""}</td>
               <td>{dc || ""}</td>

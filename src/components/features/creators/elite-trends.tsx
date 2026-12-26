@@ -175,8 +175,8 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
 
       <details className="cr-more">
         <summary>Show the ranks as a table</summary>
-        <div>
-          <table className="cr-tblx cr-fit cr-nums">
+        <div className="scroll-x" tabIndex={0} role="group" aria-label="Overall ranks this season">
+          <table aria-label="Overall ranks this season" className="cr-tblx cr-fit cr-nums">
             <thead>
               <tr>
                 <th scope="col">Manager</th>
@@ -189,7 +189,7 @@ export function RankChartPanel({ chart }: { chart: RankChart }) {
             <tbody>
               {chart.lines.map((l) => (
                 <tr key={l.id}>
-                  <td>{l.name}</td>
+                  <th scope="row">{l.name}</th>
                   <td>{l.rank}</td>
                   <td>{l.first}</td>
                   <td>{l.best}</td>
@@ -261,7 +261,7 @@ function ChipSet({ section }: { section: ChipSection }) {
         ))}
       </ul>
       <div className="mt-4">
-        <table className={cn("cr-tblx cr-fit", css.cells)}>
+        <table aria-label="Chips each manager has played" className={cn("cr-tblx cr-fit", css.cells)}>
           <thead>
             <tr>
               <th scope="col">Manager</th>
@@ -278,11 +278,11 @@ function ChipSet({ section }: { section: ChipSection }) {
           <tbody>
             {section.rows.map((row) => (
               <tr key={row.path}>
-                <td>
+                <th scope="row">
                   <Link href={row.path} prefetch={false}>
                     {row.name}
                   </Link>
-                </td>
+                </th>
                 {row.chips.map((chip, i) => (
                   <td key={i}>
                     <ChipCell chip={chip} />

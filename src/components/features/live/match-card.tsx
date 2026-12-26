@@ -34,7 +34,7 @@ function BonusList({ match }: Readonly<{ match: LiveMatch }>) {
   return (
     <div>
       <h5 className="kicker mb-1">{provisional ? "Provisional bonus (from BPS so far)" : "Bonus awarded by FPL"}</h5>
-      <table className={`w-full ${md.bonus}`} data-provisional={provisional || undefined}>
+      <table aria-label={`${provisional ? "Provisional bonus" : "Bonus"}, ${match.home.name} v ${match.away.name}`} className={`w-full ${md.bonus}`} data-provisional={provisional || undefined}>
         <thead className="sr-only">
           <tr>
             <th scope="col">Bonus</th>
@@ -48,10 +48,10 @@ function BonusList({ match }: Readonly<{ match: LiveMatch }>) {
               <td>
                 <b>{b.value}</b>
               </td>
-              <td>
+              <th scope="row">
                 <PlayerLink code={b.code} name={b.name} />
                 <small>{b.side === "home" ? match.home.short : match.away.short}</small>
-              </td>
+              </th>
               <td>{b.bps} BPS</td>
             </tr>
           ))}

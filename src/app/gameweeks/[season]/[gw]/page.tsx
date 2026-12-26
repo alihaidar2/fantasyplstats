@@ -121,7 +121,7 @@ export default async function GameweekPage({ params }: PageProps<"/gameweeks/[se
       </div>
 
       {(previous || next) && (
-        <nav aria-label="Other gameweeks" className="mt-2 flex justify-between gap-3">
+        <nav aria-label="Other gameweeks" className="mt-2 flex flex-wrap justify-between gap-3">
           {previous ? <Neighbour season={season} gameweek={previous} direction="previous" /> : <span />}
           {next ? <Neighbour season={season} gameweek={next} direction="next" /> : <span />}
         </nav>

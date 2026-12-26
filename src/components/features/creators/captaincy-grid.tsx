@@ -68,7 +68,7 @@ export function CaptaincyGridTable({
           name
         )}
         {collapsible && (
-          <button type="button" aria-expanded={!hydrated || open.has(name)} aria-label={`All gameweeks: ${name}`} onClick={() => toggle(name)}>
+          <button type="button" aria-expanded={!hydrated || open.has(name)} aria-label={`All ${gameweeks.length} gameweeks: ${name}`} onClick={() => toggle(name)}>
             All {gameweeks.length}
           </button>
         )}
