@@ -3,7 +3,7 @@
 "season":"2026-27",
 "gameweek":17,
 "deadline":"2026-12-26T11:00:00.000Z",
-"generatedAt":"2026-12-26T10:56:03.698Z",
+"generatedAt":"2026-12-26T10:56:29.138Z",
 "game":{"totalManagers":11480554,"transfersMade":2635655,"chipPlays":{"bboost":89388,"freehit":55470,"wildcard":41119,"3xc":46584}},
 "playerFields":["id","code","webName","team","position","status","news","newsAdded","chanceThis","chanceNext","nowCost","costChangeEvent","costChangeStart","selectedByPercent","transfersIn","transfersOut","transfersInEvent","transfersOutEvent","priceChangePercent","priceChangeHourlyRate","priceChangeProjections","priceChangeLockedUntil","epThis","epNext","form","pointsPerGame","totalPoints","eventPoints","minutes","starts","goals","assists","cleanSheets","goalsConceded","yellowCards","redCards","saves","bonus","bps","defensiveContribution","influence","creativity","threat","ictIndex","xg","xa","xgi","xgc","penaltiesOrder","directFreekicksOrder","cornersOrder","risks","startChance","xMins","xPts","xPts3"],
 "players":[
@@ -3079,5 +3079,5 @@
 [686,160,12,40,0,"a",null,1.3,0]
 ]}
 ],
-"projections":{"model":"rules-2","historyAt":"2026-12-26T06:00:52.051Z"}
+"projections":{"model":"rules-2","historyAt":"2026-12-26T10:52:37.860Z"}
 }
