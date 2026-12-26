@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 17,
   "deadline": "2026-12-26T11:00:00.000Z",
-  "updatedAt": "2026-12-25T09:07:33.561Z",
+  "updatedAt": "2026-12-26T08:25:47.806Z",
   "model": "claude-sonnet-5-5",
   "calls": [
     {
@@ -93,6 +93,48 @@
       ]
     },
     {
+      "creatorId": "joe-lepper",
+      "status": "provisional",
+      "episode": {
+        "title": "GW17: FPL Expert Team Reveal | Best Midfielders 🎯",
+        "url": "https://traffic.megaphone.fm/COMG1952737800.mp3",
+        "published": "2026-12-22T17:00:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "captain": {
+        "id": 106,
+        "name": "Thiago"
+      },
+      "viceCaptain": null,
+      "chip": null,
+      "notes": "Speaker attribution is partly guesswork because the transcript mixes the two voices. The host's lean is Jackson to Thiago. Later he says he might keep his powder dry and save transfers, and he may also bring in a midfielder. He is also considering Pedro, but favours Thiago. Thiago captaincy is only a lean and depends on the move happening. Tom Freeman's plans (Haaland captain) are ignored.",
+      "evidence": [
+        {
+          "at": "15:43",
+          "text": "I would. And because I also think that the Jackson, I have it in my mind to, you may think this as well, get Tiago in for the next three."
+        },
+        {
+          "at": "15:43",
+          "text": "I have it in my mind to, you may think this as well, get Tiago in for the next three."
+        },
+        {
+          "at": "19:38",
+          "text": "I'm looking at captain Tiago, Tiago on a way to a promoted side."
+        }
+      ]
+    },
+    {
       "creatorId": "fpl-harry",
       "status": "provisional",
       "episode": {
@@ -148,6 +190,52 @@
         {
           "at": "42:04",
           "text": "So I want to be patient in this period."
+        }
+      ]
+    },
+    {
+      "creatorId": "lateriser",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 17 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG2542069522.mp3",
+        "published": "2026-12-24T02:30:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 68,
+          "name": "Tavernier"
+        },
+        {
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 154,
+          "name": "Palmer"
+        },
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Lateriser is taken to be \"Ella\", the host whose Palmer and Thiago buys were discussed earlier. The captain line is garbled; it reads as roughly Haaland 70% and Thiago 30%. They are keeping one free transfer for next week and are considering starting Manzambi over Calvert-Lewin as a differential. They don't name a vice-captain. No chip this week; their free-hit plan is not clear from this clip.",
+      "evidence": [
+        {
+          "at": "99:15",
+          "text": "My moves were Palmer and Thiago in for Tavenir and Jackson"
+        },
+        {
+          "at": "100:01",
+          "text": "So there are captaincy on Holland, 70% Thiago"
         }
       ]
     },
