@@ -21,8 +21,8 @@ const byOwned = [...bootstrap.elements].sort((a, b) => Number(b.selected_by_perc
 const well = byOwned.find((e) => e.status === "a" && e.chance_of_playing_next_round === null)!;
 const hurt = byOwned.find((e) => e.status === "i" || e.status === "d")!;
 
-/** The page is hours old, whenever it was built: its clock says so. */
-const NOW = Date.parse(generatedAt) + 5 * 60 * MINUTE;
+/** The page is hours old, whenever it was built: its clock says so. It starts with a minute, so "6 minutes ago" stays true while a test runs. */
+const NOW = Math.floor(Date.parse(generatedAt) / MINUTE) * MINUTE + 5 * 60 * MINUTE;
 const news = (edits: Record<number, NewsEdit>, change: Partial<NewsFeed> = {}): NewsFeed => ({
   ...packNewsFeed(sampleNews(edits, bootstrap), season, NOW - 6 * MINUTE),
   sentAt: NOW,
