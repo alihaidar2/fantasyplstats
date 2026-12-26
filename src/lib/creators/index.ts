@@ -4,6 +4,7 @@
 
 export * from "./calls";
 export * from "./feed";
+export * from "./settle";
 export * from "./sources";
 export * from "./speakers";
 export * from "./window";
