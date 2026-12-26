@@ -40,6 +40,12 @@ export const TOOLS_DATA_PATH = "/tools/data.json";
 // at least 3 defenders and at least 1 forward (which leaves 2 to 5
 // midfielders). Every extra transfer costs 4 points, and up to 5 free
 // transfers can be banked.
+//
+// A player's real-life transfer can leave a squad with four from a club. FPL
+// lets it stand, but the next transfers have to bring the club back to three
+// (docs/transfer-solver.md, "More than three from a club"). So a squad over the
+// limit is never called wrong here; transfers that leave one over it are what
+// can't be kept.
 
 export type PositionId = 1 | 2 | 3 | 4;
 
@@ -560,6 +566,57 @@ export function clubCounts(ids: readonly number[], players: PlayerLookup): Map<n
   return counts;
 }
 
+export interface ClubOverLimit {
+  teamId: number;
+  /** The club's short name. */
+  team: string;
+  /** Its players in the squad, and how many of them have to go to be back at the limit. */
+  count: number;
+  sell: number;
+}
+
+/** The clubs these players have more than three from. */
+export const clubsOver = (ids: readonly number[], players: PlayerLookup): ClubOverLimit[] =>
+  [...clubCounts(ids, players)]
+    .filter(([, count]) => count > MAX_PER_CLUB)
+    .map(([teamId, count]) => ({ teamId, team: ids.map((id) => players.get(id)).find((p) => p?.teamId === teamId)!.team, count, sell: count - MAX_PER_CLUB }));
+
+const andList = (parts: readonly string[]) => parts.join(", ").replace(/, ([^,]*)$/, " and $1");
+
+/**
+ * What a squad with more than three from a club has to know, or null for any other: that it may stand, and
+ * what its next transfers have to do. `short` is for a card with little room.
+ */
+export function overLimitNote(ids: readonly number[], players: PlayerLookup, short = false): string | null {
+  const over = clubsOver(ids, players);
+  if (over.length === 0) return null;
+  const counted = `${andList(over.map((c) => `${c.count} ${c.team}`))} players`;
+  const teams = andList(over.map((c) => c.team));
+  const total = over.reduce((sum, c) => sum + c.sell, 0);
+  const sales = andList(over.map((c) => `${c.sell} from ${c.team}`));
+  if (short) return total === 1 ? `${counted}: your next transfer has to sell one of them.` : `${counted}: your next transfers have to sell ${sales} together.`;
+  const next =
+    total === 1
+      ? `your next transfer has to take ${teams} back to ${MAX_PER_CLUB}: sell one of them, and buy nobody from ${teams}`
+      : `your next transfers have to take ${teams} back to ${MAX_PER_CLUB} all at once: sell ${sales} together, because FPL won't confirm fewer`;
+  return `You have ${counted}. FPL allows that when a player changes clubs, and you can keep them all for now, but ${next}.${total > 1 ? ` Any beyond your free transfers cost ${TRANSFER_HIT} points each.` : ""}`;
+}
+
+/** Why the transfers planned can't be confirmed, when they leave more than three from a club; null when they don't, or when there are none. */
+export function transfersOverLimit(state: Pick<PlannerState, "squad" | "transfers">, players: PlayerLookup, short = false): string | null {
+  const done = state.transfers.filter((t) => t.in !== null);
+  if (done.length === 0) return null;
+  const over = clubsOver(resultingSquad({ squad: state.squad, transfers: done }), players);
+  if (over.length === 0) return null;
+  const left = `${andList(over.map((c) => `${c.count} ${c.team}`))} players`;
+  if (short) return `Your planned transfers leave ${left}, so FPL wouldn't confirm them.`;
+  return `These transfers leave you with ${left}, so FPL wouldn't confirm them: the limit is ${MAX_PER_CLUB} from a club once you make a transfer.`;
+}
+
+/** Either of the two for a plan: transfers that can't be confirmed, or else what a squad over the limit has to know. */
+export const overLimitFor = (state: Pick<PlannerState, "squad" | "transfers">, data: Pick<ToolsData, "byId">, short = false): string | null =>
+  transfersOverLimit(state, data.byId, short) ?? overLimitNote(resultingSquad(state), data.byId, short);
+
 /** Total price in tenths. */
 export function squadCost(ids: readonly number[], players: PlayerLookup): number {
   return ids.reduce((sum, id) => sum + (players.get(id)?.price ?? 0), 0);
@@ -718,9 +775,8 @@ export function addBlockReason(state: PlannerState, id: number, players: PlayerL
     return `You have ${rule.squad} ${rule.plural.toLowerCase()}`;
   }
   // In transfers mode the player he replaces has already left the squad.
-  if ((clubCounts(current, players).get(p.teamId) ?? 0) >= MAX_PER_CLUB) {
-    return `${MAX_PER_CLUB} ${p.team} players already`;
-  }
+  const fromClub = clubCounts(current, players).get(p.teamId) ?? 0;
+  if (fromClub >= MAX_PER_CLUB) return `${fromClub} ${p.team} players already`;
   return null;
 }
 
@@ -889,7 +945,7 @@ export function startSquadMode(state: PlannerState): PlannerState {
 export function keepBlockReason(state: PlannerState, players: PlayerLookup): string | null {
   if (state.chip === "freehit") return "A Free Hit squad lasts one gameweek: FPL gives this one back after it, so there is nothing to keep.";
   if (transferSummary(state, players).bankAfter < 0) return "These transfers cost more than you have, so FPL wouldn't confirm them.";
-  return null;
+  return transfersOverLimit(state, players);
 }
 
 /**
@@ -1230,21 +1286,19 @@ export function checkSquad(state: PlannerState, players: PlayerLookup): SquadChe
     });
   }
 
-  const clubs = new Map<number, { team: string; count: number }>();
-  for (const id of squad) {
-    const p = players.get(id);
-    if (!p) continue;
-    const entry = clubs.get(p.teamId) ?? { team: p.team, count: 0 };
-    entry.count++;
-    clubs.set(p.teamId, entry);
-  }
-  for (const { team, count } of clubs.values()) {
-    if (count > MAX_PER_CLUB) {
-      issues.push({
-        code: "club-limit",
-        severity: "error",
-        message: `${count} players from ${team}: the limit is ${MAX_PER_CLUB} per club.`,
-      });
+  // Too many from a club: a squad may stand like that, but transfers can't leave it so.
+  if (state.transfers.length === 0) {
+    const note = overLimitNote(squad, players);
+    if (note) issues.push({ code: "club-limit", severity: "warning", message: note });
+  } else {
+    const before = clubCounts(state.squad, players);
+    for (const { teamId, team, count, sell } of clubsOver(squad, players)) {
+      const had = before.get(teamId) ?? 0;
+      issues.push(
+        had > MAX_PER_CLUB && count <= had
+          ? { code: "club-limit", severity: "todo", message: `Sell ${sell} more from ${team}: you still have ${count}, and FPL confirms transfers only when they take a club back to ${MAX_PER_CLUB}.` }
+          : { code: "club-limit", severity: "error", message: `${count} players from ${team}: the limit is ${MAX_PER_CLUB} per club.` },
+      );
     }
   }
 

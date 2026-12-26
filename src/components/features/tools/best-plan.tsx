@@ -27,7 +27,7 @@ import {
   WILDCARD_PLAN_SHOWN,
   type BestPlanOptions,
 } from "@/lib/stats/best-plan";
-import { formatTenths, startTransfers, TRANSFER_HIT, transferSummary, type PlannerState, type ToolPlayer, type ToolsData } from "@/lib/stats/tools";
+import { clubsOver, formatTenths, MAX_PER_CLUB, overLimitNote, resultingSquad, startTransfers, TRANSFER_HIT, transferSummary, type PlannerState, type ToolPlayer, type ToolsData } from "@/lib/stats/tools";
 import { CLOSE_TO_EVEN, type PlanWeek, type SolvedPlans, type TransferPlan } from "@/lib/stats/transfer-plan";
 import { cn } from "@/lib/utils";
 import { PlannerShirt } from "./planner-shirt";
@@ -163,8 +163,9 @@ function Verdict({
   plans,
   over,
   exact,
+  overLimit,
   wildcard,
-}: Readonly<{ plans: SolvedPlans; over: string; exact: boolean; /** The gameweek the plan plays a Wildcard in, and how many players it changes then. */ wildcard: { gameweek: number; changes: number } | null }>) {
+}: Readonly<{ plans: SolvedPlans; over: string; exact: boolean; /** The squad has more than three from a club. */ overLimit: boolean; /** The gameweek the plan plays a Wildcard in, and how many players it changes then. */ wildcard: { gameweek: number; changes: number } | null }>) {
   const { best, stay, roll, alternatives } = plans;
   const gain = best.value - stay.value;
   const strong = "font-semibold text-fg";
@@ -185,7 +186,7 @@ function Verdict({
   if (best.transfers === 0) {
     text = (
       <>
-        <b className={strong}>Make no transfer.</b> Nothing within your options adds expected points over {over}.
+        <b className={strong}>Make no transfer.</b> Nothing within your options adds expected points over {over}{overLimit && ` and takes your squad back to ${MAX_PER_CLUB} from a club`}.
       </>
     );
   } else {
@@ -286,6 +287,11 @@ export function BestPlan({
   const weeks = planGameweeks(data);
   const horizon = Math.max(1, Math.min(options.horizon, weeks.length));
   const wildcard = WILDCARD_PLAN_SHOWN ? wildcardIn(options, plan, horizon) : null;
+  /** For a squad a real-life transfer has left with more than three from a club. */
+  const overLimit = block ? null : overLimitNote(resultingSquad(plan), data.byId, true);
+  /** A Wildcard can't keep them all: the clubs with too many on the "Keeping" list. */
+  const keptOverIn = (keep: readonly number[]) => clubsOver(resultingSquad(plan).filter((p) => keep.includes(p)), data.byId);
+  const keptOver = overLimit && wildcard !== null ? keptOverIn(options.keep) : [];
   /** What the plan starts from, as the planner has it: said under the options, because a plan is only as good as these. */
   const holding = block ? null : transferSummary(startTransfers(plan, data.byId), data.byId);
   /** Players whose expected points are the visitor's own (your-view.ts). */
@@ -301,6 +307,8 @@ export function BestPlan({
     setOptions(next);
     setOpen(0);
     setApplied(null);
+    // Said under the options: there is no such plan to look for.
+    if (next.wildcard !== null && keptOverIn(next.keep).length > 0) return reset();
     solve(input, asked(next));
   };
   const change = (next: Partial<BestPlanOptions>) => {
@@ -429,7 +437,8 @@ export function BestPlan({
               ) : (
                 <button
                   type="button"
-                  className={cn("btn btn-brand min-h-12!", WILDCARD_PLAN_SHOWN && "col-span-2 lg:col-span-1")}
+                  className={cn("btn btn-brand min-h-12! disabled:cursor-not-allowed disabled:opacity-50", WILDCARD_PLAN_SHOWN && "col-span-2 lg:col-span-1")}
+                  disabled={keptOver.length > 0}
                   onClick={() => start({ ...options, horizon, wildcard })}
                 >
                   Find the best plan
@@ -444,6 +453,17 @@ export function BestPlan({
                 prices. Change &ldquo;In the bank now&rdquo; and &ldquo;Free transfers&rdquo; in the planner&apos;s figures if they aren&apos;t yours.
                 {wildcard !== null &&
                   ` A Wildcard makes every change in Gameweek ${weeks[wildcard]} free and leaves your free transfers as they were. There is one for each half of the season; the planner can't know whether you still have yours.`}
+              </p>
+            )}
+            {overLimit && (
+              <p className="max-w-prose text-[15px] leading-normal text-fg2">
+                {overLimit} Plans keep to that{wildcard !== null && `, and a Wildcard's squad has ${MAX_PER_CLUB} from a club at most`}.
+                {keptOver.length > 0 && (
+                  <b className="font-semibold text-fg">
+                    {" "}
+                    You are keeping {keptOver.map((c) => `${c.count} from ${c.team}`).join(" and ")}: take someone off &ldquo;Keeping&rdquo; for a plan with a Wildcard.
+                  </b>
+                )}
               </p>
             )}
             <Listed label="Keeping" ids={options.keep} data={data} onRemove={(p) => change({ keep: options.keep.filter((x) => x !== p) })} />
@@ -493,7 +513,7 @@ export function BestPlan({
           {result && shown && (
             <>
               <div ref={status} tabIndex={-1} role="group" aria-label="The best plan" className="scroll-mt-4 outline-none">
-                <Verdict plans={result.plans} over={over} exact={result.exact} wildcard={wild === null ? null : { gameweek: planned[wild], changes: result.plans.best.weeks[wild].in.length }} />
+                <Verdict plans={result.plans} over={over} exact={result.exact} overLimit={overLimit !== null} wildcard={wild === null ? null : { gameweek: planned[wild], changes: result.plans.best.weeks[wild].in.length }} />
               </div>
               {wild === null && result.shorter && <LongerLook shorter={result.shorter} longer={result.plans.best} gameweeks={planned} name={name} />}
               {plans.length > 1 && (

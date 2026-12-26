@@ -28,13 +28,18 @@
 // a plan can make set to what the chip allows, and its tie-break: of equal
 // squads, the one with the fewest changes.
 //
+// A squad with more than three from a club (a real-life transfer can leave one)
+// may be kept, but the squad either chip picks has to meet the limit. So its
+// own worth is no floor for the search, and a value can come out below zero:
+// what going back to three costs.
+//
 // The Wildcard is found by the transfer solver's search. The Free Hit has a
 // search of its own (chip-squad.ts), because one gameweek with every transfer
 // free is the case the solver's search is slowest at; if that one ever gives
 // up, the solver's search answers instead. Both are exact.
 
 import { MAX_PER_CLUB, POSITION_RULES, SQUAD_SIZE, VALID_FORMATIONS, MAX_FREE_TRANSFERS } from "./tools";
-import { BENCH_WEIGHT, inputProblem, type PlanWeek, type SolveInput, type TransferPlan } from "./transfer-plan";
+import { BENCH_WEIGHT, clubsOverLimit, inputProblem, type PlanWeek, type SolveInput, type TransferPlan } from "./transfer-plan";
 import { bestSquad } from "./chip-squad";
 import { planFrom, solvePlans, worthBuying } from "./transfer-solver";
 import { searchPlans, type SearchProblem } from "./transfer-search";
@@ -91,6 +96,12 @@ function freeFirstWeek(input: SolveInput, later: readonly (readonly number[])[])
   };
 }
 
+/** What the squad as it stands is worth, as the least a chip's squad can be: nothing when it couldn't be picked, having too many from a club. */
+const floorFor = (input: SolveInput, stay: number): number => {
+  const squad = new Set(input.squad);
+  return clubsOverLimit(input.players.filter((p) => squad.has(p.id))).size > 0 ? -Infinity : 100 * stay - 0.01;
+};
+
 // ─── Free Hit ───────────────────────────────────────────────────────────────
 
 export interface FreeHitValue {
@@ -141,7 +152,7 @@ export function solveFreeHit(input: SolveInput, week: number, method: "squad" | 
           budget,
         )
       : null;
-  const squad = quick ?? searchedSquad(one, 100 * stay.value - 0.01);
+  const squad = quick ?? searchedSquad(one, floorFor(one, stay.value));
   const best = squad ? planFrom(one, [squad]) : stay;
   return { week, value: Math.round((best.value - stay.value) * 100_000) / 100_000, stay: stay.value, best: best.value, squad: best.weeks[0] };
 }
@@ -206,7 +217,7 @@ export function solveWildcard(input: SolveInput, later: number = WILDCARD_LATER_
   const without = solvePlans(base, 0).best;
   const stay = wildcardPlan(base, base.weights.map(() => base.squad));
   const { problem: search, ids } = freeFirstWeek(base, laterTransfers(Math.min(base.freeTransfers, MAX_FREE_TRANSFERS), base.weights.length - 1, later));
-  const [found] = searchPlans(search, 1, 100 * stay.value - 0.01);
+  const [found] = searchPlans(search, 1, floorFor(base, stay.value));
   const best = found ? wildcardPlan(base, found.squads.map((squad) => squad.map((k) => ids[k]))) : stay;
   return { value: Math.round((best.value - without.value) * 100_000) / 100_000, without, with: best };
 }

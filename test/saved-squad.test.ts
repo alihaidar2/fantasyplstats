@@ -201,6 +201,23 @@ describe("the home page's report", () => {
     expect(squadReport(state, flagged, undefined)!.nearBan).toEqual([incoming]);
   });
 
+  it("follows a player to his new club, and says what four from a club means for the next transfer", () => {
+    // The squad was saved before the moves: storage holds ids, and the club is the data's.
+    expect(squadReport(plan, data, undefined)!.overLimit).toBeNull();
+    const clubs = new Map<number, number[]>();
+    for (const id of plan.squad) clubs.set(data.byId.get(id)!.teamId, [...(clubs.get(data.byId.get(id)!.teamId) ?? []), id]);
+    const [club, there] = [...clubs].sort((a, b) => b[1].length - a[1].length)[0];
+    const movers = plan.squad.filter((id) => data.byId.get(id)!.teamId !== club).slice(0, 4 - there.length);
+    const team = data.teams.get(club)!;
+    const byId = new Map(data.byId);
+    for (const id of movers) byId.set(id, { ...byId.get(id)!, teamId: club, team: team.short });
+    const teams = new Map(data.teams).set(club, { ...team, fixtures: [[], ...team.fixtures.slice(1)] });
+    const report = squadReport(plan, { ...data, byId, teams, players: [...byId.values()] }, undefined)!;
+    expect(report.overLimit).toBe(`4 ${team.short} players: your next transfer has to sell one of them.`);
+    // His new club's blank is his.
+    expect(report.blank).toEqual(expect.arrayContaining(movers));
+  });
+
   it("has nothing to say about a squad that isn't whole", () => {
     expect(squadReport(addPlayer(EMPTY_STATE, plan.squad[0], data.byId), data, undefined)).toBeNull();
   });

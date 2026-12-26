@@ -19,6 +19,7 @@ import {
   addPlayer,
   clearReplacement,
   clubCounts,
+  clubsOver,
   horizonLabel,
   MAX_PER_CLUB,
   pointsPerMillion,
@@ -154,6 +155,11 @@ export interface TransferIdea extends TransferSuggestion {
 
 export interface TransferIdeas {
   ideas: TransferIdea[];
+  /**
+   * Squad players with a problem who can't be the next one sold: the squad has more than three from another
+   * club, and FPL confirms no transfers until it is back to three. Left out for any other squad.
+   */
+  waiting?: ToolPlayer[];
   /** Squad players with a problem but no legal replacement that is better by these rules, worst problem first. */
   stuck: ToolPlayer[];
 }
@@ -363,6 +369,12 @@ const NONE: TransferIdeas = { ideas: [], stuck: [] };
  * Suggests single transfers for a full squad, worst problem first. Each is
  * legal on its own (position, money at list prices, 3 per club). No ideas for
  * a squad that isn't full, or once no gameweek is left.
+ *
+ * A squad a real-life transfer has left with more than three from a club has to
+ * go back to three with its next transfers (tools.ts). So only that club's
+ * players are suggested out, with or without a problem of their own: those with
+ * one first. With five from a club, or two clubs with four, each idea is one of
+ * the sales that FPL has to be given together.
  */
 export function transferIdeas(input: TransferIdeasInput, data: IdeasData): TransferIdeas {
   const squad = [...new Set(input.squad)].flatMap((id) => data.byId.get(id) ?? []);
@@ -434,6 +446,14 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
     );
   };
 
+  const ids = squad.map((p) => p.id);
+  const over = clubsOver(ids, data.byId);
+  const fromFull = (p: ToolPlayer) => over.some((c) => c.teamId === p.teamId);
+  const clubReason = (p: ToolPlayer) => {
+    const club = over.find((c) => c.teamId === p.teamId)!;
+    return `One of your ${club.count} ${club.team} players: your next transfers have to take the club back to ${MAX_PER_CLUB}`;
+  };
+
   const starters = input.starters && new Set(input.starters);
   const flaggedPlayers = squad
     .map((player) => {
@@ -446,7 +466,7 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
       const weight = problems.reduce((sum, x) => sum + OUT_WEIGHTS[x.kind], 0);
       return { player, problems, score: weight * (benched ? BENCH_FACTOR : 1) };
     })
-    .filter((o) => o.problems.length > 0)
+    .filter((o) => o.problems.length > 0 || fromFull(o.player))
     // Equal problems: the harder run, then the lower form, then the id.
     .sort(
       (a, b) =>
@@ -459,10 +479,13 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
   // went on to score as much as others at their price, though their suggested replacements did well.
   // So those ideas come after every idea with another problem, whatever the weights say.
   const onlyFixtures = (problems: Problem[]) => problems.every((x) => x.kind === "fixtures");
-  const outgoing = [
+  const ordered = [
     ...flaggedPlayers.filter((o) => !onlyFixtures(o.problems)),
     ...flaggedPlayers.filter((o) => onlyFixtures(o.problems)),
   ];
+  // With a club over the limit, its players are the only ones who can go.
+  const outgoing = over.length > 0 ? ordered.filter((o) => fromFull(o.player)) : ordered;
+  const waiting = ordered.filter((o) => !fromFull(o.player) && !onlyFixtures(o.problems)).map((o) => o.player);
 
   // Replacements have none of the problems themselves, so a swap can't trade one for another.
   const barred = new Set([...squad.map((p) => p.id), ...(input.excluded ?? [])]);
@@ -473,7 +496,6 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
     .map((player) => ({ player, score: inScore(player) }))
     .sort((a, b) => b.score - a.score || a.player.id - b.player.id);
 
-  const ids = squad.map((p) => p.id);
   const ideas: TransferIdea[] = [];
   const stuck: ToolPlayer[] = [];
   const suggested = new Set<number>();
@@ -487,7 +509,9 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
       data.byId,
     );
     const clubsAllow = (p: ToolPlayer) =>
-      [...clubs].every(([id, n]) => n + (id === p.teamId ? 1 : 0) <= MAX_PER_CLUB);
+      over.length > 0
+        ? (clubs.get(p.teamId) ?? 0) < MAX_PER_CLUB
+        : [...clubs].every(([id, n]) => n + (id === p.teamId ? 1 : 0) <= MAX_PER_CLUB);
     const candidates = pool.filter(
       ({ player: p, score }) =>
         p.position === out.position &&
@@ -500,7 +524,7 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
         (!has("fixtures") || runOf(out).average - runOf(p).average >= MIN_FIXTURE_GAIN),
     );
     if (candidates.length === 0) {
-      // A hard run alone isn't a problem to be stuck with.
+      // A hard run alone isn't a problem to be stuck with, nor is the club alone.
       if (!onlyFixtures(problems)) stuck.push(out);
       continue;
     }
@@ -519,6 +543,7 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
       out,
       in: p,
       reasons: [
+        ...(fromFull(out) ? [{ about: "out" as const, text: clubReason(out) }] : []),
         ...problems.map((x): IdeaReason => ({ about: "out", text: x.text })),
         ...incomingReasons(p, teamOf(p), runOf(p), data, best.get(p.position)?.crowd ?? 0).map(
           (text): IdeaReason => ({ about: "in", text }),
@@ -538,10 +563,10 @@ export function transferIdeas(input: TransferIdeasInput, data: IdeasData): Trans
         .filter((c) => c.player.id !== pick.id)
         .slice(0, MAX_ALTERNATIVES)
         .map((c) => suggestion(c.player)),
-      fixturesOnly: onlyFixtures(problems),
+      fixturesOnly: problems.length > 0 && onlyFixtures(problems),
     });
   }
-  return { ideas, stuck };
+  return { ideas, ...(over.length > 0 ? { waiting } : {}), stuck };
 }
 
 // ─── In the planner ─────────────────────────────────────────────────────────

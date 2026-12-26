@@ -35,6 +35,7 @@ import {
   isValidFormation,
   keepBlockReason,
   keepTransfers,
+  overLimitNote,
   lastingSquad,
   LOW_START_CHANCE,
   parseMillions,
@@ -137,6 +138,13 @@ const counts = (gk: number, def: number, mid: number, fwd: number): PositionCoun
   4: fwd,
 });
 const codes = (s: PlannerState, lookup = BY_ID) => checkSquad(s, lookup).issues.map((i) => i.code);
+
+/** The pool after real-life moves to T3, where nobody of the squad was: this many of its defenders. */
+const moved = (n: number) => {
+  const lookup = new Map(BY_ID);
+  for (const id of [201, 202, 203, 204, 205].slice(0, n)) lookup.set(id, { ...BY_ID.get(id)!, teamId: 3, team: "T3" });
+  return lookup;
+};
 
 // ─── Formations ─────────────────────────────────────────────────────────────
 
@@ -336,12 +344,16 @@ describe("checkSquad", () => {
     expect(check.issues).toEqual([]);
   });
 
-  it("flags more than 3 players from a club (from a tampered link, say)", () => {
-    const lookup = new Map(BY_ID);
-    // Team 3 has no one else in the squad.
-    for (const id of [201, 202, 203, 204]) lookup.set(id, { ...BY_ID.get(id)!, teamId: 3, team: "T3" });
-    const issue = checkSquad(ready(), lookup).issues.find((i) => i.code === "club-limit");
-    expect(issue?.message).toBe("4 players from T3: the limit is 3 per club.");
+  it("doesn't call a squad with four from a club wrong, and says what its next transfer has to do", () => {
+    const check = checkSquad(ready(), moved(4));
+    const issue = check.issues.find((i) => i.code === "club-limit");
+    expect(issue).toMatchObject({ severity: "warning" });
+    expect(issue!.message).toBe(
+      "You have 4 T3 players. FPL allows that when a player changes clubs, and you can keep them all for now, but your next transfer has to take T3 back to 3: sell one of them, and buy nobody from T3.",
+    );
+    // It is a squad with nothing left to do.
+    expect(check.complete).toBe(true);
+    expect(checkSquad({ ...ready(), mode: "transfers" }, moved(4)).complete).toBe(true);
   });
 
   it("flags too many of a position", () => {
@@ -531,6 +543,84 @@ describe("planning transfers", () => {
 });
 
 // ─── URL state ──────────────────────────────────────────────────────────────
+
+describe("more than three from a club after a real-life move", () => {
+  const start = (): PlannerState => ({ ...ready(), mode: "transfers", bank: 50, freeTransfers: 2 });
+  const swap = (s: PlannerState, out: number, incoming: number, lookup: ReturnType<typeof moved>) => addPlayer(transferOut(s, out), incoming, lookup);
+
+  it("can't keep a transfer that leaves four, and can once one of them goes", () => {
+    const lookup = moved(4);
+    // 306 for 301: nothing wrong with it but the four defenders of T3.
+    const other = swap(start(), 301, 306, lookup);
+    expect(resultingSquad(other)).toContain(306);
+    expect(checkSquad(other, lookup).issues.find((i) => i.code === "club-limit")).toMatchObject({ severity: "todo", message: expect.stringMatching(/^Sell 1 more from T3: you still have 4/) });
+    expect(keepBlockReason(other, lookup)).toMatch(/leave you with 4 T3 players, so FPL wouldn't confirm them/);
+    expect(keepTransfers(other, lookup)).toBe(other);
+    // With one of the four sold as well, both can be kept, and the squad is like any other.
+    const both = swap(other, 201, 206, lookup);
+    expect(keepBlockReason(both, lookup)).toBeNull();
+    const kept = keepTransfers(both, lookup);
+    expect(kept.squad).toEqual(expect.arrayContaining([206, 306]));
+    expect(checkSquad(kept, lookup)).toMatchObject({ complete: false, issues: expect.not.arrayContaining([expect.objectContaining({ code: "club-limit" })]) });
+    expect(overLimitNote(kept.squad, lookup)).toBeNull();
+  });
+
+  it("buys nobody from that club for one of the four, and says how many there are", () => {
+    const lookup = moved(4);
+    lookup.set(206, { ...BY_ID.get(206)!, teamId: 3, team: "T3" });
+    expect(addBlockReason(transferOut(start(), 201), 206, lookup)).toBe("3 T3 players already");
+    expect(addBlockReason(transferOut(start(), 205), 206, lookup)).toBe("4 T3 players already");
+    // For one of the four, anybody else.
+    expect(addBlockReason(transferOut(start(), 201), 207, lookup)).toBeNull();
+  });
+
+  it("has to sell two of five together, and one each of two full clubs", () => {
+    const five = moved(5);
+    expect(overLimitNote(FULL_SQUAD, five)).toMatch(/your next transfers have to take T3 back to 3 all at once: sell 2 from T3 together, because FPL won't confirm fewer\. Any beyond your free transfers cost 4 points each\.$/);
+    expect(keepBlockReason(swap(start(), 201, 206, five), five)).toMatch(/4 T3 players/);
+    expect(keepBlockReason(swap(swap(start(), 201, 206, five), 202, 207, five), five)).toBeNull();
+    const two = moved(4);
+    for (const id of [301, 302, 303, 304]) two.set(id, { ...BY_ID.get(id)!, teamId: 4, team: "T4" });
+    expect(overLimitNote(FULL_SQUAD, two, true)).toBe("4 T3 and 4 T4 players: your next transfers have to sell 1 from T3 and 1 from T4 together.");
+    expect(overLimitNote(FULL_SQUAD, moved(4), true)).toBe("4 T3 players: your next transfer has to sell one of them.");
+    expect(overLimitNote(FULL_SQUAD, moved(3))).toBeNull();
+  });
+
+  it("still calls transfers wrong that put a fourth in", () => {
+    // Only a link can plan this: the planner itself doesn't offer him.
+    const lookup = moved(3);
+    lookup.set(306, { ...BY_ID.get(306)!, teamId: 3, team: "T3" });
+    const linked = { ...start(), transfers: [{ out: 301, in: 306 }] };
+    expect(checkSquad(linked, lookup).issues.find((i) => i.code === "club-limit")).toMatchObject({ severity: "error", message: "4 players from T3: the limit is 3 per club." });
+    expect(keepBlockReason(linked, lookup)).toMatch(/4 T3 players/);
+  });
+
+  it("goes through a share link whole, transfers and all", () => {
+    const lookup = moved(5);
+    const planned = swap(swap(start(), 201, 206, lookup), 202, 207, lookup);
+    const { state, dropped } = decodePlannerState(encodePlannerState(planned, "2026-27"), lookup);
+    expect(dropped).toBe(0);
+    expect(state.squad).toEqual(planned.squad);
+    expect(state.transfers).toEqual(planned.transfers);
+  });
+
+  it("follows a player to his new club in a squad saved before he moved", () => {
+    // What is saved are ids and nothing about clubs, so the data's club is the only one there is.
+    const saved = encodePlannerState({ ...start(), transfers: [] }, "2026-27");
+    expect(saved).not.toMatch(/T\d/);
+    const before = decodePlannerState(saved, BY_ID).state;
+    const after = decodePlannerState(saved, moved(4)).state;
+    expect(after).toEqual(before);
+    expect(overLimitNote(resultingSquad(before), BY_ID)).toBeNull();
+    expect(overLimitNote(resultingSquad(after), moved(4))).toMatch(/4 T3 players/);
+    // The other way round: a player who left a club makes room there.
+    const left = moved(3);
+    left.set(206, { ...BY_ID.get(206)!, teamId: 3, team: "T3" });
+    expect(addBlockReason(transferOut(before, 205), 206, left)).toBe("3 T3 players already");
+    left.set(201, BY_ID.get(201)!);
+    expect(addBlockReason(transferOut(before, 205), 206, left)).toBeNull();
+  });
+});
 
 describe("planner links", () => {
   it("round-trips a squad with its XI and armband", () => {

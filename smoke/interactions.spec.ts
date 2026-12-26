@@ -1098,6 +1098,105 @@ test("the squad planner enforces the budget and the club limit", async ({ page }
   await expect(list.getByRole("button", { name: `Add ${four[MAX_PER_CLUB].name}`, exact: true })).toHaveCount(0);
 });
 
+test("every opponent under a shirt fits its cell, beside the text and on a small phone", async ({ page }) => {
+  // Five defenders: the widest line there is, with the most names that don't break.
+  const { squad: ids } = dearest.state;
+  const of = (position: number) => ids.filter((id) => tools.byId.get(id)!.position === position);
+  const starters = [...of(1).slice(0, 1), ...of(2), ...of(3).slice(0, 4), ...of(4).slice(0, 1)];
+  const [captain, vice] = starters;
+  for (const width of [320, 390, 768, 1024, 1040, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${PATHS.planner}?${encodePlannerState({ ...dearest.state, starters, captain, vice }, tools.season)}`);
+    const cells = page.locator("[data-slot] [class*='fdr-']");
+    await expect(cells.first()).toBeVisible();
+    const { shown, cut } = await cells.evaluateAll((all) => {
+      const seen = all.filter((cell) => cell.getClientRects().length > 0);
+      // The text's own boxes: the cell clips what runs out of it, so its size alone wouldn't tell.
+      const runsOut = (cell: Element) => {
+        const box = cell.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(cell);
+        return [...text.getClientRects()].some((r) => r.width > 1.5 && (r.left < box.left - 0.5 || r.right > box.right + 0.5));
+      };
+      return { shown: seen.length, cut: seen.filter(runsOut).map((cell) => cell.textContent) };
+    });
+    expect(shown, `cells at ${width} px`).toBeGreaterThanOrEqual(SQUAD_SIZE);
+    expect(cut, `cut off at ${width} px`).toEqual([]);
+    // Five in a line stay on the pitch.
+    const off = await page.locator("[data-slot]").evaluateAll((all) => {
+      const pitch = all[0].closest("section")!.getBoundingClientRect();
+      return all.filter((slot) => slot.getBoundingClientRect().left < pitch.left - 0.5 || slot.getBoundingClientRect().right > pitch.right + 0.5).length;
+    });
+    expect(off, `players off the pitch at ${width} px`).toBe(0);
+  }
+  await expect(onPitch(page, dearest.players[0])).toHaveAccessibleName(/Next: Gameweek \d+ [A-Z]{3} (home|away); Gameweek \d+ [A-Z]{3} (home|away)/);
+});
+
+/** A full squad with four from one club, as a real-life transfer can leave one, and the club. */
+function squadWithFour(): { state: PlannerState; four: ToolPlayer[]; others: ToolPlayer[] } {
+  const priced = named.filter((p) => !p.availability).sort((a, b) => a.price - b.price);
+  const four = [...tools.teams.keys()]
+    .map((id) => [1, 2, 3, 4].flatMap((position) => priced.find((p) => p.teamId === id && p.position === position) ?? []))
+    .find((players) => players.length === 4)!;
+  let rest = EMPTY_STATE;
+  // Room is kept for one of the four in each position.
+  const room = { 1: 1, 2: 4, 3: 4, 4: 2 };
+  for (const p of priced) {
+    if (p.teamId === four[0].teamId || rest.squad.filter((id) => tools.byId.get(id)!.position === p.position).length >= room[p.position]) continue;
+    if (addBlockReason(rest, p.id, tools.byId) === null) rest = addPlayer(rest, p.id, tools.byId);
+  }
+  const ids = [...four.map((p) => p.id), ...rest.squad];
+  const { state } = decodePlannerState(`squad=${ids.join(".")}&s=${tools.season}&mode=transfers&ft=1&bank=100`, tools.byId);
+  const [captain, vice] = state.starters;
+  return { state: { ...state, captain, vice }, four, others: rest.squad.map((id) => tools.byId.get(id)!) };
+}
+
+test("a squad a real-life transfer left with four from a club is planned for everywhere, and never called wrong", async ({ page }) => {
+  const { state, four, others } = squadWithFour();
+  const team = four[0].team;
+  const note = `You have 4 ${team} players. FPL allows that when a player changes clubs`;
+  const short = `4 ${team} players: your next transfer has to sell one of them.`;
+  await page.goto(`${PATHS.planner}?${encodePlannerState(state, tools.season)}`);
+  const rules = page.getByRole("region", { name: "Squad rules" });
+  await expect(rules).toContainText("Your squad is complete");
+  await expect(rules).toContainText(note);
+  await expect(rules).not.toContainText("Rule broken");
+  await expect(page.getByRole("region", { name: "Transfer ideas" })).toContainText(short);
+
+  // The exact plan, and the longer look with a Wildcard: both sell one of the four with their first transfers.
+  const panel = page.getByRole("region", { name: "Best plan" });
+  await expect(panel).toContainText(short);
+  const { best } = solvePlans(planInput(state, tools)!);
+  await panel.getByRole("button", { name: "Find the best plan" }).click();
+  await expect(panel.getByRole("group", { name: "The best plan" })).toBeVisible();
+  const first = best.weeks.find((w) => w.out.length > 0)!;
+  expect(first.out.some((id) => four.some((p) => p.id === id))).toBe(true);
+  await expect(panel).toContainText(tools.byId.get(first.in[0])!.name);
+  await panel.getByLabel("Wildcard").selectOption({ index: 1 });
+  await panel.getByRole("button", { name: "Find the best plan" }).click();
+  await expect(panel.getByRole("group", { name: "The best plan" })).toContainText("A Wildcard in Gameweek");
+
+  // Another club's player sold: the transfer can't be kept, and the page says who has to go too.
+  const out = others.find((p) => state.starters.includes(p.id))!;
+  await onPitch(page, out).click();
+  await actions(page, out).getByRole("button", { name: "Sell" }).click();
+  await page.getByRole("region", { name: `Replace ${out.name}`, exact: true }).getByRole("button", { name: /^Add / }).first().click();
+  await expect(rules).toContainText(`Sell 1 more from ${team}: you still have 4`);
+  await expect(page.getByRole("button", { name: "Keep this transfer" })).toBeDisabled();
+  await expect(panel).toContainText(`leave you with 4 ${team} players, so FPL wouldn't confirm them`);
+  await page.getByRole("button", { name: `Undo the transfer of ${out.name}` }).click();
+
+  // The other pages that read the saved squad.
+  await expect(rules).toContainText(note);
+  await page.goto(PATHS.chips);
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(note);
+  await expect(page.getByRole("region", { name: "Bench Boost", exact: true })).toBeVisible();
+  await page.goto(PATHS.captain);
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(short);
+  await page.goto(PATHS.home);
+  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(short);
+});
+
 test("the squad planner acts on the player selected on the pitch", async ({ page }) => {
   await page.goto(`${PATHS.planner}?${encodePlannerState(cheapest.state, tools.season)}`);
   const [first, second] = cheapest.state.starters.map((id) => tools.byId.get(id)!);

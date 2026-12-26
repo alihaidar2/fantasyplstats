@@ -66,7 +66,7 @@ import {
   type SolverPlayer,
   type TransferPlan,
 } from "./transfer-plan";
-import { searchPlans, type FoundPlan, type SearchProblem } from "./transfer-search";
+import { searchPlans, type FoundPlan, type SearchLimits, type SearchProblem } from "./transfer-search";
 
 // ─── Who is worth considering ───────────────────────────────────────────────
 
@@ -302,12 +302,18 @@ function overLimitCases(problem: SearchProblem): SearchProblem[] {
 }
 
 /** `searchPlans` over the cases, as one answer: the best `count` whose first gameweeks' squads differ. */
-function searchCases(problem: SearchProblem, count: number, possible: number): FoundPlan[] {
+function searchCases(problem: SearchProblem, count: number, possible: number, limits?: SearchLimits): FoundPlan[] {
   const cases = overLimitCases(problem);
-  if (cases.length === 1) return searchPlans(problem, count, possible);
+  if (cases.length === 1) return searchPlans(problem, count, possible, limits);
   const firsts = new Set<string>();
+  // What one case finds is possible, so the next needn't look at anything worth less.
+  let known = possible;
   const found = cases
-    .flatMap((c) => searchPlans(c, count, possible))
+    .flatMap((c) => {
+      const plans = searchPlans(c, count, known, limits);
+      if (plans.length > 0) known = Math.max(known, plans[0].value - 0.01);
+      return plans;
+    })
     .sort((a, b) => b.value - a.value)
     .filter(({ squads: [first] }) => {
       const key = [...first].sort((a, b) => a - b).join();
@@ -328,10 +334,10 @@ export const sameFirstMove = (a: TransferPlan, b: TransferPlan): boolean => {
  * first gameweek's transfers are none of those above them (among the players worth buying, and within
  * a point of the best plan), then, in the last place unless it has come up already, the best plan
  * that rolls the transfer, however far behind: "do nothing yet" is the choice every plan is weighed
- * against. Throws on an input `inputProblem` rejects, but for a squad with more than three from a club.
+ * against. Throws on an input `inputProblem` rejects. `limits` are for the tests: the answer is the same.
  */
-export function solvePlans(input: SolveInput, alternatives = MAX_ALTERNATIVE_PLANS): SolvedPlans {
-  const problem = inputProblem(input, "allow");
+export function solvePlans(input: SolveInput, alternatives = MAX_ALTERNATIVE_PLANS, limits?: SearchLimits): SolvedPlans {
+  const problem = inputProblem(input);
   if (problem) throw new Error(problem);
   const stay = planFrom(input, input.weights.map(() => input.squad));
   if (mostTransfers(input) <= 0) return { best: stay, stay, alternatives: [], roll: stay };
@@ -339,7 +345,7 @@ export function solvePlans(input: SolveInput, alternatives = MAX_ALTERNATIVE_PLA
   const find = (count: number, roll: boolean): TransferPlan[] => {
     const { problem, ids } = problemOf(input, roll);
     // Making no transfer is always possible. (Values here are in hundredths, less a little: see tieCost.)
-    return searchCases(problem, count, 100 * stay.value - 0.01).map((plan) => planFrom(input, plan.squads.map((squad) => squad.map((k) => ids[k]))));
+    return searchCases(problem, count, 100 * stay.value - 0.01, limits).map((plan) => planFrom(input, plan.squads.map((squad) => squad.map((k) => ids[k]))));
   };
   const rolls = (plan: TransferPlan) => plan.weeks[0].in.length === 0;
   // Without a transfer to make in the first gameweek, every plan rolls it.

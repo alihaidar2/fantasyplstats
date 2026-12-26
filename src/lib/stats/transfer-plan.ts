@@ -111,10 +111,11 @@ export function clubsOverLimit(squad: readonly { teamId: number }[]): Map<number
 }
 
 /**
- * Why this input can't be planned for, or null when it can. A squad with more than three from a club is
- * refused unless `overLimit` is "allow": only the exact solver (transfer-solver.ts) plans for one.
+ * Why this input can't be planned for, or null when it can. A squad with more than three from a club may
+ * stand until its next transfers, so it can be planned for; but not once transfers have been made for this
+ * gameweek and it still has them, because those are transfers FPL wouldn't confirm.
  */
-export function inputProblem(input: SolveInput, overLimit: "refuse" | "allow" = "refuse"): string | null {
+export function inputProblem(input: SolveInput): string | null {
   const { squad, players, weights } = input;
   if (weights.length < 1) return "There is no gameweek to plan for.";
   if (squad.length !== SQUAD_SIZE || new Set(squad).size !== SQUAD_SIZE) return `A plan needs a full squad of ${SQUAD_SIZE} different players.`;
@@ -125,7 +126,9 @@ export function inputProblem(input: SolveInput, overLimit: "refuse" | "allow" = 
   if (POSITION_RULES.some((r) => own.filter((p) => p.position === r.id).length !== r.squad)) {
     return "The squad needs 2 goalkeepers, 5 defenders, 5 midfielders and 3 forwards.";
   }
-  if (overLimit === "refuse" && clubsOverLimit(own).size > 0) return `The squad has more than ${MAX_PER_CLUB} players from one club.`;
+  if ((input.justBought?.length ?? 0) > 0 && clubsOverLimit(own).size > 0) {
+    return `The transfers already made leave more than ${MAX_PER_CLUB} players from one club, and FPL wouldn't confirm them.`;
+  }
   if (!Number.isInteger(input.freeTransfers) || input.freeTransfers < 0 || input.freeTransfers > MAX_FREE_TRANSFERS) {
     return `Free transfers go from 0 to ${MAX_FREE_TRANSFERS}.`;
   }

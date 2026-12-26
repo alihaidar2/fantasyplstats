@@ -170,6 +170,17 @@ describe("the season of a team", () => {
 describe("loading a team into the planner", () => {
   const current = { ...EMPTY_STATE, freeTransfers: 3 };
 
+  it("loads a team that has five from one club after real-life moves, and calls it complete", async () => {
+    const lookup = new Map(players([1])) as unknown as Map<number, { teamId: number; team: string }>;
+    for (const id of [2, 3, 6, 7, 10]) lookup.set(id, { ...lookup.get(id)!, teamId: 9, team: "C9" });
+    lookup.set(9, { ...lookup.get(9)!, teamId: 16, team: "C16" });
+    const result = planFromTeam(await teamOf(), lookup as unknown as PlayerLookup, SEASON, current);
+    if (!result.ok) throw new Error(result.problem.kind);
+    const check = checkSquad(result.state, lookup as unknown as PlayerLookup);
+    expect(check.complete).toBe(true);
+    expect(check.issues).toEqual([expect.objectContaining({ code: "club-limit", severity: "warning", message: expect.stringMatching(/sell 2 from C9 together/) })]);
+  });
+
   it("sets the eleven, the bench in order, the captain, the vice-captain and the bank", async () => {
     const answer = await teamOf();
     const lookup = players([1]);

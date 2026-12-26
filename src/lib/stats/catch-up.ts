@@ -104,7 +104,7 @@ export function catchUpTask(
   const open = planInput(state, data, options);
   const rival = planInput(stateOf(rivalSquad, 0, 0), data, { ...options, maxTransfers: 0, maxHits: 0 });
   if (!open || !rival) return { ok: false, problem: "There are no expected points by gameweek right now, so there is nothing to plan with." };
-  const problem = inputProblem(open, "allow") ?? inputProblem(rival, "allow");
+  const problem = inputProblem(open) ?? inputProblem(rival);
   if (problem) return { ok: false, problem };
   return {
     ok: true,

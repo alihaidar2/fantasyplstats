@@ -42,11 +42,21 @@
 // are then built and polished as above. A transfer before the Wildcard holds
 // its player until the Wildcard only.
 //
+// ─── More than three from a club ────────────────────────────────────────────
+//
+// A real-life transfer can leave the squad with four from a club. It may stand
+// until the plan's first transfers, which have to bring the club back to three
+// (FPL's rule; docs/transfer-solver.md). So from the first gameweek with a
+// transfer on, a plan has an excess: how many too many it holds. A plan with
+// one isn't finished. It is carried on only while the gameweek of its first
+// transfers has room for the sales it still needs, and ordered as if the best
+// of those were made (`relief`). A Wildcard's squad always meets the limit.
+//
 // Not counted, as in the exact search: money or free transfers left at the
 // end, price changes, and automatic substitutions beyond the bench's fraction.
 
 import { MAX_FREE_TRANSFERS, MAX_PER_CLUB, POSITION_RULES, SQUAD_SIZE, TRANSFER_HIT, VALID_FORMATIONS } from "./tools";
-import { BENCH_WEIGHT, inputProblem, MAX_ALTERNATIVE_PLANS, MAX_PAID, type PlanWeek, type SolvedPlans, type SolveInput, type SolverPlayer, type TransferPlan } from "./transfer-plan";
+import { BENCH_WEIGHT, clubsOverLimit, inputProblem, MAX_ALTERNATIVE_PLANS, MAX_PAID, type PlanWeek, type SolvedPlans, type SolveInput, type SolverPlayer, type TransferPlan } from "./transfer-plan";
 import { planFrom, worthBuying } from "./transfer-solver";
 
 /** The most gameweeks a plan may cover (LONG_HORIZON in projections/constants.ts, which this file can't import in the browser's worker without the model). */
@@ -86,6 +96,12 @@ export function longInputProblem(input: LongInput): string | null {
   const k = input.wildcard;
   if (k != null && (!Number.isInteger(k) || k < 0 || k >= input.weights.length)) return "The Wildcard's gameweek isn't one of the plan's.";
   if (k != null && (input.chip ?? "none") !== "none" && k === 0) return "Two chips can't be played in one gameweek.";
+  if (k != null && input.keep?.length) {
+    const kept = new Set(input.squad.filter((id) => input.keep!.includes(id)));
+    if (clubsOverLimit(input.players.filter((p) => kept.has(p.id))).size > 0) {
+      return `A Wildcard's squad has ${MAX_PER_CLUB} players from a club at most, and you have asked to keep more than that from one.`;
+    }
+  }
   return null;
 }
 
@@ -157,6 +173,8 @@ interface Model {
   maxHits: number;
   maxTransfers: number;
   wildcard: number | null;
+  /** Clubs the squad now has more than three from: usually none. */
+  crowded: number[];
 }
 
 function modelOf(input: LongInput): Model {
@@ -207,6 +225,7 @@ function modelOf(input: LongInput): Model {
     maxHits,
     maxTransfers: input.maxTransfers ?? Infinity,
     wildcard,
+    crowded: [...clubsOverLimit(players.slice(0, SQUAD_SIZE)).keys()].map((id) => clubs.indexOf(id)),
   };
 }
 
@@ -490,8 +509,42 @@ function heldSquad(m: Model, from: number, current: readonly number[]): number[]
     return { squad, value };
   };
 
+  /**
+   * The squad with its full clubs back to three: one sale after another, each the one that costs least; then,
+   * when that can't be paid for, whatever sales save most until it can. Null if there is nobody to buy.
+   */
+  const relieved = (squad: readonly number[]): number[] | null => {
+    const now = [...squad];
+    for (let sales = 0; sales < 3 * SQUAD_SIZE; sales++) {
+      const counts = new Map<number, number>();
+      for (const k of now) counts.set(m.club[k], (counts.get(m.club[k]) ?? 0) + 1);
+      const full = [...counts.values()].some((count) => count > MAX_PER_CLUB);
+      const slack = m.money - costOf(now);
+      if (!full && slack >= 0) return now;
+      let best: { seat: number; k: number; fits: boolean; value: number } | null = null;
+      for (let seat = 0; seat < SQUAD_SIZE; seat++) {
+        const out = now[seat];
+        if (fixed.includes(out) || (full && counts.get(m.club[out])! <= MAX_PER_CLUB)) continue;
+        for (let k = 0; k < n; k++) {
+          if (m.line[k] !== m.line[out] || now.includes(k) || !allowed(k)) continue;
+          if ((full || m.club[k] !== m.club[out]) && (counts.get(m.club[k]) ?? 0) >= MAX_PER_CLUB) continue;
+          const saves = m.price[out] - m.price[k];
+          if (!full && saves <= 0) continue;
+          // One that fits the money comes before one that doesn't; among those that don't, the cheapest.
+          const fits = -saves <= slack;
+          const value = fits ? points(k) - points(out) : saves;
+          if (!best || (fits !== best.fits ? fits : value > best.value)) best = { seat, k, fits, value };
+        }
+      }
+      if (!best) return null;
+      now[best.seat] = best.k;
+    }
+    return null;
+  };
+
   // Starts: the squad as it is, and the picks at the price of money that just fits and at a few near it.
-  const starts: number[][] = [[...current]];
+  const own = m.crowded.length > 0 ? relieved(current) : [...current];
+  const starts: number[][] = own ? [own] : [];
   let low = 0;
   let high = 0;
   const top = Math.max(1, ...Array.from({ length: n }, (_, k) => points(k) / Math.max(1, m.price[k]))) * 2;
@@ -514,7 +567,8 @@ function heldSquad(m: Model, from: number, current: readonly number[]): number[]
     const found = improve(start);
     if (!best || found.value > best.value + 1e-9) best = found;
   }
-  return best!.squad;
+  if (!best) throw new Error("There is no squad a Wildcard could pick within the money and the club limit.");
+  return best.squad;
 }
 
 // ─── Building a plan a transfer at a time ───────────────────────────────────
@@ -530,6 +584,8 @@ interface Draft {
   /** The sum the plans are compared by, less what the transfers cost: real once nothing is over budget. */
   value: number;
   affordable: boolean;
+  /** Players too many from the clubs that were over the limit, from the first transfers on: 0 in a finished plan. */
+  excess: number;
 }
 
 const squadIn = (draft: Draft, w: number, horizon: number): number[] => Array.from({ length: SQUAD_SIZE }, (_, s) => draft.seats[s * horizon + w]);
@@ -548,6 +604,8 @@ interface Search {
   byLine: number[][];
   tie: (w: number) => number;
   beam: number;
+  /** With a club over the limit: what the best sale from it in each gameweek does to a plan before its cost in points, for ordering plans that still need one. */
+  relief: number[];
   /** A gameweek no transfer may be made in, on top of the Wildcard's: 0 for the plan that rolls the first transfer. */
   closed: (w: number) => boolean;
 }
@@ -567,6 +625,23 @@ function transferCost(s: Search, made: readonly number[]): number {
   return paid > m.maxHits ? Infinity : 100 * TRANSFER_HIT * paid + tie;
 }
 
+/** The most players over the limit a plan has in any gameweek from its first transfers on, and which gameweek those are in (the horizon when there are none). */
+function excessOf(m: Model, made: readonly number[], holds: (seat: number, w: number) => number): { excess: number; first: number } {
+  const at = made.findIndex((n) => n > 0);
+  const first = at < 0 ? m.horizon : at;
+  let excess = 0;
+  for (let w = first; w < m.horizon; w++) {
+    let over = 0;
+    for (const club of m.crowded) {
+      let count = 0;
+      for (let seat = 0; seat < SQUAD_SIZE; seat++) if (m.club[holds(seat, w)] === club) count++;
+      over += Math.max(0, count - MAX_PER_CLUB);
+    }
+    excess = Math.max(excess, over);
+  }
+  return { excess, first };
+}
+
 function draftOf(s: Search, seats: Int16Array, made: number[]): Draft {
   const { m } = s;
   const worth: number[] = [];
@@ -580,7 +655,8 @@ function draftOf(s: Search, seats: Int16Array, made: number[]): Draft {
     value += worth[w];
     if (cost[w] > m.money) affordable = false;
   }
-  return { seats, made, worth, cost, value, affordable };
+  const excess = m.crowded.length > 0 ? excessOf(m, made, (seat, w) => seats[seat * m.horizon + w]).excess : 0;
+  return { seats, made, worth, cost, value, affordable, excess };
 }
 
 interface Move {
@@ -593,7 +669,8 @@ interface Move {
   /** For ordering unfinished plans: the value less the price of what is over budget. */
   score: number;
   value: number;
-  affordable: boolean;
+  /** Within the money and the club limit: a plan as it is. */
+  finished: boolean;
 }
 
 /** Every plan one transfer on from `draft`, as moves: nothing is copied until one is taken up. */
@@ -648,7 +725,19 @@ function movesFrom(s: Search, draft: Draft, out: Move[]): void {
           }
           if (spent > m.money) over += spent - m.money;
         }
-        out.push({ draft, seat, from, to, k, made, score: value - over * s.price, value, affordable: over === 0 });
+        let score = value - over * s.price;
+        let short = 0;
+        if (m.crowded.length > 0) {
+          const { excess, first } = excessOf(m, made, (at, w) => (at === seat && w >= from && w < to ? k : draft.seats[at * horizon + w]));
+          short = excess;
+          if (short > 0) {
+            // The sales it still needs have to be made with its first transfers.
+            const paying = transferCost(s, made.map((x, w) => (w === first ? x + short : x)));
+            if (paying === Infinity || s.relief[first] === -Infinity) continue;
+            score += short * s.relief[first] - (paying - cost);
+          }
+        }
+        out.push({ draft, seat, from, to, k, made, score, value, finished: over === 0 && short === 0 });
       }
     }
   }
@@ -685,7 +774,7 @@ function doublesFrom(s: Search, draft: Draft, moves: readonly Move[]): Draft[] {
     // What each adds in points alone, whatever it costs.
     const gain = (move: Move) => move.value - draft.value - before + single;
     const step = (move: Move) => m.price[move.k] - m.price[draft.seats[move.seat * m.horizon + from]];
-    const dear = here.filter((move) => !move.affordable).sort((a, b) => gain(b) - gain(a)).slice(0, DOUBLE_BUYS);
+    const dear = here.filter((move) => !move.finished).sort((a, b) => gain(b) - gain(a)).slice(0, DOUBLE_BUYS);
     // The cheaper buys nothing beats: more money freed, or more points.
     const cheap: Move[] = [];
     for (const move of here.filter((x) => step(x) < 0).sort((a, b) => step(a) - step(b) || gain(b) - gain(a))) {
@@ -712,12 +801,12 @@ function doublesFrom(s: Search, draft: Draft, moves: readonly Move[]): Draft[] {
     const made = draft.made.map((x, w) => (w === a.from ? x + 2 : x));
     const both = draftOf(s, seats, made);
     // The halves were checked one at a time: together they can still fill a club.
-    if (both.affordable && legalSquads(m, both)) found.push(both);
+    if (both.affordable && both.excess === 0 && legalSquads(m, both)) found.push(both);
   }
   return found;
 }
 
-/** Nobody twice in a squad, and no club with more than three. */
+/** Nobody twice in a squad, and no club with more than three, leaving out those that had more to begin with (`excess` counts them). */
 function legalSquads(m: Model, draft: Draft): boolean {
   for (let w = 0; w < m.horizon; w++) {
     const counts = new Map<number, number>();
@@ -728,7 +817,7 @@ function legalSquads(m: Model, draft: Draft): boolean {
       held.add(k);
       const club = m.club[k];
       counts.set(club, (counts.get(club) ?? 0) + 1);
-      if (counts.get(club)! > MAX_PER_CLUB) return false;
+      if (counts.get(club)! > MAX_PER_CLUB && !m.crowded.includes(club)) return false;
     }
   }
   return true;
@@ -742,7 +831,7 @@ class Found {
   private readonly byFirst = new Map<string, Draft>();
   constructor(private readonly horizon: number) {}
   add(draft: Draft): void {
-    if (!draft.affordable) return;
+    if (!draft.affordable || draft.excess > 0) return;
     const first = keyOf(draft, this.horizon, 0, 1);
     const known = this.byFirst.get(first);
     if (!known || draft.value > known.value + 1e-9) this.byFirst.set(first, draft);
@@ -782,9 +871,9 @@ function build(s: Search, found: Found): void {
       if (next.has(key)) continue;
       next.set(key, draft);
     }
-    // The best affordable plan a step on, even when the beam is full of plans over budget.
-    const affordable = moves.find((move) => move.affordable);
-    if (affordable) found.add(take(s, affordable));
+    // The best finished plan a step on, even when the beam is full of plans over budget.
+    const finished = moves.find((move) => move.finished);
+    if (finished) found.add(take(s, finished));
     drafts = [...next.values()];
     for (const draft of drafts) found.add(draft);
   }
@@ -829,9 +918,9 @@ function polish(s: Search, start: Draft, found: Found): Draft {
       const moves: Move[] = [];
       movesFrom(s, without, moves);
       let top: Move | null = null;
-      for (const move of moves) if (move.affordable && (!top || move.value > top.value)) top = move;
-      const candidate = top && top.value > without.value ? take(s, top) : without;
-      if (candidate.affordable && candidate.value > best.value + 1e-6) {
+      for (const move of moves) if (move.finished && (!top || move.value > top.value)) top = move;
+      const candidate = top && (without.excess > 0 || top.value > without.value) ? take(s, top) : without;
+      if (candidate.affordable && candidate.excess === 0 && candidate.value > best.value + 1e-6) {
         best = candidate;
         found.add(best);
         improved = true;
@@ -872,9 +961,22 @@ function searchOf(input: LongInput, m: Model, options: LongOptions, rollFirst: b
     // Only separates equal plans: the fewest transfers, then the later ones (tieCost in transfer-solver.ts).
     tie: (w) => (0.004 / most) * (1 + 0.1 * (horizon - 1 - w)),
     beam: options.beam ?? Math.max(BEAM, Math.min(MAX_BEAM, Math.floor((BEAM * BEAM_MARKET) / Math.max(1, m.ids.length - SQUAD_SIZE)))),
+    relief: new Array<number>(horizon).fill(0),
     closed: (w) => (rollFirst && w === 0) || (options.holdAfterWildcard === true && wildcard !== null && w > wildcard),
   };
   search.base = draftOf(search, seats, made);
+  if (m.crowded.length > 0) {
+    // One sale from a full club in each gameweek, from the plan with no transfers.
+    const moves: Move[] = [];
+    movesFrom(search, search.base, moves);
+    const relief = new Array<number>(horizon).fill(-Infinity);
+    const free = transferCost(search, made);
+    for (const { seat, from, k, score, made: count } of moves) {
+      if (from === wildcard || !m.crowded.includes(m.club[seat]) || m.crowded.includes(m.club[k])) continue;
+      relief[from] = Math.max(relief[from], score - search.base.value + transferCost(search, count) - free);
+    }
+    search.relief = relief;
+  }
   return search;
 }
 

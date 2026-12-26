@@ -79,6 +79,16 @@ describe("a squad's captain options", () => {
     expect(figures).toEqual([...figures].sort((a, b) => b - a));
   });
 
+  it("compares a squad with four from one club, each with his new club's match", () => {
+    const club = squad[0].teamId;
+    const moved = squad.map((p, i) => (i < 6 ? { ...p, teamId: club, team: squad[0].team } : p));
+    const found = captainCandidates(moved, data, file);
+    expect(found).toHaveLength(15);
+    expect(found.filter((c) => c.starter)).toHaveLength(11);
+    const [match] = data.teams.get(club)!.fixtures[0];
+    for (const p of moved.slice(0, 6)) expect(found.find((c) => c.player.id === p.id)!.matches[0]?.opponent).toBe(match?.opponent);
+  });
+
   it("reads the opponent's record at the venue the match is played", () => {
     const { player, matches } = candidates[0];
     const [fixture] = data.teams.get(player.teamId)!.fixtures[0];
