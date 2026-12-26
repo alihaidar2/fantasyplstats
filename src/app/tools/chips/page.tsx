@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NextSteps } from "@/components/common/next-steps";
 import { ChipContext } from "@/components/features/tools/chip-context";
 import ChipPlanner from "@/components/features/tools/chip-planner";
 import { Band } from "@/components/layout/band";
@@ -10,9 +11,9 @@ import { PATHS } from "@/lib/site";
 import { TOOLS_PATHS } from "@/lib/stats/tools";
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL chip planner: Wildcard, Free Hit, Bench Boost and Triple Captain",
+  title: "FPL chip planner: what each chip is worth to you",
   description:
-    "What each FPL chip is worth to your own squad over the next three gameweeks in expected points, which chips you have left and when they run out, and the double and blank gameweeks FPL has announced.",
+    "What a Wildcard, Free Hit, Bench Boost and Triple Captain are worth to your own FPL squad in expected points, which you have left and when they run out.",
   path: TOOLS_PATHS.chips,
 });
 
@@ -42,6 +43,7 @@ export default function ChipsPage() {
       />
       <ChipPlanner version={snapshot.generatedAt} calendar={calendar} deadlines={deadlineLabels(calendar)} example={exampleSquad(snapshot)} />
       <ChipContext records={records} managers={records[0]?.chips[0]?.managers ?? 0} />
+      <NextSteps from={TOOLS_PATHS.chips} inStack />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadRecaps } from "../src/lib/recaps";
-import { breadcrumbJsonLd, recapJsonLd, serializeJsonLd, websiteJsonLd, type JsonLdObject } from "../src/lib/structured-data";
+import { breadcrumbJsonLd, pageBreadcrumb, recapJsonLd, serializeJsonLd, websiteJsonLd, type JsonLdObject } from "../src/lib/structured-data";
 
 const parse = (data: JsonLdObject) => JSON.parse(serializeJsonLd(data));
 
@@ -27,10 +27,20 @@ describe("structured data", () => {
     expect(serializeJsonLd(data).length).toBeLessThan(320);
   });
 
+  it("places a fixed page where the menu does, and refuses one that isn't below a section's page", () => {
+    const names = (path: string) => parse(pageBreadcrumb(path)).itemListElement.map((i: { name: string }) => i.name);
+    expect(names("/tools/planner/")).toEqual(["Tools", "Squad planner"]);
+    expect(names("/players/prices/")).toEqual(["Players", "Price changes"]);
+    expect(names("/projections/")).toEqual(["Players", "Expected points"]);
+    expect(names("/fixtures/schedule/")).toEqual(["Fixtures", "Doubles and blanks"]);
+    expect(() => pageBreadcrumb("/players/")).toThrow();
+    expect(() => pageBreadcrumb("/nowhere/")).toThrow();
+  });
+
   it("names the site and its publisher on the home page", () => {
     const [site, publisher] = parse(websiteJsonLd())["@graph"];
-    expect(site).toMatchObject({ "@type": "WebSite", name: "FPL Stats", url: "https://fantasyplstats.com/" });
-    expect(publisher).toEqual({ "@type": "Organization", "@id": site.publisher["@id"], name: "FPL Stats", url: "https://fantasyplstats.com/" });
+    expect(site).toMatchObject({ "@type": "WebSite", name: "FPL Stats", alternateName: "fantasyplstats.com", url: "https://fantasyplstats.com/" });
+    expect(publisher).toEqual({ "@type": "Organization", "@id": site.publisher["@id"], name: "FPL Stats", url: "https://fantasyplstats.com/", logo: "https://fantasyplstats.com/icon.svg" });
   });
 
   it("describes a recap as the site's article, with no person as its author", () => {

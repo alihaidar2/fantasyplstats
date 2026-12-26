@@ -19,7 +19,7 @@ const METHOD_URL = "https://github.com/alihaidar2/fantasyplstats/blob/master/doc
 export const metadata: Metadata = pageMetadata({
   title: "FPL differentials: low-owned players by expected points",
   description:
-    "Fantasy Premier League players owned by 5%, 10% or 15% of managers or fewer, with expected points, start chance and fixtures, and a test of how differentials have scored over 130 gameweeks.",
+    "FPL players owned by 5%, 10% or 15% of managers or fewer, with expected points, start chance and fixtures, and how differentials have scored before.",
   path: PATHS.differentials,
 });
 

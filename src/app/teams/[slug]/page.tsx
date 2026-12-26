@@ -193,6 +193,25 @@ function TopPlayers({ page }: Readonly<{ page: ClubPage }>) {
   );
 }
 
+/** The rest of the squad as links: few pages lead to a player who hardly plays, so the club's does. */
+function OtherPlayers({ groups }: Readonly<{ groups: ClubPage["otherPlayers"] }>) {
+  return (
+    <dl className={md.others}>
+      {groups.map(({ position, players }) => (
+        <div key={position}>
+          <dt>{position}</dt>
+          {players.map((p) => (
+            <dd key={p.code}>
+              <a href={playerPath(p)}>{p.name}</a>
+              {p.gone && " (left or on loan)"}
+            </dd>
+          ))}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function RemainingFixtures({ page }: Readonly<{ page: ClubPage }>) {
   return (
     <ul className={`${md.rows} ${md.cols}`}>
@@ -360,6 +379,12 @@ export default async function ClubPageView({ params }: PageProps<"/teams/[slug]"
           </Card>
         </div>
       </div>
+
+      {page.otherPlayers.length > 0 && (
+        <Card id="other-players" title="The rest of the squad">
+          <OtherPlayers groups={page.otherPlayers} />
+        </Card>
+      )}
 
       {page.upcoming.length > 0 && (
         <Card id="all-fixtures" title="All remaining fixtures" note={`${page.upcoming.length} to play, with FPL's difficulty from 1 (easiest) to 5`}>

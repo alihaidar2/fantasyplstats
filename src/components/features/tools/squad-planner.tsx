@@ -88,7 +88,8 @@ const pressed = "bg-fg! text-panel!";
 const sell = "bg-sunk! text-danger!";
 
 const TITLE = "Squad and transfer planner";
-const LEAD = "Tap a player to captain, bench, swap or sell him. The planner checks FPL's rules and adds up the money.";
+const LEAD =
+  "Plan transfers on your own squad: the money left, the points they cost and the fixtures ahead, within FPL's rules. Tap a player to captain, bench, swap or sell him.";
 /** The longest the planner waits for FPL's news before it opens without it. */
 const NEWS_PATIENCE_MS = 800;
 const playerKey = (id: number) => `player-${id}`;

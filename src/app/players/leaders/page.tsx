@@ -11,9 +11,9 @@ import { PATHS } from "@/lib/site";
 import { buildLeaders, DEFAULT_LEADERS_VIEW, leadersOf, type LeadersData, type LeaderStat } from "@/lib/stats/leaders";
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL season leaders: points, goals, assists, xG, clean sheets and more",
+  title: "FPL season leaders: points, goals, assists and xG",
   description:
-    "Who leads the Premier League and Fantasy Premier League this season: points, goals, assists, expected goals, clean sheets, defensive contributions, saves, bonus and minutes, in total, per 90 or over the last five gameweeks.",
+    "Who leads FPL this season for points, goals, assists, expected goals, clean sheets, saves, bonus and more: in total, per 90 or lately.",
   path: PATHS.leaders,
 });
 

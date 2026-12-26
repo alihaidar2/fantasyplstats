@@ -1,3 +1,5 @@
+import { JsonLd } from "@/components/common/json-ld";
+import { pageBreadcrumb } from "@/lib/structured-data";
 import type { Metadata } from "next";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { Strip } from "@/components/common/strip";
@@ -35,9 +37,9 @@ import {
 const METHOD_URL = "https://github.com/alihaidar2/fantasyplstats/blob/master/docs/projections.md";
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL expected points: how they are made and how they have done",
+  title: "FPL expected points for every player, and their record",
   description:
-    "Expected points and start chances for every Fantasy Premier League player, how the model works, how accurate it has been over 130 gameweeks, and its graded record beside FPL's own numbers.",
+    "Expected points and a start chance for every FPL player, how the model works, how accurate it has been and its graded record beside FPL's own numbers.",
   path: PATHS.projections,
 });
 
@@ -435,6 +437,7 @@ export default function ProjectionsPage() {
 
   return (
     <div className={`${hubCss.hub} gap-(--stack-gap) [--stack-gap:12px] md:[--stack-gap:18px]`}>
+      <JsonLd data={pageBreadcrumb(PATHS.projections)} />
       <Band
         overlap
         long

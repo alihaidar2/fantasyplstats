@@ -12,6 +12,7 @@ import {
   rootMetadata,
 } from "../src/lib/metadata";
 import { FOOTER_DISCLAIMER, PATHS, playerPath, SITE_DESCRIPTION, SITE_OG_IMAGE, SITE_URL } from "../src/lib/site";
+import { SHARE_IMAGE_IDS, SHARE_IMAGES, shareImageFor } from "../src/lib/share-images";
 import { loadBootstrap, loadSummary } from "./helpers";
 
 const bootstrap = loadBootstrap();
@@ -63,14 +64,15 @@ describe("page metadata", () => {
     expect(resolved.pathname).toBe(c);
   });
 
-  it.each(pages)("%s has its own title and description, and the site share image", (_, metadata) => {
+  it.each(pages)("%s has its own title and description, and a share image", (_, metadata, path) => {
     expect(titleText(metadata)?.length).toBeGreaterThan(0);
     expect(typeof metadata.description).toBe("string");
     expect(metadata.description!.length).toBeGreaterThan(50);
     expect(metadata.openGraph).toMatchObject({ siteName: "FPL Stats", locale: "en_GB" });
     // A page's openGraph replaces the inherited one, so each page must carry the image itself.
-    expect(metadata.openGraph).toMatchObject({ images: [SITE_OG_IMAGE] });
-    expect(metadata.twitter).toMatchObject({ card: "summary_large_image", images: [SITE_OG_IMAGE] });
+    const image = shareImageFor(path);
+    expect(metadata.openGraph).toMatchObject({ images: [image] });
+    expect(metadata.twitter).toMatchObject({ card: "summary_large_image", images: [image] });
   });
 
   it("gives every page a distinct title and description", () => {
@@ -135,6 +137,34 @@ describe("layout and not-found metadata", () => {
   it("gives the 404 page no canonical", () => {
     expect(notFoundMetadata.alternates).toBeUndefined();
     expect(notFoundMetadata.openGraph).toBeUndefined();
+  });
+});
+
+describe("share images", () => {
+  it("gives each main page its own part's picture, the longest address winning", () => {
+    const picture = (path: string) => shareImageFor(path).url;
+    expect(picture(PATHS.home)).toBe(SITE_OG_IMAGE.url);
+    expect(picture(PATHS.teams)).toBe(SITE_OG_IMAGE.url);
+    expect(picture(PATHS.planner)).toBe("/share/planner.png");
+    expect(picture(PATHS.captain)).toBe("/share/captain.png");
+    expect(picture(PATHS.rivals)).toBe("/share/rivals.png");
+    expect(picture(PATHS.prices)).toBe("/share/prices.png");
+    expect(picture(PATHS.schedule)).toBe("/share/doubles.png");
+    expect(picture(PATHS.swings)).toBe("/share/fixtures.png");
+    expect(picture("/recap/2026-27/gw4/")).toBe("/share/recaps.png");
+    // One for every player, never one each: out/ has a size limit.
+    expect(picture("/players/223094/")).toBe("/share/players.png");
+  });
+
+  it("uses every picture somewhere, and keeps their words short enough to fit", () => {
+    const used = new Set(Object.values(PATHS).map((path) => shareImageFor(path).url));
+    for (const id of SHARE_IMAGE_IDS) {
+      expect(used).toContain(`/share/${id}.png`);
+      expect(SHARE_IMAGES[id].title.length).toBeLessThanOrEqual(24);
+      expect(SHARE_IMAGES[id].line.length).toBeLessThanOrEqual(60);
+      // Chats keep a picture for weeks: nothing in it may go out of date.
+      expect(`${SHARE_IMAGES[id].title} ${SHARE_IMAGES[id].line}`).not.toMatch(/\d/);
+    }
   });
 });
 

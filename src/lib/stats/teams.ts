@@ -452,6 +452,15 @@ export interface ClubPage {
   /** Average difficulty over the strip (averageFixtureDifficulty), or null with no fixtures in it. */
   nextWeeksDifficulty: number | null;
   topPlayers: ClubPlayer[];
+  /** Everyone else FPL lists at the club, by position and then name, so every player's page can be reached from the club's. */
+  otherPlayers: OtherPlayers[];
+}
+
+/** The players of one position who aren't in the club page's top ten. */
+export interface OtherPlayers {
+  position: string;
+  /** `gone`: FPL lists the player but marks them unavailable (left the club or out on loan). */
+  players: { name: string; code: number; gone: boolean }[];
 }
 
 /** Gameweeks in the club page's next-fixtures strip (the Fixtures page's default range is the same length). */
@@ -489,6 +498,27 @@ export function topPlayers(
       minutes: p.minutes,
       availability: p.availability,
     }));
+}
+
+/** Everyone FPL lists at the club who isn't in `top`, including players who have left, grouped by position. */
+export function otherPlayers(
+  bootstrap: Pick<Bootstrap, "teams" | "element_types" | "elements">,
+  teamId: number,
+  top: readonly Pick<ClubPlayer, "id">[],
+): OtherPlayers[] {
+  const shown = new Set(top.map((p) => p.id));
+  // A player whose code isn't known has no page to link to.
+  const rest = bootstrap.elements.filter((e) => e.team === teamId && !shown.has(e.id) && e.code > 0);
+  return [...bootstrap.element_types]
+    .sort((a, b) => a.id - b.id)
+    .map((type) => ({
+      position: type.plural_name,
+      players: rest
+        .filter((e) => e.element_type === type.id)
+        .map((e) => ({ name: e.web_name, code: e.code, gone: e.status === "u" }))
+        .sort((a, b) => a.name.localeCompare(b.name, "en") || a.code - b.code),
+    }))
+    .filter((group) => group.players.length > 0);
 }
 
 /** Average difficulty of the weeks by the site's rule (runAverage: a double counts both, a blank as 5), or null with no fixture. */
@@ -548,6 +578,7 @@ export function buildClubPage(snapshot: SnapshotParts, slug: string, table = bui
           fixtures: scheduled.filter((f) => f.gameweek === firstWeek + i),
         }));
 
+  const top = topPlayers(bootstrap, club.id);
   return {
     club,
     row,
@@ -570,7 +601,8 @@ export function buildClubPage(snapshot: SnapshotParts, slug: string, table = bui
     upcoming,
     nextWeeks,
     nextWeeksDifficulty: averageFixtureDifficulty(nextWeeks),
-    topPlayers: topPlayers(bootstrap, club.id),
+    topPlayers: top,
+    otherPlayers: otherPlayers(bootstrap, club.id, top),
   };
 }
 

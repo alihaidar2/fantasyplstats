@@ -13,7 +13,7 @@ import { Band } from "@/components/layout/band";
 export const metadata: Metadata = pageMetadata({
   title: "Premier League table and FPL team stats",
   description:
-    "The Premier League table rebuilt from every result, with form, clean sheets and expected goals conceded for Fantasy Premier League managers. Click a club for its results, fixtures and top FPL players.",
+    "The Premier League table for FPL managers, with form, clean sheets and expected goals conceded, and each club's results, fixtures and players.",
   path: TEAMS_PATH,
 });
 

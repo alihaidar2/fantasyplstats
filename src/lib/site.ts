@@ -58,7 +58,8 @@ export const DEADLINES_PATH = "/deadlines.ics";
 export const REMINDERS_ID = "reminders";
 
 /**
- * The site-wide share image, rendered by src/app/opengraph-image.tsx. Its
+ * The site's own share image, rendered by src/app/opengraph-image.tsx (the main
+ * pages have theirs: share-images.ts). Its
  * generateImageMetadata id ("og.png") makes the export write it to
  * out/opengraph-image/og.png. Pages set their own openGraph object, which
  * replaces the one that file would inject, so src/lib/metadata.ts adds this
@@ -69,7 +70,7 @@ export const SITE_OG_IMAGE = {
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: `${SITE_NAME}: Fantasy Premier League fixture difficulty and player stats`,
+  alt: `${SITE_NAME}: Fantasy Premier League stats and tools`,
 } as const;
 
 /**
