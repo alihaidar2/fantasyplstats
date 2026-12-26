@@ -93,41 +93,6 @@
       ]
     },
     {
-      "creatorId": "joe-lepper",
-      "status": "provisional",
-      "episode": {
-        "title": "GW17: FPL Expert Team Reveal | Best Midfielders 🎯",
-        "url": "https://traffic.megaphone.fm/COMG1952737800.mp3",
-        "published": "2026-12-22T17:00:00.000Z"
-      },
-      "transfersOut": [
-        {
-          "id": 166,
-          "name": "N.Jackson"
-        }
-      ],
-      "transfersIn": [
-        {
-          "id": 106,
-          "name": "Thiago"
-        }
-      ],
-      "captain": null,
-      "viceCaptain": null,
-      "chip": null,
-      "notes": "The transcript is garbled and the speakers are hard to tell apart. Joe seems set on swapping Jackson for Thiago (Brentford), after weighing Pedro, whom he's less keen on. He says he has five free transfers. The Jackson sale is inferred from context. No captain or chip is stated. Tom Freeman's own plans (Haaland captain, rolling the transfer) aren't Joe's.",
-      "evidence": [
-        {
-          "at": "06:41",
-          "text": "But it's just because Jackson is going down in price."
-        },
-        {
-          "at": "14:53",
-          "text": "But whereas I look at Tiago, two promoted sides and Crystal Pass."
-        }
-      ]
-    },
-    {
       "creatorId": "fpl-harry",
       "status": "provisional",
       "episode": {
