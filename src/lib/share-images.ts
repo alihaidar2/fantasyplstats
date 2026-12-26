@@ -29,7 +29,7 @@ export const SHARE_IMAGES = {
   planner: { title: "FPL transfer planner", line: "Your squad, your transfers and what each one costs." },
   captain: { title: "FPL captain comparison", line: "The options in your own squad, side by side." },
   compare: { title: "Compare FPL players", line: "Two to four players, with the better figure marked." },
-  rivals: { title: "Mini-league hub", line: "The title race, head to heads and what your rivals own." },
+  rivals: { title: "Mini-league hub", line: "A live table, the title race and what your rivals own." },
   chips: { title: "FPL chip planner", line: "What each chip is worth to your own squad." },
   season: { title: "Your FPL season", line: "Where your points were won and lost." },
 } as const satisfies Record<string, ShareImage>;

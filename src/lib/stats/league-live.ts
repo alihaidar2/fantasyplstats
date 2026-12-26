@@ -254,7 +254,7 @@ export function swingWords(name: string, event: CheerEvent, swings: readonly Swi
   const gains = groups((s) => s.points > 0);
   const costs = groups((s) => s.points < 0);
   const level = swings.filter((s) => s.points === 0).map((s) => s.team);
-  const subject = `A ${name} ${EVENT_WORDS[event]}`;
+  const subject = `${/^[aeiouøöéáóúíåæ]/i.test(name) ? "An" : "A"} ${name} ${EVENT_WORDS[event]}`;
   if (gains.length === 0 && costs.length === 0) return `${subject} changes nothing for you.`;
   const gained = gains.length ? `gains you ${list(gains.map((g) => `${g.size} on ${who(g.teams)}`))}` : null;
   const cost = costs.length ? `costs you ${list(costs.map((g) => `${g.size} against ${who(g.teams)}`))}` : null;

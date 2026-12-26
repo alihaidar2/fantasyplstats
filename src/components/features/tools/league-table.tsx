@@ -85,7 +85,7 @@ export function LeagueTable({
     <Section
       id="league-table"
       title="The table"
-      note="The gap to you, and how many of their 15 players you don't own. Open a team to see who, or compare it with yours in full."
+      note="The gap to you by FPL's own totals, which leave out bonus until FPL adds it, and how many of their 15 players you don't own. Open a team to see who, or compare it with yours in full."
     >
       <ol className="flex flex-col gap-1">
         {rows.slice(0, above)}

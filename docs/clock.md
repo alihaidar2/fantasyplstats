@@ -51,7 +51,7 @@ The timetable is one pure function, `dueNow(game, state, now)`: the fixtures and
 | Top managers | 20 and 4 hours before a deadline |
 | Creator calls | 08:23, 14:23 and 20:23 in the last 96 hours before a deadline, if none ran in the 3 hours before |
 | Recap | 07:37, 13:37 and 19:37 for three days, once the gameweek has settled |
-| Deadline archive | **off**, see below |
+| Deadline archive | 72, 24, 6 and 4 hours before a deadline, see below |
 
 Creator calls and recaps call a paid model, so a failed one isn't tried again before its next slot. A failed price record is, three times, half an hour apart. Deploys that keep failing (FPL is down) are asked for every two hours.
 
@@ -107,11 +107,9 @@ On a day without matches a build asks FPL for every player, about 690 requests, 
 - **An environment with a wait timer**, so that GitHub holds the wait and no machine does. The timer has to be set up by hand in the repository's settings, and if it were ever missing the clock would spin. Worth a look if the hours above ever matter.
 - **An outside scheduler** would be the most punctual. It needs an account and a token that can start workflows.
 
-## Turning on the deadline archive
+## The deadline archive
 
-The clock can also start the deadline archive at 72, 24, 6 and 4 hours before a deadline, when no run is under way and none has come since the mark. It wouldn't stay up for them outside its own hours. The slots are written and tested but switched off, so that Gameweek 17's capture on Saturday 26 December ran exactly as before.
-
-After 26 December 2026, 12:00 UTC: set `CLOCK_STARTS_DEADLINE_ARCHIVE` to `true` in `src/lib/fpl/clock.ts`, and change the test "is left alone for now" and the table above with it. Nothing else is needed. The archive ignores a run with nothing to capture, and its own cron carries on.
+The clock starts the deadline archive at 72, 24, 6 and 4 hours before a deadline, when no run is under way and none has come since the mark. It doesn't stay up for them outside its own hours. This has been on since Gameweek 17's capture on 26 December 2026: `CLOCK_STARTS_DEADLINE_ARCHIVE` in `src/lib/fpl/clock.ts` turns it off again. The archive ignores a run with nothing to capture, and its own cron carries on.
 
 ## Trying it
 

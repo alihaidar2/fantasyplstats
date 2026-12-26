@@ -54,7 +54,7 @@ export function callsToText(file: CreatorCallsFile, missing: readonly string[] =
     );
   }
   if (missing.length) {
-    lines.push("", `No team episode yet: ${missing.map(creatorName).join(", ")}.`);
+    lines.push("", `No clear call yet: ${missing.map(creatorName).join(", ")}.`);
   }
   lines.push("", "<details><summary>Quotes and episodes</summary>", "");
   for (const call of file.calls) {

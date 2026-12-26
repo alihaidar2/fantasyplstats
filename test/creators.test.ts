@@ -389,7 +389,7 @@ describe("callsToText", () => {
     expect(text).toContain("- Captains: Haaland (2)");
     expect(text).toContain("| FPL Focal | final | N.Jackson | Calvert-Lewin | Haaland | none | Rolling the other |");
     expect(text).toContain("| Pras | provisional | N.Jackson | none | Haaland | not stated |");
-    expect(text).toContain("No team episode yet: Zophar.");
+    expect(text).toContain("No clear call yet: Zophar.");
     expect(text).toContain("[GW16 \\| Team](https://traffic.megaphone.fm/a.mp3)");
     expect(text).toContain('- 13:00: "is to sell Jackson"');
   });

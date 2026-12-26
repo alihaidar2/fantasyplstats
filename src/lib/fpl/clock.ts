@@ -21,12 +21,10 @@ const DAY = 24 * HOUR;
 
 /**
  * Whether the clock also starts the deadline archive when a capture is due and
- * no run is under way. OFF for now. To turn it on, set this to true in a pull
- * request, after Saturday 26 December 2026 12:00 UTC (Gameweek 17's capture
- * must run as it is). Nothing else has to change: the slots and their tests
- * are here already, and the archive ignores a run that has nothing to capture.
+ * no run is under way. On since Gameweek 17's capture (26 December 2026). The
+ * archive ignores a run that has nothing to capture, and keeps its own cron.
  */
-export const CLOCK_STARTS_DEADLINE_ARCHIVE: boolean = false;
+export const CLOCK_STARTS_DEADLINE_ARCHIVE: boolean = true;
 
 export const CLOCK_LIMITS = {
   /**

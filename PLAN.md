@@ -266,7 +266,7 @@ Goal: say something about the next gameweek, and publish how right it turned out
 - 8f. **Live match-day mode**. Built (#138): `/api/live` and the pages that follow it. Not yet watched during a real match. See `docs/live-data.md`.
 - 8g. **Season-safe addresses**. Built (#135): players by FPL's `code`, matches and gameweeks by season, pages at every old address, and a rehearsal of next August. See `docs/new-season.md`.
 - 8h. **Minutes model rebuilt** (#158, `rules-2`, 24 December 2026): start Brier −0.0036 and points rank correlation +0.018 on two held-out seasons. Congestion, competition, return from absence and rotation were tested from league data and added nothing.
-- 8i. **Tools and pages of 24 December 2026**: the clock (#144), Mini-league hub stage 1 (#145), deadline calendar (#146), site search (#147), one rule for blanks (#148), watchlist (#149), league simulator, tested and not shown (#150), the saved squad across the site (#151), chip planner (#152), news since the build (#153), rotation planner (#154), differentials (#156) and season leaders (#157); fixes to the planner and hub (#162) and to match-day predictions and jobs (#164), the hub's weekly recap (#163) and catch-up plan (#166), Your season (#167) and its picture to share (#171), the six-gameweek look (#168), the captain comparison (#170), and small fixes with a new README (#172).
+- 8i. **Tools and pages of 24 December 2026**: the clock (#144), Mini-league hub stage 1 (#145), deadline calendar (#146), site search (#147), one rule for blanks (#148), watchlist (#149), league simulator, tested and not shown (#150), the saved squad across the site (#151), chip planner (#152), news since the build (#153), rotation planner (#154), differentials (#156) and season leaders (#157); fixes to the planner and hub (#162) and to match-day predictions and jobs (#164), the hub's weekly recap (#163) and catch-up plan (#166), Your season (#167) and its picture to share (#171), the six-gameweek look (#168), the captain comparison (#170), and small fixes with a new README (#172). 25 and 26 December: the mini-league live table and who to cheer for (#165), planning after the deadline (#177), a stricter recap checker (#178, #186) with elite teams and creators' calls in the recap (#99), speaker labels in the podcast transcripts (#113), the site in Safari and Firefox (#181), pictures and descriptions for shared links (#180), news on the remaining lists (#179), squads with four from a club (#182), the chip planner's and differentials' retest (#184) and the accessibility pass (#185).
 
 ## Redesign: Matchday (done)
 
@@ -283,7 +283,7 @@ The owner first chose a "dark data dashboard" look (a sidebar, Space Grotesk and
 
 Left from the Matchday redesign:
 
-- Checks nobody has done yet: Safari and Firefox, real phones and a real screen reader.
+- Checks nobody has done yet: a real iPhone, a real screen reader, and the share pictures in WhatsApp. Safari and Firefox are tested by `cross-browser.yml` (#181), and an automatic accessibility check runs on every kind of page (#185).
 
 Deferred from steps 7 and 8:
 
@@ -291,18 +291,19 @@ Deferred from steps 7 and 8:
 - Data jobs: start the deadline archive when none is running near a deadline; move its push onto `commitToDataBranch`; a late-evening price read; watch Top managers too; add `recap.yml` and `creator-calls.yml` to the keep-alive lists.
 - Top managers: test the top 1,000 once there are enough lists taken before deadlines, and the proven managers again when the season ends.
 - Creator calls by email (RSS is built).
-- Let the clock start the deadline archive too (docs/clock.md): after 26 December 2026, 12:00 UTC, set `CLOCK_STARTS_DEADLINE_ARCHIVE` to `true` in `src/lib/fpl/clock.ts` and update its test and the table in the doc. The slots and their tests are already there.
 - After two or three match weekends, compare the clock with its replay (docs/clock.md): how many windows it covered from the start, its hours a week and the data's age before deadlines. To cut its hours, lower `waitHours`; to cut FPL requests, raise `CLOCK_DATA_AGE_MINUTES.matchWindow`.
-- Live gameweek pages, and news since the build on the players table, prices page, home page and watchlist.
+- Live gameweek pages. News since the build is on the players table, prices page, home page and watchlist (#179).
 - Transfer ideas: re-run the backtest once a blank gameweek is in the data, and check the live table's per-match figures at the first real double.
 - League simulator: test again on Gameweeks 17 onwards with the numbers unchanged, and on some ordinary mini-leagues, before showing it (`docs/league-simulator.md`).
-- Mini-league hub: the live table and who to cheer for (#165) wait for a real match day. The Best plan panel, the longer look and the chip planner still refuse a squad with four players from one club, which the catch-up plan can now plan for.
-- Your season: read `entry/{id}/transfers/` once its fields are confirmed; a best-line-up hindsight figure for the bench; `/api/season` can use a history up to an hour old just after a gameweek settles; try the picture's Share button on real phones.
+- Mini-league hub: the live table and who to cheer for are built (#165) and matched FPL on their first match day. At under 390 px, the home page's scores line grows by a line while the live feed is failing.
+- Your season: read `entry/{id}/transfers/` once its fields are confirmed; a best-line-up hindsight figure for the bench; try the picture's Share button on real phones.
 - Captain comparison: run its test again at the season's end (`docs/captain-picker.md`).
-- Chip planner: test the Free Hit and Wildcard figures again on more gameweeks and ordinary squads before showing them, and redo the benchmarks when the first chip set ends. The chip planner's and differentials' tests used the `rules-1` minutes model: run them again on `rules-2`.
+- Chip planner: redone on `rules-2` (#184). The Free Hit and Wildcard figures held up on 102 past gameweeks with drawn squads (13.8 points gained of 16.3 said, and 16.7 of 22.9) but not on the tracked managers' real squads, so they stay hidden until they are tested on ordinary managers' real teams, grouped by the size of the figure. Check Bench Boost again: it said 1.8 points too few (0.2 to 3.8).
 - Minutes: European and cup fixture dates, team news, and a season of archived injury flags are the untested sources left.
 - Rotation planner: use `runAverage` and `BLANK_DIFFICULTY` in place of its own copy in `figuresOf`; test threes.
 - Watchlist: tonight's transfers (needs the price record's nightly counts in the browser).
+- A picture per recap for shared links.
+- The planner's 12% badge can cover the vice-captain badge beside it on narrow phones.
 
 Deferred from steps 1–4:
 
@@ -314,7 +315,7 @@ Deferred from steps 1–4:
 Deferred from step 6:
 
 - CI covers doubles, blanks, postponements, live matches and the end of the season with made-up scenarios (`test/scenarios.ts`). Record a real double gameweek and an in-progress match day when they happen, and compare.
-- `out/` growth: about 61 MB at GW16 after the size pass (#101: menu links prefetch on intent, prefetch files of repeated pages pruned, compact props) and the hand-drawn charts (#106), down from 86.9 MB. The older 150 MB estimate for GW38 is out of date. Next lever: drop the Twitter tags that repeat the Open Graph ones. December 2026: five advisories in transitive packages fixed in the lockfile (#103); `npm audit` is clean. Before that: about 150 MB at GW38 by the synthetic estimate (match pages about 32 MB, player pages about 104 MB, gameweek pages about 7 MB). Next levers if it gets tight: trim the player page's markup (most of each payload is server-rendered cards and class strings) and the shared layout's weight (the theme toggle and badge classes ship on every page).
+- `out/` growth: about 61 MB at GW16 after the size pass (#101: menu links prefetch on intent, prefetch files of repeated pages pruned, compact props) and the hand-drawn charts (#106), down from 86.9 MB. The older 150 MB estimate for GW38 is out of date. December 2026: five advisories in transitive packages fixed in the lockfile (#103); `npm audit` is clean. Before that: about 150 MB at GW38 by the synthetic estimate (match pages about 32 MB, player pages about 104 MB, gameweek pages about 7 MB). Next levers if it gets tight: trim the player page's markup (most of each payload is server-rendered cards and class strings) and the shared layout's weight (the theme toggle and badge classes ship on every page).
 - Verify `event-status`'s `"r"` value ("points confirmed") once FPL sends one.
 - The gameweeks dashboard's chip columns only cover the wildcard, free hit, bench boost and triple captain; other chips in `chip_plays` aren't shown.
 - The CI fixture snapshot is internally inconsistent (GW3 is current, but GW4–6 fixtures are finished); re-record it from the GW1–10 recordings.
