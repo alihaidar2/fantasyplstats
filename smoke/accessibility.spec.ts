@@ -302,7 +302,7 @@ test.describe("at 320 px, which is also a page zoomed in to 400%", () => {
         const wrong = [...document.querySelectorAll("table")].flatMap((table) => {
           const by = table.getAttribute("aria-labelledby");
           const name = table.getAttribute("aria-label") ?? (by ? document.getElementById(by)?.textContent : table.caption?.textContent);
-          const missing = [!name && "a name", !table.querySelector("thead th[scope]") && "column headings", !table.querySelector("tbody th[scope=row]") && "row headings"].filter(Boolean);
+          const missing = [!name && "a name", !table.querySelector("thead th[scope]") && "column headings", !table.querySelector("tbody th:is([scope=row], [scope=rowgroup])") && "row headings"].filter(Boolean);
           return missing.length ? [`${name ?? table.className} has no ${missing.join(", no ")}`] : [];
         });
         // The page clips what is wider than the window, so it would be lost, unless it is in something that scrolls or cuts it short on purpose.
