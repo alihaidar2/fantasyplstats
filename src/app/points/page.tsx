@@ -90,7 +90,7 @@ function Examples({ page }: Readonly<{ page: PointsPage }>) {
                 <tbody>
                   {m.lines.map((line, i) => (
                     <tr key={i}>
-                      <td>{line.label}</td>
+                      <th scope="row">{line.label}</th>
                       <td>
                         <Points value={line.points} />
                       </td>

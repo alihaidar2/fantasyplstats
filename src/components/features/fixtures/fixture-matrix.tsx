@@ -50,7 +50,7 @@ function RunClub({ team, clubs }: Readonly<{ team: string; clubs: MatrixClubs }>
 function Runs({ title, runs, clubs }: Readonly<{ title: string; runs: RankedRun[]; clubs: MatrixClubs }>) {
   return (
     <div>
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       <ol className={md.rank}>
         {runs.map((r) => (
           <li key={r.team}>

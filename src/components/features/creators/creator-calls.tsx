@@ -218,7 +218,7 @@ export function GradedPanel({ graded }: { graded: GradedGameweek }) {
           Consensus captain: <Name player={graded.consensusCaptain} className={PROSE_LINK_CLASS} /> ({graded.consensusCaptain.points} pts).
         </p>
       )}
-      <table className="cr-tblx cr-stack cr-grd mt-2">
+      <table aria-labelledby="graded" className="cr-tblx cr-stack cr-grd mt-2">
         <thead>
           <tr>
             <th scope="col">Creator</th>
@@ -262,7 +262,7 @@ export function RecordsPanel({ records }: { records: PageRecord[] }) {
       <h3 id="records" className="kicker">
         Records this season
       </h3>
-      <table className="cr-tblx cr-stack cr-rec cr-nums mt-2">
+      <table aria-labelledby="records" className="cr-tblx cr-stack cr-rec cr-nums mt-2">
         <thead>
           <tr>
             <th scope="col">Creator</th>

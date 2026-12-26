@@ -111,7 +111,7 @@ export function ChipContext({ records, managers }: Readonly<{ records: readonly 
         </header>
         <div className="panel px-4 py-2 md:px-5">
           <div className="scroll-x" role="group" tabIndex={0} aria-label="What each chip has usually been worth">
-            <table className={`tbl ${styles.bench}`}>
+            <table aria-label="What each chip has usually been worth" className={`tbl ${styles.bench}`}>
               <thead>
                 <tr>
                   <th scope="col">Chip</th>

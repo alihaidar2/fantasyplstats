@@ -243,7 +243,7 @@ function columnCss<T>(id: string, columns: readonly Column<T>[]): string {
   const wide: string[] = [];
   const phone: string[] = [];
   columns.forEach((c, i) => {
-    const cell = `#${id} td:nth-child(${i + 1})`;
+    const cell = `#${id} tbody>tr>:nth-child(${i + 1})`;
     if (c.numeric) wide.push(`#${id} :is(th,td):nth-child(${i + 1}){text-align:right}`);
     if (c.tone) always.push(`${cell}{color:var(--${c.tone === "muted" ? "subtle" : "fg2"})}`);
     if (c.strong) always.push(`${cell}{font-weight:750}`);
@@ -259,7 +259,7 @@ function columnCss<T>(id: string, columns: readonly Column<T>[]): string {
       phone.push(
         `${cell}{position:absolute;top:8px;right:0;margin:0;text-align:right;font-size:16px;font-weight:750;line-height:1.2;color:var(--fg)}`,
         `${cell}::before{display:block;font-size:12px}`,
-        `#${id} td:first-child{padding-right:88px}`,
+        `#${id} tbody th{padding-right:88px}`,
       );
     }
   });
@@ -297,7 +297,7 @@ export function HubTable<T extends { id: number; positionId?: number }>({
             <tr key={row.id} className={row.positionId ? POSITION_CLASS[row.positionId] : undefined}>
               {columns.map((c, i) => (
                 // Index keys: the columns never change order, and a key is written into the page for every cell.
-                <td key={i}>{c.cell(row)}</td>
+                i === 0 ? <th key={i} scope="row">{c.cell(row)}</th> : <td key={i}>{c.cell(row)}</td>
               ))}
             </tr>
           ))}

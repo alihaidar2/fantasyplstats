@@ -92,6 +92,13 @@
   align-items: center;
   font-weight: 650;
 }
+/* As tall as the shirt beside it, for fingers; the row stays where it was. */
+@media (pointer: coarse) {
+  .hub :global(.pn) > a {
+    margin-block: -5px;
+    padding-block: 5px;
+  }
+}
 .hub :global(.pn) > a:hover,
 .table td > a:hover {
   text-decoration: underline;
@@ -109,15 +116,22 @@
 
 /* ─── Tables: dense rows with a shirt ─── */
 
-.table td {
+/* The row's heading (the player, his name in bold already) looks like any other cell. */
+:is(.table, .value) tbody th {
+  border-top: 1px solid var(--row-line);
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+}
+.table tbody :is(td, th) {
   height: 45px;
   padding-top: 5px;
   padding-bottom: 5px;
 }
-.table tbody tr:first-child td {
+.table tbody tr:first-child :is(td, th) {
   border-top-color: var(--field-line);
 }
-.table tbody tr:hover td {
+.table tbody tr:hover :is(td, th) {
   background: var(--sunk);
 }
 .table :global(.pos) {
@@ -201,10 +215,10 @@
   .table tbody tr:first-child {
     border-top: 0;
   }
-  .table tbody tr:hover td {
+  .table tbody tr:hover :is(td, th) {
     background: none;
   }
-  .table td {
+  .table tbody :is(td, th) {
     display: inline-block;
     height: auto;
     margin-right: 12px;
@@ -215,14 +229,14 @@
     line-height: 1.7;
     white-space: normal;
   }
-  .table td:first-child {
+  .table tbody th {
     display: block;
     margin: 0 0 3px;
     color: var(--fg);
     font-size: 15px;
     line-height: 1.5;
   }
-  .table td::before {
+  .table tbody td::before {
     color: var(--subtle);
     font-weight: 400;
   }
@@ -239,12 +253,12 @@
 .value {
   table-layout: fixed;
 }
-.value td {
+.value tbody :is(td, th) {
   height: 56px;
   padding-top: 5px;
   padding-bottom: 5px;
 }
-.value tbody tr:first-child td {
+.value tbody tr:first-child :is(td, th) {
   border-top-color: var(--field-line);
 }
 /* Rank, player, then three figures; the widths are set on the heading row. */

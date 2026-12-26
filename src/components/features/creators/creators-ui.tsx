@@ -176,10 +176,19 @@ export function Pitch({
   );
 }
 
-/** ▲ or ▼ with its colour, for a figure that rose or fell; nothing for level. */
-export function Arrow({ sign }: { sign: -1 | 0 | 1 }) {
+/**
+ * ▲ or ▼ with its colour, for a figure that rose or fell; nothing for level.
+ * `signs` is for a figure written without its own sign: the arrow is then all
+ * that says which way it went, so it is said in a word too.
+ */
+export function Arrow({ sign, signs = false }: { sign: -1 | 0 | 1; signs?: boolean }) {
   if (sign === 0) return null;
-  return <span aria-hidden="true">{sign > 0 ? "▲ " : "▼ "}</span>;
+  return (
+    <>
+      <span aria-hidden="true">{sign > 0 ? "▲ " : "▼ "}</span>
+      {signs && <span className="sr-only">{sign > 0 ? "plus " : "minus "}</span>}
+    </>
+  );
 }
 
 export const signClass = { [-1]: "cr-dn", 0: "cr-mut", 1: "cr-up" } as const;
