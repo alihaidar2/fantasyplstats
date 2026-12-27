@@ -174,7 +174,8 @@ export function cheerCardOptions(card: CheerCard): CheerCardOption[] {
 export const cheerCardHasFigures = (card: CheerCard) => card.cheer.length + card.fear.length + card.table.length > 0;
 
 /** The heights the layout gives each part (cheer-card-layout.ts), here because how much of the table fits depends on them. */
-export const CHEER_SIZES = { line: 80, listHead: 52, row: 46, tablePad: 28, gap: 16, body: 880 } as const;
+// `body` is what is left of the picture under the tallest band (a name on two lines) and over the tallest foot (a note on three).
+export const CHEER_SIZES = { line: 76, listHead: 52, row: 46, tablePad: 28, gap: 16, body: 872 } as const;
 
 /** How many rows of the table there is room for under these lists. */
 export function tableRoom(lists: readonly (readonly unknown[])[]): number {

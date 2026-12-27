@@ -376,6 +376,19 @@ describe("who to cheer for", () => {
     expect(swingWords(goal("Ødegaard"), [swing(1, 0)])).toBe("An Ødegaard goal changes nothing for you.");
   });
 
+  it("gives a range when one event moves rivals by more than two different amounts, as a club's clean sheet can", () => {
+    const swing = (entry: number, points: number) => ({ entry, team: `Team ${entry}`, points });
+    const sheet = cheerSubject("cleanSheet", "ARS");
+    expect(swingWords(sheet, [swing(1, -16), swing(2, -9), swing(3, -9), swing(4, -2), swing(5, 0)])).toBe(
+      "A clean sheet for ARS costs you from 2 to 16 against 4 rivals, most against Team 1; gains you nothing on Team 5.",
+    );
+    expect(swingWords(sheet, [swing(1, 8), swing(2, 8), swing(3, 8), swing(4, 5), swing(5, 4), swing(6, -1), swing(7, -1), swing(8, -1)])).toBe(
+      "A clean sheet for ARS gains you from 4 to 8 on 5 rivals and costs you 1 against 3 more.",
+    );
+    expect(swingBrief([swing(1, 8), swing(2, 5), swing(3, 4), swing(4, -1)])).toBe("+4 to +8 on 3 rivals, −1 on 1 rival");
+    expect(swingBrief([swing(1, -8), swing(2, -5), swing(3, -4), swing(4, -4)])).toBe("−4 to −8 on 4 rivals");
+  });
+
   it("has a short form for the picture, which names rivals only when it can name them all", () => {
     const swing = (entry: number, points: number) => ({ entry, team: `Team ${entry}`, points });
     expect(swingBrief([swing(1, 4), swing(2, -5), swing(3, 0)])).toBe("+4 on Team 1, −5 on Team 2");

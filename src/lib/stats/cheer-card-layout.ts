@@ -66,12 +66,12 @@ export function layoutCheerCard(card: CheerCard, measure: Measure): Op[] {
     const x = PAD + TILE_PAD + shirt + 22;
     const w = CARD_WIDTH - PAD - TILE_PAD - measure(item.value, value) - 24 - x;
     const main = fit(item.title, [34, 32, 30, 28], { weight: 750, track: -0.02 }, w, 1, measure);
-    text(main.lines[0], x, middle - 5, main.font, C.fg);
+    text(main.lines[0], x, middle - 8, main.font, C.fg);
     // The fullest wording that fits whole; only the shortest is ever cut.
     const sizes = [25, 24, 23];
     const whole = item.details.find((d) => measure(d, { size: sizes[sizes.length - 1], weight: 500 }) <= w) ?? item.details[item.details.length - 1];
     const detail = fit(whole, sizes, { weight: 500 }, w, 1, measure);
-    text(detail.lines[0], x, middle + 29, detail.font, C.fg2);
+    text(detail.lines[0], x, middle + 25, detail.font, C.fg2);
   }
 
   // ── The table ──

@@ -144,55 +144,95 @@ const goal = (sample: Sample, id: number) =>
 const cleanSheet = (sample: Sample, ids: readonly number[]) =>
   ids.reduce((s, id) => withEvent(s, id, (stats) => (stats.clean_sheets++, { name: "clean_sheets", points: CLEAN_SHEET_POINTS[position(id)!] }), 60, false), sample);
 
-/** What a sentence says each rival's gap moves by: named rivals exactly, and counted ones by how many. */
-function read(sentence: string, subject: string) {
+interface Said {
+  /** Rivals named with a figure. */
+  named: Map<string, number>;
+  /** "5 on 3 rivals", "the other 4". */
+  counted: { points: number; teams: number }[];
+  /** "from 2 to 16 against 12 rivals, most against T3": every rival moved that way, the smallest and biggest amounts, and who by the biggest. */
+  ranges: { sign: number; low: number; high: number; teams: number; most: string[] }[];
+  nothing: boolean;
+}
+
+/** What a sentence says each rival's gap moves by: named rivals exactly, counted ones by how many, and a range by its ends. */
+function read(sentence: string, subject: string): Said {
   expect(sentence.startsWith(`${subject} `), sentence).toBe(true);
   expect(sentence.endsWith("."), sentence).toBe(true);
-  const named = new Map<string, number>();
-  const counted: { points: number; teams: number }[] = [];
+  const said: Said = { named: new Map(), counted: [], ranges: [], nothing: false };
   const body = sentence.slice(subject.length + 1, -1);
-  if (body === "changes nothing for you") return { named, counted, nothing: true };
+  if (body === "changes nothing for you") return { ...said, nothing: true };
   let sign = 0;
   let size = 0;
-  const token = /(gains you nothing on|costs you nothing against|changes nothing against|gains you|costs you)|(\d+) (?:on|against)|the other (\d+)|(\d+) (?:rivals|more)|(T\d+)|(,|and)/gy;
+  let most: string[] | null = null;
+  const token =
+    /(gains you nothing on|costs you nothing against|changes nothing against|gains you|costs you)|from (\d+) to (\d+) (?:on|against) (\d+) (?:rivals|more)|(most (?:on|against))|(\d+) (?:on|against)|the other (\d+)|(\d+) (?:rivals|more)|(T\d+)|([,;]|and)/gy;
   let found: RegExpExecArray | null;
   let at = 0;
   while ((found = token.exec(body))) {
     at = token.lastIndex;
-    const [, verb, amount, others, count, team] = found;
+    const [, verb, low, high, all, mostOf, amount, others, count, team, separator] = found;
     if (verb) {
       sign = verb === "gains you" ? 1 : verb === "costs you" ? -1 : 0;
       size = 0;
-    } else if (amount) size = Number(amount);
-    else if (others) counted.push({ points: 0, teams: Number(others) });
-    else if (count) counted.push({ points: sign * size, teams: Number(count) });
+      most = null;
+    } else if (low) {
+      most = [];
+      said.ranges.push({ sign, low: Number(low), high: Number(high), teams: Number(all), most });
+    } else if (mostOf) expect(most, `"most" after a range in: ${sentence}`).toEqual([]);
+    else if (amount) size = Number(amount);
+    else if (others) said.counted.push({ points: 0, teams: Number(others) });
+    else if (count) said.counted.push({ points: sign * size, teams: Number(count) });
     else if (team) {
-      expect(named.has(team), `${team} twice in: ${sentence}`).toBe(false);
-      named.set(team, sign * size);
-    }
+      if (most) most.push(team);
+      else {
+        expect(said.named.has(team), `${team} twice in: ${sentence}`).toBe(false);
+        said.named.set(team, sign * size);
+      }
+    } else if (separator === ";") most = null;
     if (body[at] === " ") token.lastIndex = ++at;
   }
   expect(at, `all of the sentence is understood: ${sentence}`).toBe(body.length);
-  return { named, counted, nothing: false };
+  return said;
 }
 
 /** Whether what was read is what happened: every rival accounted for once, with the right figure. */
-function expectSaid(said: ReturnType<typeof read>, moved: ReadonlyMap<string, number>, sentence: string) {
+function expectSaid(said: Said, moved: ReadonlyMap<string, number>, sentence: string) {
   if (said.nothing) return expect([...moved.values()].every((v) => v === 0), sentence).toBe(true);
   for (const [team, points] of said.named) expect(points, `${team} in: ${sentence}`).toBe(moved.get(team));
-  const rest = [...moved].filter(([team]) => !said.named.has(team)).map(([, points]) => points);
+  let rest = [...moved].filter(([team]) => !said.named.has(team));
+  for (const range of said.ranges) {
+    const side = rest.filter(([, points]) => Math.sign(points) === range.sign);
+    const sizes = side.map(([, points]) => Math.abs(points));
+    expect(side.length, `rivals in the range in: ${sentence}`).toBe(range.teams);
+    expect([Math.min(...sizes), Math.max(...sizes)], `the range's ends in: ${sentence}`).toEqual([range.low, range.high]);
+    expect(new Set(sizes).size, `a range is for more than two amounts: ${sentence}`).toBeGreaterThan(2);
+    // "Most" names everyone moved by the biggest amount, or nobody.
+    if (range.most.length) expect([...range.most].sort(), `most in: ${sentence}`).toEqual(side.filter(([, points]) => Math.abs(points) === range.high).map(([team]) => team).sort());
+    rest = rest.filter(([, points]) => Math.sign(points) !== range.sign);
+  }
+  const left = rest.map(([, points]) => points);
   const tally = new Map<number, number>();
   for (const group of said.counted) tally.set(group.points, (tally.get(group.points) ?? 0) + group.teams);
-  for (const [points, teams] of tally) expect(rest.filter((p) => p === points).length, `rivals moved by ${points} in: ${sentence}`).toBe(teams);
-  expect([...tally.values()].reduce((a, b) => a + b, 0), `every rival is accounted for in: ${sentence}`).toBe(rest.length);
+  for (const [points, teams] of tally) expect(left.filter((p) => p === points).length, `rivals moved by ${points} in: ${sentence}`).toBe(teams);
+  expect([...tally.values()].reduce((a, b) => a + b, 0), `every rival is accounted for in: ${sentence}`).toBe(left.length);
 }
 
-/** The picture's short form: "+4 on T2, −5 on 3 rivals". */
+/** The picture's short form: "+4 on T2, −5 on 3 rivals", "+2 to +8 on 9 rivals". */
 function readBrief(brief: string, moved: ReadonlyMap<string, number>) {
   const nonzero = [...moved].filter(([, points]) => points !== 0);
   if (brief === "no change") return expect(nonzero).toEqual([]);
   let accounted = 0;
   for (const part of brief.split(", ")) {
+    const range = /^([+−])(\d+) to \1(\d+) on (\d+) rivals?$/.exec(part);
+    if (range) {
+      const sign = range[1] === "+" ? 1 : -1;
+      const sizes = nonzero.filter(([, p]) => Math.sign(p) === sign).map(([, p]) => Math.abs(p));
+      expect(sizes.length, brief).toBe(Number(range[4]));
+      expect([Math.min(...sizes), Math.max(...sizes)], brief).toEqual([Number(range[2]), Number(range[3])]);
+      expect(new Set(sizes).size, brief).toBeGreaterThan(2);
+      accounted += sizes.length;
+      continue;
+    }
     const found = /^([+−])(\d+) on (?:(\d+) rivals?|(T\d+)(?: and (T\d+))?)$/.exec(part);
     expect(found, brief).not.toBeNull();
     const points = (found![1] === "+" ? 1 : -1) * Number(found![2]);
@@ -209,7 +249,7 @@ function readBrief(brief: string, moved: ReadonlyMap<string, number>) {
 }
 
 describe("who to cheer for, against brute force", () => {
-  let checked = { goals: 0, sheets: 0, places: 0, sentences: 0 };
+  let checked = { goals: 0, sheets: 0, places: 0, sentences: 0, ranges: 0 };
   const sizes = [2, 5, 14, 20];
 
   for (const [moment, stages] of Object.entries(MOMENTS)) {
@@ -248,6 +288,7 @@ describe("who to cheer for, against brute force", () => {
             const subject = cheerSubject(line.kind, line.kind === "goal" ? `Player${line.players[0]}` : `C${line.club}`);
             const sentence = swingWords(subject, line.swings);
             expectSaid(read(sentence, subject), moved, sentence);
+            if (sentence.includes(" from ")) checked.ranges++;
             readBrief(swingBrief(line.swings), moved);
             readBrief(swingBrief(line.swings, false), moved);
             for (const swing of line.swings.slice(0, 3)) {
@@ -284,6 +325,7 @@ describe("who to cheer for, against brute force", () => {
     expect(checked.goals).toBeGreaterThan(500);
     expect(checked.sheets).toBeGreaterThan(200);
     expect(checked.places).toBeGreaterThan(50);
-    checked = { goals: 0, sheets: 0, places: 0, sentences: 0 };
+    expect(checked.ranges).toBeGreaterThan(50);
+    checked = { goals: 0, sheets: 0, places: 0, sentences: 0, ranges: 0 };
   });
 });

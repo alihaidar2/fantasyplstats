@@ -322,10 +322,15 @@ const NAMED = 2;
 export const cheerSubject = (kind: CheerLine["kind"], name: string) =>
   kind === "cleanSheet" ? `A clean sheet for ${name}` : `${/^[aeiouøöéáóúíåæ]/i.test(name) ? "An" : "A"} ${name} goal`;
 
+/** Different amounts listed at most in one direction; more are given as a range. */
+const LISTED = 2;
+
 /**
  * One event in plain words: "A Haaland goal gains you 4 on Dave and costs you
  * nothing against Sam." Rivals moved by the same amount are named when there
- * are one or two, and counted otherwise.
+ * are one or two, and counted otherwise. More than two different amounts one
+ * way are given as their range: "costs you from 2 to 16 against 12 rivals,
+ * most against Dave".
  */
 export function swingWords(subject: string, swings: readonly Swing[]): string {
   const groups = (keep: (s: Swing) => boolean) => {
@@ -339,12 +344,21 @@ export function swingWords(subject: string, swings: readonly Swing[]): string {
     counted = true;
     return words;
   };
+  const side = (found: ReturnType<typeof groups>, verb: string, towards: string) => {
+    if (found.length === 0) return null;
+    if (found.length <= LISTED) return `${verb} ${list(found.map((g) => `${g.size} ${towards} ${who(g.teams)}`))}`;
+    const all = found.reduce((n, g) => n + g.teams.length, 0);
+    const most = found[0].teams.length <= NAMED ? `, most ${towards} ${list(found[0].teams)}` : "";
+    const words = `${verb} from ${found[found.length - 1].size} to ${found[0].size} ${towards} ${all} ${counted ? "more" : "rivals"}${most}`;
+    counted = true;
+    return words;
+  };
   const gains = groups((s) => s.points > 0);
   const costs = groups((s) => s.points < 0);
   const level = swings.filter((s) => s.points === 0).map((s) => s.team);
   if (gains.length === 0 && costs.length === 0) return `${subject} changes nothing for you.`;
-  const gained = gains.length ? `gains you ${list(gains.map((g) => `${g.size} on ${who(g.teams)}`))}` : null;
-  const cost = costs.length ? `costs you ${list(costs.map((g) => `${g.size} against ${who(g.teams)}`))}` : null;
+  const gained = side(gains, "gains you", "on");
+  const cost = side(costs, "costs you", "against");
   const rest =
     level.length === 0
       ? null
@@ -355,18 +369,32 @@ export function swingWords(subject: string, swings: readonly Swing[]): string {
           : cost && !gained
             ? `gains you nothing on ${list(level)}`
             : `changes nothing against ${list(level)}`;
-  return `${subject} ${list([gained, cost, rest].filter((p): p is string => p !== null))}.`;
+  const parts = [gained, cost, rest].filter((p): p is string => p !== null);
+  // A part with a comma of its own is set off by semicolons.
+  return `${subject} ${parts.some((p) => p.includes(", most ")) && parts.length > 1 ? parts.join("; ") : list(parts)}.`;
 }
 
-/** The same in a few characters, for a picture: "+4 on Dave, −5 on 3 rivals". Rivals are named only when all of them can be. */
+/**
+ * The same in a few characters, for a picture: "+4 on Dave, −5 on 3 rivals". Rivals are named only when
+ * all of them can be, and more than two different amounts one way are given as their range: "+2 to +8 on 9 rivals".
+ */
 export function swingBrief(swings: readonly Swing[], names = true): string {
   const moved = swings.filter((s) => s.points !== 0);
-  const sizes = [...new Set(moved.map((s) => s.points))].sort((a, b) => b - a);
-  const groups = sizes.map((points) => ({ points, teams: moved.filter((s) => s.points === points).map((s) => s.team) }));
+  if (moved.length === 0) return "no change";
   const signed = (n: number) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
-  if (groups.length === 0) return "no change";
+  const rivals = (n: number) => `${n} ${n === 1 ? "rival" : "rivals"}`;
   const named = names && moved.length <= NAMED;
-  return groups.map((g) => `${signed(g.points)} on ${named ? list(g.teams) : `${g.teams.length} ${g.teams.length === 1 ? "rival" : "rivals"}`}`).join(", ");
+  return [1, -1]
+    .flatMap((sign) => {
+      const side = moved.filter((s) => Math.sign(s.points) === sign);
+      const sizes = [...new Set(side.map((s) => s.points))].sort((x, y) => sign * (y - x));
+      if (sizes.length > LISTED) return [`${signed(sizes[sizes.length - 1])} to ${signed(sizes[0])} on ${rivals(side.length)}`];
+      return sizes.map((points) => {
+        const teams = side.filter((s) => s.points === points).map((s) => s.team);
+        return `${signed(points)} on ${named ? list(teams) : rivals(teams.length)}`;
+      });
+    })
+    .join(", ");
 }
 
 /** What the event does to the visitor's place, or "" when it stays: "That would take you from 3rd to 2nd." */
