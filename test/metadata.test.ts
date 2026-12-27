@@ -114,6 +114,15 @@ describe("player metadata", () => {
     expect(m.description).not.toContain("—");
   });
 
+  it("keeps a page of zeros out of search results until he plays or can be picked", () => {
+    const p = player(1);
+    const page = (minutes: number, status: string) =>
+      playerMetadata({ ...p, stats: { ...p.stats, minutes }, availability: { status, chance: 0, news: "" } } as typeof p).robots;
+    expect(page(0, "unavailable")).toEqual({ index: false });
+    expect(page(0, "injured")).toBeUndefined();
+    expect(page(1, "unavailable")).toBeUndefined();
+  });
+
   it("uses a profile Open Graph type with the shared site fields", () => {
     expect(playerMetadata(player(1)).openGraph).toMatchObject({
       type: "profile",

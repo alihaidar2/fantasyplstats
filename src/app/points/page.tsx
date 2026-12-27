@@ -13,7 +13,7 @@ import { buildPointsPage, POSITION_IDS, type PointsPage, type RuleRow } from "@/
 import { Band } from "@/components/layout/band";
 
 export const metadata: Metadata = pageMetadata({
-  title: "How FPL points work",
+  title: "How FPL points work: scoring by position",
   description:
     "How FPL scores players by position: goals, assists, clean sheets, saves, defensive contributions, cards and bonus, from the points awarded this season.",
   path: LIVE_PATHS.points,

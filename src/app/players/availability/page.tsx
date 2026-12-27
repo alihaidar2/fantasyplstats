@@ -13,6 +13,7 @@ import {
   TeamName,
 } from "@/components/features/players-hub/hub-ui";
 import { formatNewsDate, formatOwnership, toMinute } from "@/components/features/players-hub/hub-format";
+import { injuriesAnswer } from "@/lib/answers";
 import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
@@ -23,7 +24,7 @@ import { buildAvailability, PLAYERS_HUB_PATHS, type AvailabilityRow } from "@/li
 const PATH = PLAYERS_HUB_PATHS.availability;
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL injuries, suspensions and availability",
+  title: "FPL injuries: who is out, doubtful or suspended",
   description:
     "Every Fantasy Premier League player flagged as injured, doubtful, suspended or unavailable, with FPL's news and chance of playing, most-owned first.",
   path: PATH,
@@ -68,14 +69,17 @@ export default function AvailabilityPage() {
   const hasDates = groups.some((g) => g.players.some((p) => p.newsAdded));
   const columns = hasDates ? COLUMNS : COLUMNS.filter((c) => c.header !== "Added");
 
+  const answer = injuriesAnswer(groups);
+
   return (
     <HubPage
       path={PATH}
       title="Injuries and availability"
       intro={
         <>
+          {answer && <p>{answer}</p>}
           <p>
-            Every player FPL currently flags as injured, doubtful, suspended or unavailable, most-owned first. The
+            Below is every player FPL flags as injured, doubtful, suspended or unavailable, most-owned first. The
             chance of playing is FPL&apos;s own estimate for the next gameweek.
           </p>
           <p>

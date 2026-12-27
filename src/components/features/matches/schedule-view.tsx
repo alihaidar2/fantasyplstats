@@ -1,6 +1,8 @@
 // The double and blank gameweek planner's sections. Server-rendered: no client JavaScript.
 
 import type { CSSProperties } from "react";
+import Link from "next/link";
+import { DEADLINES_ID, PATHS, REMINDERS_ID } from "@/lib/site";
 import type { PlannerFixture, PlannerWeek, SchedulePlanner, TeamRef } from "@/lib/stats/matches";
 import { Card, Club, Group, md } from "./md";
 
@@ -150,6 +152,59 @@ export function PlannerGrid({ planner }: Readonly<{ planner: SchedulePlanner }>)
           </tbody>
         </table>
       </div>
+    </Card>
+  );
+}
+
+/** Every deadline still to come: the list the calendar feed holds, for people who only want to look. */
+export function Deadlines({ planner }: Readonly<{ planner: SchedulePlanner }>) {
+  return (
+    <Card
+      id={DEADLINES_ID}
+      title="Every FPL deadline still to come"
+      note={
+        <>
+          In UK time. FPL moves later ones when matches are moved.{" "}
+          <Link href={`${PATHS.briefing}#${REMINDERS_ID}`} prefetch={false} className="font-[650] text-brand hover:underline">
+            Get them in your calendar
+          </Link>
+          , or see{" "}
+          <Link href={PATHS.briefing} prefetch={false} className="font-[650] text-brand hover:underline">
+            what to check before the next one
+          </Link>
+          .
+        </>
+      }
+    >
+      <table className="tbl max-w-[560px]">
+        <caption className="sr-only">Fantasy Premier League deadlines still to come, in UK time</caption>
+        <thead>
+          <tr>
+            <th scope="col">
+              {/* The whole word doesn't fit beside a date at 320 px. */}
+              <span aria-hidden className="sm:hidden">
+                GW
+              </span>
+              <span className="max-sm:sr-only">Gameweek</span>
+            </th>
+            <th scope="col">Deadline</th>
+            <th scope="col" className="num">
+              Matches
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {planner.weeks.map((w) => (
+            <tr key={w.gameweek}>
+              <th scope="row" className="border-t border-row-line text-fg">
+                {w.gameweek}
+              </th>
+              <td>{w.deadline && w.deadlineTime ? <time dateTime={w.deadlineTime}>{w.deadline.replace(" UK time", "")}</time> : "Not set"}</td>
+              <td className="num">{w.matches}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </Card>
   );
 }

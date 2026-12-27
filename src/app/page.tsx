@@ -13,6 +13,7 @@ import {
   ToolsPanel,
   TransfersPanel,
 } from "@/components/features/home/home-dashboard";
+import { AboutSite } from "@/components/features/home/about-site";
 import { ScoresPanel } from "@/components/features/home/scores-panel";
 import { HomeSquad } from "@/components/features/squad/home-squad";
 import { SquadLine } from "@/components/features/squad/squad-line";
@@ -106,6 +107,7 @@ export default function Home() {
         </section>
       )}
       <ToolsPanel deadline={deadline} />
+      <AboutSite />
     </>
   );
 }

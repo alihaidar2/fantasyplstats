@@ -12,7 +12,7 @@ import { ordinal } from "@/lib/stats/words";
 const PATH = PLAYERS_HUB_PATHS.setPieces;
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL set-piece takers: penalties, free kicks and corners",
+  title: "FPL penalty takers and set-piece takers at every club",
   description:
     "Who takes penalties, direct free kicks and corners at every Premier League club, in Fantasy Premier League's order of preference.",
   path: PATH,
