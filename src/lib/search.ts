@@ -183,9 +183,10 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   [PATHS.captain]: "captaincy captains armband who to captain picker vice",
   [PATHS.chips]: "chips wildcard free hit bench boost triple captain",
   [PATHS.recaps]: "review summary",
-  [PATHS.creators]: "podcasts experts youtubers",
-  [PATHS.creatorTeams]: "managers experts squads",
-  [PATHS.topManagers]: "1000 10k ownership",
+  // The Experts pages keep the names the menu used to give them (and the group's, "creators").
+  [PATHS.creators]: "creator calls creators podcasts experts youtubers",
+  [PATHS.creatorTeams]: "elite teams creators managers experts squads",
+  [PATHS.topManagers]: "top managers creators experts 1000 10k ownership",
   [PATHS.privacy]: "cookies tracking analytics saved data clear delete",
 };
 

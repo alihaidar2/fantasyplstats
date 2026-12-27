@@ -567,7 +567,7 @@ describe("the Elite teams page", () => {
   it("is in the menu and the sitemap only with teams, and noindex without", async () => {
     const base = { season: "2026-27", latest: 11, teamOfTheWeek: 10, recaps: false };
     expect(buildNav({ ...base, creators: true, teams: true }).at(-1)!.links.map((l) => l.href)).toEqual(["/creators/", "/creators/teams/"]);
-    expect(buildNav({ ...base, creators: false, teams: true }).at(-1)).toMatchObject({ href: "/creators/teams/", links: [{ label: "Elite teams" }] });
+    expect(buildNav({ ...base, creators: false, teams: true }).at(-1)).toMatchObject({ href: "/creators/teams/", label: "Experts", links: [{ label: "Elite managers' teams" }] });
     expect(buildNav({ ...base, creators: false, teams: false }).some((s) => s.id === "creators")).toBe(false);
     expect(sectionOf("/creators/teams/")).toBe("creators");
 

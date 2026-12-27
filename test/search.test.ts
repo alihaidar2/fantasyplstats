@@ -145,6 +145,36 @@ describe("what is typed", () => {
   });
 });
 
+describe("the Experts pages", () => {
+  const PODCAST = "Podcast calls";
+  const ELITE = "Elite managers' teams";
+  const TOP = "What the top 1,000 own";
+
+  it.each([
+    ["creators", PODCAST],
+    ["creator calls", PODCAST],
+    ["elite teams", ELITE],
+    ["top managers", TOP],
+  ])("are still found by the old name %s", (query, label) => expect(best(query)).toBe(label));
+
+  it("are all listed by the group's name, old and new, and sit under it", () => {
+    for (const query of ["experts", "creators"]) expect(found(query)).toEqual(expect.arrayContaining([PODCAST, ELITE, TOP]));
+    expect(entries.filter((e) => [PODCAST, ELITE, TOP].includes(e.label)).map((e) => e.detail)).toEqual(["Experts", "Experts", "Experts"]);
+  });
+
+  it.each([
+    [{ creators: true, teams: false }, [PODCAST]],
+    [{ creators: false, teams: true }, [ELITE]],
+    [{ creators: false, teams: false }, []],
+    [{ creators: false, teams: true, topManagers: true }, [ELITE, TOP]],
+  ])("are only those the build has: %o", (has, labels) => {
+    const built = buildNav({ season: "2026-27", latest: 16, teamOfTheWeek: 15, recaps: true, ...has });
+    const group = built.find((s) => s.label === "Experts");
+    expect(group?.links.map((l) => l.label) ?? []).toEqual(labels);
+    expect(group?.href).toBe(group?.links[0].href);
+  });
+});
+
 describe("the order", () => {
   it("puts an exact name first, then whole words, then beginnings", () => {
     // Martinelli is a Gabriel as well.
