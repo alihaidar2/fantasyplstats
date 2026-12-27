@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ZoneScript } from "@/components/common/local-time";
 import {
   AbsencesBlock,
   BriefingHeader,
@@ -49,6 +50,7 @@ export default function BriefingPage() {
 
   return (
     <>
+      {deadline && <ZoneScript deadlines={[deadline.time]} />}
       <BriefingHeader deadline={deadline} firstMatch={fixtures?.matches[0]} />
       <BriefingNav sections={sections} />
       {deadline ? (
