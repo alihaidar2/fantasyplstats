@@ -9,6 +9,7 @@ import Link from "next/link";
 import { EmptyCard, EmptyLine } from "@/components/common/empty-card";
 import { fdr, FxKey } from "@/components/common/fx";
 import { IntentLink } from "@/components/common/intent-link";
+import { LocalDeadline } from "@/components/common/local-time";
 import { Shirt } from "@/components/common/shirt";
 import type { Built } from "@/components/features/news/news-figures";
 import { FlaggedPlayers } from "./briefing-news";
@@ -74,15 +75,16 @@ function DeadlineCard({ deadline, firstMatch }: { deadline: NonNullable<Briefing
       <p className="mt-0.5 text-[29px] leading-[1.1] font-[850] tracking-[-0.04em] md:text-[38px]">
         <time dateTime={deadline.time}>{deadline.label.replace(" UK time", "")}</time>
       </p>
-      <p className="mt-1 text-sm text-subtle">
+      <div className="mt-1 text-sm text-subtle">
         UK time
+        <LocalDeadline iso={deadline.time} className="my-0.5 text-[15px] font-[650] text-fg" />
         {firstMatch?.kickoff && (
-          <>
-            . First match <time dateTime={firstMatch.kickoff.time}>{firstMatch.kickoff.label}</time>, {firstMatch.home.team.name} v{" "}
+          <p>
+            First match <time dateTime={firstMatch.kickoff.time}>{firstMatch.kickoff.label}</time> UK time, {firstMatch.home.team.name} v{" "}
             {firstMatch.away.team.name}
-          </>
+          </p>
         )}
-      </p>
+      </div>
       {deadline.passed ? (
         <p className={LEFT}>Teams are locked for Gameweek {deadline.gameweek}</p>
       ) : (

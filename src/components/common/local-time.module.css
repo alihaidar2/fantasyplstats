@@ -1,0 +1,31 @@
+/*
+ * A deadline in the visitor's own time. Until the page is running its room is
+ * held, and only for visitors whose clock differs from the UK's (data-zone on
+ * <html>, set before the first paint by zoneScript).
+ *
+ * The longest text it can have stays under the words, unseen, so neither the
+ * lines it takes nor a table's column changes when they come.
+ */
+.line {
+  display: grid;
+}
+.line::before {
+  content: "Wed 30 Sept, 12:00 pm your time";
+  visibility: hidden;
+}
+/* In the list of deadlines, whose note says whose time it is: a phone has no room to say so on every row. */
+@media (width < 40rem) {
+  .row::before {
+    content: "Wed 30 Sept, 12:00 pm";
+  }
+}
+.line::before,
+.line > span {
+  grid-area: 1 / 1;
+}
+.waiting {
+  display: none;
+}
+:global(html[data-zone="away"]) .waiting {
+  display: grid;
+}

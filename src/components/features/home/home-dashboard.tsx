@@ -10,6 +10,7 @@
 
 import Link from "next/link";
 import { IntentLink } from "@/components/common/intent-link";
+import { LocalDeadline } from "@/components/common/local-time";
 import { Fx, FxKey } from "@/components/common/fx";
 import { Shirt } from "@/components/common/shirt";
 import { AsOf, PriceAndMove, PriceNow, UnlessNews, type Built } from "@/components/features/news/news-figures";
@@ -254,8 +255,10 @@ export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | nu
                   <time dateTime={deadline.time} className="font-bold">
                     Gameweek {deadline.gameweek}, {deadline.label}
                   </time>
+                  <LocalDeadline iso={deadline.time} />
                 </span>
-                <Countdown iso={deadline.time} />
+                {/* On a line of its own: its room is wider than its words, so a link beside it would move when they come. */}
+                <Countdown iso={deadline.time} className="basis-full" />
                 <IntentLink href={PATHS.briefing} className="font-bold underline decoration-white/50 underline-offset-[3px] hover:decoration-white">
                   Deadline briefing
                 </IntentLink>
