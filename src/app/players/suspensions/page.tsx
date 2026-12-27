@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
 import {
   BandFigures,
@@ -9,6 +10,7 @@ import {
   type Column,
   TeamName,
 } from "@/components/features/players-hub/hub-ui";
+import { suspendedAnswer } from "@/lib/answers";
 import { getSnapshot } from "@/lib/data";
 import { formatUpdatedAt } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
@@ -26,9 +28,9 @@ import {
 const PATH = PLAYERS_HUB_PATHS.suspensions;
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL suspension watch: players one booking from a ban",
+  title: "FPL suspensions: players banned or one booking away",
   description:
-    "Players one yellow card from a Premier League ban, most-owned in FPL first, with the matches left before the cut-off, and everyone suspended now.",
+    "Every FPL player suspended now, and the players one yellow card from a Premier League ban, most-owned first, with the matches left before the cut-off.",
   path: PATH,
 });
 
@@ -108,9 +110,16 @@ export default function SuspensionsPage() {
       title="Suspension watch"
       intro={
         <>
+          <p>{suspendedAnswer(suspended)}</p>
           <p>
-            Players one yellow card away from a ban, and everyone suspended now, most-owned first. A ban for yellow
-            cards means missing the club&apos;s next league match, or more.
+            Below are the players one yellow card away from a ban, then everyone suspended, most-owned first.
+          </p>
+          <p>
+            For everyone out for another reason, see{" "}
+            <Link href={PLAYERS_HUB_PATHS.availability} prefetch={false}>
+              Injuries
+            </Link>
+            .
           </p>
         </>
       }

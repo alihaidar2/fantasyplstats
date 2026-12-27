@@ -16,7 +16,7 @@
 
 import { buildNav } from "./nav";
 import type { PublishedRecap } from "./recaps";
-import { absoluteUrl, PATHS, SITE_NAME, SITE_URL } from "./site";
+import { absoluteUrl, PATHS, SITE_NAME, SITE_OTHER_NAME, SITE_URL } from "./site";
 
 export type JsonLdValue = string | number | boolean | JsonLdObject | readonly JsonLdValue[];
 export interface JsonLdObject {
@@ -34,12 +34,12 @@ export function serializeJsonLd(data: JsonLdObject): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
-/** The home page: the site's name, its domain as a second one (there are other "FPL Stats"), and its publisher. */
+/** The home page: the site's name, the domain read as words and the domain itself as other names (there are other "FPL Stats"; Google asks for the domain last), and its publisher. */
 export function websiteJsonLd(): JsonLdObject {
   return {
     "@context": CONTEXT,
     "@graph": [
-      { "@type": "WebSite", "@id": `${HOME}#website`, name: SITE_NAME, alternateName: new URL(SITE_URL).host, url: HOME, inLanguage: "en-GB", publisher: { "@id": PUBLISHER_ID } },
+      { "@type": "WebSite", "@id": `${HOME}#website`, name: SITE_NAME, alternateName: [SITE_OTHER_NAME, new URL(SITE_URL).host], url: HOME, inLanguage: "en-GB", publisher: { "@id": PUBLISHER_ID } },
       publisher,
     ],
   };

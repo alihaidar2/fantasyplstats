@@ -113,6 +113,9 @@ export function PlayerStatGroups({ values }: Readonly<{ values: StatValue[][] }>
       <h2 id="season-numbers" className="sec-title">
         The season in numbers
       </h2>
+      <IntentLink href={`${PATHS.points}#terms`} className="more">
+        What the words mean
+      </IntentLink>
       <div className="sg">
         {STAT_GROUPS.map((g, i) => (
           <div key={g.title} className="panel">

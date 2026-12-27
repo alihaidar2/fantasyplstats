@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NextSteps } from "@/components/common/next-steps";
 import { Card, Message, md } from "@/components/features/matches/md";
-import { NextUp, PlannerGrid, PlannerWeeks } from "@/components/features/matches/schedule-view";
+import { Deadlines, NextUp, PlannerGrid, PlannerWeeks } from "@/components/features/matches/schedule-view";
+import { doublesAnswer } from "@/lib/answers";
 import { getSnapshot } from "@/lib/data";
-import { PATHS } from "@/lib/site";
+import { DEADLINES_ID, PATHS } from "@/lib/site";
 import { buildSchedulePlanner, scheduleMetadata, seasonLabel } from "@/lib/stats/matches";
 import { Band } from "@/components/layout/band";
 
@@ -13,37 +14,43 @@ export const metadata: Metadata = scheduleMetadata(seasonLabel(getSnapshot()));
 export default function SchedulePage() {
   const planner = buildSchedulePlanner(getSnapshot());
   const { gameweeks, postponed, hasDoublesOrBlanks } = planner;
+  const answer = doublesAnswer(planner);
   const nextUp = hasDoublesOrBlanks && gameweeks.length > 0 ? <NextUp planner={planner} /> : null;
 
   return (
     <div className={md.stack}>
       <Band
-        title="Double and blank gameweek planner"
+        title="Double and blank gameweeks"
         lead={
           <>
-            In a double gameweek a club plays twice, so its players can score twice; in a blank it doesn&apos;t play at
-            all. This page lists both for every gameweek still to come, from FPL&apos;s current fixture list.
+            {answer && <>{answer} </>}In a double gameweek a club plays twice, so its players can score twice; in a blank it
+            doesn&apos;t play at all.
           </>
         }
         actions={
-          <Link href={PATHS.fixtures} className="btn">
-            Fixture difficulty matrix
-          </Link>
+          <>
+            <Link href={PATHS.fixtures} className="btn">
+              Fixture difficulty
+            </Link>
+            {gameweeks.length > 0 && (
+              <a href={`#${DEADLINES_ID}`} className="btn">
+                Every deadline
+              </a>
+            )}
+          </>
         }
         aside={nextUp}
       />
 
       {gameweeks.length === 0 ? (
         <Message title="Every gameweek has started.">
-          There are no gameweeks left to plan for this season. The planner fills in again once FPL publishes next
+          There are no gameweeks left to plan for this season. This page fills in again once FPL publishes next
           season&apos;s fixtures.
         </Message>
       ) : !hasDoublesOrBlanks ? (
-        <Message title="No double or blank gameweeks yet.">
-          In FPL&apos;s current fixture list every club plays exactly once in{" "}
-          {gameweeks.length === 1 ? "the one gameweek" : `each of the ${gameweeks.length} gameweeks`} still to come (GW{gameweeks[0]}
-          {gameweeks.length > 1 ? `–${gameweeks.at(-1)}` : ""}). Doubles and blanks usually appear when cup ties move
-          league matches; they&apos;ll show up here as soon as FPL reschedules a fixture.
+        <Message title="When will there be some?">
+          Doubles and blanks usually appear when cup ties move league matches. They&apos;ll show up here once FPL puts a match in another
+          gameweek; until then this page doesn&apos;t guess.
         </Message>
       ) : (
         <>
@@ -67,6 +74,7 @@ export default function SchedulePage() {
           </ul>
         </Card>
       )}
+      {gameweeks.length > 0 && <Deadlines planner={planner} />}
       <NextSteps from={PATHS.schedule} />
     </div>
   );

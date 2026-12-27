@@ -145,7 +145,7 @@ describe("the Deadline briefing", () => {
   });
 
   it("names the gameweek in the page title", () => {
-    expect(briefingMetadata(17)).toMatchObject({ title: "FPL Gameweek 17 deadline briefing", alternates: { canonical: "/briefing/" } });
+    expect(briefingMetadata(17)).toMatchObject({ title: "FPL Gameweek 17 deadline: when it is and what to check", alternates: { canonical: "/briefing/" } });
     expect(briefingMetadata(null).title).toBe("FPL deadline briefing");
   });
 });

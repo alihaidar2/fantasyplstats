@@ -34,6 +34,7 @@ import {
 import { createVersionedRequest } from "@/lib/stats/versioned-request";
 import { call } from "./rivals-api";
 import { readTeamId, saveTeamId } from "./rivals-storage";
+import { TeamIdError, TeamIdHelp } from "./team-id-help";
 import { SeasonCard } from "./season-card";
 import styles from "./your-season.module.css";
 
@@ -210,11 +211,12 @@ export default function YourSeason({ season, version, benchmark, example }: Read
                     </button>
                   )}
                 </form>
-                <p id="team-id-help" className="mt-3.5 max-w-[60ch] text-sm leading-normal text-white/90">
-                  To find your id, sign in on the FPL website, open the Points page and look at the address: it is the number
-                  after <span className="font-[650] text-white">/entry/</span>. You can paste the whole address here. No password is
-                  needed. This site uses the id to read the team&apos;s gameweeks from FPL, and remembers it only in this browser.
-                </p>
+                {state.status === "error" && state.field && <TeamIdError id="team-id-error">{state.text}</TeamIdError>}
+                <div className="mt-3.5">
+                  <TeamIdHelp id="team-id-help" grass>
+                    This site uses the id to read the team&apos;s gameweeks from FPL, and remembers it only in this browser.
+                  </TeamIdHelp>
+                </div>
               </section>
             </>
           ) : (
@@ -245,13 +247,13 @@ export default function YourSeason({ season, version, benchmark, example }: Read
         <p role="status" className={loading ? "panel px-4 py-3 text-[15px] text-fg2" : "sr-only"}>
           {loading ? "Reading your season from FPL: one request for each gameweek, so the first look can take a few seconds." : ""}
         </p>
-        {state.status === "error" && (
+        {state.status === "error" && !state.field && (
           <div role="alert" className="panel flex items-start gap-3 p-[18px] text-[15.5px] leading-normal text-fg2 md:p-6">
             <span aria-hidden className="mt-0.5 grid size-5 flex-none place-items-center rounded-full bg-gold text-xs font-extrabold text-panel">
               !
             </span>
             <div className="min-w-0">
-              <p id="team-id-error" className="max-w-prose">{state.text}</p>
+              <p className="max-w-prose">{state.text}</p>
               {state.retry && (
                 <button type="button" onClick={retry} className="btn mt-4">
                   Try again

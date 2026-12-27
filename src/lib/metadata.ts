@@ -10,8 +10,9 @@
 // into its own segment, and a child page's openGraph object replaces the
 // inherited images.
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { PlayerDetail } from "./fpl";
+import { APPLE_ICON, THEME_COLOURS } from "./app-install";
 import { formatSeason, type PublishedRecap } from "./recaps";
 import { absoluteUrl, creatorPath, FEED_PATH, FEED_TITLE, managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
 import { shareImageFor } from "./share-images";
@@ -53,6 +54,20 @@ export const rootMetadata: Metadata = {
     description: SITE_DESCRIPTION,
   },
   twitter: BASE_TWITTER,
+  // Naming one kind makes Next.js leave out the link it adds for src/app/icon.svg, so that one is named too.
+  icons: { icon: { url: "/icon.svg", sizes: "any", type: "image/svg+xml" }, apple: { url: APPLE_ICON.path, sizes: `${APPLE_ICON.size}x${APPLE_ICON.size}`, type: "image/png" } },
+  appleWebApp: { title: SITE_NAME, statusBarStyle: "default" },
+};
+
+/**
+ * The browser's own bars take the colour of the grass at the top of every page.
+ * No `viewportFit: "cover"`: see "Installed on a phone" in globals.css.
+ */
+export const rootViewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOURS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOURS.dark },
+  ],
 };
 
 interface PageMetadataInput {
@@ -86,7 +101,8 @@ export function pageMetadata({ title, description, path, absoluteTitle, openGrap
 }
 
 export const homeMetadata: Metadata = pageMetadata({
-  title: `${SITE_NAME}: free Fantasy Premier League tools and stats`,
+  // The domain is in it because a search for the address found pages that spell it out, and the site didn't.
+  title: `${SITE_NAME}: free Fantasy Premier League tools | ${new URL(SITE_URL).host}`,
   description:
     "Free Fantasy Premier League tools and stats: fixture difficulty, price changes, injuries, live points, a transfer planner and figures for every player.",
   path: PATHS.home,
@@ -96,15 +112,15 @@ export const homeMetadata: Metadata = pageMetadata({
 /** The Deadline briefing, named after the next gameweek (null once the season's last deadline has passed). */
 export function briefingMetadata(gameweek: number | null): Metadata {
   return pageMetadata({
-    title: gameweek ? `FPL Gameweek ${gameweek} deadline briefing` : "FPL deadline briefing",
+    title: gameweek ? `FPL Gameweek ${gameweek} deadline: when it is and what to check` : "FPL deadline briefing",
     description:
-      "What to check before the next FPL deadline, on one page: what experts and top managers are doing, fixtures, injuries, suspensions and price changes.",
+      "When the next FPL deadline is and what to check before it: what experts and top managers are doing, fixtures, injuries, suspensions and price changes.",
     path: PATHS.briefing,
   });
 }
 
 export const fixturesMetadata: Metadata = pageMetadata({
-  title: "FPL fixture difficulty matrix",
+  title: "FPL fixture difficulty rating (FDR) for every club",
   description:
     "Fantasy Premier League fixture difficulty ratings for every Premier League team, gameweek by gameweek, to plan transfers and spot easy runs of fixtures.",
   path: PATHS.fixtures,
@@ -134,6 +150,13 @@ export const playersMetadata: Metadata = pageMetadata({
 /** "—" is the transforms' placeholder for a missing team or position. */
 const known = (value: string) => (value && value !== "—" ? value : null);
 
+/**
+ * A player who can't be picked and hasn't played this season: his page is
+ * zeros. It stays for anyone who follows a link, but search engines are asked
+ * to leave it out, and so does the sitemap, until he plays or is available.
+ */
+export const isEmptyPlayer = (minutes: number, unavailable: boolean) => minutes === 0 && unavailable;
+
 /** Metadata for /players/[code]/, built from the player's name, team, position and headline numbers. */
 export function playerMetadata(player: PlayerDetail): Metadata {
   const team = known(player.teamName);
@@ -148,12 +171,13 @@ export function playerMetadata(player: PlayerDetail): Metadata {
     `${total_points} points this season (form ${form}, owned by ${Number(selected_by_percent).toFixed(1)}% of managers). ` +
     "Gameweek points, goals, assists, expected goals and more.";
 
-  return pageMetadata({
+  const metadata = pageMetadata({
     title,
     description,
     path: playerPath(player),
     openGraph: { type: "profile" },
   });
+  return isEmptyPlayer(player.stats.minutes, player.availability?.status === "unavailable") ? { ...metadata, robots: { index: false } } : metadata;
 }
 
 /** For an unknown player id. dynamicParams = false makes this unreachable in the export, but keep it safe. */
@@ -267,6 +291,13 @@ export const watchlistMetadata: Metadata = {
   }),
   robots: { index: false },
 };
+
+export const privacyMetadata: Metadata = pageMetadata({
+  title: "Privacy: what this site keeps and what it doesn't",
+  description:
+    "What FPL Stats saves in your browser, what its server receives when you enter a team id, how visits are counted without cookies, and how to clear it.",
+  path: PATHS.privacy,
+});
 
 /** A tracked manager's page: their name and gameweek in the title. */
 export function managerMetadata(manager: { id: string; name: string; gameweek: number }): Metadata {

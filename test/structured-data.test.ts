@@ -39,7 +39,7 @@ describe("structured data", () => {
 
   it("names the site and its publisher on the home page", () => {
     const [site, publisher] = parse(websiteJsonLd())["@graph"];
-    expect(site).toMatchObject({ "@type": "WebSite", name: "FPL Stats", alternateName: "fantasyplstats.com", url: "https://fantasyplstats.com/" });
+    expect(site).toMatchObject({ "@type": "WebSite", name: "FPL Stats", alternateName: ["Fantasy PL Stats", "fantasyplstats.com"], url: "https://fantasyplstats.com/" });
     expect(publisher).toEqual({ "@type": "Organization", "@id": site.publisher["@id"], name: "FPL Stats", url: "https://fantasyplstats.com/", logo: "https://fantasyplstats.com/icon.svg" });
   });
 

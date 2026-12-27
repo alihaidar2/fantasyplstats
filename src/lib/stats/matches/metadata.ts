@@ -29,9 +29,9 @@ export const gameweeksMetadata = pageMetadata({
 /** `season` as people write it, "2026/27"; null when the snapshot can't say. */
 export const scheduleMetadata = (season: string | null) =>
   pageMetadata({
-    title: `FPL double and blank gameweeks${season ? ` ${season}` : ""}`,
+    title: `FPL deadlines, double and blank gameweeks${season ? ` ${season}` : ""}`,
     description:
-      "Which Premier League clubs play twice and which don't play in each Fantasy Premier League gameweek still to come, from FPL's current fixture list.",
+      "Every FPL deadline still to come, and which Premier League clubs play twice or don't play in each gameweek, from FPL's current fixture list.",
     path: MATCHES_PATHS.schedule,
   });
 

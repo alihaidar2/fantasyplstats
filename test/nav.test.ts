@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { activeTab, buildNav, currentHref, currentTopLink, navState, normalisePath, NOT_FOUND_SEGMENT, sectionOf, TAB_BAR, TOP_LINKS } from "../src/lib/nav";
+import { activeTab, buildNav, currentHref, currentTopLink, FOOTER_LINKS, navState, normalisePath, NOT_FOUND_SEGMENT, sectionOf, TAB_BAR, TOP_LINKS } from "../src/lib/nav";
 
 const APP = join(__dirname, "..", "src", "app");
 
@@ -18,7 +18,7 @@ describe("main navigation", () => {
   const nav = buildNav({ season: "2026-27", latest: 11, teamOfTheWeek: 10, recaps: true, creators: false, teams: false });
 
   it("has six sections, with every link pointing at a page that exists", () => {
-    expect(nav.map((s) => s.label)).toEqual(["Fixtures", "Players", "Clubs", "Gameweeks", "Tools", "Recaps"]);
+    expect(nav.map((s) => s.label)).toEqual(["Tools", "Fixtures", "Players", "Clubs", "Gameweeks", "Recaps"]);
     for (const link of nav.flatMap((s) => s.links)) {
       const path = link.href.split("#")[0];
       if (path.startsWith("/gameweeks/2026-27/")) {
@@ -66,7 +66,7 @@ describe("main navigation", () => {
 
   it("covers every top-level route folder in src/app", () => {
     const routes = readdirSync(APP).filter((f) => statSync(join(APP, f)).isDirectory() && !f.startsWith("_"));
-    const unlisted = routes.filter((r) => !sectionOf(`/${r}/`) && !["health.json", "search.json", "feed.xml", "deadlines.ics", "shirts.svg", "projections.json", "opengraph-image", "share", ...TOP_LINKS.map((l) => l.href.slice(1, -1))].includes(r));
+    const unlisted = routes.filter((r) => !sectionOf(`/${r}/`) && !["health.json", "search.json", "feed.xml", "deadlines.ics", "shirts.svg", "projections.json", "opengraph-image", "share", "icons", ...FOOTER_LINKS.map((l) => l.href.slice(1, -1)), ...TOP_LINKS.map((l) => l.href.slice(1, -1))].includes(r));
     expect(unlisted).toEqual([]);
   });
 
@@ -114,12 +114,12 @@ describe("section links and the not-found page", () => {
       expect(hasPage(section.href), section.id).toBe(true);
       expect(section.links.map((l) => l.href), section.id).toContain(section.href);
     }
-    expect(nav.map((s) => s.href)).toEqual(["/fixtures/", "/players/", "/teams/", "/gameweeks/", "/tools/", "/recap/"]);
+    expect(nav.map((s) => s.href)).toEqual(["/tools/", "/fixtures/", "/players/", "/teams/", "/gameweeks/", "/recap/"]);
   });
 
   it("leaves the Recap item out until a recap is published", () => {
     const none = buildNav({ season: "2026-27", latest: 11, teamOfTheWeek: 10, recaps: false, creators: false, teams: false });
-    expect(none.map((s) => s.id)).toEqual(["fixtures", "players", "teams", "gameweeks", "tools"]);
+    expect(none.map((s) => s.id)).toEqual(["tools", "fixtures", "players", "teams", "gameweeks"]);
   });
 
   it("marks no section or page as current on the not-found page, whatever URL was asked for", () => {

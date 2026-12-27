@@ -175,8 +175,8 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   [PATHS.teams]: "teams league standings",
   [PATHS.live]: "scores bonus bps today",
   [PATHS.gameweeks]: "results matches scores",
-  [PATHS.points]: "scoring rules bonus bps",
-  [PATHS.planner]: "team builder draft wildcard transfers best plan",
+  [PATHS.points]: "how points work scoring rules bonus bps help glossary words meaning explained xg xa xgi defcon defensive contribution ict form expected points differential template hit gameweek",
+  [PATHS.planner]: "my team builder draft wildcard transfers best plan import team id",
   [PATHS.compare]: "comparison versus head",
   [PATHS.season]: "season review your season where points were won and lost captaincy captains transfers bench points hits chips rank team id",
   [PATHS.rivals]: "rival analysis rivals mini leagues ownership differentials head to head title race chips weekly league recap group chat",
@@ -186,6 +186,7 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   [PATHS.creators]: "podcasts experts youtubers",
   [PATHS.creatorTeams]: "managers experts squads",
   [PATHS.topManagers]: "1000 10k ownership",
+  [PATHS.privacy]: "cookies tracking analytics saved data clear delete",
 };
 
 /** Lower case, no accents, and only letters, figures and single spaces: "Nott'm Forest" is "nottm forest", "GW16" is "gameweek 16". */

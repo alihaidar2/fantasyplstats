@@ -5,6 +5,7 @@
 import type { MetadataRoute } from "next";
 import { settledGameweeks, type Snapshot } from "./fpl";
 import { creatorPageIds } from "./creator-pages";
+import { isEmptyPlayer } from "./metadata";
 import type { PublishedRecap } from "./recaps";
 import { absoluteUrl, creatorPath, gameweekPath, managerPath, matchPath, PATHS, playerPath, SITE_URL } from "./site";
 import { hasMatchPage, startedGameweeks } from "./stats/matches/shared";
@@ -47,10 +48,12 @@ const FIXED_PAGES: readonly [path: string, priority: number, changeFrequency: Ch
   [PATHS.captain, 0.7, "daily"],
   [PATHS.tools, 0.6, "weekly"],
   [PATHS.points, 0.5, "weekly"],
+  [PATHS.privacy, 0.2, "yearly"],
 ];
 
 /**
- * Every page on the site, as absolute URLs ending in "/" (trailingSlash: true).
+ * Every page on the site worth finding in a search, as absolute URLs ending in
+ * "/" (trailingSlash: true). Pages of zeros are left out (isEmptyPlayer).
  * Each page's date moves only when its content does: sitemap-dates.ts works
  * them out from the snapshot, and a page nothing has happened to yet (a club
  * before its first match) has none. Recap pages don't change once published,
@@ -77,7 +80,7 @@ export function buildSitemap(
 ): MetadataRoute.Sitemap {
   const dates = sitemapDates(snapshot);
   const season = seasonOf(snapshot);
-  const players = [...new Map(snapshot.bootstrap.elements.map((e) => [e.id, e])).values()].filter((e) => e.code > 0).sort((a, b) => a.id - b.id);
+  const players = [...new Map(snapshot.bootstrap.elements.map((e) => [e.id, e])).values()].filter((e) => e.code > 0 && !isEmptyPlayer(e.minutes, e.status === "u")).sort((a, b) => a.id - b.id);
   const fileDate = (date: string) => noLaterThan(date, now.toISOString());
   const newestRecap = latestDate(recaps.map((r) => fileDate(r.generatedAt)));
   const newestCalls = latestDate(creatorCalls.map((c) => fileDate(c.updatedAt)));

@@ -13,6 +13,7 @@ import { LeagueHub, type HistoryState } from "./league-hub";
 import { number, type LeagueData } from "./league-ui";
 import { fetchEntry, fetchLeagueHistory, fetchRivals, type Result } from "./rivals-api";
 import { readLeague, readTeamId, saveLeague, saveTeamId } from "./rivals-storage";
+import { TeamIdError, TeamIdHelp } from "./team-id-help";
 import { ToolsDataStatus, useToolsData } from "./use-tools-data";
 
 type Step<T> = { status: "idle" } | { status: "loading" } | { status: "error"; error: ApiErrorCode } | { status: "ready"; data: T };
@@ -29,14 +30,14 @@ const UPDATING_TRIES = 30;
 /** Trying again can't help with these: the visitor has to change something. */
 const FINAL: readonly ApiErrorCode[] = ["bad_request", "not_found", "public_league", "not_in_league"];
 
-function ErrorPanel({ id, error, onRetry, note }: Readonly<{ id?: string; error: ApiErrorCode; onRetry: () => void; /** A sentence after the explanation. */ note?: string }>) {
+function ErrorPanel({ error, onRetry, note }: Readonly<{ error: ApiErrorCode; onRetry: () => void; /** A sentence after the explanation. */ note?: string }>) {
   return (
     <div role="alert" className="panel flex items-start gap-3 p-[18px] text-[15.5px] leading-normal text-fg2 md:p-6">
       <span aria-hidden className="mt-0.5 grid size-5 flex-none place-items-center rounded-full bg-gold text-xs font-extrabold text-panel">
         !
       </span>
       <div className="min-w-0">
-        <p id={id} className="max-w-prose">
+        <p className="max-w-prose">
           {API_ERRORS[error]}
           {note && ` ${note}`}
         </p>
@@ -208,7 +209,7 @@ export default function RivalAnalysis({
         title="Mini-league hub"
         lead={
           showForm
-            ? "Your league in one place: the title race, who your rivals own that you don't, a head to head with any of them, a weekly recap for the group chat, and the chips everyone has left. Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
+            ? "See your league's table and title race, compare your team with any rival's, and get a weekly recap for the group chat."
             : "Teams are as they stood at the last deadline: FPL keeps everyone's next moves private until the next one."
         }
         aside={
@@ -256,12 +257,13 @@ export default function RivalAnalysis({
                   </button>
                 )}
               </form>
-              <p id="team-id-help" className="mt-3.5 max-w-[60ch] text-sm leading-normal text-white/90">
-                To find your id, sign in on the FPL website, open the Points page and look at the address: it is the
-                number after <span className="font-[650] text-white">/entry/</span>. You can paste the whole address here.
-                No password is needed. This site uses the id to read the team and its leagues from FPL, and remembers it,
-                with the league and rival you choose, only in this browser.
-              </p>
+              {badId && league === null && <TeamIdError id="team-id-error">{API_ERRORS[entry.error]}</TeamIdError>}
+              <div className="mt-3.5">
+                <TeamIdHelp id="team-id-help" grass>
+                  This site uses the id to read the team and its leagues from FPL, and remembers it, with the league and rival you
+                  choose, only in this browser.
+                </TeamIdHelp>
+              </div>
             </section>
           ) : (
             <section aria-labelledby="your-team">
@@ -286,9 +288,8 @@ export default function RivalAnalysis({
       <div ref={results} tabIndex={-1} className="flex flex-col gap-3 outline-none md:gap-[18px]">
         {entry.status === "idle" && example && <Example example={example} season={season} version={version} />}
         {entry.status === "loading" && league === null && <Loading>Looking up the team…</Loading>}
-        {entry.status === "error" && league === null && (
+        {entry.status === "error" && league === null && !badId && (
           <ErrorPanel
-            id="team-id-error"
             error={entry.error}
             onRetry={() => {
               waitHere();

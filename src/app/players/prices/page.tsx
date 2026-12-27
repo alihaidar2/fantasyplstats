@@ -19,6 +19,7 @@ import {
 import { PriceNews } from "@/components/features/players-hub/price-news";
 import { FlagNow, PriceMoved, PriceNow, type Built } from "@/components/features/news/news-figures";
 import { formatOwnership } from "@/components/features/players-hub/hub-format";
+import { pricesAnswer } from "@/lib/answers";
 import { getSnapshot } from "@/lib/data";
 import { currentGameweek, formatFrom, seasonOfEvents } from "@/lib/fpl";
 import { pageMetadata } from "@/lib/metadata";
@@ -149,14 +150,17 @@ export default function PricesPage() {
   const sinceShort = gameweek ? `Since GW${gameweek} deadline` : "Before the first deadline";
   const since = gameweek ? `since the Gameweek ${gameweek} deadline` : "before the first deadline";
 
+  const answer = pricesAnswer(prices, since);
+
   return (
     <HubPage
       path={PATH}
       title="Price changes"
       intro={
         <>
+          {answer && <p>{answer}</p>}
           <p>
-            Every price rise and fall {since}, the biggest moves of the season, and the transfers behind them. FPL
+            Below is every rise and fall {answer ? "in that time" : since}, the biggest moves of the season, and the transfers behind them. FPL
             changes prices once a day, overnight UK time, mostly in response to transfers.
           </p>
         </>

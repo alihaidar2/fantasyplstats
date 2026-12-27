@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { NextSteps } from "@/components/common/next-steps";
 import FixtureMatrix, { type MatrixClubs } from "@/components/features/fixtures/fixture-matrix";
+import { fixturesAnswer } from "@/lib/answers";
 import { getSnapshot } from "@/lib/data";
 import { buildFixtureMatrix } from "@/lib/fpl";
 import { fixturesMetadata } from "@/lib/metadata";
@@ -17,7 +18,7 @@ export default function FixturesPage() {
   // The band is drawn by the matrix: its range slider and easiest runs live there.
   return (
     <>
-      <FixtureMatrix matrix={matrix} clubs={clubs} />
+      <FixtureMatrix matrix={matrix} clubs={clubs} answer={fixturesAnswer(matrix, (code) => clubs[code]?.[0] ?? code)} />
       <NextSteps from={PATHS.fixtures} />
     </>
   );

@@ -49,6 +49,15 @@ describe("sitemap", () => {
     }
   });
 
+  it("leaves out a player who can't be picked and hasn't played, as his page asks to be", async () => {
+    const { snapshot } = await buildFixtureSnapshot(NOW);
+    const [gone, played, ...rest] = snapshot.bootstrap.elements;
+    const elements = [{ ...gone, status: "u", minutes: 0 }, { ...played, status: "u", minutes: 1 }, ...rest];
+    const urls = buildSitemap({ ...snapshot, bootstrap: { ...snapshot.bootstrap, elements } }).map((e) => e.url);
+    expect(urls).not.toContain(`${SITE}/players/${gone.code}/`);
+    expect(urls).toContain(`${SITE}/players/${played.code}/`);
+  });
+
   it("dates each kind of page from what it shows, not from the build", async () => {
     const { snapshot } = await buildFixtureSnapshot(NOW);
     const date = datesOf(snapshot);

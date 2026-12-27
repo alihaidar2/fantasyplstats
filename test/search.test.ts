@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { buildNav, TOP_LINKS } from "../src/lib/nav";
+import { buildNav, FOOTER_LINKS, TOP_LINKS } from "../src/lib/nav";
 import {
   addRecent,
   decodeRecent,
@@ -62,7 +62,7 @@ const index = packSearchIndex({
   creators: [["fpl-harry", "FPL Harry"]],
 });
 const nav = buildNav({ season: "2026-27", latest: 16, teamOfTheWeek: 15, recaps: true, creators: true, teams: true, opinions: true, topManagers: true });
-const entries = [...pageEntries(nav, TOP_LINKS), ...indexEntries(index)];
+const entries = [...pageEntries(nav, [...TOP_LINKS, ...FOOTER_LINKS]), ...indexEntries(index)];
 
 const found = (query: string) => search(entries, query).groups.flatMap((g) => g.entries.map((e) => e.label));
 const best = (query: string) => found(query)[0];
@@ -125,9 +125,17 @@ describe("what is typed", () => {
     ["price changes", PATHS.prices],
     ["mini league", PATHS.rivals],
     ["rival", PATHS.rivals],
+    ["my team", PATHS.planner],
+    ["team id", PATHS.planner],
+    ["xgi", PATHS.points],
+    ["help", PATHS.points],
+    ["defcon", PATHS.points],
+    ["how points work", PATHS.points],
     ["gw16", "/gameweeks/2026-27/16/"],
     ["totw", "/gameweeks/2026-27/15/#team-of-the-week"],
     ["home", PATHS.home],
+    ["privacy", PATHS.privacy],
+    ["cookies", PATHS.privacy],
     ["ben crellin", managerPath("ben-crellin")],
     ["crellin", managerPath("ben-crellin")],
   ])("%s finds %s first", (query, path) => expect(search(entries, query).groups[0].entries[0].path).toBe(path));

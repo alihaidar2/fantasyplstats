@@ -215,6 +215,8 @@ export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | nu
   return (
     <Band
       overlap={Boolean(gameweek?.kpis.length)}
+      // The title is about the gameweek, so this is all that tells a first visitor what the site is.
+      crumb={gameweek ? "Free Fantasy Premier League stats and tools" : undefined}
       title={
         gameweek ? (
           <>
@@ -908,6 +910,12 @@ export function ToolsPanel({ deadline }: { deadline: ThisWeek["deadline"] }) {
       title: "Squad planner",
       body: "Build your 15, pick your XI and captain, and plan transfers with their points cost and the fixtures ahead.",
       open: "Open the planner",
+    },
+    {
+      href: PATHS.rivals,
+      title: "Mini-league hub",
+      body: "Your league's table and title race, who your rivals own that you don't, and a weekly recap for the group chat.",
+      open: "Open my league",
     },
     {
       href: PATHS.compare,

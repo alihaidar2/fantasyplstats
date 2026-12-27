@@ -351,9 +351,8 @@ export function BestPlan({
           Best plan
         </h2>
         <p className="mt-1.5 max-w-prose text-base leading-normal text-subtle">
-          Finds the transfers, line-ups and captains with the most expected points over the next{" "}
-          {weeks.length > 1 ? `one to ${Math.min(weeks.length, EXACT_GAMEWEEKS)} gameweeks` : "gameweek"}, checking every legal plan
-          {weeks.length > EXACT_GAMEWEEKS && `, or up to ${weeks.length} as a longer look, where the search is no longer proven best`}. The{" "}
+          Finds the transfers, line-ups and captains with the most expected points over the{" "}
+          {weeks.length > 1 ? "gameweeks you choose" : "next gameweek"}. The{" "}
           <IntentLink href={PATHS.projections} className={PROSE_LINK_CLASS}>
             expected points
           </IntentLink>{" "}
@@ -617,6 +616,7 @@ export function BestPlan({
                 The plan adds up the XI&apos;s expected points with the highest counted twice, a tenth of what the three
                 outfield substitutes are expected to score, and takes {TRANSFER_HIT} off for each paid transfer.
                 {weeks.length > 1 && " The second gameweek counts 0.85 and the third 0.8, because estimates made earlier are worth less."}
+                {` Every legal plan is checked${weeks.length > EXACT_GAMEWEEKS ? ` for up to ${EXACT_GAMEWEEKS} gameweeks` : ""}.`}
                 {weeks.length > EXACT_GAMEWEEKS &&
                   " In a longer look the fourth and fifth count 0.7 and the sixth 0.65, measured the same way, and the search builds a plan a transfer at a time and then improves it: quick, usually within a few tenths of a point of the best there is, not proven."}{" "}
                 Counting a player twice is part of the sum, not advice on your captain: this site&apos;s tests found no
