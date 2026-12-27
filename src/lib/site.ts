@@ -46,7 +46,22 @@ export const PATHS = {
   creators: "/creators/",
   creatorTeams: "/creators/teams/",
   topManagers: "/creators/teams/top-managers/",
+  privacy: "/privacy/",
 } as const;
+
+/**
+ * Where visitors can write: an email address or a web page's full address
+ * ("https://..."). This is the one switch for the feedback link, in the footer
+ * and on the privacy page: while it is null neither shows anything about it.
+ */
+export const FEEDBACK_ADDRESS: string | null = null;
+
+/** What the feedback link opens, or null while there is no address. */
+export function feedbackHref(address: string | null): string | null {
+  const to = address?.trim();
+  if (!to) return null;
+  return /^https:\/\//.test(to) ? to : `mailto:${to}`;
+}
 
 /** The RSS feed (src/app/feed.xml): a file, not a page, so it isn't in PATHS. */
 export const FEED_PATH = "/feed.xml";

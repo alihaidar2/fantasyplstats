@@ -112,6 +112,25 @@ jobs:
           python3 -c 'import sys; f = open("out/deadlines.ics", "rb").read(); sys.exit(not (f.startswith(b"BEGIN:VCALENDAR\r\n") and f.endswith(b"END:VCALENDAR\r\n") and b"VEVENT" not in f and b"BEGIN:VTIMEZONE" in f and f.count(b"\n") == f.count(b"\r\n") and max(map(len, f.split(b"\r\n"))) <= 75))' || { echo "::error::out/deadlines.ics isn't a valid empty calendar"; exit 1; }
           grep -q 'href="webcal://' out/briefing/index.html || { echo "::error::The briefing has no link to subscribe to the deadlines"; exit 1; }
           grep -q 'Find my leagues' out/tools/rivals/index.html || { echo "::error::The Rival analysis page has no team id form"; exit 1; }
+          # What a phone needs to install the site, and the privacy page.
+          python3 - <<'PY' || { echo "::error::The web app manifest or an icon it names is missing or isn't what it says"; exit 1; }
+          import json, struct
+          def size(path):
+              data = open(f"out{path}", "rb").read(24)
+              assert data[:8] == b"\x89PNG\r\n\x1a\n", path
+              return "%dx%d" % struct.unpack(">II", data[16:24])
+          icons = json.load(open("out/manifest.webmanifest"))["icons"]
+          assert {(i["sizes"], i["purpose"]) for i in icons} == {(s, p) for s in ("192x192", "512x512") for p in ("any", "maskable")}
+          for icon in icons:
+              assert size(icon["src"]) == icon["sizes"], icon
+          assert size("/icons/apple-touch-icon.png") == "180x180"
+          PY
+          for page in out/index.html out/players/154561/index.html; do
+            grep -q 'rel="manifest" href="/manifest.webmanifest"' "$page" && grep -q 'rel="apple-touch-icon"' "$page" && grep -q 'rel="icon"' "$page" || { echo "::error::$page doesn't link to the manifest and its icons"; exit 1; }
+          done
+          grep -q 'What is saved in your browser' out/privacy/index.html || { echo "::error::The privacy page doesn't say what is saved"; exit 1; }
+          grep -q 'href="/privacy/"' out/index.html || { echo "::error::The footer doesn't link to the privacy page"; exit 1; }
+          grep -q '/privacy/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the privacy page"; exit 1; }
           grep -q '/tools/rivals/' out/sitemap.xml || { echo "::error::The sitemap doesn't list the Rival analysis page"; exit 1; }
           grep -q 'Review my season' out/tools/season/index.html || { echo "::error::Your season has no team id form"; exit 1; }
           grep -q 'A made-up team' out/tools/season/index.html || { echo "::error::Your season has no example"; exit 1; }

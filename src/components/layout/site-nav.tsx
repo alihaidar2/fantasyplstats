@@ -36,6 +36,13 @@ import { PATHS, SITE_NAME } from "@/lib/site";
 // rather than cn: nothing here overrides a class, and cn would put
 // tailwind-merge (about 8 KB gzipped) on every page.
 
+/** A step back, or the home page when there is nothing to go back to: a page opened straight from a link. */
+function goBack() {
+  const { navigation } = window as { navigation?: { canGoBack: boolean } };
+  if (navigation ? navigation.canGoBack : window.history.length > 1) window.history.back();
+  else window.location.assign(PATHS.home);
+}
+
 export interface NavDeadline {
   gameweek: number;
   /** ISO timestamp. */
@@ -265,6 +272,8 @@ export default function SiteNav({
     <>
       <header ref={bar} className="topbar">
         <div>
+          {/* Shown only when the site is installed (globals.css): it has no browser bar then. Home is where it opens. */}
+          {path !== PATHS.home && <button type="button" aria-label="Back" onClick={goBack} className="icon-btn back" />}
           <Logo onClick={close} />
           <DesktopMenu sections={sections} active={active} current={current} top={top} onNavigate={close} />
           <span className="max-nav:hidden flex-1" />
@@ -322,6 +331,10 @@ export default function SiteNav({
               className="mx-auto grid max-w-2xl gap-x-6 gap-y-2 sm:grid-cols-2"
             />
             <ThemeToggle className="mx-auto mt-6 max-w-2xl" />
+            {/* Installed, there is no reload button, and a phone can bring back a page from hours ago. */}
+            <button type="button" className="btn mx-auto mt-6 hidden w-full max-w-2xl installed:flex" onClick={() => window.location.reload()}>
+              Reload this page
+            </button>
           </nav>
         )}
       </header>

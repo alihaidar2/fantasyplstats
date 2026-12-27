@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { fontVariables } from "./fonts";
 import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
 import Analytics from "@/components/layout/analytics";
 import { ThemeProvider } from "@/hooks/use-theme";
-import { rootMetadata } from "@/lib/metadata";
+import { rootMetadata, rootViewport } from "@/lib/metadata";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = rootMetadata;
+export const viewport: Viewport = rootViewport;
 
 export default function RootLayout({
   children,
@@ -30,7 +31,7 @@ export default function RootLayout({
         </a>
         <ThemeProvider defaultTheme="system">
           {/* overflow-x-clip: each page's band paints its grass as wide as the window (see .band in globals.css). */}
-          <div className="flex min-h-dvh flex-col overflow-x-clip pb-[5.5rem] nav:pb-0">
+          <div className="flex min-h-dvh flex-col overflow-x-clip pb-[5.5rem] installed:pb-[6.5rem] nav:pb-0">
             <Header />
             <main id="main" tabIndex={-1} className="page outline-none">
               {children}

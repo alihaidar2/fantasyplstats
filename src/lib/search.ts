@@ -186,6 +186,7 @@ const PAGE_WORDS: Readonly<Record<string, string>> = {
   [PATHS.creators]: "podcasts experts youtubers",
   [PATHS.creatorTeams]: "managers experts squads",
   [PATHS.topManagers]: "1000 10k ownership",
+  [PATHS.privacy]: "cookies tracking analytics saved data clear delete",
 };
 
 /** Lower case, no accents, and only letters, figures and single spaces: "Nott'm Forest" is "nottm forest", "GW16" is "gameweek 16". */
