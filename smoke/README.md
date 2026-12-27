@@ -44,6 +44,8 @@ What Playwright's WebKit for Linux doesn't do as Safari does, so no run here sho
   npm run fetch:fixtures -- --scenario busy-week   # then build with the four variables above
   SMOKE_SCENARIO=busy-week npm run test:smoke -- pages scenarios
   ```
+
+  One more is for the home page's band, and CI doesn't build it: `before-deadline`, where the page is about a settled gameweek and the next one's deadline passes while it is open. Run it after a change to the band: `SMOKE_SCENARIO=before-deadline npm run test:smoke -- scenarios live -g "page moves on|page's top"`.
 - `test.ts`: the server, and the checks every test gets: a console error, a page error, a failed request to the site or any request to another host fails the test.
 
 Find things by role, label and text, never by class name, and don't compare screenshots: the tests should survive a redesign. Take names and ids from the sample data (`site.ts`).
