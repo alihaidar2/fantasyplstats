@@ -57,6 +57,39 @@ function NoData() {
   );
 }
 
+/** The words the site's pages use, in plain ones, for someone new to the game. */
+const TERMS: readonly (readonly [term: string, meaning: string])[] = [
+  ["Gameweek (GW)", "One round of matches. Changes to your team count for it if you make them before its deadline."],
+  ["Double and blank", "In a double gameweek a club plays twice; in a blank it doesn't play."],
+  ["Free transfer, hit", "You get one free transfer each gameweek and can save up to five. Each one past those costs 4 points: a hit."],
+  ["Chip", "A one-off boost: Wildcard, Free Hit, Bench Boost or Triple Captain. One at most in a gameweek."],
+  ["Expected points", "This site's estimate of what a player will score. It is an average of what could happen, so he will often score more or less."],
+  ["xG, xA, xGI", "Expected goals and expected assists: how many a player's chances, and the ones he made for others, would usually bring. xGI is the two added up."],
+  ["Form", "FPL's figure: a player's average points a match over the last 30 days."],
+  ["BPS and bonus", "FPL scores every action in a match in its bonus points system (BPS). The best three players get 3, 2 and 1 bonus points."],
+  ["Defensive contribution", "Tackles, interceptions, blocks and clearances, and for midfielders and forwards ball recoveries too. Enough in one match earn points: the table above shows how many."],
+  ["ICT index", "FPL's rating of a player's influence, creativity and threat."],
+  ["Difficulty, 1 to 5", "FPL's rating of how hard a match is for a club: 1 is the easiest."],
+  ["Differential", "A player few managers own, so his points move you up more."],
+  ["Template team", "The squad you get by picking the players most managers own."],
+  ["Effective ownership", "How many managers a player counts for: once for each who starts him, twice for each who captains him."],
+];
+
+function Terms() {
+  return (
+    <Card id="terms" title="What the words mean">
+      <dl className="grid gap-x-8 md:grid-cols-2">
+        {TERMS.map(([term, meaning]) => (
+          <div key={term} className="border-t border-row-line py-2.5">
+            <dt className="font-[650] text-fg">{term}</dt>
+            <dd className="text-[15.5px] leading-normal text-fg2">{meaning}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
 const POSITION_CLASS: Record<string, string> = { GKP: "pos-gk", DEF: "pos-def", MID: "pos-mid", FWD: "pos-fwd" };
 
 function Examples({ page }: Readonly<{ page: PointsPage }>) {
@@ -132,10 +165,8 @@ export default function PointsPageRoute() {
         lead={
           <>
             <p>
-              What each action is worth in Fantasy Premier League, by position. Nothing here is copied from a rule
-              book: every number is worked out from the points FPL actually awarded
-              {sources.length > 0 && <>, using {sources.join(" and ")}</>}. Where the data doesn&apos;t show a rule
-              yet, the table says so instead of guessing.
+              What each action is worth in Fantasy Premier League (FPL), by position, and what the words on this site mean.
+              Jump to <a href="#terms">the words</a>.
             </p>
             <p className="text-base">
               Data as of <time dateTime={snapshot.generatedAt}>{formatUpdatedAt(snapshot.generatedAt)}</time>.
@@ -154,6 +185,11 @@ export default function PointsPageRoute() {
       ) : (
         <>
           <Card id="rules" title="Points by action and position">
+            <p className="mb-3 max-w-prose text-[15.5px] text-fg2">
+              Nothing here is copied from a rule book: every number is worked out from the points FPL actually awarded
+              {sources.length > 0 && <>, using {sources.join(" and ")}</>}. Where the data doesn&apos;t show a rule yet, the
+              table says so instead of guessing.
+            </p>
             <PointsTable rows={page.rows} />
             <ul className={`mt-4 max-w-prose space-y-2 ${md.note}`}>
               <li>
@@ -233,6 +269,8 @@ export default function PointsPageRoute() {
           <Examples page={page} />
         </>
       )}
+
+      <Terms />
 
       <p className={`panel ${md.notice} mt-2`}>
         <span className="max-w-prose">

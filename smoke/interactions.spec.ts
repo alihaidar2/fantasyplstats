@@ -1877,3 +1877,57 @@ test.describe("the watchlist", () => {
     expect(box!.height).toBeGreaterThanOrEqual(44);
   });
 });
+
+test("a first visit: the home page says what the site is, the menu opens on the tools, and the words are explained", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto(PATHS.home);
+  await expect(page.getByText("Free Fantasy Premier League stats and tools")).toBeInViewport();
+  await expect(page.getByRole("region", { name: "Get your team ready" }).getByRole("link", { name: "Open my league" })).toHaveAttribute("href", PATHS.rivals);
+
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  const menu = page.getByRole("navigation", { name: "Main" });
+  for (const name of ["Squad planner", "Mini-league hub"]) await expect(menu.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
+
+  await page.goto(playerPath(player));
+  await page.getByRole("link", { name: "What the words mean" }).click();
+  await expect(page.getByRole("heading", { name: "What the words mean" })).toBeInViewport();
+  await expect(page.getByRole("region", { name: "What the words mean" })).toContainText("xGI is the two added up");
+});
+
+test("the planner keeps the picked player's buttons in sight, with his shirt, and says a plan is only a plan", async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto(`${PATHS.planner}?${encodePlannerState({ ...dearest.state, mode: "transfers" }, tools.season)}`);
+  const squadHeading = page.getByRole("heading", { name: "Your squad after transfers" });
+  // A goalkeeper at the top of the pitch, a forward near its foot and a substitute.
+  const { starters, squad: all } = dearest.state;
+  const picked = [starters.find((id) => tools.byId.get(id)!.position === 1)!, starters.find((id) => tools.byId.get(id)!.position === 4)!, all.find((id) => !starters.includes(id))!].map((id) => tools.byId.get(id)!);
+  for (const p of picked) {
+    await squadHeading.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    const shirt = onPitch(page, p);
+    await shirt.click();
+    const bar = actions(page, p);
+    for (const name of [/^Sell/, /^(Bench|Start)$/]) await expect(bar.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    // The bar covers neither the shirt nor the phone's tab bar.
+    await expect
+      .poll(async () => {
+        const [s, b, t] = await Promise.all([shirt, bar, page.getByRole("navigation", { name: "Shortcuts" })].map((l) => l.boundingBox()));
+        return s!.y + s!.height <= b!.y + 1 && b!.y + b!.height <= t!.y;
+      })
+      .toBe(true);
+    await shirt.click();
+  }
+
+  await onPitch(page, picked[1]).click();
+  await actions(page, picked[1]).getByRole("button", { name: /^Sell/ }).click();
+  await page.getByRole("dialog", { name: /^Replace/ }).getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("region", { name: "Your transfer", exact: true })).toContainText("This is only a plan");
+
+  // A name typed for an id: what is wrong is said where a phone shows it, on each page that asks.
+  for (const [path, button] of [[PATHS.planner, "Load my team"], [PATHS.rivals, "Find my leagues"], [PATHS.season, "Review my season"]] as const) {
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(path);
+    await page.getByLabel(/^FPL team id/).fill("My team");
+    await page.getByRole("button", { name: button }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "It's a number, not your team's name" })).toBeInViewport({ ratio: 1 });
+  }
+});

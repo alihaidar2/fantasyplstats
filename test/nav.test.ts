@@ -18,7 +18,7 @@ describe("main navigation", () => {
   const nav = buildNav({ season: "2026-27", latest: 11, teamOfTheWeek: 10, recaps: true, creators: false, teams: false });
 
   it("has six sections, with every link pointing at a page that exists", () => {
-    expect(nav.map((s) => s.label)).toEqual(["Fixtures", "Players", "Clubs", "Gameweeks", "Tools", "Recaps"]);
+    expect(nav.map((s) => s.label)).toEqual(["Tools", "Fixtures", "Players", "Clubs", "Gameweeks", "Recaps"]);
     for (const link of nav.flatMap((s) => s.links)) {
       const path = link.href.split("#")[0];
       if (path.startsWith("/gameweeks/2026-27/")) {
@@ -114,12 +114,12 @@ describe("section links and the not-found page", () => {
       expect(hasPage(section.href), section.id).toBe(true);
       expect(section.links.map((l) => l.href), section.id).toContain(section.href);
     }
-    expect(nav.map((s) => s.href)).toEqual(["/fixtures/", "/players/", "/teams/", "/gameweeks/", "/tools/", "/recap/"]);
+    expect(nav.map((s) => s.href)).toEqual(["/tools/", "/fixtures/", "/players/", "/teams/", "/gameweeks/", "/recap/"]);
   });
 
   it("leaves the Recap item out until a recap is published", () => {
     const none = buildNav({ season: "2026-27", latest: 11, teamOfTheWeek: 10, recaps: false, creators: false, teams: false });
-    expect(none.map((s) => s.id)).toEqual(["fixtures", "players", "teams", "gameweeks", "tools"]);
+    expect(none.map((s) => s.id)).toEqual(["tools", "fixtures", "players", "teams", "gameweeks"]);
   });
 
   it("marks no section or page as current on the not-found page, whatever URL was asked for", () => {
