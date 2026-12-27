@@ -51,6 +51,9 @@ export interface Projection {
 }
 
 const BENCH_BOOST = "bboost";
+/** FPL counts a player's minutes up to this many a match, and a clean sheet takes the second number of them. */
+const MATCH_MINUTES = 90;
+const CLEAN_SHEET_MINUTES = 60;
 
 const legal = (counts: Readonly<Record<PositionId, number>>) => POSITION_RULES.every((r) => counts[r.id] >= r.minXI && counts[r.id] <= r.maxXI);
 
@@ -137,6 +140,11 @@ export interface GameweekFacts {
   playing: (id: number) => boolean;
   /** His club has a match in play or to come in which it hasn't conceded. */
   cleanSheet: (id: number) => boolean;
+  /**
+   * A clean sheet he doesn't have yet is still possible: his club has such a match, his points have no
+   * clean sheet from it so far, and there is time left in it for him to reach the 60 minutes one takes.
+   */
+  canKeep: (id: number) => boolean;
   /** Some match has kicked off, and not every match is confirmed: the gameweek is being played. */
   inPlay: boolean;
   /** Every match is at full time (or there are none). */
@@ -155,11 +163,17 @@ export function gameweekFacts({ fixtures, live }: Pick<LiveData, "fixtures" | "l
   const now = new Set<number>();
   const unbeaten = new Set<number>();
   const appeared = new Set<number>();
+  /** By club: the matches in which a clean sheet is still on, and the minutes left in each. */
+  const sheets = new Map<number, { fixture: number; left: number }[]>();
   for (const f of matches) {
     if (!f.finished_provisional && !f.finished) {
       for (const club of [f.team_h, f.team_a]) open.add(club);
-      if (!f.team_a_score) unbeaten.add(f.team_h);
-      if (!f.team_h_score) unbeaten.add(f.team_a);
+      const on = { fixture: f.id, left: MATCH_MINUTES - Math.min(MATCH_MINUTES, Math.max(0, f.minutes)) };
+      for (const [club, against] of [[f.team_h, f.team_a_score], [f.team_a, f.team_h_score]] as const) {
+        if (against) continue;
+        unbeaten.add(club);
+        sheets.set(club, [...(sheets.get(club) ?? []), on]);
+      }
     }
     if (f.started && !f.finished_provisional && !f.finished) for (const club of [f.team_h, f.team_a]) now.add(club);
     for (const stat of f.stats) {
@@ -173,11 +187,24 @@ export function gameweekFacts({ fixtures, live }: Pick<LiveData, "fixtures" | "l
     return club !== undefined && clubs.has(club);
   };
   const left = has(open);
+  const byId = new Map(live.elements.map((p) => [p.id, p]));
+  const canKeep = (id: number) => {
+    const club = clubOf(id);
+    const player = byId.get(id);
+    return (club === undefined ? [] : (sheets.get(club) ?? [])).some((match) => {
+      const there = player?.explain.find((x) => x.fixture === match.fixture);
+      const value = (name: string) => there?.stats.find((l) => l.identifier === name)?.value ?? 0;
+      // One match in the gameweek has its clean sheet in the totals; with two, each match lists its own.
+      const has = player !== undefined && there !== undefined && (player.explain.length === 1 ? player.stats.clean_sheets : value("clean_sheets")) > 0;
+      return !has && value("minutes") + match.left >= CLEAN_SHEET_MINUTES;
+    });
+  };
   return {
     state: (id) => (appeared.has(id) ? "played" : clubOf(id) === undefined || left(id) ? "pending" : "out"),
     left,
     playing: has(now),
     cleanSheet: has(unbeaten),
+    canKeep,
     inPlay: matches.some((f) => f.started) && !matches.every((f) => f.finished),
     over: matches.every((f) => f.finished_provisional || f.finished),
   };
