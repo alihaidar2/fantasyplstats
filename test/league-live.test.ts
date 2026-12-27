@@ -263,7 +263,7 @@ describe("who to cheer for", () => {
     // While the captain may still play, the vice-captain counts once.
     expect(role(team(1, "You", eleven, bench, 402, { vice: 303 }), factsOf([], everyone), 303)).toMatchObject({ role: "yours", yours: 1 });
     // On the bench he counts for nothing, and with a Bench Boost once.
-    const benched = [eleven.map((id) => (id === 304 ? 305 : id)), [102, 205, 304, 403]] as const;
+    const benched: [number[], number[]] = [eleven.map((id) => (id === 304 ? 305 : id)), [102, 205, 304, 403]];
     expect(role(team(1, "You", ...benched, 402), factsOf([], everyone), 304)).toMatchObject({ role: "none", yours: 0 });
     expect(role(team(1, "You", ...benched, 402, { chip: "bboost" }), factsOf([], everyone), 304)).toMatchObject({ role: "yours", yours: 1 });
   });
