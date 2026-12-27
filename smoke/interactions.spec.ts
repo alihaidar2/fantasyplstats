@@ -1895,14 +1895,15 @@ test("a first visit: the home page says what the site is, the menu opens on the 
   await expect(page.getByRole("region", { name: "What the words mean" })).toContainText("xGI is the two added up");
 });
 
-test("the planner keeps the picked player's buttons in sight, with his shirt, and says a plan is only a plan", async ({ page, isMobile }) => {
-  if (!isMobile) await page.setViewportSize({ width: 390, height: 664 });
+test("the planner keeps the picked player's buttons in sight, with his shirt, and says a plan is only a plan", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
   await page.goto(`${PATHS.planner}?${encodePlannerState({ ...dearest.state, mode: "transfers" }, tools.season)}`);
   const squadHeading = page.getByRole("heading", { name: "Your squad after transfers" });
   // A goalkeeper at the top of the pitch, a forward near its foot and a substitute.
   const { starters, squad: all } = dearest.state;
   const picked = [starters.find((id) => tools.byId.get(id)!.position === 1)!, starters.find((id) => tools.byId.get(id)!.position === 4)!, all.find((id) => !starters.includes(id))!].map((id) => tools.byId.get(id)!);
-  for (const p of picked) {
+  for (const [width, p] of [390, 320].flatMap((w) => picked.map((p) => [w, p] as const))) {
+    await page.setViewportSize({ width, height: 640 });
     await squadHeading.evaluate((el) => el.scrollIntoView({ block: "start" }));
     const shirt = onPitch(page, p);
     await shirt.click();
@@ -1924,6 +1925,7 @@ test("the planner keeps the picked player's buttons in sight, with his shirt, an
   await expect(page.getByRole("region", { name: "Your transfer", exact: true })).toContainText("This is only a plan");
 
   // A name typed for an id: what is wrong is said where a phone shows it, on each page that asks.
+  await page.setViewportSize({ width: 390, height: 640 });
   for (const [path, button] of [[PATHS.planner, "Load my team"], [PATHS.rivals, "Find my leagues"], [PATHS.season, "Review my season"]] as const) {
     await page.evaluate(() => localStorage.clear());
     await page.goto(path);
