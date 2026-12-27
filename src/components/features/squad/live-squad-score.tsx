@@ -45,7 +45,7 @@ export function LiveSquadScore({
   version: string;
   gameweek: number;
   deadlines: GameweekDeadline[];
-  players: readonly LiveTableRow[];
+  players: readonly Pick<LiveTableRow, "id" | "projected">[];
   onSquad: (ids: ReadonlySet<number> | null) => void;
 }>) {
   const [names, setNames] = React.useState<PlayerLookup | "failed" | null>(null);

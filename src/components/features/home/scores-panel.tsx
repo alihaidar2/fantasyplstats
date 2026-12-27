@@ -1,15 +1,16 @@
 "use client";
 
 // The gameweek's scores on the home page. The tiles come with the static HTML,
-// so they hold their place, and change by themselves while a match is on.
+// so they hold their place, and change by themselves while a match is on. They
+// read the feed the band's LiveTop asks for.
 
 import * as React from "react";
 import Link from "next/link";
 import { IntentLink } from "@/components/common/intent-link";
 import { Shirt } from "@/components/common/shirt";
 import { LiveLine } from "@/components/features/live/live-age";
-import { useLive } from "@/components/features/live/use-live";
 import { PATHS } from "@/lib/site";
+import { useTopFeed } from "./live-top";
 import { scoreTiles, type ScoreTile } from "@/lib/stats/score-tiles";
 
 function Side({ club, goals, lost }: Readonly<{ club: string; goals: number | null; lost: boolean }>) {
@@ -52,7 +53,6 @@ export function ScoresPanel({
   tiles,
   clubs,
   builtAt,
-  kickoffs,
   matchPages,
   className,
 }: Readonly<{
@@ -63,11 +63,10 @@ export function ScoresPanel({
   /** Every club's code by id, for the feed's matches. */
   clubs: Record<number, string>;
   builtAt: string;
-  kickoffs: number[];
   matchPages: number[];
   className?: string;
 }>) {
-  const state = useLive({ kickoffs }, season, builtAt);
+  const state = useTopFeed();
   const { data } = state;
   const isNews = data !== null && data.live.gameweek >= gameweek;
   const shown = React.useMemo(
@@ -81,7 +80,7 @@ export function ScoresPanel({
           <h2 id="scores" className="sec-title">
             Gameweek {isNews ? data.live.gameweek : gameweek} scores
           </h2>
-          <p className="mt-[3px] min-h-[3rem] text-subtle sm:min-h-0">
+          <p className="mt-[3px] min-h-[3rem] text-subtle max-[24rem]:min-h-[4.5rem] sm:min-h-0">
             <LiveLine state={isNews ? state : { ...state, feed: null }} builtAt={builtAt} />
           </p>
         </div>

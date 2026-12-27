@@ -797,6 +797,8 @@ const cheapest = fullSquad((a, b) => a.price - b.price);
 const dearest = fullSquad((a, b) => b.price - a.price);
 
 const picker = (page: Page) => page.getByRole("region", { name: /^(add (a player|players)|replace .+)$/i });
+/** The home page's card about the next gameweek: the sample's own isn't settled, so another card has its points. */
+const HOME_SQUAD = `Your squad for Gameweek ${gameweek + 1}`;
 const squad = (page: Page) => page.getByRole("region", { name: "Your squad", exact: true });
 /** The same section once transfers are being planned. */
 const squad2 = (page: Page) => page.getByRole("region", { name: "Your squad after transfers", exact: true });
@@ -1197,7 +1199,7 @@ test("a squad a real-life transfer left with four from a club is planned for eve
   await page.goto(PATHS.captain);
   await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(short);
   await page.goto(PATHS.home);
-  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText(short);
+  await expect(page.getByRole("region", { name: HOME_SQUAD })).toContainText(short);
 });
 
 test("the squad planner acts on the player selected on the pitch", async ({ page }) => {
@@ -1411,8 +1413,8 @@ for (const width of [390, 800, 1440]) {
       return route.fallback();
     });
     await page.goto(PATHS.home);
-    const card = page.getByRole("region", { name: "Your squad", exact: true });
-    const next = page.getByRole("region", { name: /scores$/ });
+    const card = page.getByRole("region", { name: HOME_SQUAD });
+    const next = page.getByRole("heading", { name: /^The story of/ });
     await expect(card.getByText("Loading your squad")).toBeVisible();
     await expect(page.getByText("Import your team and this page")).toBeHidden();
     const top = async () => (await next.boundingBox())!.y;
@@ -1464,7 +1466,7 @@ test("the home page explains a saved squad it can't use", async ({ page }) => {
   // One of the fifteen isn't in this season's data.
   await save({ season: tools.season, search: search.replace(String(dearest.players[14].id), "999999") });
   await page.reload();
-  await expect(page.getByRole("region", { name: "Your squad", exact: true })).toContainText("1 player in the squad saved here isn't in this season's data any more");
+  await expect(page.getByRole("region", { name: HOME_SQUAD })).toContainText("1 player in the squad saved here isn't in this season's data any more");
 });
 
 test("Elite teams imports a squad on the page, and gives the old one back", async ({ page }) => {
@@ -1696,7 +1698,7 @@ test("a player's chart shows a gameweek's figures on hover and by keyboard", asy
 
 test("the figure strip straddles the band's lower edge, on a phone too", async ({ page }) => {
   const pages: [string, RegExp][] = [
-    [PATHS.home, /^Average$/],
+    [PATHS.home, /^Best so far$/],
     [gameweekPath(season, gameweek), /^Average$/],
     [playerPath(player), /^Per game$/],
   ];

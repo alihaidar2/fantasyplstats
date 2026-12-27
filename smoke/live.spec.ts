@@ -7,7 +7,7 @@ import type { Page } from "@playwright/test";
 import { PATHS, matchPath } from "../src/lib/site";
 import { projectedPoints } from "../src/lib/stats/live";
 import { packLiveFeed, unpackLiveFeed, type LiveFeed } from "../src/lib/stats/live-feed";
-import { sampleGameweek } from "../test/live-sample";
+import { sampleGameweek, type Stage } from "../test/live-sample";
 import { addBlockReason, addPlayer, EMPTY_STATE, encodePlannerState } from "../src/lib/stats/tools";
 import { gameweek, loadTools, season } from "./site";
 import { allowClipboard, expect, pastedText, test } from "./test";
@@ -80,6 +80,103 @@ test("the home page's scores go live in place", async ({ page }) => {
   await expect(scores.getByRole("listitem").first()).toContainText(/Full time|67′/);
   await expect(scores.getByText(/^Live\. Updated/)).toBeVisible();
   expect(await height()).toBe(before);
+});
+
+/** Everything under the band and its strip, by what it is and where: the scores' own words aside. */
+const placesBelow = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("main :is(.strip, h2, h3, li, table)")]
+      .filter((el) => el.checkVisibility() && !el.closest(".band"))
+      .map((el) => `${el.tagName} ${Math.round(el.getBoundingClientRect().y + scrollY)}`),
+  );
+
+for (const width of [320, 390, 1280]) {
+  test(`the home page's top follows the next gameweek from start to end without a reload, and nothing moves (${width} px)`, async ({ page }) => {
+    // The feed brings the gameweek after the page's: over in the ordinary build, settled in the before-deadline one.
+    const next = GW;
+    let now = Date.now();
+    const start = now;
+    let stages: Stage[] | null = null;
+    const sample = (list: Stage[]) => {
+      const s = sampleGameweek(next, list);
+      const fixtures = s.fixtures.map((f, i) => ({ ...f, kickoff_time: new Date(Math.floor(start / 1000) * 1000 + (i === 0 ? 10 : 180) * MINUTE).toISOString() }));
+      return { ...packLiveFeed({ ...s, fixtures, fetchedAt: now - 1_000 }), season, sentAt: now };
+    };
+    let asked = 0;
+    await page.route("**/api/live", (route) => (asked++, route.fulfill({ json: stages ? sample(stages) : { error: "fpl_unavailable" } })));
+    await page.clock.install({ time: now });
+    const pass = async (ms: number) => {
+      now += ms;
+      await page.clock.fastForward(ms);
+    };
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(PATHS.home);
+    const main = page.getByRole("main");
+    const title = page.getByRole("heading", { level: 1 });
+    const lead = page.locator(".band .lead");
+    const figure = (label: string) => page.locator(".strip > div").filter({ has: page.getByText(label, { exact: true }) });
+    await expect(title).toContainText(`Gameweek ${gameweek} is `);
+    await expect(main.getByText(/ to go$|^Deadline passed$/).first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await placesBelow(page);
+    const same = async () => expect(await placesBelow(page)).toEqual(before);
+
+    const rest = (stage: Stage) => Array<Stage>(9).fill(stage);
+    const steps: { wait: number; stages: Stage[]; title: string; lead: RegExp; over: string; on: string }[] = [
+      { wait: MINUTE, stages: ["upcoming", ...rest("upcoming")], title: "is locked", lead: /^The deadline has passed\. First match: [A-Z]{3} v [A-Z]{3}, \w{3} \d\d:\d\d UK time\.$/, over: "0", on: "0" },
+      { wait: 12 * MINUTE, stages: ["live", ...rest("upcoming")], title: "is live", lead: /^1 match is on now and 9 are still to come\.$/, over: "0", on: "1" },
+      { wait: 100 * MINUTE, stages: ["full-time", ...rest("upcoming")], title: "so far", lead: /^1 of 10 matches is over\. Next: [A-Z]{3} v [A-Z]{3} and 8 more, /, over: "1", on: "0" },
+      { wait: 80 * MINUTE, stages: ["full-time", ...rest("live")], title: "is live", lead: /^9 matches are on now and 1 is over\.$/, over: "1", on: "9" },
+      { wait: 110 * MINUTE, stages: ["confirmed", ...rest("full-time")], title: "is over", lead: /^Every match is over\. FPL hasn't added all the bonus points yet/, over: "10", on: "0" },
+      { wait: 10 * MINUTE, stages: ["confirmed", ...rest("confirmed")], title: "is over", lead: /^FPL has confirmed every match\./, over: "10", on: "0" },
+    ];
+    for (const step of steps) {
+      stages = step.stages;
+      await pass(step.wait);
+      await expect(title).toHaveText(`FPL Stats: Gameweek ${next} ${step.title}`);
+      await expect(lead.getByText(step.lead)).toBeVisible();
+      await expect(figure("Over")).toContainText(step.over);
+      await expect(figure("On now")).toContainText(step.on);
+      const scorers = page.getByRole("list", { name: `Top scorers of Gameweek ${next} so far` });
+      if (step.title === "is locked") await expect(scorers).toHaveCount(0);
+      else {
+        // The best score is the live page's: everyone's points with provisional bonus.
+        const { fixtures, live } = unpackLiveFeed(sample(step.stages));
+        const best = Math.max(...projectedPoints({ fixtures, live }).values());
+        await expect(scorers.getByRole("listitem").nth(1)).toContainText(`${best} pts`);
+        await expect(figure("Best so far")).toContainText(String(best));
+      }
+      await expect(page.getByText("Average", { exact: true })).toHaveCount(0);
+      await expect(main.getByRole("link", { name: "Live points" }).first()).toHaveAttribute("href", PATHS.live);
+      await expect(page.locator(".band").getByText("Next deadline:")).toBeAttached();
+      await same();
+    }
+    // With everything confirmed nobody asks again.
+    const then = asked;
+    await pass(60 * MINUTE);
+    await pass(60 * MINUTE);
+    expect(asked).toBe(then);
+  });
+}
+
+test("the home page stops saying that matches are on when updates stop", async ({ page }) => {
+  await page.clock.install();
+  let answers = true;
+  await page.route("**/api/live", (route) => route.fulfill({ json: answers ? feedAt(Date.now()) : { error: "fpl_unavailable" } }));
+  await page.goto(PATHS.home);
+  const title = page.getByRole("heading", { level: 1 });
+  const lead = page.locator(".band .lead");
+  await expect(title).toHaveText(`FPL Stats: Gameweek ${GW} is live`);
+  await expect(lead).toContainText("1 match is on now, 1 is over and 8 are still to come.");
+  answers = false;
+  await page.clock.fastForward(2 * MINUTE);
+  await expect(title).toHaveText(`FPL Stats: Gameweek ${GW} so far`);
+  await expect(lead).toContainText("At the last update, 1 of 10 matches was over.");
+  await expect(page.locator(".strip")).toContainText("not known");
+  // And says so again once they are back.
+  answers = true;
+  await page.clock.fastForward(2 * MINUTE);
+  await expect(title).toHaveText(`FPL Stats: Gameweek ${GW} is live`);
 });
 
 test("an answer from another season never reaches the pages", async ({ page }) => {

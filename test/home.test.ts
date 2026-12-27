@@ -70,8 +70,11 @@ describe("buildHomePage", () => {
     expect(home.latest?.lines).toEqual([{ label: "", text: formatNumbersInText(sampleV1().paragraphs[0]) }]);
   });
 
-  it("is about the recap's gameweek, with FPL's numbers as KPI tiles and the chips played", () => {
+  it("is about the recap's gameweek until the next is settled, with FPL's numbers as KPI tiles and the chips played", () => {
     const snapshot = loadSnapshot();
+    const older = [toPublishedRecap({ ...sample(), gameweek: 3 })];
+    expect(buildHomePage(snapshot, older)).toMatchObject({ gameweek: { gameweek: 4, title: "Gameweek 4 is settled" }, latest: { recap: { gameweek: 3 } } });
+    snapshot.bootstrap.events.find((e) => e.id === 4)!.data_checked = false;
     const home = buildHomePage(snapshot, [toPublishedRecap({ ...sample(), gameweek: 3 })]);
     expect(home.gameweek).toMatchObject({ gameweek: 3, path: "/gameweeks/2026-27/3/" });
     const event = snapshot.bootstrap.events.find((e) => e.id === 3)!;

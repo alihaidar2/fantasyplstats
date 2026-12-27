@@ -25,6 +25,24 @@ The browser runs the build's own functions (`buildLivePage`, `buildMatch`) on th
 
 **Ids belong to a season.** FPL gives them to other players and matches every August, so the answer and the names file say which season they are from, and a page ignores one from another (`stateFor`).
 
+## The top of the home page
+
+While a gameweek is being played the home page's band is about it, at the same address. Which gameweek, how far it has got and the words for it are `src/lib/stats/home-round.ts`; the build's part is `src/lib/home-live.ts`; the band is `src/components/features/home/live-top.tsx`, whose `LiveTop` is the page's one `useLive` (the scores read it too).
+
+| State | Title | Below it |
+| --- | --- | --- |
+| The deadline has passed, no match has started | Gameweek 17 is locked | The first match and its time |
+| A match is on | Gameweek 17 is live | How many are on, over and to come |
+| Between matches or match days | Gameweek 17 so far | How many are over, and the next kick-off |
+| Every match is over, not all confirmed | Gameweek 17 is over | What FPL hasn't done yet |
+| Every match is confirmed, the gameweek isn't settled | Gameweek 17 is over | FPL's final check comes next |
+| Settled, with or without its recap | Gameweek 17 is settled | The settled page; without a recap it says so |
+| Matches should be on and updates fail | Gameweek 17 so far | "At the last update, ..."; what is on now is a dash |
+
+The newest gameweek that anything knows of wins: the feed, or the clock for 12 hours after a deadline (FPL takes about an hour to move on), or the build. Only a build brings a settled gameweek back. The points are the live page's (`buildLivePage`), so provisional bonus is in them; FPL's average, highest score and ranks are left out until the gameweek is settled. Every piece keeps its room in all states, which `smoke/live.spec.ts` and `smoke/scenarios.spec.ts` check: a change to a piece's height has to be made in each.
+
+Before the season's first gameweek the page is the introduction, and only a build moves it on.
+
 ## The Mini-league hub's live table
 
 `/tools/rivals/` re-ranks the visitor's league from the same feed, with no request of its own (`src/lib/stats/league-live.ts`, `src/components/features/tools/league-live.tsx`).

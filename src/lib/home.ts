@@ -135,9 +135,11 @@ export interface HomeScorer extends PlayerRef {
 /** How many top scorers the band shows. */
 export const HOME_TOP_SCORERS = 3;
 
-/** The gameweek the home page is about: the latest recap's, or the latest that has started. */
+/** The gameweek the page is about: the current one once it is settled, else the latest recap's, else the latest that has started. */
 export interface HomeGameweek {
   gameweek: number;
+  /** Settled, or recapped: nothing in it can change. */
+  over: boolean;
   state: GameweekState;
   /** "settled", "in progress" ... */
   stateLabel: string;
@@ -450,9 +452,11 @@ export function gameweekLead(snapshot: SnapshotParts, summary: GameweekSummary):
 }
 
 /**
- * The gameweek the page is about: the latest recap's when it is from this
- * snapshot's season and has started, otherwise FPL's current gameweek, or the
- * latest that has started. Null before the season starts.
+ * The gameweek the page is about when none is being played (home-live.ts has
+ * the top of the page for one that is): FPL's current gameweek once it is
+ * settled, with or without its recap; until then the latest recap's, when it
+ * is from this snapshot's season and has been played; otherwise the current
+ * one, or the latest that has started. Null before the season starts.
  */
 export function homeGameweek(
   snapshot: SnapshotParts & Partial<Pick<Snapshot, "dreamTeams">>,
@@ -461,17 +465,19 @@ export function homeGameweek(
   const summaries = buildGameweekSummaries(snapshot);
   const season = seasonOf(snapshot);
   const current = snapshot.bootstrap.events.find((e) => e.is_current)?.id;
-  const summary =
-    (recap && recap.season === season ? summaries.find((s) => s.gameweek === recap.gameweek) : undefined) ??
-    summaries.find((s) => s.gameweek === current) ??
-    summaries[0];
+  const now = summaries.find((s) => s.gameweek === current);
+  const recapped = recap?.season === season ? summaries.find((s) => s.gameweek === recap.gameweek && s.matches.total > 0 && s.matches.played === s.matches.total) : undefined;
+  const done = [now?.state === "settled" ? now : undefined, recapped].filter((s) => s !== undefined).sort((a, b) => b.gameweek - a.gameweek)[0];
+  const summary = done ?? now ?? summaries[0];
   if (!summary) return null;
+  const waiting = summary.state === "settled" && recap?.season === season && recap.gameweek < summary.gameweek;
   return {
     gameweek: summary.gameweek,
+    over: done !== undefined || summary.state === "settled",
     state: summary.state,
     stateLabel: summary.state === "settled" ? "settled" : GAMEWEEK_STATE_LABELS[summary.state].toLowerCase(),
     title: gameweekTitle(summary.gameweek, summary.state),
-    lead: gameweekLead(snapshot, summary),
+    lead: [gameweekLead(snapshot, summary), waiting && "Its recap isn't out yet."].filter(Boolean).join(" "),
     path: gameweekPath(season, summary.gameweek),
     kpis: gameweekKpis(snapshot, summary),
     topScorers: topScorers(snapshot, summary.gameweek),

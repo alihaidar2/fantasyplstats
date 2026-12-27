@@ -1,6 +1,7 @@
+import type { Page } from "@playwright/test";
 import { PATHS } from "../src/lib/site";
 import { addBlockReason, addPlayer, EMPTY_STATE, encodePlannerState, SQUAD_SIZE, type ToolPlayer } from "../src/lib/stats/tools";
-import { club, loadTools } from "./site";
+import { club, loadTools, season } from "./site";
 import { expect, test } from "./test";
 
 // The site built from one of the made-up situations in test/scenarios.ts,
@@ -21,8 +22,55 @@ function plannerWith(first: readonly string[] = []): string {
   return `${PATHS.planner}?${encodePlannerState(state, tools.season)}`;
 }
 
+/** The band's title, and the figure under a label of the strip. */
+const title = (page: Page) => page.getByRole("heading", { level: 1 });
+const figure = (page: Page, label: string) => page.locator(".strip > div").filter({ has: page.getByText(label, { exact: true }) });
+
 test.describe("a busy week", () => {
   test.skip(scenario !== "busy-week", "needs the busy-week build");
+
+  test("the home page is about the gameweek being played, before any script and without the live service", async ({ page, request }) => {
+    const text = (await (await request.get(PATHS.home)).text()).replace(/<[^>]*>/g, "");
+    expect(text.includes("Gameweek 3 is live")).toBe(true);
+    expect(text.includes("1 match is on now and 10 are over.")).toBe(true);
+    await page.goto(PATHS.home);
+    // Nobody answers: nothing is said to be on, and the build's figures stay.
+    await expect(title(page)).toContainText("Gameweek 3 so far");
+    await expect(page.getByRole("list", { name: "Top scorers of Gameweek 3 so far" }).getByRole("listitem")).toHaveCount(3);
+    await expect(figure(page, "Over")).toContainText("10");
+    await expect(page.getByText("Average", { exact: true })).toHaveCount(0);
+    // The scores come first after the figures, and the recap below says which gameweek it is of.
+    const [first, second] = await page.getByRole("main").getByRole("heading", { level: 2 }).filter({ visible: true }).allTextContents();
+    expect(first).toContain("Gameweek 3 so far");
+    expect(second).toContain("Gameweek 3 scores");
+    await expect(page.getByRole("heading", { name: "The story of Gameweek 4" })).toBeVisible();
+  });
+
+  test("the home page leads a saved squad with its points so far, and nothing moves when they come", async ({ page }) => {
+    const search = plannerWith(["ARS", "SUN"]).split("?")[1];
+    await page.addInitScript((text) => localStorage.setItem("fplstats-planner", text), JSON.stringify({ season, search }));
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(/\/(live\/names|tools\/data)\.json/, async (route) => (await held, route.continue()));
+    await page.goto(PATHS.home);
+    const card = page.getByRole("region", { name: "Your squad in Gameweek 3" });
+    await expect(card).toContainText("Loading your squad…");
+    const next = page.getByRole("region", { name: "Your squad for Gameweek 4" });
+    const story = page.getByRole("heading", { name: /^The story of/ });
+    const tops = async () => [(await next.boundingBox())!.y, (await story.boundingBox())!.y];
+    await page.evaluate(() => document.fonts.ready);
+    const before = await tops();
+    answer();
+    await expect(card.getByText("Points so far")).toBeVisible();
+    await expect(next.getByText("Expected points")).toBeVisible();
+    expect(await tops()).toEqual(before);
+    // The live page counts the same squad the same way.
+    const points = await card.getByRole("definition").allTextContents();
+    await page.goto(PATHS.live);
+    const live = page.getByRole("region", { name: "Your squad in Gameweek 3" });
+    await expect(live.getByText("Points so far")).toBeVisible();
+    expect(await live.getByRole("definition").allTextContents()).toEqual(points);
+  });
 
   test("the live page follows a club through its second match, with provisional bonus", async ({ page }) => {
     await page.goto(PATHS.live);
@@ -56,12 +104,43 @@ test.describe("a busy week", () => {
   });
 });
 
+// Not one of the builds CI makes: run it by hand (see README.md) after a change to the band.
+test.describe("a deadline between two builds", () => {
+  test.skip(scenario !== "before-deadline", "needs the before-deadline build");
+
+  for (const width of [320, 390, 1280]) {
+    test(`the home page moves on by the clock, without the feed, and nothing moves (${width} px)`, async ({ page }) => {
+      let asked = 0;
+      await page.route("**/api/live", (route) => (asked++, route.fulfill({ json: { error: "fpl_unavailable" } })));
+      await page.setViewportSize({ width, height: 900 });
+      await page.clock.install({ time: new Date("2026-09-12T12:00:00Z") });
+      await page.goto(PATHS.home);
+      await expect(title(page)).toContainText("Gameweek 3 is settled");
+      const band = page.locator(".band");
+      await expect(band).toContainText("30 minutes to go");
+      await page.evaluate(() => document.fonts.ready);
+      const scores = page.getByRole("region", { name: "Gameweek 4 scores" });
+      const top = async () => (await scores.boundingBox())!.y + (await page.evaluate(() => scrollY));
+      const before = await top();
+      await page.clock.fastForward(31 * 60_000);
+      await expect(title(page)).toContainText("Gameweek 4 is locked");
+      await expect(band).toContainText("First match: AVL v NFO and 4 more, Sat 15:00 UK time.");
+      await expect(band.getByRole("time").first()).toContainText("Gameweek 5, ");
+      expect(await top()).toBe(before);
+      // Nothing is asked until the first match is near.
+      expect(asked).toBe(0);
+    });
+  }
+});
+
 test.describe("the last gameweek", () => {
   test.skip(scenario !== "last-gameweek", "needs the last-gameweek build");
 
   test("the home page doesn't call the season over, or offer played fixtures as runs", async ({ page }) => {
     await page.goto(PATHS.home);
     const main = page.getByRole("main");
+    await expect(title(page)).toContainText("Gameweek 6");
+    await expect(figure(page, "Over")).toContainText("8");
     await expect(main).toContainText("The season's last deadline has passed.");
     await expect(main).not.toContainText("season is over");
     await expect(page.getByRole("region", { name: "Easiest fixtures" })).toContainText("No fixtures left to plan for");
