@@ -2,6 +2,7 @@
 // planner and the pages that share its import, the Mini-league hub, Your
 // season). The FPL app has no address bar, so the steps start in a browser.
 
+import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /** `children`: what the page does with the id. `grass`: it stands on the green band, not on a card. */
@@ -25,10 +26,23 @@ export function TeamIdHelp({ id, grass = false, children }: Readonly<{ id: strin
   );
 }
 
-/** What is wrong with the id, right under its field on the green band: below the band a phone wouldn't show it. */
-export function TeamIdError({ id, children }: Readonly<{ id: string; children: React.ReactNode }>) {
+/**
+ * What is wrong with the id, right under its field, and brought into sight: a phone's tab bar can be over it.
+ * `grass`: it stands on the green band, not on a card.
+ */
+export function TeamIdError({ id, grass = false, children }: Readonly<{ id: string; grass?: boolean; children: React.ReactNode }>) {
+  const box = React.useRef<HTMLParagraphElement>(null);
+  // In braces: some browsers' scrollIntoView returns a promise, which React would take for the effect's clean-up.
+  React.useEffect(() => {
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   return (
-    <p id={id} role="alert" className="panel mt-3 flex gap-2 rounded-[14px]! px-3.5 py-3 text-[15px] font-[650] text-danger!">
+    <p
+      ref={box}
+      id={id}
+      role="alert"
+      className={cn("flex gap-2 px-3.5 py-3 text-[15px] font-[650]", grass ? "panel mt-3 rounded-[14px]! text-danger!" : "rounded-[14px] bg-sunk text-danger")}
+    >
       <span aria-hidden>✕</span>
       <span>{children}</span>
     </p>
