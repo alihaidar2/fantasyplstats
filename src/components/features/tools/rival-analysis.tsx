@@ -128,9 +128,14 @@ export default function RivalAnalysis({
   React.useEffect(() => {
     if (!updating) return;
     if (retries.current >= UPDATING_TRIES) return;
-    const timer = window.setTimeout(() => {
+    let timer = window.setTimeout(function again() {
       const id = entryIdRef.current;
-      if (document.visibilityState !== "visible" || id === null || league === null) return;
+      if (id === null || league === null) return;
+      // Out of sight it asks for nothing, and looks again later: a phone's visitor often switches away and back.
+      if (document.visibilityState !== "visible") {
+        timer = window.setTimeout(again, UPDATING_RETRY_MS);
+        return;
+      }
       retries.current++;
       void compare(id, league, rival);
     }, UPDATING_RETRY_MS);

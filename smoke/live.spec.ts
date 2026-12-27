@@ -354,6 +354,34 @@ test("the mini-league hub reads the teams again by itself once a deadline has pa
   await expect(page.getByRole("heading", { name: `Sample league: Gameweek ${GW}` })).toBeVisible();
 });
 
+test("the mini-league hub asks again while FPL is updating, also after the visitor has been away", async ({ page }) => {
+  await page.clock.install();
+  const { teams, league, history, entry } = cheerLeague();
+  const [you, ...rivals] = teams;
+  await page.route("**/api/live", (route) => route.fulfill({ json: { error: "fpl_updating" } }));
+  await page.route("**/api/entry/1", (route) => route.fulfill({ json: entry }));
+  let asked = 0;
+  let updating = true;
+  await page.route("**/api/rivals?*", (route) => {
+    asked++;
+    // The error without its status, which the browser would log.
+    return updating ? route.fulfill({ json: { error: "fpl_updating" } }) : route.fulfill({ json: { gameweek: GW, league, you, rivals, missing: 0 } });
+  });
+  await page.route("**/api/league-history?*", (route) => route.fulfill({ json: history }));
+  await openLeague(page);
+  await expect(page.getByText("this page tries again by itself every couple of minutes")).toBeVisible();
+  const away = (state: string) => page.evaluate((s) => Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s }), state);
+  await away("hidden");
+  const before = asked;
+  await page.clock.runFor(5 * MINUTE);
+  expect(asked).toBe(before);
+  updating = false;
+  await away("visible");
+  // To just past its next look, at six minutes: any further and the clock would run out the request's own time limit.
+  await page.clock.runFor(MINUTE + 1_000);
+  await expect(page.getByRole("heading", { name: `Sample league: Gameweek ${GW}` })).toBeVisible();
+});
+
 test("the mini-league hub's recap: a settled gameweek in lines to copy, share or select", async ({ page, context }) => {
   await allowClipboard(context);
   // The phone's share sheet, which this browser doesn't have.
