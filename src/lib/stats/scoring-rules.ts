@@ -31,6 +31,14 @@ export const DEFENSIVE_CONTRIBUTION_SOURCE =
   "https://www.premierleague.com/en/news/4361991/whats-happening-with-defensive-contribution-points-in-202627-fantasy";
 
 /**
+ * Two things the page says about red cards aren't in FPL's guide: a player sent
+ * off is still charged with the goals the team concedes afterwards, and the -3
+ * includes a yellow card in the same match. They rest on the points awarded in
+ * 2026/27 (test/scoring-rules.test.ts) and on what others report of FPL's
+ * help pages, which can't be read without a browser. The page says so.
+ */
+
+/**
  * - each: points for every one (a goal, a card), or for every `every` of them.
  * - reach: points once in a match, for the highest `from` the count reaches.
  */
@@ -101,12 +109,12 @@ const ROWS: readonly { action: string; label: string; note?: string; level?: num
   { action: "minutes", level: 1, label: "Plays 60 minutes or more", note: "2 in all. Stoppage time doesn't count" },
   { action: "goals_scored", label: "Goal" },
   { action: "assists", label: "Assist" },
-  { action: "clean_sheets", label: "Clean sheet", note: "60 minutes or more, and no goal conceded while on the pitch" },
+  { action: "clean_sheets", label: "Clean sheet", note: "60 minutes or more with no goal conceded. Goals after a substitution don't count" },
   { action: "saves", label: "Every 3 saves" },
   { action: "penalties_saved", label: "Penalty saved" },
   { action: "defensive_contribution", label: "Enough defensive contributions", note: "Once a match" },
-  { action: "bonus", label: "Bonus", note: "For the best three in the match" },
-  { action: "goals_conceded", label: "Every 2 goals conceded", note: "While on the pitch" },
+  { action: "bonus", label: "Bonus", note: "For the best three in the match, more if they tie" },
+  { action: "goals_conceded", label: "Every 2 goals conceded", note: "While on the pitch, and after being sent off" },
   { action: "penalties_missed", label: "Penalty missed" },
   { action: "yellow_cards", label: "Yellow card" },
   { action: "red_cards", label: "Red card" },

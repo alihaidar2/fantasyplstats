@@ -156,7 +156,13 @@ function Rules({ rows, season, check }: Readonly<{ rows: ScoringRow[]; season: s
       <ul className={`mt-4 max-w-prose space-y-2 ${md.note}`}>
         <li>
           GKP is goalkeeper, DEF defender, MID midfielder and FWD forward. A dash means it isn&apos;t scored, or
-          doesn&apos;t come up, in that position.
+          doesn&apos;t come up, in that position. FPL&apos;s guide doesn&apos;t say what a penalty saved by an outfield
+          player in goal is worth.
+        </li>
+        <li>
+          A player sent off still loses points for goals the team concedes afterwards, and the 3 points for a red card
+          include any yellow in the same match. FPL&apos;s guide leaves these two out: they are what the points given in
+          2026/27 show.
         </li>
         <li>
           Defensive contributions are clearances, blocks, interceptions and tackles, and for midfielders and forwards

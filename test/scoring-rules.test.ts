@@ -19,14 +19,14 @@ import { checkScoringRules, SCORING_RULES, SCORING_RULES_SEASON, scoringPoints, 
 import { buildFixtureSnapshot, loadRecordedGameweek } from "./fixture-client";
 
 // The rules as FPL's page for 2026/27 has them (SCORING_RULES_SOURCE), against
-// the points FPL awarded in the recorded Gameweeks 1 to 10. Where they
+// the points FPL awarded in the recorded Gameweeks 1 to 16. Where they
 // disagree, find out which is wrong; never change one to fit the other.
 
 const GAMEWEEKS = path.join(__dirname, "fixtures", "gameweeks");
 const readJson = (name: string) => JSON.parse(readFileSync(path.join(GAMEWEEKS, name), "utf8"));
 const bootstrap = readJson("bootstrap-static.json") as Snapshot["bootstrap"];
 const status = { status: [], leagues: "" };
-const weeks = Array.from({ length: 10 }, (_, i) => i + 1);
+const weeks = Array.from({ length: 16 }, (_, i) => i + 1);
 const recorded = weeks.map((gw) => {
   const { fixtures, live } = loadRecordedGameweek(gw);
   return { fixtures, live: trimLive(gw, live, status) };
@@ -36,7 +36,7 @@ describe("the rules table against the points FPL awarded", () => {
   const evidence = new Evidence();
   const bounds = recorded.map((week) => liveEvidence({ bootstrap, ...week }, evidence));
 
-  it("gives every breakdown line of GW1–10 exactly FPL's points", () => {
+  it("gives every breakdown line of GW1–16 exactly FPL's points", () => {
     for (const { live } of recorded) {
       const check = checkScoringRules({ bootstrap, live });
       expect(check.misfits, `Gameweek ${live.gameweek}`).toEqual([]);
@@ -61,7 +61,7 @@ describe("the rules table against the points FPL awarded", () => {
       }
     }
     expect(disagree).toEqual([]);
-    // Nothing in ten gameweeks can show these: they rest on FPL's page alone.
+    // Nothing in sixteen gameweeks can show these: they rest on FPL's page alone.
     expect(unseen).toEqual([
       "goals_scored:1",
       "saves:2",
@@ -73,7 +73,6 @@ describe("the rules table against the points FPL awarded", () => {
       "penalties_missed:1",
       "penalties_missed:2",
       "defensive_contribution:1",
-      "red_cards:1",
     ]);
   });
 
@@ -109,6 +108,41 @@ describe("the rules table against the points FPL awarded", () => {
 
   it("gives the bonus FPL gave to the best three in every match", () => {
     for (const { fixtures } of recorded) expect(bonusCheck(fixtures)).toEqual({ matches: 10, agree: 10 });
+  });
+
+  it("charges a player sent off with every goal the team conceded, and nothing more for a yellow", () => {
+    const history = readJson("element-history.json") as Record<string, { fixture: number; was_home: boolean }[]>;
+    let sentOff = 0;
+    const missed: string[] = [];
+    let substituted = 0;
+    let spared = 0;
+    for (const { gameweek } of recorded.map((w) => w.live)) {
+      const { fixtures, live } = loadRecordedGameweek(gameweek);
+      for (const { id, stats, explain } of live.elements) {
+        if (explain.length !== 1) continue;
+        const { fixture, stats: lines } = explain[0];
+        const row = history[id]?.find((r) => r.fixture === fixture);
+        const match = fixtures.find((f) => f.id === fixture);
+        if (!row || !match) continue;
+        const conceded = (row.was_home ? match.team_a_score : match.team_h_score) ?? 0;
+        if (stats.red_cards > 0) {
+          expect(lines.map((l) => l.identifier)).not.toContain("yellow_cards");
+          // A substitute may have come on after a goal.
+          if (stats.starts === 0) continue;
+          sentOff++;
+          if (stats.goals_conceded !== conceded) missed.push(`${id}, Gameweek ${gameweek}`);
+        } else if (stats.starts === 1 && stats.minutes < 90) {
+          substituted++;
+          if (stats.goals_conceded < conceded) spared++;
+        }
+      }
+    }
+    expect(missed).toEqual([]);
+    expect(sentOff).toBeGreaterThan(20);
+    // Not simply how FPL counts everyone: many who were substituted have fewer than the team.
+    expect(spared / substituted).toBeGreaterThan(0.2);
+    const row = scoringTable(SCORING_RULES_SEASON)!.find((r) => r.id === "goals_conceded")!;
+    expect(row.note).toContain("after being sent off");
   });
 
   it("covers every action the evidence table does", () => {
