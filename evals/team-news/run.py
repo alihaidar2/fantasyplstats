@@ -235,7 +235,7 @@ if "C" in args.part or "D" in args.part:
         ms.append(teams[["code", "name", "season_idx"]].assign(match_id=None))
     allm = pd.concat([m for m in ms if "kickoff_time" in m]).drop_duplicates("match_id")
     names = pd.concat([m for m in ms if "code" in m])
-    allm["ko"] = pd.to_datetime(allm.kickoff_time, utc=True, errors="coerce")
+    allm["ko"] = pd.to_datetime(allm.kickoff_time, utc=True, errors="coerce", format="ISO8601")
     allm = allm[allm.ko.notna()]
     pmin = pd.concat(ps).groupby(["season_idx", "match_id", "player_id"]).minutes_played.sum()
     long = pd.concat([allm[["season_idx", "match_id", "ko", "tour", "finished"]].assign(code=allm[c]) for c in ("home_team", "away_team")]).dropna(subset=["code"])
