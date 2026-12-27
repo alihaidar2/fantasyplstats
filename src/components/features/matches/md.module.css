@@ -1189,6 +1189,25 @@ a.club:hover,
   color: var(--subtle);
   font-size: 13px;
 }
+/* FPL's own rules, above the evidence: narrow enough for the smallest phone. */
+.official {
+  min-width: 0;
+  max-width: 48rem;
+}
+.official thead th:first-child {
+  padding-left: 0;
+}
+.official :is(th, td):not(:first-child) {
+  width: 15%;
+  padding-inline: 3px;
+}
+.official tbody th small {
+  display: block;
+  color: var(--subtle);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
 .up {
   color: var(--brand);
 }
@@ -1468,5 +1487,22 @@ a.club:hover,
   .bps tbody th a {
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+}
+/* The points rules on the smallest phones: narrower chips and figures, so all four positions fit. */
+@media (width < 24rem) {
+  .official :is(tbody th, td) {
+    font-size: 14px;
+  }
+  .official tbody th {
+    padding-right: 4px;
+  }
+  .official :is(th, td):not(:first-child) {
+    width: 39px;
+    padding-inline: 1px;
+  }
+  .official abbr {
+    min-width: 0;
+    padding-inline: 5px;
   }
 }

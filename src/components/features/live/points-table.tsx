@@ -1,7 +1,7 @@
 import { md } from "@/components/features/matches/md";
 import { POSITION_IDS, type PositionId, type RuleCell, type RuleRow } from "@/lib/stats/live-points";
 
-const POSITION_LABELS: Record<PositionId, { short: string; long: string; className: string }> = {
+export const POSITION_LABELS: Record<PositionId, { short: string; long: string; className: string }> = {
   1: { short: "GKP", long: "Goalkeeper", className: "pos-gk" },
   2: { short: "DEF", long: "Defender", className: "pos-def" },
   3: { short: "MID", long: "Midfielder", className: "pos-mid" },
@@ -33,10 +33,10 @@ function seenText(cell: RuleCell): string | null {
   return `${cell.seen.toLocaleString("en-GB")}×${inferred ? ", inferred" : ""}`;
 }
 
-/** The rules table: one row per action, one column per position. */
+/** The evidence: the rules worked out from the points awarded, one row per action, one column per position. */
 export function PointsTable({ rows }: Readonly<{ rows: RuleRow[] }>) {
   return (
-    <div className="scroll-x" tabIndex={0} role="group" aria-label="Points per action and position">
+    <div className="scroll-x" tabIndex={0} role="group" aria-label="Points seen per action and position">
       <table className={md.rules}>
         <caption className="sr-only">
           Points per action and position, worked out from the points FPL awarded. Each cell also says how many times
