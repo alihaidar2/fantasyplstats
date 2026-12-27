@@ -238,6 +238,42 @@ describe("who has played, from the live feed", () => {
     expect([11, 21].map(gameweekFacts(data([conceded], []), clubOf).cleanSheet)).toEqual([true, false]);
   });
 
+  it("knows who can still earn a clean sheet: not one he has, and not with too little of the match left", () => {
+    const at = (minute: number) => ({ ...fixture(1, 1, 2, 1), minutes: minute });
+    const played = (id: number, minutes: number, cleanSheets = 0, match = 1) => ({
+      id,
+      stats: { total_points: 2, minutes, bonus: 0, goals_scored: 0, assists: 0, clean_sheets: cleanSheets, bps: 0 },
+      explain: [{ fixture: match, stats: [{ identifier: "minutes", value: minutes }] }],
+    });
+    // Before kick-off everyone can.
+    expect([11, 21].map(gameweekFacts(data([fixture(1, 1, 2, 0)], []), clubOf).canKeep)).toEqual([true, true]);
+    // The 70th minute, 0-0. 11 has played it all and FPL has given him the clean sheet: nothing more to earn.
+    // 12 has played it all and FPL hasn't yet. 13 came on in the 55th: 15 + 20 is short of 60. 14 hasn't come on: 20 is too.
+    const late = gameweekFacts(data([at(70)], [played(11, 70, 1), played(12, 70), played(13, 15)]), clubOf);
+    expect([11, 12, 13, 14].map(late.canKeep)).toEqual([false, true, false, false]);
+    // The 30th minute: a substitute still has the hour.
+    expect(gameweekFacts(data([at(30)], [played(11, 30)]), clubOf).canKeep(14)).toBe(true);
+    expect(gameweekFacts(data([at(31)], [played(11, 31)]), clubOf).canKeep(14)).toBe(false);
+    // Once the club concedes, or the match is at full time, nobody can.
+    expect(gameweekFacts(data([{ ...at(30), team_a_score: 1 }], [played(11, 30)]), clubOf).canKeep(11)).toBe(false);
+    expect(gameweekFacts(data([{ ...at(30), team_a_score: 1 }], []), clubOf).canKeep(21)).toBe(true);
+    expect(gameweekFacts(data([fixture(1, 1, 2, 2)], [played(11, 90)]), clubOf).canKeep(11)).toBe(false);
+    // A double: a clean sheet from the first match doesn't stop one in the second, which lists its own.
+    const two = (first: number, second: number) => ({
+      id: 11,
+      stats: { total_points: 8, minutes: 90 + 70, bonus: 0, goals_scored: 0, assists: 0, clean_sheets: first + second, bps: 0 },
+      explain: [
+        { fixture: 1, stats: [{ identifier: "minutes", value: 90 }, ...(first ? [{ identifier: "clean_sheets", value: 1 }] : [])] },
+        { fixture: 2, stats: [{ identifier: "minutes", value: 70 }, ...(second ? [{ identifier: "clean_sheets", value: 1 }] : [])] },
+      ],
+    });
+    const double = (element: ReturnType<typeof two>) => gameweekFacts(data([fixture(1, 1, 2, 3), { ...fixture(2, 1, 3, 1), minutes: 70 }], [element]), clubOf);
+    expect(double(two(1, 0)).canKeep(11)).toBe(true);
+    expect(double(two(1, 1)).canKeep(11)).toBe(false);
+    // A player the page has no club for is never counted.
+    expect(late.canKeep(901)).toBe(false);
+  });
+
   it("waits for the second match of a double, and doesn't wait for a blank or a postponed match", () => {
     const facts = gameweekFacts(data([fixture(1, 1, 2, 3), fixture(2, 1, 3, 0), fixture(3, 5, 6, 0, null)], []), clubOf);
     // Club 1 plays twice: its absentee from the first match may play the second.

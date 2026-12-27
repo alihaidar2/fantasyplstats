@@ -139,8 +139,9 @@ export default function PrivacyPage() {
             in its address in the same way.
           </p>
           <p>
-            <B>Your season&apos;s picture and the league recap</B> are made in your browser and go only where you send them. They can show
-            team names, so look before you post one.
+            <B>Your season&apos;s picture, the Mini-league hub&apos;s picture and the league recap</B> are made in your browser and go only
+            where you send them. They can show team names, and the hub&apos;s picture shows your rivals&apos; team names from the league
+            table, so look before you post one.
           </p>
           <p>
             <B>Links to other sites</B>, such as a creator&apos;s podcast or a calendar, take you to pages with their own rules. If you

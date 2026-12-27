@@ -37,7 +37,7 @@ const GAMEWEEK_SETTLED_AFTER_MS = 48 * HOUR_MS;
 export const EVERGREEN_PAGE_DATES: Readonly<Record<string, string>> = {
   [PATHS.tools]: "2026-12-25",
   [PATHS.planner]: "2026-12-25",
-  [PATHS.privacy]: "2026-12-26",
+  [PATHS.privacy]: "2026-12-27",
 };
 
 type DatedSnapshot = Pick<Snapshot, "generatedAt" | "bootstrap" | "fixtures">;

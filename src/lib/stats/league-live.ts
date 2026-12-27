@@ -1,7 +1,7 @@
 // The Mini-league hub's live table and "who to cheer for": the visitor's
-// league re-ranked as the gameweek's points come in, and what a goal, an
-// assist or a clean sheet from each player still to play does to the visitor
-// against the league. Pure and framework-free.
+// league re-ranked as the gameweek's points come in, and what a goal from a
+// player still to play, or a clean sheet for a club, does to the visitor
+// against the league or one rival. Pure and framework-free.
 //
 // One rule each, all reused: points are liveTeams' (rivals.ts) on
 // projectedPoints (live.ts), teams are projectTeam's (auto-subs.ts), totals
@@ -13,6 +13,7 @@ import { titleRace, type TeamHistory } from "./league-history";
 import { ASSIST_POINTS, CLEAN_SHEET_POINTS, GOAL_POINTS } from "./projections/constants";
 import { liveTeams, type RivalsAnswer, type RivalTeam } from "./rivals";
 import type { PositionId } from "./tools";
+import { ordinal } from "./words";
 
 // ─── The live table ─────────────────────────────────────────────────────────
 
@@ -129,6 +130,23 @@ export function liveLeague(
 }
 
 // ─── Who to cheer for ───────────────────────────────────────────────────────
+//
+// Two kinds of line, each one thing that can happen in a match still open:
+//
+// - A goal from a midfielder or forward: his points for it, for every team he
+//   counts for.
+// - A clean sheet for a club: one event for its goalkeeper, its defenders and
+//   its midfielders together, because they keep it or lose it together. It is
+//   listed while no player's points have it yet, for the players who can still
+//   reach the 60 minutes it takes. Once FPL has added it (from the 60th
+//   minute) it is in the live table, and nothing here says what losing it
+//   would cost: that depends on who is still on the pitch, which the feed
+//   doesn't say.
+//
+// What a line moves each gap by is the visitor's multipliers less the
+// rival's, on the teams as projected (projectTeam), times the event's points.
+// test/cheer-brute.test.ts checks every line and every sentence by adding the
+// event to a feed and reading the gaps off the live table before and after.
 
 export type CheerEvent = "goal" | "assist" | "cleanSheet";
 
@@ -139,9 +157,6 @@ export const EVENT_POINTS: Readonly<Record<CheerEvent, Readonly<Record<PositionI
   cleanSheet: CLEAN_SHEET_POINTS,
 };
 
-/** The event a player is listed by: a clean sheet at the back, a goal further forward. */
-export const headlineEvent = (position: PositionId): CheerEvent => (position <= 2 ? "cleanSheet" : "goal");
-
 export interface Swing {
   entry: number;
   team: string;
@@ -149,84 +164,153 @@ export interface Swing {
   points: number;
 }
 
-export interface CheerPlayer {
-  id: number;
-  position: PositionId;
-  /** His club is playing now. */
+/**
+ * How a scorer counts for the visitor: not at all, once, with the armband
+ * (his own, or passed to him as vice-captain), or three times.
+ */
+export type CheerRole = "none" | "yours" | "captain" | "vice" | "triple";
+
+export interface CheerLine {
+  /** Stable while the feed changes: "goal-<player>" or "sheet-<club>". */
+  key: string;
+  kind: "goal" | "cleanSheet";
+  /** The scorer; or the club's players the clean sheet counts for in some team, the visitor's first, then by id. */
+  players: number[];
+  /** The players' club, by FPL's id; undefined for a scorer the page has no club for. */
+  club: number | undefined;
+  /** The club is playing now. */
   playing: boolean;
-  /** How many times his points count for the visitor: 0 when they don't. */
+  /** A goal: how many times his points count for the visitor. A clean sheet: how many of `players` count for them. */
   yours: number;
-  event: CheerEvent;
-  /** One per rival, in table order, for `event`. */
+  role: CheerRole;
+  /** One per rival compared, in table order. */
   swings: Swing[];
   /** The swings added up. */
   total: number;
+  /** The visitor's place in the live table as it stands and with this event on top; null when the table has no place for them. */
+  place: { from: number; to: number } | null;
 }
 
 export interface Cheer {
-  /** Players whose points help the visitor most against the league, biggest first. */
-  cheer: CheerPlayer[];
-  /** Players whose points hurt most, worst first. */
-  fear: CheerPlayer[];
+  /** What helps the visitor most, biggest first. */
+  cheer: CheerLine[];
+  /** What hurts most, worst first. */
+  fear: CheerLine[];
   /** Players still to play that someone's points count for. */
   left: number;
+  /** The one rival looked at, when there is one and they are in the league. */
+  against: { entry: number; team: string } | null;
 }
 
-/** What `event` from a player moves each gap by: the visitor's multiplier less the rival's, times the event's points. */
-export function swingsFor(
-  id: number,
-  event: CheerEvent,
-  position: PositionId,
-  teams: readonly { team: Pick<RivalTeam, "entry" | "team">; projection: { picks: RivalTeam["picks"] } }[],
-): Swing[] {
-  const times = (picks: RivalTeam["picks"]) => picks.find(([pick]) => pick === id)?.[1] ?? 0;
+type Projected = readonly { team: Pick<RivalTeam, "entry" | "team">; projection: { picks: RivalTeam["picks"] } }[];
+
+/** What points shared out as `parts` move each gap by: for each rival, the visitor's multipliers less theirs, times the points. */
+export function swingsOf(parts: readonly { id: number; points: number }[], teams: Projected): Swing[] {
+  const worth = (picks: RivalTeam["picks"]) => parts.reduce((sum, part) => sum + (picks.find(([pick]) => pick === part.id)?.[1] ?? 0) * part.points, 0);
   const [you, ...rivals] = teams;
-  const mine = times(you.projection.picks);
-  return rivals.map(({ team, projection }) => ({ entry: team.entry, team: team.team, points: (mine - times(projection.picks)) * EVENT_POINTS[event][position] }));
+  const mine = worth(you.projection.picks);
+  return rivals.map(({ team, projection }) => ({ entry: team.entry, team: team.team, points: mine - worth(projection.picks) }));
+}
+
+/** The visitor's place now and after the gaps move by `swings`: places are the live table's, among the teams with a total. */
+function placeAfter(league: LiveLeague | null | undefined, swings: readonly Swing[]): CheerLine["place"] {
+  const mine = league?.rows.find((r) => r.yours);
+  if (!league || !mine || mine.total === null || mine.place === null || !league.totals) return null;
+  const moved = new Map(swings.map((s) => [s.entry, s.points]));
+  const ahead = league.rows.filter((r) => !r.yours && r.total !== null && r.total - mine.total! - (moved.get(r.entry) ?? 0) > 0).length;
+  return { from: mine.place, to: 1 + ahead };
+}
+
+export interface CheerOptions {
+  /** Lines listed each way. */
+  length?: number;
+  /** One rival to look at, by entry: the lines are ranked by the gap to them alone. Anyone not compared means the whole league. */
+  against?: number | null;
+  /** The live table of the same teams and feed, for the visitor's place. */
+  league?: LiveLeague | null;
 }
 
 /**
- * The players still playing or to play who matter most to the visitor, each
- * way. It uses the teams as projected, so a substitute expected to come on
- * counts. It works before the first kick-off too: the picks are known from
- * the deadline.
+ * Every line there is, in no order: also those that move nothing. It uses the
+ * teams as projected, so a substitute expected to come on counts, and it works
+ * before the first kick-off: the picks are known from the deadline. `club` is
+ * a player's club by FPL's id.
+ */
+export function cheerLines(
+  answer: Pick<RivalsAnswer, "you" | "rivals">,
+  facts: GameweekFacts,
+  position: (id: number) => PositionId | undefined,
+  club: (id: number) => number | undefined,
+  league?: LiveLeague | null,
+): { lines: CheerLine[]; left: number } {
+  const teams = projectLeague(answer, facts, position);
+  const times = (id: number) => teams[0].projection.picks.find(([pick]) => pick === id)?.[1] ?? 0;
+  const counted = [...new Set(teams.flatMap(({ projection }) => projection.picks.filter(([, m]) => m > 0).map(([id]) => id)))];
+  const open = counted.flatMap((id) => {
+    const pos = position(id);
+    return pos === undefined || !facts.left(id) ? [] : [{ id, position: pos }];
+  });
+  const line = (rest: Pick<CheerLine, "key" | "kind" | "players" | "club" | "playing" | "yours" | "role">, parts: { id: number; points: number }[]): CheerLine => {
+    const swings = swingsOf(parts, teams);
+    return { ...rest, swings, total: swings.reduce((sum, s) => sum + s.points, 0), place: placeAfter(league, swings) };
+  };
+
+  const goals = open
+    .filter((p) => p.position >= 3)
+    .map((p) => {
+      const mine = times(p.id);
+      const role: CheerRole = mine >= 3 ? "triple" : mine === 2 ? (answer.you.vice === p.id ? "vice" : "captain") : mine === 1 ? "yours" : "none";
+      return line({ key: `goal-${p.id}`, kind: "goal", players: [p.id], club: club(p.id), playing: facts.playing(p.id), yours: mine, role }, [{ id: p.id, points: EVENT_POINTS.goal[p.position] }]);
+    });
+
+  const keepers = open.filter((p) => EVENT_POINTS.cleanSheet[p.position] > 0 && club(p.id) !== undefined && facts.canKeep(p.id));
+  const sheets = [...new Set(keepers.map((p) => club(p.id)!))].map((id) => {
+    const players = keepers.filter((p) => club(p.id) === id).sort((a, b) => Number(times(b.id) > 0) - Number(times(a.id) > 0) || a.id - b.id);
+    return line(
+      {
+        key: `sheet-${id}`,
+        kind: "cleanSheet",
+        players: players.map((p) => p.id),
+        club: id,
+        playing: players.some((p) => facts.playing(p.id)),
+        yours: players.filter((p) => times(p.id) > 0).length,
+        role: "none",
+      },
+      players.map((p) => ({ id: p.id, points: EVENT_POINTS.cleanSheet[p.position] })),
+    );
+  });
+  return { lines: [...goals, ...sheets], left: open.length };
+}
+
+/**
+ * The lines that matter most to the visitor, each way: against the whole
+ * league (the gaps added up), or against one rival.
  */
 export function cheerFor(
   answer: Pick<RivalsAnswer, "you" | "rivals">,
   facts: GameweekFacts,
   position: (id: number) => PositionId | undefined,
-  length = 3,
+  club: (id: number) => number | undefined,
+  { length = 3, against = null, league = null }: CheerOptions = {},
 ): Cheer {
-  const teams = projectLeague(answer, facts, position);
-  const ids = new Set(teams.flatMap(({ projection }) => projection.picks.filter(([, m]) => m > 0).map(([id]) => id)));
-  const players = [...ids].flatMap((id): CheerPlayer[] => {
-    const pos = position(id);
-    if (pos === undefined || !facts.left(id)) return [];
-    const event = headlineEvent(pos);
-    const swings = swingsFor(id, event, pos, teams);
-    return [
-      {
-        id,
-        position: pos,
-        playing: facts.playing(id),
-        yours: teams[0].projection.picks.find(([pick]) => pick === id)?.[1] ?? 0,
-        event,
-        swings,
-        total: swings.reduce((sum, s) => sum + s.points, 0),
-      },
-    ];
-  });
-  // A clean sheet that has already gone is nothing to cheer for.
-  const possible = players.filter((p) => p.event !== "cleanSheet" || facts.cleanSheet(p.id));
-  const by = (sign: number) => (a: CheerPlayer, b: CheerPlayer) => sign * (b.total - a.total) || Number(b.playing) - Number(a.playing) || a.id - b.id;
+  const { lines, left } = cheerLines(answer, facts, position, club, league);
+  const rival = answer.rivals.find((r) => r.entry === against);
+  const shown = rival
+    ? lines.map((l) => {
+        const swings = l.swings.filter((s) => s.entry === rival.entry);
+        return { ...l, swings, total: swings.reduce((sum, s) => sum + s.points, 0) };
+      })
+    : lines;
+  const by = (sign: number) => (a: CheerLine, b: CheerLine) => sign * (b.total - a.total) || Number(b.playing) - Number(a.playing) || a.key.localeCompare(b.key, "en", { numeric: true });
   return {
-    cheer: possible.filter((p) => p.total > 0).sort(by(1)).slice(0, length),
-    fear: possible.filter((p) => p.total < 0).sort(by(-1)).slice(0, length),
-    left: players.length,
+    cheer: shown.filter((l) => l.total > 0).sort(by(1)).slice(0, length),
+    fear: shown.filter((l) => l.total < 0).sort(by(-1)).slice(0, length),
+    left,
+    against: rival ? { entry: rival.entry, team: rival.team } : null,
   };
 }
 
-const EVENT_WORDS: Record<CheerEvent, string> = { goal: "goal", assist: "assist", cleanSheet: "clean sheet" };
+// ─── In words ───────────────────────────────────────────────────────────────
 
 /** "a, b and c". */
 const list = (parts: readonly string[]) => (parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
@@ -234,12 +318,21 @@ const list = (parts: readonly string[]) => (parts.length <= 1 ? (parts[0] ?? "")
 /** Rivals named at most in one group; more are counted. */
 const NAMED = 2;
 
+/** What happens, as the start of a sentence: "A Haaland goal", "A clean sheet for ARS". `name` is the scorer's or the club's. */
+export const cheerSubject = (kind: CheerLine["kind"], name: string) =>
+  kind === "cleanSheet" ? `A clean sheet for ${name}` : `${/^[aeiouøöéáóúíåæ]/i.test(name) ? "An" : "A"} ${name} goal`;
+
+/** Different amounts listed at most in one direction; more are given as a range. */
+const LISTED = 2;
+
 /**
  * One event in plain words: "A Haaland goal gains you 4 on Dave and costs you
  * nothing against Sam." Rivals moved by the same amount are named when there
- * are one or two, and counted otherwise.
+ * are one or two, and counted otherwise. More than two different amounts one
+ * way are given as their range: "costs you from 2 to 16 against 12 rivals,
+ * most against Dave".
  */
-export function swingWords(name: string, event: CheerEvent, swings: readonly Swing[]): string {
+export function swingWords(subject: string, swings: readonly Swing[]): string {
   const groups = (keep: (s: Swing) => boolean) => {
     const sizes = [...new Set(swings.filter(keep).map((s) => Math.abs(s.points)))].sort((a, b) => b - a);
     return sizes.map((size) => ({ size, teams: swings.filter((s) => keep(s) && Math.abs(s.points) === size).map((s) => s.team) }));
@@ -251,13 +344,21 @@ export function swingWords(name: string, event: CheerEvent, swings: readonly Swi
     counted = true;
     return words;
   };
+  const side = (found: ReturnType<typeof groups>, verb: string, towards: string) => {
+    if (found.length === 0) return null;
+    if (found.length <= LISTED) return `${verb} ${list(found.map((g) => `${g.size} ${towards} ${who(g.teams)}`))}`;
+    const all = found.reduce((n, g) => n + g.teams.length, 0);
+    const most = found[0].teams.length <= NAMED ? `, most ${towards} ${list(found[0].teams)}` : "";
+    const words = `${verb} from ${found[found.length - 1].size} to ${found[0].size} ${towards} ${all} ${counted ? "more" : "rivals"}${most}`;
+    counted = true;
+    return words;
+  };
   const gains = groups((s) => s.points > 0);
   const costs = groups((s) => s.points < 0);
   const level = swings.filter((s) => s.points === 0).map((s) => s.team);
-  const subject = `${/^[aeiouøöéáóúíåæ]/i.test(name) ? "An" : "A"} ${name} ${EVENT_WORDS[event]}`;
   if (gains.length === 0 && costs.length === 0) return `${subject} changes nothing for you.`;
-  const gained = gains.length ? `gains you ${list(gains.map((g) => `${g.size} on ${who(g.teams)}`))}` : null;
-  const cost = costs.length ? `costs you ${list(costs.map((g) => `${g.size} against ${who(g.teams)}`))}` : null;
+  const gained = side(gains, "gains you", "on");
+  const cost = side(costs, "costs you", "against");
   const rest =
     level.length === 0
       ? null
@@ -268,5 +369,36 @@ export function swingWords(name: string, event: CheerEvent, swings: readonly Swi
           : cost && !gained
             ? `gains you nothing on ${list(level)}`
             : `changes nothing against ${list(level)}`;
-  return `${subject} ${list([gained, cost, rest].filter((p): p is string => p !== null))}.`;
+  const parts = [gained, cost, rest].filter((p): p is string => p !== null);
+  // A part with a comma of its own is set off by semicolons.
+  return `${subject} ${parts.some((p) => p.includes(", most ")) && parts.length > 1 ? parts.join("; ") : list(parts)}.`;
+}
+
+/**
+ * The same in a few characters, for a picture: "+4 on Dave, −5 on 3 rivals". Rivals are named only when
+ * all of them can be, and more than two different amounts one way are given as their range: "+2 to +8 on 9 rivals".
+ */
+export function swingBrief(swings: readonly Swing[], names = true): string {
+  const moved = swings.filter((s) => s.points !== 0);
+  if (moved.length === 0) return "no change";
+  const signed = (n: number) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
+  const rivals = (n: number) => `${n} ${n === 1 ? "rival" : "rivals"}`;
+  const named = names && moved.length <= NAMED;
+  return [1, -1]
+    .flatMap((sign) => {
+      const side = moved.filter((s) => Math.sign(s.points) === sign);
+      const sizes = [...new Set(side.map((s) => s.points))].sort((x, y) => sign * (y - x));
+      if (sizes.length > LISTED) return [`${signed(sizes[sizes.length - 1])} to ${signed(sizes[0])} on ${rivals(side.length)}`];
+      return sizes.map((points) => {
+        const teams = side.filter((s) => s.points === points).map((s) => s.team);
+        return `${signed(points)} on ${named ? list(teams) : rivals(teams.length)}`;
+      });
+    })
+    .join(", ");
+}
+
+/** What the event does to the visitor's place, or "" when it stays: "That would take you from 3rd to 2nd." */
+export function placeWords(place: CheerLine["place"]): string {
+  if (!place || place.from === place.to) return "";
+  return `That would ${place.to < place.from ? "take" : "drop"} you from ${ordinal(place.from)} to ${ordinal(place.to)}.`;
 }

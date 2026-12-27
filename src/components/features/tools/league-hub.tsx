@@ -104,6 +104,11 @@ function scope(answer: RivalsAnswer): string {
 
 const NO_KICKOFFS: readonly number[] = [];
 
+/** After a deadline the teams are read again this soon, then this often, this many times: an hour and a half in all. */
+const REREAD_FIRST_MS = 5_000;
+const REREAD_MS = 2 * 60_000;
+const REREAD_TRIES = 45;
+
 export function LeagueHub({
   answer,
   history,
@@ -113,6 +118,7 @@ export function LeagueHub({
   rival: wanted,
   onRival,
   onRetryHistory,
+  onMoved,
   example = false,
   liveExample,
 }: Readonly<{
@@ -127,6 +133,8 @@ export function LeagueHub({
   rival: number | null;
   onRival: (entry: number) => void;
   onRetryHistory?: () => void;
+  /** Reads the teams again, quietly: asked for when the live feed is on a later gameweek than they are. */
+  onMoved?: () => void;
   example?: boolean;
   /** The example's made-up gameweek in play, in place of the live feed. */
   liveExample?: LiveFeed | null;
@@ -168,7 +176,22 @@ export function LeagueHub({
 
   // The gameweek as it is being played: above everything during it, in the League part otherwise.
   const live = useHubLive(answer, data, seasons, kickoffs, liveExample);
-  const liveNow = <LeagueLive live={live} answer={answer} data={data} seasonStatus={history.status} example={example} />;
+  const liveNow = <LeagueLive live={live} answer={answer} data={data} seasonStatus={history.status} example={example} rereads={Boolean(onMoved)} />;
+
+  // A deadline has passed since these teams were read: FPL shows the new ones a while later, so ask again now and then.
+  const moved = live.status === "moved";
+  React.useEffect(() => {
+    if (!moved || !onMoved) return;
+    let tries = 0;
+    let timer = window.setTimeout(function again() {
+      if (document.visibilityState === "visible") {
+        tries++;
+        onMoved();
+      }
+      if (tries < REREAD_TRIES) timer = window.setTimeout(again, REREAD_MS);
+    }, REREAD_FIRST_MS);
+    return () => window.clearTimeout(timer);
+  }, [moved, onMoved]);
 
   const captain = comparison.captains.find((c) => c.yours);
   const threat = comparison.theyHave[0];

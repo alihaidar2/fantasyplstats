@@ -71,7 +71,7 @@ describe("the mini-league hub's example", () => {
     expect(rows.some((r) => r.armband !== null)).toBe(true);
     expect(rows.some((r) => r.left > 0)).toBe(true);
     expect(rows.every((r) => r.points > 0)).toBe(true);
-    const cheer = cheerFor(answer, facts, position);
+    const cheer = cheerFor(answer, facts, position, (id) => byId.get(id)?.teamId);
     expect(cheer.cheer.length).toBeGreaterThan(0);
     expect(cheer.fear.length).toBeGreaterThan(0);
     expect(buildRivalExample(bootstrap, undefined, undefined, fixtures)).toEqual(example);
