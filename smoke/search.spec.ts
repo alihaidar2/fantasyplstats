@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { creatorPath, gameweekPath, managerPath, matchPath, PATHS, playerPath, recapPath, SITE_URL } from "../src/lib/site";
+import { creatorPath, gameweekPath, managerPath, matchPath, PATHS, playerPath, recapPath, SITE_OTHER_NAME, SITE_URL } from "../src/lib/site";
 import { club, creatorId, gameweek, managerId, matchId, OUT, player, recap, season } from "./site";
 import { expect, test } from "./test";
 
@@ -77,4 +77,32 @@ test("every player's page can be reached by links from the club pages", () => {
   const players = paths(/<loc>https:\/\/[^/]+(\/players\/\d+\/)<\/loc>/g);
   expect(players.length).toBeGreaterThan(20);
   expect(players.filter((p) => !linked.has(p))).toEqual([]);
+});
+
+test("the home page says the site's name and address in words", () => {
+  const html = read(PATHS.home);
+  const host = new URL(SITE_URL).host;
+  expect(mainText(html)).toContain(`${SITE_OTHER_NAME}, at ${host},`);
+  expect(/<title>([^<]*)/.exec(html)?.[1]).toContain(host);
+});
+
+test("the pages people look up before a deadline answer in a sentence near the top", () => {
+  for (const [path, answer] of [
+    [PATHS.fixtures, /have the easiest fixtures on average, and .+ the hardest\./],
+    [PATHS.schedule, /(The next double gameweek is Gameweek \d+|FPL has no double or blank gameweek|There is no double gameweek)/],
+    [PATHS.suspensions, /(Suspended now: \S|FPL lists nobody as suspended)/],
+    [PATHS.availability, /The (most-owned|only) (injured|doubt|suspended)/],
+  ] as const) {
+    expect.soft(unescape(mainText(read(path))).slice(0, 900), path).toMatch(answer);
+  }
+});
+
+test("every page the sitemap lists asks to be found, and the player pages it leaves out don't", () => {
+  const sitemap = readFileSync(join(OUT, "sitemap.xml"), "utf8");
+  const listed = new Set([...sitemap.matchAll(/<loc>https:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]));
+  const hidden = (html: string) => /<meta name="robots" content="[^"]*noindex/.test(html);
+  expect([...listed].filter((path) => hidden(read(path)))).toEqual([]);
+  const players = readdirSync(join(OUT, "players")).filter((d) => /^\d+$/.test(d)).map((d) => `/players/${d}/`);
+  const own = players.filter((path) => !read(path).includes("data-old-address"));
+  expect(own.filter((path) => listed.has(path) === hidden(read(path)))).toEqual([]);
 });

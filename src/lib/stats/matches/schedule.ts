@@ -18,6 +18,8 @@ export interface PlannerTeamWeek {
 export interface PlannerWeek {
   gameweek: number;
   deadline: string | null;
+  /** The same moment as an ISO time. */
+  deadlineTime: string | null;
   /** Matches scheduled in the gameweek. */
   matches: number;
   /** Clubs with two or more matches, most first, then by name. */
@@ -95,6 +97,7 @@ export function buildSchedulePlanner(snapshot: Pick<Snapshot, "bootstrap" | "fix
   const weeks: PlannerWeek[] = upcoming.map((e, col) => ({
     gameweek: e.id,
     deadline: e.deadline_time ? formatKickoff(e.deadline_time) : null,
+    deadlineTime: e.deadline_time ?? null,
     matches: matchesPerWeek[col],
     doubles: rows
       .filter((r) => r.weeks[col].length > 1)

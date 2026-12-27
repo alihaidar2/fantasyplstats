@@ -4,6 +4,8 @@
 
 export const SITE_URL = "https://fantasyplstats.com";
 export const SITE_NAME = "FPL Stats";
+/** The domain read as words: what people who have only seen the address type. The home page says both. */
+export const SITE_OTHER_NAME = "Fantasy PL Stats";
 export const SITE_DESCRIPTION =
   "Fantasy Premier League fixture difficulty, player stats and form, rebuilt from Fantasy Premier League's public data through the day.";
 
@@ -56,6 +58,8 @@ export const FEED_TITLE = `${SITE_NAME}: recaps and creator calls`;
 export const DEADLINES_PATH = "/deadlines.ics";
 /** The briefing's section with the links to subscribe to it. */
 export const REMINDERS_ID = "reminders";
+/** The doubles and blanks page's list of every deadline still to come. */
+export const DEADLINES_ID = "deadlines";
 
 /**
  * The site's own share image, rendered by src/app/opengraph-image.tsx (the main

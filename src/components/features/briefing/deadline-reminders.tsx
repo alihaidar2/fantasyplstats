@@ -1,9 +1,10 @@
 // "Get deadline reminders": the briefing's links to subscribe to the deadline
 // calendar (/deadlines.ics) in each calendar app, or to download it once.
 
+import Link from "next/link";
 import { CARD, SECTION, SectionHead } from "@/components/features/home/home-dashboard";
 import { DEADLINES_FILE, SUBSCRIBE_LINKS } from "@/lib/deadline-calendar";
-import { DEADLINES_PATH, REMINDERS_ID } from "@/lib/site";
+import { DEADLINES_ID, DEADLINES_PATH, PATHS, REMINDERS_ID } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 export function DeadlineReminders() {
@@ -33,6 +34,13 @@ export function DeadlineReminders() {
           </li>
         </ul>
         <div className="mt-5 grid max-w-prose grid-cols-1 gap-3 text-fg2">
+          <p>
+            To see them all here, open the{" "}
+            <Link href={`${PATHS.schedule}#${DEADLINES_ID}`} prefetch={false} className="more inline-block py-2.5 whitespace-normal">
+              list of deadlines
+            </Link>
+            .
+          </p>
           <p>
             Subscribe once. When FPL moves a deadline, your calendar moves it too the next time it checks (most look about once a
             day), and next season&apos;s deadlines appear once FPL sets them.

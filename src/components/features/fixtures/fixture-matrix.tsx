@@ -68,7 +68,16 @@ function Runs({ title, runs, clubs }: Readonly<{ title: string; runs: RankedRun[
   );
 }
 
-export default function FixtureMatrix({ matrix, clubs }: Readonly<{ matrix: FixtureMatrixData; clubs: MatrixClubs }>) {
+export default function FixtureMatrix({
+  matrix,
+  clubs,
+  answer,
+}: Readonly<{
+  matrix: FixtureMatrixData;
+  clubs: MatrixClubs;
+  /** Who has the easiest and the hardest fixtures, in words, for the gameweeks the page opens on. It names them, so it stays true when the range is moved. */
+  answer: string | null;
+}>) {
   const { range, setRange, table } = useFixtureMatrix(matrix);
   const [from, to] = range;
 
@@ -85,10 +94,9 @@ export default function FixtureMatrix({ matrix, clubs }: Readonly<{ matrix: Fixt
         title="Fixture difficulty matrix"
         lead={
           <>
-            Every club&apos;s fixtures by gameweek, coloured by FPL&apos;s own rating of each match. Planning a chip? See
-            the <Link href={PATHS.schedule}>double and blank gameweek planner</Link>. Sharing a place between two cheap
-            players? See the <Link href={PATHS.rotation}>rotation planner</Link>, or each club&apos;s form in the{" "}
-            <Link href={PATHS.teams}>league table</Link>.
+            {answer && <>{answer} </>}Below is every club&apos;s list, coloured by FPL&apos;s fixture difficulty rating (FDR). Planning a chip? See
+            the <Link href={PATHS.schedule}>double and blank gameweeks</Link>. Sharing a place between two cheap
+            players? See the <Link href={PATHS.rotation}>rotation planner</Link>.
           </>
         }
         aside={
