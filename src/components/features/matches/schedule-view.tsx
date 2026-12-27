@@ -180,7 +180,13 @@ export function Deadlines({ planner }: Readonly<{ planner: SchedulePlanner }>) {
         <caption className="sr-only">Fantasy Premier League deadlines still to come, in UK time</caption>
         <thead>
           <tr>
-            <th scope="col">Gameweek</th>
+            <th scope="col">
+              {/* The whole word doesn't fit beside a date at 320 px. */}
+              <span aria-hidden className="sm:hidden">
+                GW
+              </span>
+              <span className="max-sm:sr-only">Gameweek</span>
+            </th>
             <th scope="col">Deadline</th>
             <th scope="col" className="num">
               Matches
