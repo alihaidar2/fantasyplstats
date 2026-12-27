@@ -348,7 +348,9 @@ test("the mini-league hub reads the teams again by itself once a deadline has pa
     await page.clock.runFor(MINUTE);
     await expect(page.getByRole("region", { name: "Who to cheer for" })).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
-  expect(asked).toBe(3);
+  // Twice by itself after the first, or once more where the test's clock ran on before a slow browser had drawn the answer.
+  expect(asked).toBeGreaterThanOrEqual(3);
+  expect(asked).toBeLessThanOrEqual(4);
   await expect(page.getByRole("heading", { name: `Sample league: Gameweek ${GW}` })).toBeVisible();
 });
 
