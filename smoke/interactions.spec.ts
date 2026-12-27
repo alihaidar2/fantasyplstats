@@ -78,7 +78,8 @@ test("a menu in the top bar closes on Escape and gives focus back", { tag: "@wid
   await mainMenu(page).getByText(/^Tools/).click();
   await expect(link).toBeHidden();
   await expect(mainMenu(page).getByRole("link", { name: "Squad planner" })).toBeVisible();
-  await page.getByRole("heading", { level: 1 }).click();
+  // The empty grass at the right: the open menu is over the page's title.
+  await page.getByRole("main").click({ position: { x: 1000, y: 30 } });
   await expect(mainMenu(page).getByRole("link", { name: "Squad planner" })).toBeHidden();
 });
 
@@ -1034,7 +1035,7 @@ test("a visitor's own figures replace the site's in the planner, and can be take
   const other = page.getByRole("dialog", { name: `Your view of ${wanted.name}` });
   await other.getByLabel("Expected points", { exact: true }).fill("25");
   await page.keyboard.press("Enter");
-  await expect(picked).toContainText(`25.0 expected (yours, site ${wanted.xp!.toFixed(1)})`);
+  await expect(picked).toContainText(`25.0 expected pts (yours, site ${wanted.xp!.toFixed(1)})`);
   await plans.getByRole("button", { name: "Find the best plan" }).click();
   await expect(plans.getByRole("link", { name: wanted.name, exact: true })).toBeVisible();
   // Never in the link that is shared.
@@ -1337,7 +1338,7 @@ test.describe("the squad planner on a phone", () => {
     await form.getByLabel("Expected points", { exact: true }).fill("9.5");
     await form.getByRole("button", { name: "Use my figures" }).tap();
     await expect(form).toBeHidden();
-    await expect(sheet).toContainText(`9.5 expected (yours, site ${p.xp!.toFixed(1)})`);
+    await expect(sheet).toContainText(`9.5 expected pts (yours, site ${p.xp!.toFixed(1)})`);
     await expect(open).toBeFocused();
   });
 });
