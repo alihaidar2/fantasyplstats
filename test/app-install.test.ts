@@ -33,7 +33,7 @@ describe("the web app manifest", () => {
   });
 
   it("gives iPhones their own icon", () => {
-    expect(rootMetadata.icons).toEqual({ apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" } });
+    expect(rootMetadata.icons).toMatchObject({ icon: { url: "/icon.svg" }, apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" } });
     expect(APPLE_ICON.shape).toBe("square");
   });
 });

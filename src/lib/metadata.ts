@@ -54,7 +54,8 @@ export const rootMetadata: Metadata = {
     description: SITE_DESCRIPTION,
   },
   twitter: BASE_TWITTER,
-  icons: { apple: { url: APPLE_ICON.path, sizes: `${APPLE_ICON.size}x${APPLE_ICON.size}`, type: "image/png" } },
+  // Naming one kind makes Next.js leave out the link it adds for src/app/icon.svg, so that one is named too.
+  icons: { icon: { url: "/icon.svg", sizes: "any", type: "image/svg+xml" }, apple: { url: APPLE_ICON.path, sizes: `${APPLE_ICON.size}x${APPLE_ICON.size}`, type: "image/png" } },
   appleWebApp: { title: SITE_NAME, statusBarStyle: "default" },
 };
 

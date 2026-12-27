@@ -126,7 +126,7 @@ jobs:
           assert size("/icons/apple-touch-icon.png") == "180x180"
           PY
           for page in out/index.html out/players/154561/index.html; do
-            grep -q 'rel="manifest" href="/manifest.webmanifest"' "$page" && grep -q 'rel="apple-touch-icon"' "$page" && grep -q 'rel="icon"' "$page" || { echo "::error::$page doesn't link to the manifest and its icons"; exit 1; }
+            grep -q 'rel="manifest" href="/manifest.webmanifest"' "$page" && grep -q 'rel="apple-touch-icon"' "$page" && grep -q 'rel="icon" href="/icon.svg"' "$page" || { echo "::error::$page doesn't link to the manifest and its icons"; exit 1; }
           done
           grep -q 'What is saved in your browser' out/privacy/index.html || { echo "::error::The privacy page doesn't say what is saved"; exit 1; }
           grep -q 'href="/privacy/"' out/index.html || { echo "::error::The footer doesn't link to the privacy page"; exit 1; }

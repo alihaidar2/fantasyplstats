@@ -28,6 +28,7 @@ What Playwright's WebKit for Linux doesn't do as Safari does, so no run here sho
 - It doesn't zoom in on a field with text under 16 px. iPhones do, so `pages.spec.ts` and `safari.spec.ts` check the size.
 - It has no share sheet, no toolbar that comes and goes (`100dvh`), no on-screen keyboard, no notch (`env(safe-area-inset-*)` is 0) and no Lockdown Mode. Check changes to those on a phone.
 - The page doesn't ask for `viewport-fit=cover`, so an iPhone keeps it inside the safe area by itself. Adding that would need side padding for a phone held sideways.
+- It can't install the site. `installed.spec.ts` plays that part by answering the stylesheets' `display-mode: standalone` with yes, so check on a phone: the tab bar over the home bar, the colour behind the clock, a link to another site, and the icon.
 
 ## The tests
 
@@ -36,6 +37,7 @@ What Playwright's WebKit for Linux doesn't do as Safari does, so no run here sho
 - `accessibility.spec.ts`: axe-core (`axe.ts`) on every page and on what a visitor opens there (a menu, the search, a planner with a squad, the hub's tabs, an error), light on a phone and dark on a desktop (`A11Y_ALL=1` adds the other two), then what axe can't see: the keyboard's place is kept, a change is said once, tables have names and headings, and nothing is lost at 320 px. If axe finds something, fix it: no rule is switched off.
 - `search.spec.ts`: what a search engine and a link preview read, straight from the files with no JavaScript: titles, descriptions, canonicals and share pictures, that each tool explains itself in text, and that every player page is linked from a club page.
 - `safari.spec.ts`: what an iPhone does differently: focus, field sizes, the sticky bars, blocked storage, the season's picture and a clipboard that isn't there.
+- `installed.spec.ts`: the site on a phone's home screen (a way back, the tab bar's place, reloading), the manifest and its icons, and the privacy page's button to clear what is saved.
 - `scenarios.spec.ts`: what is particular to a build from a made-up situation in `test/scenarios.ts`. Skipped unless `SMOKE_SCENARIO` names the scenario `out/` was built from. CI does this for `busy-week` (a double being played, and a double, blanks and a postponed match ahead) and `last-gameweek` (no next gameweek):
 
   ```sh

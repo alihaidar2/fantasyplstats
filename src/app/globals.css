@@ -884,10 +884,14 @@
   }
   /* The way back, for an installed site: a window on a computer has its own button. */
   .icon-btn.back {
-    @apply mr-1 ml-0 hidden installed:max-nav:grid;
+    @apply mr-1 ml-0 hidden installed:max-nav:grid max-[24.375rem]:mr-0 max-[24.375rem]:-ml-2;
   }
   .icon-btn.back::before {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 5-7 7 7 7'/%3E%3C/svg%3E");
+  }
+  /* Beside it a phone has no room for the site's name: the logo is its mark. */
+  .icon-btn.back + .logo {
+    @apply installed:max-sm:text-[0px];
   }
   /* The site-wide search in the menu: a button that looks like the field it opens. */
   .menu-search {

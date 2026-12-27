@@ -29,12 +29,15 @@ test.describe("installed on a phone", () => {
     await page.getByRole("navigation", { name: "Shortcuts" }).getByRole("link", { name: "Players" }).click();
     await expect(page).toHaveURL(new RegExp(`${PATHS.players}$`));
     await expect(back(page)).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    const bar = page.getByRole("banner");
-    const boxes = await bar.locator("div > :is(a, button):visible").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => [b.left, b.right]));
-    for (const [i, [left, right]] of boxes.entries()) {
-      expect(left).toBeGreaterThanOrEqual(i ? boxes[i - 1][1] : 0);
-      expect(right).toBeLessThanOrEqual(320);
+    const controls = page.getByRole("banner").locator("div > :is(a, button):visible");
+    for (const width of [320, 375, 390, 430, 480, 640, 768]) {
+      await page.setViewportSize({ width, height: 640 });
+      const boxes = await controls.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => [b.left, b.right]));
+      expect(boxes.length).toBeGreaterThanOrEqual(5);
+      for (const [i, [left, right]] of boxes.entries()) {
+        expect(left, `${width} px`).toBeGreaterThanOrEqual(i ? boxes[i - 1][1] : 0);
+        expect(right, `${width} px`).toBeLessThanOrEqual(width);
+      }
     }
     await back(page).click();
     await expect(page).toHaveURL(new RegExp(`^[^?#]*//[^/]+${PATHS.home}$`));
