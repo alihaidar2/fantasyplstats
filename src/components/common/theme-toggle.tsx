@@ -21,7 +21,7 @@ export function ThemeToggle({ className }: { className?: string }) {
   return (
     <div role="group" aria-label="Colour theme" className={clsx("seg flex", className)}>
       {OPTIONS.map(({ value, label, Icon }) => (
-        <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)} className="flex-1 justify-center gap-1.5">
+        <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)} className="flex-1 justify-center gap-1.5 max-sm:px-2">
           <Icon className="size-4" aria-hidden />
           {label}
         </button>
