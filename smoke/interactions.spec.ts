@@ -50,7 +50,7 @@ test("the top bar's menus open a page without a full reload", { tag: "@wide" }, 
   for (const [section, link, path] of [
     ["Players", "All players", PATHS.players],
     ["Tools", "Squad planner", PATHS.planner],
-    ["Creators", "Elite teams", PATHS.creatorTeams],
+    ["Experts", "Elite managers' teams", PATHS.creatorTeams],
   ]) {
     await (await menuLink(page, section, link)).click();
     await expect(page).toHaveURL(path);
@@ -1368,7 +1368,7 @@ test("Elite teams compares the squad saved by the planner", async ({ page }) => 
   for (const p of dearest.players.slice(0, 2)) await pick(page, p, "Add");
   await expect(inSquad(page, dearest.players[1])).toBeVisible();
 
-  await (await menuLink(page, "Creators", "Elite teams")).click();
+  await (await menuLink(page, "Experts", "Elite managers' teams")).click();
   await section.getByRole("button", { name: "Compare my squad" }).click();
   await expect(section).toContainText("of your 2 players are in most of these teams");
   await expect(section).toContainText("It has 2 of 15 players");
