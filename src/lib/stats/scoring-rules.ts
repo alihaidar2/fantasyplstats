@@ -71,6 +71,7 @@ export const SCORING_RULES: Readonly<Record<string, Readonly<Record<PositionId, 
 
 /** What `value` of an action earns in one match, or undefined where the rules don't say. */
 export function scoringPoints(action: string, position: number, value: number): number | undefined {
+  if (value === 0) return 0;
   const rule = SCORING_RULES[action]?.[position as PositionId];
   if (!rule) return undefined;
   if (rule.kind === "each") return rule.points === 0 ? 0 : Math.floor(value / rule.every) * rule.points;

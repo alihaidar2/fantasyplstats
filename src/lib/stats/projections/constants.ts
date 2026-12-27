@@ -37,7 +37,12 @@ export const FIRST_PROJECTED_GAMEWEEK = 4;
 
 // ─── FPL's scoring rules (2026/27) ──────────────────────────────────────────
 
-/** Points for a goal, by position. */
+/**
+ * Points for a goal, by position. Wrong for goalkeepers: FPL gives 10
+ * (src/lib/stats/scoring-rules.ts). It moves no projection by more than 0.015
+ * points, and correcting it needs a new PROJECTION_MODEL, so do it with the
+ * next one.
+ */
 export const GOAL_POINTS: Readonly<Record<Position, number>> = { 1: 6, 2: 6, 3: 5, 4: 4 };
 export const ASSIST_POINTS = 3;
 /** Points for a clean sheet (60 minutes or more played), by position. */

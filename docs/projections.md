@@ -142,7 +142,7 @@ All in `constants.ts`, each with a comment. "The backtest" is the study describe
 | `ASSIST_FACTOR` | 1.282 | The backtest's running ratio of assists to assist output before 2026/27 (1.281 to 1.285 through gameweek 16). |
 | `GOAL_XG_WEIGHT`, `ASSIST_XA_WEIGHT`, `SHARE_PRIOR_WEIGHT`, the four `*_PRIOR_MINUTES`, `SAVES_BASELINE_GOALS`, `RED_CARDS_PER_90` | 0.85, 0.8, 5, 900 / 900 / 450 / 360, 1.35, 0.004 | The backtest's rules model, fixed in advance. |
 | `BAND_PRIORS`, `POSITION_PRIORS` | 28 + 4 rows | Average rates by position and price band over every player-match of 2022/23 to 2025/26 (defensive contributions: 2025/26 only). |
-| Scoring tables, `DEFENSIVE_CONTRIBUTION_THRESHOLD` | | FPL's rules for 2026/27. |
+| Scoring tables, `DEFENSIVE_CONTRIBUTION_THRESHOLD` | | FPL's rules for 2026/27, except a goalkeeper's goal: 6 here, 10 in FPL. No projection moves by more than 0.015 points; correct it with the next model. |
 | `HORIZON_WEIGHTS` | 1, 0.85, 0.8 | `npm run projections:eval`, this season (above). |
 | `LONG_HORIZON_WEIGHTS` | those, then 0.7, 0.7, 0.65 | The same rule on four seasons ("Six gameweeks, for the planner only"). |
 

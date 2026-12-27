@@ -6,7 +6,7 @@ FPL starts again every August. Players, matches, clubs and managers' teams all g
 flowchart LR
   A["Late May<br>last match settled"] -->|"1. save the season's ids"| B["June to July<br>FPL is down<br>the site keeps its last data"]
   B -->|"FPL opens the new game"| C["The site switches by itself<br>at the next build"]
-  C -->|"3 to 10. check rules and ids"| D["Gameweek 1"]
+  C -->|"3 to 12. check rules and ids"| D["Gameweek 1"]
   D --> E["Gameweek 4<br>expected points can start"]
 ```
 
@@ -30,6 +30,7 @@ Nothing has to be pressed: the next scheduled build finds the new season. FPL is
 | 9 | FPL's squad and transfer rules: budget, three per club, five saved free transfers, 4 points a hit. | `BUDGET`, `MAX_PER_CLUB`, `MAX_FREE_TRANSFERS`, `TRANSFER_HIT` in `src/lib/stats/tools.ts` | **Last season's rules are used** by the planner and the Best plan panel; nothing hides them |
 | 10 | New fields or stats in FPL's data: read the fetch's warnings. | `docs/fpl-api.md`, `src/lib/fpl/schemas.ts` | A stat the site doesn't know is kept and logged; a missing field stops the build, and the old site stays up |
 | 11 | The transfer ideas' weights, once there are ten gameweeks. | `docs/transfer-ideas-evidence.md` | The panel says which season its check was on |
+| 12 | FPL's scoring rules, from the Premier League's own scoring guide (`SCORING_RULES_SOURCE`; check its date) and the note on defensive contributions. Then change the season. `test/scoring-rules.test.ts` compares them with the recorded gameweeks, which are 2026/27's, so if a rule changed, record new ones for it. | `SCORING_RULES`, the labels in `ROWS` and `SCORING_RULES_SEASON` in `src/lib/stats/scoring-rules.ts` | How points work leaves the rules table out and shows only what the points awarded show |
 
 Rehearse any of it first (below), and look at the preview of the pull request.
 

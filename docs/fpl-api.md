@@ -84,7 +84,7 @@ Top-level keys:
 | `element_stats` | Labels for the stat identifiers used in `fixtures` and `event/{gw}/live/` |
 | `chips` | Chips with the gameweeks they can be played in (2026/27: two each of `wildcard`, `freehit`, `bboost`, `3xc`) |
 | `phases` | The overall season plus monthly phases, with start and end gameweeks |
-| `game_settings`, `game_config` | Squad rules, budget (`squad_total_spend: 1000` = £100.0m) and scoring |
+| `game_settings`, `game_config` | Squad rules, budget (`squad_total_spend: 1000` = £100.0m) and scoring: points by position, but no thresholds in 2025/26's (60 minutes, 3 saves, 2 goals conceded, defensive contributions). The snapshot doesn't keep them; `/points/` has the rules in `src/lib/stats/scoring-rules.ts` |
 | `total_players` | Number of FPL managers (11.2 million on 2 Nov 2026) |
 
 The recorded fixture in `test/fixtures/` keeps only `events`, `teams`, `element_types`, `elements` and a stub `game_settings`.

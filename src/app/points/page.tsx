@@ -3,19 +3,22 @@ import Link from "next/link";
 import { Shirt } from "@/components/common/shirt";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import { PointsTable } from "@/components/features/live/points-table";
+import { ScoringTable } from "@/components/features/live/scoring-table";
 import { LIVE_PATHS, PlayerLink, Points } from "@/components/features/live/shared";
 import { Card, Group, Message, md } from "@/components/features/matches/md";
 import { formatUpdatedAt } from "@/lib/fpl";
 import { getSnapshot } from "@/lib/data";
 import { pageMetadata } from "@/lib/metadata";
 import { bonusCheck } from "@/lib/stats/live";
-import { buildPointsPage, POSITION_IDS, type PointsPage, type RuleRow } from "@/lib/stats/live-points";
+import { buildPointsPage, pointAction, POSITION_IDS, type PointsPage, type PositionId, type RuleRow } from "@/lib/stats/live-points";
+import { checkScoringRules, SCORING_RULES_SOURCE, scoringTable, type ScoringCheck, type ScoringRow } from "@/lib/stats/scoring-rules";
+import { seasonOf } from "@/lib/recap/context";
 import { Band } from "@/components/layout/band";
 
 export const metadata: Metadata = pageMetadata({
   title: "How FPL points work: scoring by position",
   description:
-    "How FPL scores players by position: goals, assists, clean sheets, saves, defensive contributions, cards and bonus, from the points awarded this season.",
+    "How FPL scores players by position: goals, assists, clean sheets, saves, defensive contributions, cards and bonus, in one table, checked against the points awarded this season.",
   path: LIVE_PATHS.points,
 });
 
@@ -143,12 +146,65 @@ function Examples({ page }: Readonly<{ page: PointsPage }>) {
   );
 }
 
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+/** FPL's rules in one table, and what the check found. */
+function Rules({ rows, season, check }: Readonly<{ rows: ScoringRow[]; season: string; check: ScoringCheck }>) {
+  return (
+    <Card id="rules" title={`FPL's scoring rules, ${season.replace("-", "/")}`}>
+      <ScoringTable rows={rows} season={season.replace("-", "/")} />
+      <ul className={`mt-4 max-w-prose space-y-2 ${md.note}`}>
+        <li>
+          GKP is goalkeeper, DEF defender, MID midfielder and FWD forward. A dash means it isn&apos;t scored, or
+          doesn&apos;t come up, in that position.
+        </li>
+        <li>
+          Defensive contributions are clearances, blocks, interceptions and tackles, and for midfielders and forwards
+          ball recoveries too.
+        </li>
+        <li>
+          Source:{" "}
+          <a href={SCORING_RULES_SOURCE.url} rel="noopener" className={PROSE_LINK_CLASS}>
+            the Premier League&apos;s guide to FPL scoring
+          </a>
+          , in our words.
+          {check.lines > 0 && check.misfits.length === 0 && (
+            <>
+              {" "}
+              The points FPL gave in the latest gameweek with any all fit this table: see <a href="#evidence" className={PROSE_LINK_CLASS}>the check</a>.
+            </>
+          )}
+        </li>
+      </ul>
+      {check.misfits.length > 0 && (
+        <div className={`mt-4 max-w-prose text-base text-fg2`}>
+          <p>
+            <strong className="font-[650] text-fg">Some points don&apos;t fit this table.</strong> FPL may have changed
+            a rule, or not finished its count:
+          </p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {check.misfits.map((m) => (
+              <li key={`${m.action}-${m.position}-${m.value}-${m.awarded}`}>
+                {pointAction(m.action).unit(m.value)}, {POSITION_NAMES[m.position as PositionId]}: FPL gave {signed(m.awarded)}
+                {m.expected !== undefined && <>, and the table says {signed(m.expected)}</>}.
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function PointsPageRoute() {
   const snapshot = getSnapshot();
   const page = buildPointsPage(snapshot);
   const check = bonusCheck(snapshot.fixtures);
   const open = openQuestions(page.rows);
   const { season } = page;
+  const siteSeason = seasonOf(snapshot);
+  const official = scoringTable(siteSeason);
+  const rulesCheck = checkScoringRules(snapshot);
   const sources = [
     page.gameweek !== null && page.liveLines > 0
       ? `FPL's points breakdown for every player in Gameweek ${page.gameweek} (${page.liveLines.toLocaleString("en-GB")} lines)`
@@ -180,15 +236,43 @@ export default function PointsPageRoute() {
         }
       />
 
+      {official && (
+        <>
+          <Rules rows={official} season={siteSeason} check={rulesCheck} />
+          <Examples page={page} />
+          <Terms />
+        </>
+      )}
+
       {!page.hasData ? (
         <NoData />
       ) : (
         <>
-          <Card id="rules" title="Points by action and position">
+          <Card id="evidence" title={official ? "The check: what FPL's points show" : "Points by action and position"}>
             <p className="mb-3 max-w-prose text-[15.5px] text-fg2">
-              Nothing here is copied from a rule book: every number is worked out from the points FPL actually awarded
-              {sources.length > 0 && <>, using {sources.join(" and ")}</>}. Where the data doesn&apos;t show a rule yet, the
-              table says so instead of guessing.
+              {official ? (
+                <>
+                  This table doesn&apos;t use the rules above. It works them out again from the points FPL actually
+                  awarded
+                </>
+              ) : (
+                <>
+                  FPL&apos;s rules for this season aren&apos;t on this page yet. Every number here is worked out from the
+                  points FPL actually awarded
+                </>
+              )}
+              {sources.length > 0 && <>, using {sources.join(" and ")}</>}. Where the data doesn&apos;t show a rule yet, it
+              says so instead of guessing.
+              {official && rulesCheck.lines > 0 && (
+                <>
+                  {" "}
+                  <strong className="font-[650] text-fg">
+                    {rulesCheck.agree.toLocaleString("en-GB")} of Gameweek {page.gameweek}&apos;s{" "}
+                    {rulesCheck.lines.toLocaleString("en-GB")} lines
+                  </strong>{" "}
+                  give exactly the points in the rules above.
+                </>
+              )}
             </p>
             <PointsTable rows={page.rows} />
             <ul className={`mt-4 max-w-prose space-y-2 ${md.note}`}>
@@ -211,7 +295,7 @@ export default function PointsPageRoute() {
             </ul>
           </Card>
 
-          <Card id="details" title="Details the data shows">
+          <Card id="details" title={official ? "The check: details the data shows" : "Details the data shows"}>
             <div className="max-w-prose space-y-3 text-base leading-normal text-fg2">
               <p>
                 <strong className="font-[650] text-fg">Clean sheets.</strong> {cleanSheetText(page.cleanSheetMinutes)}
@@ -265,18 +349,21 @@ export default function PointsPageRoute() {
               )}
             </div>
           </Card>
-
-          <Examples page={page} />
         </>
       )}
 
-      <Terms />
+      {!official && (
+        <>
+          <Examples page={page} />
+          <Terms />
+        </>
+      )}
 
       <p className={`panel ${md.notice} mt-2`}>
         <span className="max-w-prose">
-          FPL can change its scoring between seasons. This page follows whatever the current season&apos;s data shows,
-          so it updates itself, but it can only describe what has happened: an action no one has done yet this season
-          isn&apos;t in the table.
+          FPL can change its scoring between seasons. The rules at the top are for one season, and are left out until
+          they have been read again for the next. The check follows whatever this season&apos;s points show, so an action
+          no one has done yet isn&apos;t in it.
         </span>
       </p>
     </div>

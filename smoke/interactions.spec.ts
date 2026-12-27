@@ -1934,3 +1934,20 @@ test("the planner keeps the picked player's buttons in sight, with his shirt, an
     await expect(page.getByRole("alert").filter({ hasText: "It's a number, not your team's name" })).toBeInViewport({ ratio: 1 });
   }
 });
+
+test("how points work opens with FPL's rules, which fit a small phone, and labels the evidence as a check", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(PATHS.points);
+  const rules = page.getByRole("region", { name: "FPL's scoring rules, 2026/27" });
+  await expect(rules.getByRole("row", { name: /^Plays 60 minutes or more/ })).toContainText("+2");
+  await expect(rules.getByRole("row", { name: /^Goal / }).getByRole("cell")).toHaveText(["+10", "+6", "+5", "+4"]);
+  await expect(rules).not.toContainText("Some points don't fit");
+  const fits = await rules.getByRole("table").evaluate((t) => t.getBoundingClientRect().right <= t.closest("section")!.getBoundingClientRect().right);
+  expect(fits, "the table runs out of its card").toBe(true);
+
+  const check = page.getByRole("region", { name: "The check: what FPL's points show" });
+  await expect(check).toContainText(/(\S+) of Gameweek \d+'s \1 lines give exactly the points in the rules above/);
+  expect((await check.boundingBox())!.y).toBeGreaterThan((await rules.boundingBox())!.y);
+  await page.getByRole("link", { name: "the words", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "What the words mean" })).toBeInViewport();
+});
