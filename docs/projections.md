@@ -55,7 +55,7 @@ Each of the four forecasts is the sum of 60 small decision trees (15 leaves each
 
 Because the trees know the gameweek and whether it is a double, each of the three gameweeks projected has its own minutes forecast from the same match rows. **The snapshot's history rows don't say whether a player started**, so a start is read as 46 minutes or more (`START_MINUTES`). Where the truth is known that agrees on 96.6% of appearances.
 
-When FPL has flagged a player, every part of his forecast is multiplied by FPL's `chance_of_playing_next_round`. This is untested: FPL keeps no history of flags (the deadline archive now does). For the two later gameweeks the doubt is halved each time (50% becomes 75%, then 87.5%), except for a player with status `u` (gone), who stays at FPL's figure. That rule is a judgement, not a measurement. A ban is not a doubt: when FPL's news says "Suspended until 30 Dec", he is out of his club's matches before that day and fully available from it.
+When FPL has flagged a player, every part of his forecast is multiplied by FPL's `chance_of_playing_next_round`. For the next gameweek this is tested and helps: over 55 past deadlines it raised the rank correlation by 0.034 (0.028 to 0.040), and a fitted adjustment did no better ([team-news-evidence.md](team-news-evidence.md)). The backtest above it leaves flags out. The halving below is still untested. For the two later gameweeks the doubt is halved each time (50% becomes 75%, then 87.5%), except for a player with status `u` (gone), who stays at FPL's figure. That rule is a judgement, not a measurement. A ban is not a doubt: when FPL's news says "Suspended until 30 Dec", he is out of his club's matches before that day and fully available from it.
 
 What was tried and left out: days of rest and matches in a fortnight, teammates competing for the place, the ramp back after an absence, and the club's rotation rate. None improved the start forecast once the trees had the player's own record.
 
@@ -324,7 +324,7 @@ The constants were chosen on the same matches, so expect a little worse elsewher
 
 ## Known limits
 
-- **No team news.** Beyond FPL's flag, the model knows nothing of press conferences, predicted line-ups or rotation. This is the largest gap, and the flag's use is untested.
+- **No team news.** Beyond FPL's flag, the model knows nothing of press conferences, predicted line-ups or rotation. This is the largest gap: about five sixths of what better minutes could add is in players FPL hasn't flagged, and no free, permitted source was found for them ([team-news-evidence.md](team-news-evidence.md)).
 - **Starts are inferred** from minutes (46 or more), for the inputs and for grading start chances. A starter taken off before half-time counts as a substitute.
 - **This season only.** A player's rates and long-run start rate, and every club's rating, begin from nothing each August. Before gameweek 4 there is no team model, and early projections lean on the priors and on price. The backtest's version, which carried earlier seasons in, kept most of its accuracy in gameweeks 1 to 4.
 - **One team model, no promoted-club prior.** Every club starts at average; the backtest started promoted clubs below it.

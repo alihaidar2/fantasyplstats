@@ -299,7 +299,7 @@ Deferred from steps 7 and 8:
 - Your season: read `entry/{id}/transfers/` once its fields are confirmed; a best-line-up hindsight figure for the bench; try the picture's Share button on real phones.
 - Captain comparison: run its test again at the season's end (`docs/captain-picker.md`).
 - Chip planner: redone on `rules-2` (#184). The Free Hit and Wildcard figures held up on 102 past gameweeks with drawn squads (13.8 points gained of 16.3 said, and 16.7 of 22.9) but not on the tracked managers' real squads, so they stay hidden until they are tested on ordinary managers' real teams, grouped by the size of the figure. Check Bench Boost again: it said 1.8 points too few (0.2 to 3.8).
-- Minutes: European and cup fixture dates, team news, and a season of archived injury flags are the untested sources left.
+- Minutes: European and cup matches and the news text were tested and added nothing (`docs/team-news-evidence.md`). Left: record who creators expect to start, as facts and never shown, and test it after about 15 gameweeks; and test halving the doubt for the second and third gameweeks.
 - Rotation planner: use `runAverage` and `BLANK_DIFFICULTY` in place of its own copy in `figuresOf`; test threes.
 - Watchlist: tonight's transfers (needs the price record's nightly counts in the browser).
 - A picture per recap for shared links.
