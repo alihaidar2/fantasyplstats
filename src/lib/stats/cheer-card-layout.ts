@@ -30,7 +30,7 @@ export function layoutCheerCard(card: CheerCard, measure: Measure): Op[] {
   let band = 44 + words.height + 42;
   let line: number = S.line;
   let row: number = S.row;
-  const used = () => band + lists.length * (GAP + S.listHead) + lineCount * line + (rows ? GAP + S.tablePad + rows * row : 0) + foot.height;
+  const used = () => band + lists.length * (GAP + S.listHead) + lineCount * line + (rows ? GAP + S.tablePad + S.tableHead + rows * row : 0) + foot.height;
   const take = (most: number, shares: number) => (shares ? Math.min(most, Math.max(0, CARD_HEIGHT - used()) / shares) : 0);
   row += take(ROW_ROOM, rows);
   line += take(LINE_ROOM, lineCount);
@@ -46,9 +46,9 @@ export function layoutCheerCard(card: CheerCard, measure: Measure): Op[] {
     y += GAP;
     ops.push({ kind: "rect", x: PAD, y, w: INNER, h: S.listHead + list.lines.length * line, r: 28, fill: C.panel });
     const title = { size: 28, weight: 800, track: -0.01 };
-    text(list.title, PAD + TILE_PAD, y + 38, title, C.fg);
+    text(list.title, PAD + TILE_PAD, y + 36, title, C.fg);
     const about = fit(card.measure, [24, 23, 22], { weight: 500 }, INNER - 2 * TILE_PAD - measure(list.title, title) - 24, 1, measure);
-    text(about.lines[0], CARD_WIDTH - PAD - TILE_PAD, y + 38, about.font, C.subtle, "right");
+    text(about.lines[0], CARD_WIDTH - PAD - TILE_PAD, y + 36, about.font, C.subtle, "right");
     y += S.listHead;
     for (const item of list.lines) {
       ops.push({ kind: "rect", x: PAD + TILE_PAD, y: y - 1, w: INNER - 2 * TILE_PAD, h: 2, fill: C.line });
@@ -77,7 +77,7 @@ export function layoutCheerCard(card: CheerCard, measure: Measure): Op[] {
   // ── The table ──
   if (rows) {
     y += GAP;
-    ops.push({ kind: "rect", x: PAD, y, w: INNER, h: S.tablePad + rows * row, r: 28, fill: C.panel });
+    ops.push({ kind: "rect", x: PAD, y, w: INNER, h: S.tablePad + S.tableHead + rows * row, r: 28, fill: C.panel });
     y += S.tablePad / 2;
     const figure = { size: 28, weight: 750, track: -0.01 };
     const shown = card.table.filter((r): r is CheerCardRow => r !== null);
@@ -89,6 +89,11 @@ export function layoutCheerCard(card: CheerCard, measure: Measure): Op[] {
     const weekRight = right - (totalWidth ? totalWidth + 36 : 0);
     const nameLeft = PAD + TILE_PAD + placeWidth + 22;
     const nameWidth = weekRight - (weekWidth ? weekWidth + 36 : 0) - nameLeft;
+    const head = { size: 22, weight: 700 };
+    text(card.tableTitle, PAD + TILE_PAD, y + 24, head, C.subtle);
+    if (weekWidth) text(card.columns[0], weekRight, y + 24, head, C.subtle, "right");
+    if (totalWidth) text(card.columns[1], right, y + 24, head, C.subtle, "right");
+    y += S.tableHead;
     card.table.forEach((r, i) => {
       const middle = y + i * row + row / 2;
       const base = middle + (28 * CAP) / 2;

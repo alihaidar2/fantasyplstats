@@ -48,8 +48,8 @@ export function CheerPicture({
         example
           ? "With your own league this makes a picture for the group chat. Try it with the made-up one: its picture says it is an example."
           : lines
-            ? "A picture for the group chat: who you're cheering for, who you're hoping against, and the table around you. It shows your rivals' team names as FPL shows them to the league, and says when it was true. It is made in your browser and goes nowhere unless you send it."
-            : "A picture of the table for the group chat. It shows your rivals' team names as FPL shows them to the league, and says when it was true. It is made in your browser and goes nowhere unless you send it."
+            ? "A picture for the group chat: who you're cheering for and hoping against, and the table around you, with the time it was true. Rivals appear by their FPL team names. It is made in your browser and goes nowhere unless you send it."
+            : "A picture of the table for the group chat, with the time it was true. Rivals appear by their FPL team names. It is made in your browser and goes nowhere unless you send it."
       }
       startLabel={example ? "Make the example picture" : "Make my picture"}
       cardKey={JSON.stringify(card)}

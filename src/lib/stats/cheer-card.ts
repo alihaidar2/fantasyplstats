@@ -57,8 +57,9 @@ export interface CheerCard {
   fear: CheerCardLine[];
   /** The table, or as much of it around the visitor as there is room for: null is where teams are left out. Empty when it is left out. */
   table: (CheerCardRow | null)[];
-  /** The table's column headings: the gameweek's points, then the total. Either can be "". */
+  /** The table's headings: what it is, the gameweek's points, then the total. Either figure's can be "". */
   columns: [string, string];
+  tableTitle: string;
   note: string;
 }
 
@@ -153,6 +154,7 @@ export function cheerCard(input: CheerCardInput): CheerCard {
     ...shown,
     table,
     columns: [started ? "GW" : "", league.totals ? "Total" : ""],
+    tableTitle: !started ? "The table before kick-off" : phase === "over" ? "The table" : "The live table",
     note: noteOf(input, shown.cheer.length + shown.fear.length > 0),
   };
 }
@@ -175,13 +177,13 @@ export const cheerCardHasFigures = (card: CheerCard) => card.cheer.length + card
 
 /** The heights the layout gives each part (cheer-card-layout.ts), here because how much of the table fits depends on them. */
 // `body` is what is left of the picture under the tallest band (a name on two lines) and over the tallest foot (a note on three).
-export const CHEER_SIZES = { line: 76, listHead: 52, row: 46, tablePad: 28, gap: 16, body: 872 } as const;
+export const CHEER_SIZES = { line: 74, listHead: 48, row: 44, tableHead: 30, tablePad: 28, gap: 16, body: 872 } as const;
 
 /** How many rows of the table there is room for under these lists. */
 export function tableRoom(lists: readonly (readonly unknown[])[]): number {
   const S = CHEER_SIZES;
   const used = lists.filter((l) => l.length > 0).reduce((sum, l) => sum + S.listHead + l.length * S.line + S.gap, 0);
-  return Math.max(0, Math.floor((S.body - used - S.gap - S.tablePad) / S.row));
+  return Math.max(0, Math.floor((S.body - used - S.gap - S.tablePad - S.tableHead) / S.row));
 }
 
 /**

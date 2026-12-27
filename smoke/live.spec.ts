@@ -209,9 +209,9 @@ test("the mini-league hub re-ranks the league while a match is in play", async (
   // Who is still to play, and what they would do to the gap.
   const cheer = page.getByRole("region", { name: "Who to cheer for" });
   await expect(cheer.getByRole("heading", { name: "Cheer for", exact: true })).toBeVisible();
-  await expect(cheer.getByRole("heading", { name: "Hope he blanks" })).toBeVisible();
+  await expect(cheer.getByRole("heading", { name: "Hope against" })).toBeVisible();
   // The rival has the substitute in the eleven all along, and the captaincy differs: nothing else does.
-  await expect(cheer).toContainText("Nobody left to play");
+  await expect(cheer).toContainText("Nothing left to play for");
 
   // The Recap part reads the same feed: opening and leaving it doesn't end the updates.
   await tabs.getByRole("tab", { name: "Recap" }).click();
@@ -249,6 +249,107 @@ test("the mini-league hub keeps asking when the points are still last gameweek's
   expect(asked).toBe(3);
   await page.getByRole("tab", { name: "Players" }).click();
   await expect(page.getByText("As named at the deadline.")).toBeVisible();
+});
+
+/** A league of three with different forwards, midfielders and defences, in the sample season's next gameweek. */
+function cheerLeague() {
+  const { players } = loadTools();
+  const of = (position: number) => players.filter((p) => p.position === position).sort((a, b) => b.selected - a.selected);
+  const [keepers, backs, mids, forwards] = [of(1), of(2), of(3), of(4)];
+  const names = ["Red Rovers", "نجوم الملعب", "Line\nBreak United"];
+  const teams = names.map((team, i) => {
+    const eleven = [keepers[i], ...backs.slice(i * 2, i * 2 + 4), ...mids.slice(i, i + 4), ...forwards.slice(i, i + 2)];
+    const bench = [keepers[i + 3], backs[i * 2 + 4], mids[i + 4], forwards[i + 2]];
+    return { entry: i + 1, team, rank: i + 1, total: 9999, chip: null, cost: 0, vice: eleven[5].id, picks: [...eleven.map((p) => [p.id, p === eleven[9] ? 2 : 1]), ...bench.map((p) => [p.id, 0])], captain: eleven[9] };
+  });
+  const league = { id: 5, name: "Sample league", size: 3, rank: 1 };
+  const history = { gameweek: GW, from: 1, missing: 0, teams: teams.map((t, i) => ({ entry: t.entry, weeks: [[GW - 1, 50, 0, 500 - i, 0, 0, null]], chips: [] })) };
+  return { teams, league, history, entry: { id: 1, team: names[0], manager: "Sam Sample", leagues: [league], publicLeagues: 0 } };
+}
+
+async function openLeague(page: Page) {
+  await page.goto(PATHS.rivals);
+  await page.getByLabel("FPL team id").fill("1");
+  await page.getByRole("button", { name: /find my leagues/i }).click();
+  await page.getByRole("button", { name: /Sample league/ }).click();
+}
+
+test("the mini-league hub says who to cheer for before kick-off, against the league or one rival, and makes a picture of it", async ({ page }) => {
+  const { teams, league, history, entry } = cheerLeague();
+  const [you, ...rivals] = teams;
+  const before = sampleGameweek(GW, Array(10).fill("upcoming"));
+  const now = Date.UTC(2026, 11, 27, 15, 42);
+  await page.route("**/api/live", (route) => route.fulfill({ json: { ...packLiveFeed({ ...before, fetchedAt: now }), season, sentAt: Date.now() } }));
+  await page.route("**/api/entry/1", (route) => route.fulfill({ json: entry }));
+  await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek: GW, league, you, rivals, missing: 0 } }));
+  await page.route("**/api/league-history?*", (route) => route.fulfill({ json: history }));
+  await openLeague(page);
+
+  // Above the hub's parts from the deadline on, though nobody has kicked off.
+  const cheer = page.getByRole("region", { name: "Who to cheer for" });
+  const tabs = page.getByRole("tablist", { name: "Parts of the hub" });
+  await expect(cheer).toContainText("Before kick-off, from the teams locked at the deadline");
+  expect((await cheer.boundingBox())!.y).toBeLessThan((await tabs.boundingBox())!.y);
+  await expect(page.getByRole("heading", { name: `Gameweek ${GW} table` })).toBeVisible();
+
+  // The captain is nobody else's: a goal of his is 8 on each rival, and the row says whose armband it is.
+  const mine = cheer.getByRole("list", { name: "Cheer for" }).getByRole("listitem").filter({ hasText: `${you.captain.name} goal` });
+  await expect(mine).toContainText("your captain");
+  await expect(mine).toContainText(`${you.captain.name} goal gains you 8 on `);
+  await expect(mine).toContainText("+16 in all");
+  // A club's clean sheet is one line, and a name written from the right or over two lines sits in a sentence as one name.
+  await expect(cheer.getByRole("listitem").filter({ hasText: "clean sheet" }).first()).toContainText("A clean sheet for ");
+  const theirs = cheer.getByRole("list", { name: "Hope against" });
+  await expect(cheer).toContainText("Line Break United");
+
+  // One rival: the same lines by the gap to them alone, and how far apart the two are now.
+  await cheer.getByLabel("Against").selectOption({ label: "نجوم الملعب" });
+  await expect(cheer).toContainText("You are 1 ahead of them in this table.");
+  await expect(mine).toContainText(/goal gains you 8 on \u2068نجوم الملعب\u2069\./);
+  await expect(mine).not.toContainText("in all");
+  await expect(theirs.getByRole("listitem").first()).toContainText(/costs you \d+ against \u2068نجوم الملعب\u2069\./);
+  await cheer.getByLabel("Against").selectOption({ label: "The whole league" });
+
+  // The picture: made only when asked for, with the rivals' names and the time it was true.
+  const share = page.getByRole("region", { name: "Share it with your league" });
+  await expect(share.getByRole("img")).toHaveCount(0);
+  await share.getByRole("button", { name: "Make my picture" }).press("Enter");
+  await expect(share.getByRole("group", { name: "Your picture" })).toBeFocused();
+  const picture = share.getByRole("img");
+  await expect(picture).toBeVisible();
+  expect(await picture.evaluate(async (img: HTMLImageElement) => (await img.decode(), [img.naturalWidth, img.naturalHeight]))).toEqual([1080, 1350]);
+  const alt = (await picture.getAttribute("alt"))!;
+  expect(alt).toContain("Who I'm cheering for, Red Rovers: Gameweek " + GW + ", before kick-off.");
+  expect(alt).toContain(`${you.captain.name} goal (my captain), +16`);
+  expect(alt).toContain("As it stood Sun 27 Dec, 15:42 UK time.");
+  expect(alt).toContain("1st Red Rovers (me), 500; 2nd نجوم الملعب, 499; 3rd Line Break United, 498");
+  await expect(share.getByRole("link", { name: "Download PNG" })).toHaveAttribute("download", `my-fpl-league-gw${GW}.png`);
+  // A part left out by keyboard is left out of the picture's words too.
+  await share.getByRole("checkbox", { name: /^The table/ }).press("Space");
+  await expect(picture).not.toHaveAttribute("alt", /The table:/);
+  await expect(picture).toHaveAttribute("alt", /Cheering for/);
+});
+
+test("the mini-league hub reads the teams again by itself once a deadline has passed", async ({ page }) => {
+  await page.clock.install();
+  const { teams, league, history, entry } = cheerLeague();
+  const [you, ...rivals] = teams;
+  const before = sampleGameweek(GW, Array(10).fill("upcoming"));
+  await page.route("**/api/live", (route) => route.fulfill({ json: { ...packLiveFeed({ ...before, fetchedAt: Date.now() - 20_000 }), season, sentAt: Date.now() } }));
+  await page.route("**/api/entry/1", (route) => route.fulfill({ json: entry }));
+  // FPL still shows last gameweek's teams for the first two answers.
+  let asked = 0;
+  await page.route("**/api/rivals?*", (route) => route.fulfill({ json: { gameweek: asked++ < 2 ? GW - 1 : GW, league, you, rivals, missing: 0 } }));
+  await page.route("**/api/league-history?*", (route) => route.fulfill({ json: history }));
+  await openLeague(page);
+  await expect(page.getByText(`Gameweek ${GW}'s deadline has passed, and these are still Gameweek ${GW - 1}'s teams.`)).toContainText("this page reads them again every couple of minutes");
+  await expect(page.getByRole("region", { name: "Who to cheer for" })).toHaveCount(0);
+  await expect(async () => {
+    await page.clock.runFor(MINUTE);
+    await expect(page.getByRole("region", { name: "Who to cheer for" })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  expect(asked).toBe(3);
+  await expect(page.getByRole("heading", { name: `Sample league: Gameweek ${GW}` })).toBeVisible();
 });
 
 test("the mini-league hub's recap: a settled gameweek in lines to copy, share or select", async ({ page, context }) => {

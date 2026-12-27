@@ -15,6 +15,7 @@ import { projectedPoints } from "@/lib/stats/live";
 import { unpackLiveFeed, type LiveFeed } from "@/lib/stats/live-feed";
 import type { LiveState } from "@/lib/stats/live-poller";
 import type { RivalsAnswer } from "@/lib/stats/rivals";
+import { drawnName } from "@/lib/stats/season-card";
 import type { PositionId } from "@/lib/stats/tools";
 import { CheerPicture } from "./cheer-picture";
 import { CHIP_LABELS, nameOf, number, Player, plural, STACK, type LeagueData } from "./league-ui";
@@ -227,8 +228,8 @@ function LiveTable({
   );
 }
 
-/** A name inside a sentence, kept to itself: a name written from the right, or with a stray direction mark, can't reorder the words around it. */
-const alone = (name: string) => `\u2068${name}\u2069`;
+/** A name inside a sentence, on one line and kept to itself: a name written from the right can't reorder the words around it, and its control characters and direction marks are dropped. */
+const alone = (name: string) => `\u2068${drawnName(name) || "a team"}\u2069`;
 
 const ROLE_WORDS: Record<CheerRole, string> = { none: "", yours: "yours", captain: "your captain", vice: "your vice-captain, with the armband", triple: "your Triple Captain" };
 
