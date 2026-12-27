@@ -167,7 +167,7 @@ export function LiveHeader({ settled }: { settled: HomeGameweek | null }) {
       lead={<TopLead settled={settled?.lead} />}
       buttons={<TopButtons settled={settled && <SettledButtons gameweek={settled} />} />}
       deadline={<TopDeadline />}
-      aside={<TopScorers settled={settled && settled.topScorers.length > 0 && <SettledScorers gameweek={settled} />} />}
+      aside={<TopScorers settled={settled && settled.topScorers.length > 0 && <SettledScorers gameweek={settled} live />} />}
     />
   );
 }
@@ -209,7 +209,9 @@ function SettledButtons({ gameweek }: { gameweek: HomeGameweek }) {
   );
 }
 
-const SettledScorers = ({ gameweek }: { gameweek: HomeGameweek }) => <Podium label={`Top scorers of Gameweek ${gameweek.gameweek}`} scorers={gameweek.topScorers} />;
+const SettledScorers = ({ gameweek, live }: { gameweek: HomeGameweek; live?: boolean }) => (
+  <Podium label={`Top scorers of Gameweek ${gameweek.gameweek}`} scorers={gameweek.topScorers} live={live} />
+);
 
 // ─── The figure strip ───────────────────────────────────────────────────────
 

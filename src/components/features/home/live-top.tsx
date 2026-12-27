@@ -180,7 +180,7 @@ export function TopScorers({ settled }: Settled) {
   return (
     <>
       {/* As tall as the three cards. */}
-      <div className="grid h-[215px] md:h-[287px]">
+      <div className="grid h-[268px] md:h-[290px]">
         {round ? scorers.length > 0 ? <Podium label={`Top scorers of Gameweek ${round.gameweek} so far`} scorers={scorers} live /> : <NextMatch round={round} /> : settled}
       </div>
       <p className="mt-2.5 min-h-[1.5em] text-sm">{caption}</p>

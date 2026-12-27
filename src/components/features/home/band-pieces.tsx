@@ -91,7 +91,7 @@ export function Podium({ label, scorers, live }: { label: string; scorers: reado
               </span>
             }
           >
-            <span className="mt-auto block pt-1 text-[22px] leading-[1.1] font-[850] tracking-[-0.04em] md:text-[32px]">
+            <span className="mt-auto block pt-1 text-[22px] leading-[1.1] font-[850] tracking-[-0.04em] whitespace-nowrap max-[24rem]:text-[19px] md:text-[32px]">
               {formatNumber(p.points)} <abbr title="points" className="no-underline">pts</abbr>
             </span>
           </PlayerCard>
