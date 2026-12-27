@@ -18,7 +18,7 @@ import { Band } from "@/components/layout/band";
 export const metadata: Metadata = pageMetadata({
   title: "How FPL points work: scoring by position",
   description:
-    "How FPL scores players by position: goals, assists, clean sheets, saves, defensive contributions, cards and bonus, in one table, checked against the points awarded this season.",
+    "FPL's scoring rules by position in one table: goals, assists, clean sheets, defensive contributions, cards and bonus, checked against the points awarded.",
   path: LIVE_PATHS.points,
 });
 
