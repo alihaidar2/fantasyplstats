@@ -16,7 +16,8 @@
 // Each rule has a shape (points per unit, points per N, or thresholds) and the
 // numbers in it come from the data. A rule the data doesn't pin down is
 // reported as unseen, ambiguous or a range, never filled in from FPL's
-// published rules. No Next.js, React or `@/` imports.
+// published rules: those are in scoring-rules.ts, and the page shows this as the
+// check on them. No Next.js, React or `@/` imports.
 
 import { isSettled, matchStatRows, type Fixture, type LiveExplain, type Snapshot } from "../fpl";
 
