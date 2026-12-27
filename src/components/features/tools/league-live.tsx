@@ -310,9 +310,9 @@ function CheerCard({ cheer, league, answer, data, started, onAgainst }: Readonly
           Who to cheer for
         </h3>
         {answer.rivals.length > 1 && (
-          <label className="flex min-w-0 items-center gap-2 text-sm font-[650]">
-            Against
-            <select className="field min-w-0 max-w-[13rem] truncate" value={one ? String(one.entry) : EVERYONE} onChange={(event) => onAgainst(event.target.value === EVERYONE ? null : Number(event.target.value))}>
+          <div className="flex min-w-0 items-center gap-2 text-sm font-[650]">
+            <label htmlFor="cheer-rival">Against</label>
+            <select id="cheer-rival" className="field min-w-0 max-w-[13rem] truncate" value={one ? String(one.entry) : EVERYONE} onChange={(event) => onAgainst(event.target.value === EVERYONE ? null : Number(event.target.value))}>
               <option value={EVERYONE}>The whole league</option>
               {league.rows
                 .filter((r) => !r.yours)
@@ -322,7 +322,7 @@ function CheerCard({ cheer, league, answer, data, started, onAgainst }: Readonly
                   </option>
                 ))}
             </select>
-          </label>
+          </div>
         )}
       </div>
       <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">

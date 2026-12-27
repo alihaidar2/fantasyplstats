@@ -296,19 +296,19 @@ test("the mini-league hub says who to cheer for before kick-off, against the lea
   const mine = cheer.getByRole("list", { name: "Cheer for" }).getByRole("listitem").filter({ hasText: `${you.captain.name} goal` });
   await expect(mine).toContainText("your captain");
   await expect(mine).toContainText(`${you.captain.name} goal gains you 8 on `);
-  await expect(mine).toContainText("+16 in all");
+  await expect(mine).toContainText(/\+16\s*in all/);
   // A club's clean sheet is one line, and a name written from the right or over two lines sits in a sentence as one name.
   await expect(cheer.getByRole("listitem").filter({ hasText: "clean sheet" }).first()).toContainText("A clean sheet for ");
   const theirs = cheer.getByRole("list", { name: "Hope against" });
   await expect(cheer).toContainText("Line Break United");
 
   // One rival: the same lines by the gap to them alone, and how far apart the two are now.
-  await cheer.getByLabel("Against").selectOption({ label: "نجوم الملعب" });
+  await cheer.getByRole("combobox", { name: /^Against/ }).selectOption({ label: "نجوم الملعب" });
   await expect(cheer).toContainText("You are 1 ahead of them in this table.");
   await expect(mine).toContainText(/goal gains you 8 on \u2068نجوم الملعب\u2069\./);
   await expect(mine).not.toContainText("in all");
   await expect(theirs.getByRole("listitem").first()).toContainText(/costs you \d+ against \u2068نجوم الملعب\u2069\./);
-  await cheer.getByLabel("Against").selectOption({ label: "The whole league" });
+  await cheer.getByRole("combobox", { name: /^Against/ }).selectOption({ label: "The whole league" });
 
   // The picture: made only when asked for, with the rivals' names and the time it was true.
   const share = page.getByRole("region", { name: "Share it with your league" });
