@@ -211,7 +211,7 @@ export default function YourSeason({ season, version, benchmark, example }: Read
                     </button>
                   )}
                 </form>
-                {state.status === "error" && state.field && <TeamIdError id="team-id-error">{state.text}</TeamIdError>}
+                {state.status === "error" && state.field && <TeamIdError id="team-id-error" grass>{state.text}</TeamIdError>}
                 <div className="mt-3.5">
                   <TeamIdHelp id="team-id-help" grass>
                     This site uses the id to read the team&apos;s gameweeks from FPL, and remembers it only in this browser.

@@ -220,7 +220,7 @@ export default function RivalAnalysis({
                   </button>
                 )}
               </form>
-              {badId && league === null && <TeamIdError id="team-id-error">{API_ERRORS[entry.error]}</TeamIdError>}
+              {badId && league === null && <TeamIdError id="team-id-error" grass>{API_ERRORS[entry.error]}</TeamIdError>}
               <div className="mt-3.5">
                 <TeamIdHelp id="team-id-help" grass>
                   This site uses the id to read the team and its leagues from FPL, and remembers it, with the league and rival you
