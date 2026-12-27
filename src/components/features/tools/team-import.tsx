@@ -12,7 +12,7 @@ import { IMPORT_ERRORS, importedLines, planFromTeam, problemText, type TeamAnswe
 import type { PlannerState, PlayerLookup } from "@/lib/stats/tools";
 import { fetchTeam } from "./rivals-api";
 import { readTeamId, saveTeamId } from "./rivals-storage";
-import { TeamIdHelp } from "./team-id-help";
+import { TeamIdError, TeamIdHelp } from "./team-id-help";
 
 type Status = { kind: "idle" } | { kind: "loading" } | { kind: "error"; text: string; field: boolean } | { kind: "loaded"; answer: TeamAnswer };
 
@@ -152,12 +152,7 @@ export function TeamImport({ season, players, plan, onImport, place = "planner" 
             )}
           </form>
           {/* Before the steps: under them it would be behind a phone's tab bar. */}
-          {error && (
-            <p id={`${id}-error`} role="alert" className="flex gap-2 rounded-[14px] bg-sunk px-3.5 py-3 text-[15px] font-[650] text-danger">
-              <span aria-hidden>✕</span>
-              <span>{error.text}</span>
-            </p>
-          )}
+          {error && <TeamIdError id={`${id}-error`}>{error.text}</TeamIdError>}
           <TeamIdHelp id={`${id}-help`}>The id is remembered only in this browser.</TeamIdHelp>
         </>
       )}

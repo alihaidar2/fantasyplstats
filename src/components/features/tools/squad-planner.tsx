@@ -498,7 +498,7 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
     <section
       aria-labelledby="squad-heading"
       // With a player picked, his actions stand over the foot of the pitch: a shirt that takes the keyboard stops above them.
-      className={cn("flex min-w-0 scroll-mt-4 flex-col max-sm:-mx-2.5", selectedSlot && "[&_[data-slot]]:scroll-mb-42")}
+      className={cn("flex min-w-0 scroll-mt-4 flex-col max-sm:-mx-2.5", selectedSlot && "[&_[data-slot]]:scroll-mb-42 max-[359px]:[&_[data-slot]]:scroll-mb-50")}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || selected === null) return;
         focusNext.current = selected;
@@ -569,7 +569,10 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
         {selectedSlot && selectedPlayer ? (
           <>
             <div className="flex min-w-0 flex-1 basis-full items-center gap-3">
-              <PlannerShirt team={selectedPlayer.team} position={selectedPlayer.position} tile="lg" />
+              {/* On the smallest phones its room goes to the words, so the bar stays low. */}
+              <span className="contents max-[359px]:hidden">
+                <PlannerShirt team={selectedPlayer.team} position={selectedPlayer.position} tile="lg" />
+              </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <Link
