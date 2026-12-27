@@ -149,6 +149,42 @@ const liveSunday: Change = (s) => {
   inPlay(s, MATCH.arsenalChelsea);
 };
 
+/** Takes a match of the sample's current gameweek back to before its kick-off, with what its players got from it. */
+function notYet(s: Snapshot, matchId: number) {
+  unplay(fixture(s, matchId));
+  s.live!.elements = s.live!.elements.filter((e) => !e.explain.some((x) => x.fixture === matchId));
+  for (const summary of Object.values(s.summaries)) summary.history = summary.history.filter((h) => h.fixture !== matchId);
+}
+
+/** Saturday evening of gameweek 3: eight matches are over and Sunday's two are still to come. */
+const betweenDays: Change = (s) => {
+  s.generatedAt = "2026-09-05T21:30:00.000Z";
+  for (const id of [MATCH.evertonUnited, MATCH.arsenalChelsea]) notYet(s, id);
+};
+
+/** Sunday evening of gameweek 3: the last match has just ended, and FPL hasn't added its bonus. */
+const bonusToCome: Change = (s) => {
+  s.generatedAt = "2026-09-06T17:40:00.000Z";
+  fullTime(s, MATCH.arsenalChelsea);
+};
+
+/** Monday morning: FPL has confirmed every match of gameweek 3 and not settled the gameweek. */
+const allConfirmed: Change = (s) => void (s.live!.status = statusFor(s, 3, "r", true));
+
+/** Monday afternoon: gameweek 3 is settled, and nobody has written its recap. */
+const settled: Change = (s) => {
+  allConfirmed(s);
+  s.generatedAt = "2026-09-07T15:00:00.000Z";
+  Object.assign(event(s, 3), { finished: true, data_checked: true });
+  s.dreamTeams[3] = loadRecordedGameweek(3).dreamTeam;
+};
+
+/** Saturday morning a week later: gameweek 4's deadline is an hour and a half away. */
+const beforeDeadline: Change = (s) => {
+  settled(s);
+  s.generatedAt = "2026-09-12T11:00:00.000Z";
+};
+
 /** Tuesday of gameweek 3: Sunderland v Arsenal, brought forward from 4, is on, so both clubs are in their second match. */
 const doubleInPlay: Change = (s) => {
   s.generatedAt = "2026-09-08T20:10:00.000Z";
@@ -202,10 +238,7 @@ const lastGameweek: Change = (s) => {
 const lastGameweekInPlay: Change = (s) => {
   lastGameweek(s);
   s.generatedAt = "2026-10-11T16:50:00.000Z";
-  const last = MATCH.coventryNewcastle;
-  unplay(fixture(s, last));
-  s.live!.elements = s.live!.elements.filter((e) => !e.explain.some((x) => x.fixture === last));
-  for (const summary of Object.values(s.summaries)) summary.history = summary.history.filter((h) => h.fixture !== last);
+  notYet(s, MATCH.coventryNewcastle);
   inPlay(s, MATCH.liverpoolCity);
 };
 
@@ -231,6 +264,11 @@ export const SCENARIOS = {
   "postponed-match": { about: "Leeds v Newcastle has no gameweek and no kickoff", changes: [postponed] },
   "live-match": { about: "one match in progress and one at full time, both without FPL's bonus", changes: [liveSunday] },
   "double-in-play": { about: "Arsenal and Sunderland are playing their second match of the gameweek", changes: [doubleInPlay] },
+  "between-days": { about: "eight of the gameweek's matches are over and two are tomorrow", changes: [betweenDays] },
+  "bonus-to-come": { about: "the gameweek's last match is over, without FPL's bonus", changes: [bonusToCome] },
+  "all-confirmed": { about: "every match is confirmed and the gameweek isn't settled", changes: [allConfirmed] },
+  "settled": { about: "the gameweek is settled and has no recap yet", changes: [settled] },
+  "before-deadline": { about: "gameweek 3 is settled and gameweek 4's deadline is near", changes: [beforeDeadline] },
   "after-deadline": { about: "gameweek 4's deadline has passed and nobody has kicked off", changes: [afterDeadline] },
   "one-gameweek-left": { about: "gameweek 5's deadline has passed and only the last gameweek is ahead", playedTo: 4, changes: [oneLeft] },
   "last-gameweek": { about: "the last gameweek is being played, so none is next", playedTo: 6, changes: [lastGameweekInPlay] },

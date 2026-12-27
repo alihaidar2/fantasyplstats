@@ -11,12 +11,12 @@ import { IntentLink } from "@/components/common/intent-link";
 import { PATHS } from "@/lib/site";
 import styles from "./your-squad.module.css";
 
-export function SquadCard({ title, cells, className = "", children }: Readonly<{ title: string; cells: 4 | 6; className?: string; children: React.ReactNode }>) {
+export function SquadCard({ id = "your-squad", title, cells, className = "", children }: Readonly<{ /** Its own on a page with two of these. */ id?: string; title: string; cells: 4 | 6; className?: string; children: React.ReactNode }>) {
   return (
-    <section aria-labelledby="your-squad" className={`${styles.card} ${cells === 6 ? styles.six : styles.four} ${className}`}>
+    <section aria-labelledby={id} className={`${styles.card} ${cells === 6 ? styles.six : styles.four} ${className}`}>
       <div className="panel min-w-0 px-4 py-[18px] md:px-6 md:py-[22px]">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id="your-squad" className="kicker">
+          <h2 id={id} className="kicker">
             {title}
           </h2>
           <IntentLink href={PATHS.planner} className="more -my-2.5 flex-none py-2.5">

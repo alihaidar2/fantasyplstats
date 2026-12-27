@@ -7,6 +7,7 @@ import {
   HOME_LIST,
   HomeHeader,
   KpiTiles,
+  LiveHeader,
   RecapPanel,
   SECTION,
   SectionHead,
@@ -16,6 +17,7 @@ import {
 import { ZoneScript } from "@/components/common/local-time";
 import { AboutSite } from "@/components/features/home/about-site";
 import { HomeOrder } from "@/components/features/home/home-order";
+import { LiveTop, TopFigures, TopSquad } from "@/components/features/home/live-top";
 import { ScoresPanel } from "@/components/features/home/scores-panel";
 import { HomeSquad } from "@/components/features/squad/home-squad";
 import { SquadLine } from "@/components/features/squad/squad-line";
@@ -24,6 +26,7 @@ import { JsonLd } from "@/components/common/json-ld";
 import { getCreatorCalls, getManagerTeams, getRecaps, getSnapshot } from "@/lib/data";
 import { availabilityOf } from "@/lib/fpl/transforms";
 import { buildHomePage, playerKits } from "@/lib/home";
+import { buildHomeLive } from "@/lib/home-live";
 import { buildTeamsPage, eliteMoves } from "@/lib/manager-pages";
 import { homeMetadata } from "@/lib/metadata";
 import { nextProjections, projectionRows } from "@/lib/projection-pages";
@@ -59,12 +62,38 @@ export default function Home() {
   const projections = nextProjections(snapshot);
   const players = new Map(bootstrap.elements.map((e) => [e.id, e]));
   const expected = (projections ? projectionRows(snapshot, projections, HOME_LIST) : []).map((p) => ({ ...p, availability: availabilityOf(players.get(p.id)!) }));
-  const built = { season: seasonOf(snapshot), at: generatedAt };
+  const season = seasonOf(snapshot);
+  const built = { season, at: generatedAt };
+
+  // While a gameweek is on, or close, the top follows it; otherwise it is the settled gameweek's.
+  const live = buildHomeLive(snapshot, gameweek);
+  const settled = live?.built ? null : gameweek;
+  const deadlines = live ? live.deadlines.map((d) => d.time) : deadline ? [deadline.time] : [];
+  // The next gameweek too: its first match can kick off before the site is built again.
+  const aboutNow = scores === null ? [] : [scores, scores + 1];
+  const scorePanel = scores !== null && (
+    <ScoresPanel
+      season={season}
+      className={SECTION}
+      gameweek={scores}
+      tiles={scoreTiles(fixtures, scores, clubs, builtMatchIds(snapshot, [scores]), season)}
+      clubs={clubs}
+      builtAt={generatedAt}
+      matchPages={builtMatchIds(snapshot, aboutNow)}
+    />
+  );
+  // About the next gameweek, so there is none after the last.
+  const squad = deadline && (
+    <>
+      <HomeSquad title={live?.built ? `Your squad for Gameweek ${deadline.gameweek}` : undefined} season={season} version={generatedAt} deadlines={nearDeadlines(bootstrap.events)} className={live?.built ? "mt-3 md:mt-[18px]" : "mt-6 md:mt-8"} />
+      <SquadLine gives={live?.built ? "your squad's points as they come in" : "how your players are placed for the next deadline"} className="mt-5 md:mt-6" />
+    </>
+  );
 
   const tools = <ToolsPanel deadline={deadline} />;
   const story = (
     <>
-      {latest && <RecapPanel latest={latest} />}
+      {latest && <RecapPanel latest={latest} during={Boolean(live?.built)} />}
       <TransfersPanel players={thisWeek.mostTransferredIn} data={thisWeek} built={built} />
       <section aria-labelledby="plan" className={SECTION}>
         <SectionHead
@@ -92,32 +121,33 @@ export default function Home() {
   return (
     <>
       <JsonLd data={websiteJsonLd()} />
-      {deadline && <ZoneScript deadlines={[deadline.time]} />}
-      <HomeHeader gameweek={gameweek} deadline={deadline} />
-      {gameweek && <KpiTiles gameweek={gameweek} />}
-      {deadline && (
-        <>
-          {/* A saved squad's card holds its room before the first paint; it is about the next gameweek, so there is none after the last. */}
-          <script dangerouslySetInnerHTML={{ __html: squadScript(seasonOf(snapshot)) }} />
-          <HomeSquad season={seasonOf(snapshot)} version={generatedAt} deadlines={nearDeadlines(bootstrap.events)} className="mt-6 md:mt-8" />
-          <SquadLine gives="how your players are placed for the next deadline" className="mt-5 md:mt-6" />
-        </>
-      )}
-      {scores !== null && (
-        <ScoresPanel
-          season={seasonOf(snapshot)}
-          className={SECTION}
-          gameweek={scores}
-          tiles={scoreTiles(fixtures, scores, clubs, builtMatchIds(snapshot, [scores]), seasonOf(snapshot))}
-          clubs={clubs}
-          builtAt={generatedAt}
-          // The next gameweek too: its first match can kick off before the site is built again.
-          kickoffs={openKickoffs(fixtures, [scores, scores + 1])}
-          matchPages={builtMatchIds(snapshot, [scores, scores + 1])}
-        />
-      )}
+      {deadlines.length > 0 && <ZoneScript deadlines={deadlines} />}
+      {/* A saved squad's cards hold their room before the first paint. */}
+      {(deadline || live?.built) && <script dangerouslySetInnerHTML={{ __html: squadScript(season) }} />}
+      <LiveTop live={live} season={season} builtAt={generatedAt} kickoffs={openKickoffs(fixtures, aboutNow)} clubs={clubs}>
+        {live ? (
+          <>
+            <LiveHeader settled={settled} />
+            <TopFigures settled={settled && <KpiTiles gameweek={settled} />} />
+          </>
+        ) : (
+          <>
+            <HomeHeader gameweek={gameweek} deadline={deadline} />
+            {gameweek && <KpiTiles gameweek={gameweek} />}
+          </>
+        )}
+        {/* While a gameweek is on its scores come first, then what they are worth to a saved squad. */}
+        {!live?.built && squad}
+        {scorePanel}
+        {live?.built && (
+          <>
+            <TopSquad season={season} version={generatedAt} deadlines={nearDeadlines(bootstrap.events)} className="mt-6 md:mt-8" />
+            {squad}
+          </>
+        )}
+      </LiveTop>
       {deadline ? (
-        <HomeOrder season={seasonOf(snapshot)} tools={tools} end={<AboutSite />}>
+        <HomeOrder season={season} tools={tools} end={<AboutSite />}>
           {story}
         </HomeOrder>
       ) : (

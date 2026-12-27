@@ -11,25 +11,29 @@ const loadScore = () => import("./live-squad-score");
 
 /** The live page's "Your squad": a shell until a full saved squad is found. `onSquad` gets its players, or null. */
 export function LiveSquad({
+  id,
   season,
   version,
   gameweek,
   deadlines,
   players,
   onSquad,
+  className,
 }: Readonly<{
+  id?: string;
   season: string;
   version: string;
   gameweek: number;
   deadlines: GameweekDeadline[];
-  players: readonly LiveTableRow[];
+  players: readonly Pick<LiveTableRow, "id" | "projected">[];
   onSquad: (ids: ReadonlySet<number> | null) => void;
+  className?: string;
 }>) {
   const { saved, state } = useSavedPlan(season);
   const { chunk, failed, retry } = useChunk(loadScore, state === "full");
   const Score = chunk?.LiveSquadScore;
   return (
-    <SquadCard title={`Your squad in Gameweek ${gameweek}`} cells={4}>
+    <SquadCard id={id} className={className} title={`Your squad in Gameweek ${gameweek}`} cells={4}>
       {Score && saved && state === "full" ? (
         <Score key={saved.search} saved={saved} version={version} gameweek={gameweek} deadlines={deadlines} players={players} onSquad={onSquad} />
       ) : (

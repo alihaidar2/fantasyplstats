@@ -10,7 +10,6 @@
 
 import Link from "next/link";
 import { IntentLink } from "@/components/common/intent-link";
-import { LocalDeadline } from "@/components/common/local-time";
 import { Fx, FxKey } from "@/components/common/fx";
 import { Shirt } from "@/components/common/shirt";
 import { AsOf, PriceAndMove, PriceNow, UnlessNews, type Built } from "@/components/features/news/news-figures";
@@ -21,7 +20,6 @@ import type {
   HomeGameweek,
   HomeKpi,
   HomeRecap,
-  HomeScorer,
   HomeStory,
   KitLookup,
   PriceMove,
@@ -32,17 +30,15 @@ import type {
 import type { EliteMoves } from "@/lib/manager-pages";
 import type { ProjectionRow } from "@/lib/projection-pages";
 import { AVERAGE_RULE, type Availability } from "@/lib/fpl/transforms";
-import { PATHS, playerPath, REMINDERS_ID } from "@/lib/site";
+import { PATHS, playerPath } from "@/lib/site";
 import { cn } from "@/lib/utils";
-import { Countdown } from "./countdown";
+import { DeadlineLine, PlayerCard, Podium, posClass } from "./band-pieces";
+import { TopButtons, TopDeadline, TopLead, TopScorers, TopTitle } from "./live-top";
 import styles from "./matchday.module.css";
 
-// ─── Shared pieces ──────────────────────────────────────────────────────────
+export { posClass };
 
-/** The `pos-*` class of a position code, which sets the position's colour and tint for a chip, a tile or a bar. */
-export function posClass(position: string | null | undefined): string | undefined {
-  return position === "GKP" ? "pos-gk" : position === "DEF" ? "pos-def" : position === "MID" ? "pos-mid" : position === "FWD" ? "pos-fwd" : undefined;
-}
+// ─── Shared pieces ──────────────────────────────────────────────────────────
 
 /** The space above a section: 40 px on phones, 52 px from md. */
 export const SECTION = "mt-10 min-w-0 md:mt-[52px]";
@@ -123,159 +119,97 @@ const since = (data: Pick<ThisWeek, "sinceGameweek">) => (data.sinceGameweek ? `
 
 // ─── The band ───────────────────────────────────────────────────────────────
 
-/** A player as a card: the shirt on the position's tint, the name, a line and a big figure. The whole card is the link. */
-function PlayerCard({
-  player,
-  club,
-  position,
-  sub,
-  shirt,
-  className,
-  children,
-}: {
-  player: { name: string; path: string };
-  club: string;
-  position: string | null;
-  sub: React.ReactNode;
-  /** The shirt's width in px. */
-  shirt: number;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={player.path}
-      prefetch={false}
-      className={cn(
-        "flex h-full min-w-0 flex-col rounded-[18px] bg-panel p-1.5 text-fg shadow-card transition-transform hover:-translate-y-[3px]",
-        posClass(position),
-        className,
-      )}
-    >
-      <span className="relative grid place-items-center rounded-[13px] bg-(--pos-tint,var(--sunk)) pt-8 pb-2.5 md:pt-3.5">
-        {position && <span className="pos absolute top-[7px] left-[7px]">{position}</span>}
-        <Shirt club={club} size={shirt} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col px-1.5 pt-2 pb-1.5">
-        <span className="block truncate leading-tight font-[750] tracking-[-0.02em]">{player.name}</span>
-        <span className="block text-[13px] leading-[1.35] text-subtle">{sub}</span>
-        {children}
-      </span>
-    </Link>
-  );
-}
-
-/** The gameweek's top scorers as three shirt cards, the best in the middle and a step higher. */
-function Podium({ gameweek, scorers }: { gameweek: number; scorers: HomeScorer[] }) {
-  const podium = scorers.length === 3;
-  const order = podium ? [scorers[1], scorers[0], scorers[2]] : scorers;
-  const step = ["mt-7 md:mt-11", "", "mt-10 md:mt-16"];
-  return (
-    <ol aria-label={`Top scorers of Gameweek ${gameweek}`} className="grid max-w-[620px] grid-cols-[1fr_1.12fr_1fr] items-start gap-2 md:gap-3.5">
-      {order.map((p, i) => (
-        <li key={p.id} className={cn("min-w-0", podium && step[i])}>
-          <PlayerCard
-            player={p}
-            club={p.team}
-            position={p.position}
-            shirt={84}
-            className="max-md:rounded-2xl max-md:[&_svg]:h-14 max-md:[&_svg]:w-[58px]"
-            sub={
-              <span className="block min-h-[3.4rem] md:min-h-9">
-                {p.clubName || p.team}
-                {p.detail && `, ${p.detail}`}
-              </span>
-            }
-          >
-            <span className="mt-auto block pt-1 text-[22px] leading-[1.1] font-[850] tracking-[-0.04em] md:text-[32px]">
-              {formatNumber(p.points)} <abbr title="points" className="no-underline">pts</abbr>
-            </span>
-          </PlayerCard>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** A clock, for the deadline line (the top bar's icon). */
-function Clock() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
-      <circle cx="12" cy="13" r="8" />
-      <path d="M12 9v4l3 2M9 2h6" />
-    </svg>
-  );
-}
-
 /**
  * The band: "Gameweek 16 is settled" with its one-line summary, the two
  * actions, the next deadline with its countdown, and the top scorers on the
  * right. Before the season starts, the site's intro and the first deadline.
  */
 export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | null; deadline: ThisWeek["deadline"] }) {
-  return (
-    <Band
-      overlap={Boolean(gameweek?.kpis.length)}
-      // The title is about the gameweek, so this is all that tells a first visitor what the site is.
-      crumb={gameweek ? "Free Fantasy Premier League stats and tools" : undefined}
-      title={
-        gameweek ? (
+  if (!gameweek) {
+    return (
+      <Band
+        title="Fantasy Premier League fixtures and player stats"
+        lead="The next deadline, the easiest runs of fixtures and this week's price and transfer moves."
+        actions={
           <>
-            <span className="sr-only">FPL Stats: </span>
-            {gameweek.title}
+            <IntentLink href={PATHS.planner} className="btn btn-brand max-sm:flex-1 max-sm:px-3.5">
+              Plan my squad
+            </IntentLink>
+            <DeadlineLine deadline={deadline} />
           </>
-        ) : (
-          "Fantasy Premier League fixtures and player stats"
-        )
-      }
-      long={!gameweek}
-      lead={
-        gameweek
-          ? gameweek.lead || undefined
-          : "The next deadline, the easiest runs of fixtures and this week's price and transfer moves."
-      }
-      actions={
-        <>
-          <IntentLink href={PATHS.planner} className="btn btn-brand max-sm:flex-1 max-sm:px-3.5">
-            Plan my squad
-          </IntentLink>
-          {gameweek && (
-            <Link href={gameweek.path} prefetch={false} className="btn max-sm:flex-1 max-sm:px-3.5">
-              See the results
-            </Link>
-          )}
-          <p className="mt-2 flex basis-full items-start gap-2.5 text-[15px] md:mt-4 md:text-base">
-            <span className="mt-0.5">
-              <Clock />
-            </span>
-            {deadline ? (
-              <span className="flex flex-wrap gap-x-2.5">
-                <span>
-                  <span className="sr-only">Next deadline: </span>
-                  <time dateTime={deadline.time} className="font-bold">
-                    Gameweek {deadline.gameweek}, {deadline.label}
-                  </time>
-                  <LocalDeadline iso={deadline.time} />
-                </span>
-                {/* On a line of its own: its room is wider than its words, so a link beside it would move when they come. */}
-                <Countdown iso={deadline.time} className="basis-full" />
-                <IntentLink href={PATHS.briefing} className="font-bold underline decoration-white/50 underline-offset-[3px] hover:decoration-white">
-                  Deadline briefing
-                </IntentLink>
-                <IntentLink href={`${PATHS.briefing}#${REMINDERS_ID}`} className="font-bold underline decoration-white/50 underline-offset-[3px] hover:decoration-white">
-                  Get reminders
-                </IntentLink>
-              </span>
-            ) : (
-              "The season's last deadline has passed."
-            )}
-          </p>
-        </>
-      }
-      aside={gameweek && gameweek.topScorers.length > 0 ? <Podium gameweek={gameweek.gameweek} scorers={gameweek.topScorers} /> : undefined}
+        }
+      />
+    );
+  }
+  return (
+    <GameweekBand
+      overlap={gameweek.kpis.length > 0}
+      title={gameweek.title}
+      lead={gameweek.lead || undefined}
+      buttons={<SettledButtons gameweek={gameweek} />}
+      deadline={<DeadlineLine deadline={deadline} />}
+      aside={gameweek.topScorers.length > 0 ? <SettledScorers gameweek={gameweek} /> : undefined}
     />
   );
 }
+
+/**
+ * The same band while a gameweek is being played or its deadline is near,
+ * inside a <LiveTop>: it says how the gameweek is going, from the build and
+ * then from the feed. `settled` is the gameweek to be about until the next
+ * one's deadline; null when the site was built with one under way.
+ */
+export function LiveHeader({ settled }: { settled: HomeGameweek | null }) {
+  return (
+    <GameweekBand
+      overlap
+      title={<TopTitle settled={settled?.title} />}
+      lead={<TopLead settled={settled?.lead} />}
+      buttons={<TopButtons settled={settled && <SettledButtons gameweek={settled} />} />}
+      deadline={<TopDeadline />}
+      aside={<TopScorers settled={settled && settled.topScorers.length > 0 && <SettledScorers gameweek={settled} />} />}
+    />
+  );
+}
+
+/** The title is about the gameweek, so the crumb is all that tells a first visitor what the site is. */
+function GameweekBand({ overlap, title, lead, buttons, deadline, aside }: Record<"title" | "lead" | "buttons" | "deadline" | "aside", React.ReactNode> & { overlap: boolean }) {
+  return (
+    <Band
+      overlap={overlap}
+      crumb="Free Fantasy Premier League stats and tools"
+      title={
+        <>
+          <span className="sr-only">FPL Stats: </span>
+          {title}
+        </>
+      }
+      lead={lead}
+      actions={
+        <>
+          {buttons}
+          {deadline}
+        </>
+      }
+      aside={aside}
+    />
+  );
+}
+
+function SettledButtons({ gameweek }: { gameweek: HomeGameweek }) {
+  return (
+    <>
+      <IntentLink href={PATHS.planner} className="btn btn-brand max-sm:flex-1 max-sm:px-3.5">
+        Plan my squad
+      </IntentLink>
+      <Link href={gameweek.path} prefetch={false} className="btn max-sm:flex-1 max-sm:px-3.5">
+        See the results
+      </Link>
+    </>
+  );
+}
+
+const SettledScorers = ({ gameweek }: { gameweek: HomeGameweek }) => <Podium label={`Top scorers of Gameweek ${gameweek.gameweek}`} scorers={gameweek.topScorers} />;
 
 // ─── The figure strip ───────────────────────────────────────────────────────
 
@@ -454,12 +388,13 @@ function StoryGraphic({ story }: { story: HomeStory }) {
  * the next few story cards beside it. A recap of paragraphs gets the lead
  * card alone, with its first paragraph.
  */
-export function RecapPanel({ latest }: { latest: HomeRecap }) {
+/** `during`: another gameweek is being played, so the title says which one this is about. */
+export function RecapPanel({ latest, during }: { latest: HomeRecap; during?: boolean }) {
   const { recap, figures, lines, captain, stories } = latest;
   const text = captain?.text ?? (recap.body.kind === "paragraphs" ? lines[0]?.text : recap.summary);
   return (
     <section aria-labelledby="latest-recap" className={SECTION}>
-      <SectionHead id="latest-recap" title={latest.lastSeason ? "From last season" : "The story of the week"} note={`The AI recap of Gameweek ${recap.gameweek}, ${latest.seasonLabel}`} />
+      <SectionHead id="latest-recap" title={latest.lastSeason ? "From last season" : during ? `The story of Gameweek ${recap.gameweek}` : "The story of the week"} note={`The AI recap of Gameweek ${recap.gameweek}, ${latest.seasonLabel}`} />
       <div className={cn("grid gap-3 md:gap-[18px]", stories.length > 0 && "lg:grid-cols-[1.12fr_1fr]")}>
         <article className="panel flex min-w-0 flex-col px-4 py-[18px] md:p-7">
           <div className={cn("grid flex-1 items-center gap-4 md:gap-7", captain?.kit && "md:grid-cols-[1fr_216px]")}>
