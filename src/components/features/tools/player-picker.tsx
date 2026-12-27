@@ -230,7 +230,7 @@ export function PlayerPicker({
                   <span className="font-semibold text-fg">{formatTenths(p.price)}</span>
                   {withExpected && p.xp !== undefined && (
                     <span className={cn((sort === "xp" || three) && "font-semibold text-fg")}>
-                      {three ? `${(p.xp3 ?? 0).toFixed(1)} expected over ${data.projections!.gameweeks.length} gameweeks` : `${p.xp.toFixed(1)} expected`}
+                      {three ? `${(p.xp3 ?? 0).toFixed(1)} expected over ${data.projections!.gameweeks.length} gameweeks` : `${p.xp.toFixed(1)} expected pts`}
                       {p.own && ` (yours, site ${(three ? p.own.site.xp3 : p.own.site.xp).toFixed(1)})`}
                     </span>
                   )}

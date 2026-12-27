@@ -12,6 +12,7 @@ import { IMPORT_ERRORS, importedLines, planFromTeam, problemText, type TeamAnswe
 import type { PlannerState, PlayerLookup } from "@/lib/stats/tools";
 import { fetchTeam } from "./rivals-api";
 import { readTeamId, saveTeamId } from "./rivals-storage";
+import { TeamIdHelp } from "./team-id-help";
 
 type Status = { kind: "idle" } | { kind: "loading" } | { kind: "error"; text: string; field: boolean } | { kind: "loaded"; answer: TeamAnswer };
 
@@ -150,24 +151,20 @@ export function TeamImport({ season, players, plan, onImport, place = "planner" 
               </button>
             )}
           </form>
-          <p id={`${id}-help`} className="max-w-prose text-sm leading-normal text-subtle">
-            Your id is the number after <span className="font-[650] text-fg2">/entry/</span> in the address of your Points
-            page on the FPL website. You can paste the whole address. No password is needed, and the id is remembered
-            only in this browser.
-          </p>
+          {/* Before the steps: under them it would be behind a phone's tab bar. */}
+          {error && (
+            <p id={`${id}-error`} role="alert" className="flex gap-2 rounded-[14px] bg-sunk px-3.5 py-3 text-[15px] font-[650] text-danger">
+              <span aria-hidden>✕</span>
+              <span>{error.text}</span>
+            </p>
+          )}
+          <TeamIdHelp id={`${id}-help`}>The id is remembered only in this browser.</TeamIdHelp>
         </>
       )}
 
       <p role="status" className={status.kind === "loading" ? "text-[15px] text-fg2" : "sr-only"}>
         {status.kind === "loading" ? "Reading your team from FPL…" : ""}
       </p>
-
-      {error && (
-        <p id={`${id}-error`} role="alert" className="flex gap-2 rounded-[14px] bg-sunk px-3.5 py-3 text-[15px] font-[650] text-danger">
-          <span aria-hidden>✕</span>
-          <span>{error.text}</span>
-        </p>
-      )}
 
       {loaded && (
         <div className="flex flex-col gap-1.5 text-[15px]">

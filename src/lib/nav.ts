@@ -46,6 +46,21 @@ export interface NavGameweeks {
  */
 export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, teams, opinions, topManagers = false }: NavGameweeks): NavSection[] {
   return [
+    // First, because the phone's tab bar has Fixtures, Players and Live but no tools.
+    {
+      id: "tools",
+      label: "Tools",
+      href: PATHS.tools,
+      links: [
+        { label: "Squad planner", href: PATHS.planner },
+        { label: "Compare players", href: PATHS.compare },
+        { label: "Mini-league hub", href: PATHS.rivals },
+        { label: "Chip planner", href: PATHS.chips },
+        { label: "Captain comparison", href: PATHS.captain },
+        { label: "Your season", href: PATHS.season },
+        { label: "All tools", href: PATHS.tools },
+      ],
+    },
     {
       id: "fixtures",
       label: "Fixtures",
@@ -88,21 +103,7 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
           ? [{ label: `Team of the week (GW${teamOfTheWeek})`, href: `${gameweekPath(season, teamOfTheWeek)}#team-of-the-week` }]
           : []),
         { label: "All gameweeks", href: PATHS.gameweeks },
-        { label: "How points work", href: PATHS.points },
-      ],
-    },
-    {
-      id: "tools",
-      label: "Tools",
-      href: PATHS.tools,
-      links: [
-        { label: "Squad planner", href: PATHS.planner },
-        { label: "Compare players", href: PATHS.compare },
-        { label: "Mini-league hub", href: PATHS.rivals },
-        { label: "Chip planner", href: PATHS.chips },
-        { label: "Captain comparison", href: PATHS.captain },
-        { label: "Your season", href: PATHS.season },
-        { label: "All tools", href: PATHS.tools },
+        { label: "Points and terms explained", href: PATHS.points },
       ],
     },
     ...(recaps

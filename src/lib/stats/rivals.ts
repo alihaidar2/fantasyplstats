@@ -11,7 +11,7 @@ import { countOwnership, type OwnershipRow } from "../creators/team-stats";
 export const MAX_TEAMS = 20;
 
 export const API_ERRORS = {
-  bad_request: "That isn't a team id. It's the number in your team's address on the FPL site.",
+  bad_request: "That isn't a team id. It's a number, not your team's name: the steps on this page show where to find it.",
   not_found: "FPL has no team with that id. Check the number and try again.",
   no_team_yet: "This team hasn't played a gameweek yet, so there is nothing to compare.",
   not_in_league: "This team isn't in that league. Look the team up again and pick a league.",

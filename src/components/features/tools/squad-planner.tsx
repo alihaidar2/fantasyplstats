@@ -212,6 +212,12 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
     focusNext.current = null;
   });
 
+  // His actions rise over the foot of the window: if they would cover the shirt just picked, the page moves up by as much.
+  React.useEffect(() => {
+    if (selected === null) return;
+    document.querySelector(`[data-slot="${CSS.escape(selected)}"]`)?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
+  }, [selected]);
+
   const change = (next: PlannerState, say: Note | null = null) => {
     setPlan(next);
     setNote(say);
@@ -491,7 +497,8 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
   const squadSection = (
     <section
       aria-labelledby="squad-heading"
-      className="flex min-w-0 scroll-mt-4 flex-col max-sm:-mx-2.5"
+      // With a player picked, his actions stand over the foot of the pitch: a shirt that takes the keyboard stops above them.
+      className={cn("flex min-w-0 scroll-mt-4 flex-col max-sm:-mx-2.5", selectedSlot && "[&_[data-slot]]:scroll-mb-42")}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || selected === null) return;
         focusNext.current = selected;
@@ -553,7 +560,11 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
       <div
         role="group"
         aria-label={selectedPlayer ? `Actions for ${selectedPlayer.name}` : "Actions for the selected player"}
-        className="panel mt-3 flex min-h-[4.5rem] flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[20px]! px-3 py-2.5 max-sm:mx-2.5"
+        className={cn(
+          "panel mt-3 flex min-h-[4.5rem] flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[20px]! px-3 py-2.5 max-sm:mx-2.5",
+          // Its place is under the bench, often below the window. While a player is picked it stays in sight, over the phone's tab bar.
+          selectedSlot && "sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 nav:bottom-4",
+        )}
       >
         {selectedSlot && selectedPlayer ? (
           <>
@@ -785,6 +796,11 @@ function Planner({ data: site, news, deadlines }: Readonly<{ data: ToolsData; ne
                       );
                     })}
                   </ul>
+                )}
+                {plan.transfers.length > 0 && (
+                  <p className="border-t border-row-line py-2.5 text-sm text-subtle">
+                    This is only a plan. To make it real, make the same transfer in FPL before the deadline.
+                  </p>
                 )}
               </section>
             )}
