@@ -30,11 +30,11 @@ export interface NavGameweeks {
   teamOfTheWeek: number | null;
   /** Whether any recap is published; the Recap item is left out until one is. */
   recaps: boolean;
-  /** Whether any creator calls are captured; the Creator calls item is left out until some are. */
+  /** Whether any creator calls are captured; the Podcast calls item is left out until some are. */
   creators: boolean;
-  /** Whether the tracked managers' teams are fetched; the Elite teams item is left out until they are. */
+  /** Whether the tracked managers' teams are fetched; the Elite managers' teams item is left out until they are. */
   teams: boolean;
-  /** Whether the top managers' group counts are there; the Top managers item is left out until they are. */
+  /** Whether the top managers' group counts are there; the What the top 1,000 own item is left out until they are. */
   topManagers?: boolean;
   /** Whether at least two sources have a view on the next gameweek; the Second opinions item is left out otherwise. */
   opinions?: boolean;
@@ -113,12 +113,13 @@ export function buildNav({ season, latest, teamOfTheWeek, recaps, creators, team
       ? [
           {
             id: "creators" as const,
-            label: "Creators",
+            // One name for three pages a newcomer can't tell apart; each label says what its page holds.
+            label: "Experts",
             href: creators ? PATHS.creators : teams ? PATHS.creatorTeams : PATHS.topManagers,
             links: [
-              ...(creators ? [{ label: "Creator calls", href: PATHS.creators }] : []),
-              ...(teams ? [{ label: "Elite teams", href: PATHS.creatorTeams }] : []),
-              ...(topManagers ? [{ label: "Top managers", href: PATHS.topManagers }] : []),
+              ...(creators ? [{ label: "Podcast calls", href: PATHS.creators }] : []),
+              ...(teams ? [{ label: "Elite managers' teams", href: PATHS.creatorTeams }] : []),
+              ...(topManagers ? [{ label: "What the top 1,000 own", href: PATHS.topManagers }] : []),
             ],
           },
         ]
