@@ -169,7 +169,7 @@ function NextMatch({ round }: Readonly<{ round: Round }>) {
       {next && phase === "locked" ? (
         <>
           <p className="text-[15px] text-subtle">First match</p>
-          <p className="mt-3 flex items-center gap-4 text-[26px] font-[850] tracking-[-0.04em] md:gap-6 md:text-[34px]">
+          <p className="mt-3 flex items-center gap-2.5 text-[26px] whitespace-nowrap min-[24rem]:gap-4 font-[850] tracking-[-0.04em] md:gap-6 md:text-[34px]">
             <Shirt club={next.home} size={56} />
             <span>
               {next.home} <span className="text-lg font-[650] text-subtle">v</span> {next.away}
@@ -189,7 +189,7 @@ function NextMatch({ round }: Readonly<{ round: Round }>) {
 export function TopScorers({ settled }: Settled) {
   const { round, players } = useTop();
   const scorers = players?.scorers ?? [];
-  const caption = round ? (scorers.length > 0 ? "Top scorers so far, with provisional bonus" : "") : "Top scorers";
+  const caption = round ? (scorers.length > 0 ? `Top scorers so far${round.phase === "live" || !round.bonusIn ? ", with provisional bonus" : ""}` : "") : "Top scorers";
   return (
     <>
       {/* As tall as the three cards. */}

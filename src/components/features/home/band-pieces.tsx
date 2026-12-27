@@ -86,7 +86,15 @@ export function Podium({ label, scorers, live }: { label: string; scorers: reado
             className="max-md:rounded-2xl max-md:[&_svg]:h-14 max-md:[&_svg]:w-[58px]"
             sub={
               <span className={`block min-h-[3.4rem] md:min-h-9 ${live ? "max-h-[3.4rem] overflow-hidden md:max-h-9" : ""}`}>
-                {p.clubName || p.team}
+                {live ? (
+                  // The code on a very small screen, so that what the points came from is never cut short.
+                  <>
+                    <span className="max-[24rem]:hidden">{p.clubName || p.team}</span>
+                    <span className="min-[24rem]:hidden">{p.team}</span>
+                  </>
+                ) : (
+                  p.clubName || p.team
+                )}
                 {p.detail && `, ${p.detail}`}
               </span>
             }
