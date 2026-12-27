@@ -283,6 +283,8 @@ export default function SiteNav({
                 <span className="sr-only">Deadline briefing, next deadline: </span>
                 <time dateTime={deadline.time} title={`Gameweek ${deadline.gameweek} deadline: ${deadline.label}`}>
                   GW{deadline.gameweek} {deadline.short}
+                  <span className="uk"> UK</span>
+                  <span className="sr-only"> time</span>
                 </time>
               </>
             ) : (

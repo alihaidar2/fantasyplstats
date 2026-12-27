@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { DeadlineRows, ZoneScript, type DeadlineRow } from "@/components/common/local-time";
 import { DEADLINES_ID, PATHS, REMINDERS_ID } from "@/lib/site";
 import type { PlannerFixture, PlannerWeek, SchedulePlanner, TeamRef } from "@/lib/stats/matches";
 import { Card, Club, Group, md } from "./md";
@@ -158,13 +159,14 @@ export function PlannerGrid({ planner }: Readonly<{ planner: SchedulePlanner }>)
 
 /** Every deadline still to come: the list the calendar feed holds, for people who only want to look. */
 export function Deadlines({ planner }: Readonly<{ planner: SchedulePlanner }>) {
+  const rows: DeadlineRow[] = planner.weeks.map((w) => [w.gameweek, w.deadline?.replace(" UK time", "") ?? null, w.deadlineTime, w.matches]);
   return (
     <Card
       id={DEADLINES_ID}
       title="Every FPL deadline still to come"
       note={
         <>
-          In UK time. FPL moves later ones when matches are moved.{" "}
+          In UK time, with your own time under it where that differs. FPL moves later ones when matches are moved.{" "}
           <Link href={`${PATHS.briefing}#${REMINDERS_ID}`} prefetch={false} className="font-[650] text-brand hover:underline">
             Get them in your calendar
           </Link>
@@ -176,6 +178,7 @@ export function Deadlines({ planner }: Readonly<{ planner: SchedulePlanner }>) {
         </>
       }
     >
+      <ZoneScript deadlines={rows.flatMap(([, , iso]) => iso ?? [])} />
       <table className="tbl max-w-[560px]">
         <caption className="sr-only">Fantasy Premier League deadlines still to come, in UK time</caption>
         <thead>
@@ -194,15 +197,7 @@ export function Deadlines({ planner }: Readonly<{ planner: SchedulePlanner }>) {
           </tr>
         </thead>
         <tbody>
-          {planner.weeks.map((w) => (
-            <tr key={w.gameweek}>
-              <th scope="row" className="border-t border-row-line text-fg">
-                {w.gameweek}
-              </th>
-              <td>{w.deadline && w.deadlineTime ? <time dateTime={w.deadlineTime}>{w.deadline.replace(" UK time", "")}</time> : "Not set"}</td>
-              <td className="num">{w.matches}</td>
-            </tr>
-          ))}
+          <DeadlineRows rows={rows} />
         </tbody>
       </table>
     </Card>

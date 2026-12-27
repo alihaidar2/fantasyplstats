@@ -878,6 +878,20 @@
       font-size: 0;
     }
   }
+  /*
+   * "UK" after the deadline's time, 22 px wide: always read out, and seen where
+   * the widest deadline ("GW28 Wed 20:00") leaves room for it beside a
+   * scrollbar. Phones of 390 to 429 px have none (the logo's name is back
+   * there), nor has an installed site's bar on a small phone (the way back).
+   */
+  .deadline .uk {
+    @apply sr-only;
+  }
+  @media ((22.5rem <= width < 24.375rem) and (display-mode: browser)) or (26.875rem <= width < 30rem) or (31.25rem <= width < 77.5rem) or (width >= 81.25rem) {
+    .deadline .uk {
+      @apply not-sr-only;
+    }
+  }
   /* The phone menu: every section's links, 48 px rows. */
   .nav-panel {
     @apply absolute inset-x-0 top-full h-[calc(100dvh-4rem)] overflow-y-auto bg-canvas px-4 pt-4 pb-32 text-fg md:h-[calc(100dvh-76px)] md:px-8;

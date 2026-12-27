@@ -1,0 +1,22 @@
+/*
+ * The home page's order until the page is running (home-order.tsx): the HTML
+ * has the tools first, and with a saved squad (data-squad on <html>, set
+ * before the first paint) they are painted last, where they are then moved.
+ */
+.order {
+  display: flex;
+  flex-direction: column;
+}
+.order > * {
+  min-width: 0;
+}
+:global(html[data-squad]) .waiting > .tools {
+  order: 1;
+}
+:global(html[data-squad]) .waiting > .end {
+  order: 2;
+}
+/* On a slow connection the tools arrive before what goes above them: they wait for it, rather than be pushed down. */
+:global(html[data-squad]) .waiting:not(:has(> .end)) > .tools {
+  display: none;
+}

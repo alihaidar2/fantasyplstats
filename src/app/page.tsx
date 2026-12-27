@@ -13,7 +13,9 @@ import {
   ToolsPanel,
   TransfersPanel,
 } from "@/components/features/home/home-dashboard";
+import { ZoneScript } from "@/components/common/local-time";
 import { AboutSite } from "@/components/features/home/about-site";
+import { HomeOrder } from "@/components/features/home/home-order";
 import { ScoresPanel } from "@/components/features/home/scores-panel";
 import { HomeSquad } from "@/components/features/squad/home-squad";
 import { SquadLine } from "@/components/features/squad/squad-line";
@@ -41,7 +43,8 @@ export const metadata: Metadata = homeMetadata;
 // matches. Then the latest AI recap as "The story of the week", the most
 // transferred-in players, the easiest fixtures, the highest expected points
 // beside the price moves, the chips
-// played beside the elite managers' moves, and the tools. With no recap
+// played beside the elite managers' moves, and the tools. A visitor with no
+// saved squad gets the tools before the recap (HomeOrder). With no recap
 // published yet the story is left out and the rest stays; the elite moves
 // need the tracked managers' teams; before the season starts the page opens
 // on the next deadline.
@@ -58,9 +61,38 @@ export default function Home() {
   const expected = (projections ? projectionRows(snapshot, projections, HOME_LIST) : []).map((p) => ({ ...p, availability: availabilityOf(players.get(p.id)!) }));
   const built = { season: seasonOf(snapshot), at: generatedAt };
 
+  const tools = <ToolsPanel deadline={deadline} />;
+  const story = (
+    <>
+      {latest && <RecapPanel latest={latest} />}
+      <TransfersPanel players={thisWeek.mostTransferredIn} data={thisWeek} built={built} />
+      <section aria-labelledby="plan" className={SECTION}>
+        <SectionHead
+          id="plan"
+          title={deadline ? `Plan for Gameweek ${deadline.gameweek}` : "Fixtures and prices"}
+          note={expected.length > 0 ? "Kind runs, expected points and price moves" : deadline ? "Who has a kind run, and whose price just moved" : "Whose price just moved"}
+        />
+        <div className="grid gap-3 md:gap-[18px]">
+          <FixturesPanel data={thisWeek} />
+          <ExpectedAndPrices rows={expected} gameweek={projections?.gameweek ?? null} data={thisWeek} built={built} />
+        </div>
+      </section>
+      {(gameweek || elite) && (
+        <section aria-labelledby="managers" className={SECTION}>
+          <SectionHead id="managers" title="How managers played it" note={gameweek ? `Gameweek ${gameweek.gameweek}` : undefined} />
+          <div className={cn("grid gap-3 md:gap-[18px]", gameweek && elite && "lg:grid-cols-2")}>
+            {gameweek && <ChipsPanel gameweek={gameweek} wide={!elite} />}
+            {elite && <EliteMovesPanel moves={elite} kits={playerKits(snapshot.bootstrap)} />}
+          </div>
+        </section>
+      )}
+    </>
+  );
+
   return (
     <>
       <JsonLd data={websiteJsonLd()} />
+      {deadline && <ZoneScript deadlines={[deadline.time]} />}
       <HomeHeader gameweek={gameweek} deadline={deadline} />
       {gameweek && <KpiTiles gameweek={gameweek} />}
       {deadline && (
@@ -84,30 +116,18 @@ export default function Home() {
           matchPages={builtMatchIds(snapshot, [scores, scores + 1])}
         />
       )}
-      {latest && <RecapPanel latest={latest} />}
-      <TransfersPanel players={thisWeek.mostTransferredIn} data={thisWeek} built={built} />
-      <section aria-labelledby="plan" className={SECTION}>
-        <SectionHead
-          id="plan"
-          title={deadline ? `Plan for Gameweek ${deadline.gameweek}` : "Fixtures and prices"}
-          note={expected.length > 0 ? "Kind runs, expected points and price moves" : deadline ? "Who has a kind run, and whose price just moved" : "Whose price just moved"}
-        />
-        <div className="grid gap-3 md:gap-[18px]">
-          <FixturesPanel data={thisWeek} />
-          <ExpectedAndPrices rows={expected} gameweek={projections?.gameweek ?? null} data={thisWeek} built={built} />
-        </div>
-      </section>
-      {(gameweek || elite) && (
-        <section aria-labelledby="managers" className={SECTION}>
-          <SectionHead id="managers" title="How managers played it" note={gameweek ? `Gameweek ${gameweek.gameweek}` : undefined} />
-          <div className={cn("grid gap-3 md:gap-[18px]", gameweek && elite && "lg:grid-cols-2")}>
-            {gameweek && <ChipsPanel gameweek={gameweek} wide={!elite} />}
-            {elite && <EliteMovesPanel moves={elite} kits={playerKits(snapshot.bootstrap)} />}
-          </div>
-        </section>
+      {deadline ? (
+        <HomeOrder season={seasonOf(snapshot)} tools={tools} end={<AboutSite />}>
+          {story}
+        </HomeOrder>
+      ) : (
+        // No more teams to get ready this season.
+        <>
+          {story}
+          {tools}
+          <AboutSite />
+        </>
       )}
-      <ToolsPanel deadline={deadline} />
-      <AboutSite />
     </>
   );
 }
