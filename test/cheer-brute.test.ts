@@ -56,14 +56,14 @@ const CHIPS = [null, null, null, null, "3xc", "bboost", "freehit", "wildcard"];
 function makeLeague(size: number, sample: Sample, next: () => number) {
   const played = new Set(sample.live.elements.filter((e) => e.stats.minutes > 0).map((e) => e.id));
   const pick = <T,>(from: readonly T[]) => from[Math.floor(next() * from.length)];
-  // A small pool, so teams share players; half of it are players who played, so the others can be absent or still to come.
+  // A small pool, so teams share players: from every club in turn, so each match has some, those who played first, and then some who never did, so there are armbands to pass on and substitutes to bring on.
   const pool = (pos: number, n: number) => {
     const all = bootstrap.elements.filter((e) => e.element_type === pos);
-    const yes = all.filter((e) => played.has(e.id)).slice(0, Math.ceil(n * 0.6));
-    const no = all.filter((e) => !played.has(e.id)).filter((_, i) => i % 7 === 0).slice(0, n - yes.length);
-    return [...yes, ...no].map((e) => e.id);
+    const turn = (e: (typeof all)[number]) => all.filter((o) => o.team === e.team && (Number(played.has(o.id)) > Number(played.has(e.id)) || (played.has(o.id) === played.has(e.id) && o.id < e.id))).length;
+    const absent = all.filter((e) => !played.has(e.id)).filter((_, i) => i % 9 === 0).slice(0, Math.ceil(n / 4));
+    return [...new Set([...[...all].sort((a, b) => turn(a) - turn(b) || a.team - b.team).slice(0, n), ...absent].map((e) => e.id))];
   };
-  const pools = { 1: pool(1, 6), 2: pool(2, 14), 3: pool(3, 16), 4: pool(4, 9) };
+  const pools = { 1: pool(1, 22), 2: pool(2, 30), 3: pool(3, 30), 4: pool(4, 22) };
   const some = (pos: 1 | 2 | 3 | 4, n: number) => {
     const chosen = new Set<number>();
     while (chosen.size < n) chosen.add(pick(pools[pos]));
@@ -131,9 +131,9 @@ function withEvent(sample: Sample, id: number, change: (stats: Mutable<EventLive
   const before = lines.stats.find((l) => l.identifier === "minutes")?.value ?? 0;
   if (before < minutes) {
     player.stats.minutes += minutes - before;
-    lines.stats = [...lines.stats.filter((l) => l.identifier !== "minutes"), { identifier: "minutes", value: minutes, points: 0, points_modification: 0 }];
+    lines.stats = [...lines.stats.filter((l) => l.identifier !== "minutes"), { identifier: "minutes", value: minutes, points: 0 }];
   }
-  lines.stats.push({ identifier: name, value: 1, points, points_modification: 0 });
+  lines.stats.push({ identifier: name, value: 1, points });
   return next;
 }
 
@@ -154,7 +154,7 @@ function read(sentence: string, subject: string) {
   if (body === "changes nothing for you") return { named, counted, nothing: true };
   let sign = 0;
   let size = 0;
-  const token = /(gains you nothing on|costs you nothing against|changes nothing against|gains you|costs you)|(\d+) (?:on|against)|the other (\d+)|(\d+) (?:rivals|more)|(T\d+)|(,| and )/gy;
+  const token = /(gains you nothing on|costs you nothing against|changes nothing against|gains you|costs you)|(\d+) (?:on|against)|the other (\d+)|(\d+) (?:rivals|more)|(T\d+)|(,|and)/gy;
   let found: RegExpExecArray | null;
   let at = 0;
   while ((found = token.exec(body))) {

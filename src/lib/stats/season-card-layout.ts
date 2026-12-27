@@ -115,12 +115,12 @@ export function fit(text: string, sizes: readonly number[], font: Omit<Font, "si
 
 // ─── The card ───────────────────────────────────────────────────────────────
 
-const PAD = 60;
-const INNER = CARD_WIDTH - 2 * PAD;
-const GAP = 16;
-const TILE_PAD = 28;
+export const PAD = 60;
+export const INNER = CARD_WIDTH - 2 * PAD;
+export const GAP = 16;
+export const TILE_PAD = 28;
 /** Geist's capitals and figures are about this share of the size. */
-const CAP = 0.71;
+export const CAP = 0.71;
 
 const TILE_HEIGHT = 164;
 const BEST_HEIGHT = 86;
@@ -131,21 +131,25 @@ const TILE_ROOM = 60;
 const BEST_ROOM = 24;
 const CHART_ROOM = 190;
 
-export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
-  const ops: Op[] = [];
+/** What the green band at the top of a picture says. */
+export interface CardBand {
+  example: boolean;
+  /** The small line beside the site's mark; the big line when there is no team. */
+  title: string;
+  /** The big line: a team's name, or null to put the title there. */
+  team: string | null;
+  /** The line under it. */
+  counted: string;
+  /** Figures across the band's foot. */
+  stats: readonly { value: string; label: string }[];
+}
+
+const textOp = (measure: Measure, ops: Op[]) => (value: string, x: number, y: number, font: Font, fill: string, align: "left" | "center" | "right" = "left") =>
+  void ops.push({ kind: "text", text: value, x, y, font, fill, align, rtl: readsRight(value), width: measure(value, font) });
+
+/** The band's words: how tall they are, and where they go in a band of a given height (in its middle). Shared by every picture. */
+export function layoutBand(card: CardBand, measure: Measure): { height: number; place: (band: number) => Op[] } {
   const C = CARD_COLOURS;
-  const text = (value: string, x: number, y: number, font: Font, fill: string, align: "left" | "center" | "right" = "left") =>
-    ops.push({ kind: "text", text: value, x, y, font, fill, align, rtl: readsRight(value), width: measure(value, font) });
-
-  // ── How tall each part is ──
-  const rows: CardFigure[][] = [];
-  for (let i = 0; i < card.figures.length; i += 2) rows.push(card.figures.slice(i, i + 2));
-  const site = { size: 44, weight: 850, track: -0.035 };
-  const siteWidth = 46 + 16 + measure("fantasyplstats.com", site);
-  const note = fit(card.note, [24, 23, 22], { weight: 500 }, INNER - siteWidth - 40, 3, measure);
-  const footer = 24 + Math.max(46, note.lines.length * NOTE_LINE) + 28;
-
-  // The band's words are placed from its top, then moved down to its middle.
   const heading = card.team ?? card.title;
   const nameFont = { weight: 850, track: -0.035 };
   const oneLine = fit(heading, [104, 96, 88, 80, 72, 64], nameFont, INNER, 1, measure);
@@ -155,7 +159,84 @@ export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
   const nameHeight = (name.lines.length - 1) * nameLine + name.font.size * CAP;
   const topRow = 48;
   const statsHeight = card.stats.length ? 44 + 64 * CAP + 16 + 28 : 0;
-  const bandText = topRow + 40 + nameHeight + 26 + 30 + statsHeight;
+  const height = topRow + 40 + nameHeight + 26 + 30 + statsHeight;
+  const place = (band: number) => {
+    const ops: Op[] = [];
+    const text = textOp(measure, ops);
+    // The band's words are placed from its top, then moved down to its middle.
+    let y = (band - height) / 2;
+    const top = y;
+    ops.push({ kind: "mark", x: PAD, y, size: topRow, fill: WHITE, bars: C.grass });
+    let right = CARD_WIDTH - PAD;
+    if (card.example) {
+      const label = "EXAMPLE: made-up team";
+      const font = { size: 28, weight: 800 };
+      const w = measure(label, font) + 40;
+      right -= w;
+      ops.push({ kind: "rect", x: right, y: top - 2, w, h: 52, r: 16, fill: EXAMPLE_FILL });
+      text(label, right + 20, top + 24 + (28 * CAP) / 2, font, C.fg);
+    }
+    const over = card.team === null ? "fantasyplstats.com" : card.title;
+    const overWidth = right - (card.example ? 24 : 0) - (PAD + topRow + 18);
+    const overFont = fit(over, [32, 30, 28, 26], { weight: 700, track: -0.01 }, overWidth, 1, measure);
+    text(overFont.lines[0], PAD + topRow + 18, top + topRow / 2 + (32 * CAP) / 2, overFont.font, WHITE);
+    y += topRow + 40 + name.font.size * CAP;
+    name.lines.forEach((line, i) => text(line, PAD, y + i * nameLine, name.font, WHITE));
+    y += (name.lines.length - 1) * nameLine + 26 + 28;
+    text(card.counted, PAD, y, { size: 30, weight: 500 }, ON_GRASS);
+    if (card.stats.length) {
+      y += 2 + 44 + 64 * CAP;
+      // As wide as their words need, so a long rank takes room from a short total.
+      const gap = 40;
+      const natural = card.stats.map((s) => Math.max(measure(s.value, { size: 64, weight: 850, track: -0.04 }), measure(s.label, { size: 28, weight: 500 })));
+      const scale = Math.min(1, (INNER - gap * (natural.length - 1)) / natural.reduce((a, b) => a + b, 0));
+      const spare = scale < 1 ? 0 : (INNER - gap * (natural.length - 1) - natural.reduce((a, b) => a + b, 0)) / 3;
+      let x = PAD;
+      card.stats.forEach((s, i) => {
+        const w = natural[i] * scale;
+        text(s.value, x, y, fit(s.value, [64, 58, 52, 46, 40], { weight: 850, track: -0.04 }, w, 1, measure).font, WHITE);
+        const label = fit(s.label, [28, 26, 24, 22], { weight: 500 }, w, 1, measure);
+        text(label.lines[0], x, y + 16 + 28 * 0.8, label.font, ON_GRASS);
+        x += w + gap + spare;
+      });
+    }
+    return ops;
+  };
+  return { height, place };
+}
+
+/** The foot: the site's mark and address, and a note beside them. Shared by every picture. */
+export function layoutFoot(noteText: string, measure: Measure): { height: number; place: (y: number) => Op[] } {
+  const C = CARD_COLOURS;
+  const site = { size: 44, weight: 850, track: -0.035 };
+  const siteWidth = 46 + 16 + measure("fantasyplstats.com", site);
+  const note = fit(noteText, [24, 23, 22], { weight: 500 }, INNER - siteWidth - 40, 3, measure);
+  const place = (top: number) => {
+    const ops: Op[] = [];
+    const text = textOp(measure, ops);
+    const y = top + 24;
+    ops.push({ kind: "mark", x: PAD, y, size: 46, fill: C.grass, bars: WHITE });
+    text("fantasyplstats.com", PAD + 46 + 16, y + 23 + (site.size * CAP) / 2, site, C.brand);
+    // Beside the address, and level with its middle when it is shorter.
+    const noteTop = y + Math.max(0, 46 - note.lines.length * NOTE_LINE) / 2;
+    note.lines.forEach((line, i) => text(line, PAD + siteWidth + 40, noteTop + 22 + i * NOTE_LINE, note.font, C.subtle));
+    return ops;
+  };
+  return { height: 24 + Math.max(46, note.lines.length * NOTE_LINE) + 28, place };
+}
+
+export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
+  const ops: Op[] = [];
+  const C = CARD_COLOURS;
+  const text = textOp(measure, ops);
+
+  // ── How tall each part is ──
+  const rows: CardFigure[][] = [];
+  for (let i = 0; i < card.figures.length; i += 2) rows.push(card.figures.slice(i, i + 2));
+  const foot = layoutFoot(card.note, measure);
+  const footer = foot.height;
+  const words = layoutBand(card, measure);
+  const bandText = words.height;
   let band = 44 + bandText + 42;
 
   const parts = [rows.length > 0, card.bests.length > 0, card.chart.length > 0].filter(Boolean).length;
@@ -174,44 +255,8 @@ export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
   // ── The band ──
   ops.push({ kind: "rect", x: 0, y: 0, w: CARD_WIDTH, h: CARD_HEIGHT, fill: C.bg });
   ops.push({ kind: "grass", x: 0, y: 0, w: CARD_WIDTH, h: band });
-  let y = (band - bandText) / 2;
-  const top = y;
-  ops.push({ kind: "mark", x: PAD, y, size: topRow, fill: WHITE, bars: C.grass });
-  let right = CARD_WIDTH - PAD;
-  if (card.example) {
-    const label = "EXAMPLE: made-up team";
-    const font = { size: 28, weight: 800 };
-    const w = measure(label, font) + 40;
-    right -= w;
-    ops.push({ kind: "rect", x: right, y: top - 2, w, h: 52, r: 16, fill: EXAMPLE_FILL });
-    text(label, right + 20, top + 24 + (28 * CAP) / 2, font, C.fg);
-  }
-  const over = card.team === null ? "fantasyplstats.com" : card.title;
-  const overWidth = right - (card.example ? 24 : 0) - (PAD + topRow + 18);
-  const overFont = fit(over, [32, 30, 28, 26], { weight: 700, track: -0.01 }, overWidth, 1, measure);
-  text(overFont.lines[0], PAD + topRow + 18, top + topRow / 2 + (32 * CAP) / 2, overFont.font, WHITE);
-  y += topRow + 40 + name.font.size * CAP;
-  name.lines.forEach((line, i) => text(line, PAD, y + i * nameLine, name.font, WHITE));
-  y += (name.lines.length - 1) * nameLine + 26 + 28;
-  text(card.counted, PAD, y, { size: 30, weight: 500 }, ON_GRASS);
-  if (card.stats.length) {
-    y += 2 + 44 + 64 * CAP;
-    // As wide as their words need, so a long rank takes room from a short total.
-    const gap = 40;
-    const natural = card.stats.map((s) => Math.max(measure(s.value, { size: 64, weight: 850, track: -0.04 }), measure(s.label, { size: 28, weight: 500 })));
-    const scale = Math.min(1, (INNER - gap * (natural.length - 1)) / natural.reduce((a, b) => a + b, 0));
-    const spare = scale < 1 ? 0 : (INNER - gap * (natural.length - 1) - natural.reduce((a, b) => a + b, 0)) / 3;
-    let x = PAD;
-    card.stats.forEach((s, i) => {
-      const w = natural[i] * scale;
-      text(s.value, x, y, fit(s.value, [64, 58, 52, 46, 40], { weight: 850, track: -0.04 }, w, 1, measure).font, WHITE);
-      const label = fit(s.label, [28, 26, 24, 22], { weight: 500 }, w, 1, measure);
-      text(label.lines[0], x, y + 16 + 28 * 0.8, label.font, ON_GRASS);
-      x += w + gap + spare;
-    });
-  }
-
-  y = band;
+  ops.push(...words.place(band));
+  let y = band;
 
   // ── The four figures ──
   if (rows.length) {
@@ -311,11 +356,6 @@ export function layoutSeasonCard(card: SeasonCard, measure: Measure): Op[] {
   }
 
   // ── The foot ──
-  y += 24;
-  ops.push({ kind: "mark", x: PAD, y, size: 46, fill: C.grass, bars: WHITE });
-  text("fantasyplstats.com", PAD + 46 + 16, y + 23 + (site.size * CAP) / 2, site, C.brand);
-  // Beside the address, and level with its middle when it is shorter.
-  const noteTop = y + Math.max(0, 46 - note.lines.length * NOTE_LINE) / 2;
-  note.lines.forEach((line, i) => text(line, PAD + siteWidth + 40, noteTop + 22 + i * NOTE_LINE, note.font, C.subtle));
+  ops.push(...foot.place(y));
   return ops;
 }

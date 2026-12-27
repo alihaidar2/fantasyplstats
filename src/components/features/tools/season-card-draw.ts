@@ -1,8 +1,11 @@
-// Draws the season card on a canvas, in the browser, and gives it back as a
-// PNG. Loaded only when a visitor asks for the picture (season-card.tsx).
-// What goes where is season-card-layout.ts's; this only paints it.
+// Draws the site's shareable pictures (the season card and the Mini-league
+// hub's "who to cheer for") on a canvas, in the browser, and gives them back
+// as a PNG. Loaded only when a visitor asks for a picture (picture-maker.tsx).
+// What goes where is the layout files'; this only paints it.
 
-import { CARD_COLOURS, CARD_HEIGHT, CARD_WIDTH, layoutSeasonCard, type Font, type Op } from "@/lib/stats/season-card-layout";
+import type { CheerCard } from "@/lib/stats/cheer-card";
+import { layoutCheerCard } from "@/lib/stats/cheer-card-layout";
+import { CARD_COLOURS, CARD_HEIGHT, CARD_WIDTH, layoutSeasonCard, type Font, type Measure, type Op } from "@/lib/stats/season-card-layout";
 import type { SeasonCard } from "@/lib/stats/season-card";
 
 /** The site draws with the fonts it has if these take longer. */
@@ -89,8 +92,12 @@ function setFont(context: CanvasRenderingContext2D, font: Font, family: string) 
   if ("letterSpacing" in context) context.letterSpacing = `${(font.track ?? 0) * font.size}px`;
 }
 
-/** Null when the browser can't make a picture (no canvas, or it is blocked). */
-export async function drawSeasonCard(card: SeasonCard): Promise<Blob | null> {
+/**
+ * Any of the site's pictures: `layout` places it given the canvas's own measure, and `words` is the text
+ * it will draw, for the fonts to be fetched first. Null when the browser can't make a picture (no canvas,
+ * or it is blocked).
+ */
+export async function drawPicture(layout: (measure: Measure) => Op[], words: string): Promise<Blob | null> {
   const canvas = document.createElement("canvas");
   canvas.width = CARD_WIDTH;
   canvas.height = CARD_HEIGHT;
@@ -99,11 +106,10 @@ export async function drawSeasonCard(card: SeasonCard): Promise<Blob | null> {
 
   // The page's own font stack: Geist, its Latin Extended half, then the system's fonts for everything else.
   const family = getComputedStyle(document.body).fontFamily;
-  const words = [card.title, card.team, ...card.bests.map((b) => b.name), "−…"].filter(Boolean).join(" ");
   // A canvas doesn't wait for a font, and doesn't ask for one it isn't drawing with yet.
-  await Promise.race([document.fonts.load(`700 40px ${family}`, `${words} Gameweek 0123456789`).catch(() => []), later(FONT_WAIT_MS)]);
+  await Promise.race([document.fonts.load(`700 40px ${family}`, `${words} −… Gameweek 0123456789`).catch(() => []), later(FONT_WAIT_MS)]);
 
-  const ops = layoutSeasonCard(card, (text, font) => {
+  const ops = layout((text, font) => {
     setFont(context, font, family);
     return context.measureText(text).width;
   });
@@ -112,3 +118,13 @@ export async function drawSeasonCard(card: SeasonCard): Promise<Blob | null> {
   for (const op of ops) paint(context, op, family, shirts);
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
+
+export const drawSeasonCard = (card: SeasonCard): Promise<Blob | null> =>
+  drawPicture((measure) => layoutSeasonCard(card, measure), [card.title, card.team, ...card.bests.map((b) => b.name)].filter(Boolean).join(" "));
+
+/** The Mini-league hub's picture, by the same painter. */
+export const drawCheerCard = (card: CheerCard): Promise<Blob | null> =>
+  drawPicture(
+    (measure) => layoutCheerCard(card, measure),
+    [card.title, card.team, ...[...card.cheer, ...card.fear].flatMap((l) => [l.title, ...l.details]), ...card.table.map((r) => r?.team)].filter(Boolean).join(" "),
+  );

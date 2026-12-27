@@ -1,7 +1,8 @@
 "use client";
 
-// The Mini-league hub during a gameweek: the league re-ranked as points come
-// in, and who to cheer for among the players still to play. The rules are in
+// The Mini-league hub from a deadline to the gameweek's last match: the league
+// re-ranked as points come in, who to cheer for among the players still to
+// play, and a picture of both for the group chat. The rules are in
 // src/lib/stats/league-live.ts and auto-subs.ts; this follows the page's one
 // live feed (useLive) and makes no request of its own.
 
@@ -9,12 +10,15 @@ import * as React from "react";
 import { LiveLine } from "@/components/features/live/live-age";
 import { useLive } from "@/components/features/live/use-live";
 import { gameweekFacts, type GameweekFacts } from "@/lib/stats/auto-subs";
-import { cheerFor, liveLeague, swingWords, type Cheer, type CheerPlayer, type LeagueSeasons, type LiveLeague, type LiveRow } from "@/lib/stats/league-live";
+import { cheerFor, cheerSubject, liveLeague, placeWords, swingWords, type Cheer, type CheerLine, type CheerRole, type LeagueSeasons, type LiveLeague, type LiveRow } from "@/lib/stats/league-live";
 import { projectedPoints } from "@/lib/stats/live";
 import { unpackLiveFeed, type LiveFeed } from "@/lib/stats/live-feed";
 import type { LiveState } from "@/lib/stats/live-poller";
 import type { RivalsAnswer } from "@/lib/stats/rivals";
+import type { PositionId } from "@/lib/stats/tools";
+import { CheerPicture } from "./cheer-picture";
 import { CHIP_LABELS, nameOf, number, Player, plural, STACK, type LeagueData } from "./league-ui";
+import { PlannerShirt } from "./planner-shirt";
 
 // The example has its own made-up gameweek and asks for nothing.
 const QUIET = { kickoffs: [] };
@@ -34,8 +38,11 @@ export interface HubLive {
   cheer: Cheer | null;
   facts: GameweekFacts | null;
   state: LiveState;
-  /** The gameweek is being played: the live table goes above everything else. */
+  /** From the deadline until every match is at full time and confirmed: the table and who to cheer for go above everything else. */
   top: boolean;
+  /** A player's position and club (FPL's id), as the rules take them. */
+  position: (id: number) => PositionId | undefined;
+  club: (id: number) => number | undefined;
 }
 
 /**
@@ -48,15 +55,17 @@ export function useHubLive(answer: RivalsAnswer, data: LeagueData, seasons: Leag
   const made = React.useMemo(() => (example ? unpackLiveFeed(example) : null), [example]);
   const feed = made ?? state.data;
   const current = feed?.live.gameweek === answer.gameweek ? feed : null;
+  const { position, club } = React.useMemo(() => ({ position: (id: number) => data.byId.get(id)?.position, club: (id: number) => data.byId.get(id)?.teamId }), [data]);
   const worked = React.useMemo(() => {
     if (!current) return null;
-    const position = (id: number) => data.byId.get(id)?.position;
-    const facts = gameweekFacts(current, (id) => data.byId.get(id)?.teamId);
-    return { facts, league: liveLeague(answer, projectedPoints(current), facts, position, seasons), cheer: cheerFor(answer, facts, position) };
-  }, [current, answer, data, seasons]);
-  if (worked) return { status: "ready", ...worked, state, top: worked.facts.inPlay };
+    const facts = gameweekFacts(current, club);
+    const league = liveLeague(answer, projectedPoints(current), facts, position, seasons);
+    return { facts, league, cheer: cheerFor(answer, facts, position, club, { league }) };
+  }, [current, answer, position, club, seasons]);
+  // Before the first kick-off too: the teams are known, and who to cheer for with them.
+  if (worked) return { status: "ready", ...worked, state, top: worked.facts.inPlay || !worked.facts.over, position, club };
   const status = feed && feed.live.gameweek > answer.gameweek ? "moved" : state.status === "failing" ? "missed" : feed ? "behind" : "loading";
-  return { status, league: null, cheer: null, facts: null, state, top: false };
+  return { status, league: null, cheer: null, facts: null, state, top: false, position, club };
 }
 
 const GRID = "grid grid-cols-[30px_minmax(0,1fr)_34px_40px_58px] items-center gap-x-2.5 tabular-nums max-[359px]:grid-cols-[20px_minmax(0,1fr)_26px_28px_44px] max-[359px]:gap-x-2";
@@ -150,14 +159,15 @@ function LiveTable({
   data,
   seasonStatus,
   example,
-}: Readonly<{ live: HubLive; answer: RivalsAnswer; data: LeagueData; seasonStatus: SeasonStatus; example: boolean }>) {
+  rereads,
+}: Readonly<{ live: HubLive; answer: RivalsAnswer; data: LeagueData; seasonStatus: SeasonStatus; example: boolean; rereads: boolean }>) {
   const { league, facts, state } = live;
   const started = facts ? facts.inPlay || facts.over : false;
   const compared = answer.rivals.length + 1;
   return (
     <section aria-labelledby="live-table" className="panel min-w-0 p-[18px] md:p-6">
       <h3 id="live-table" className="kicker">
-        {live.top ? "Live table" : `Gameweek ${answer.gameweek} table`}
+        {started && live.top ? "Live table" : `Gameweek ${answer.gameweek} table`}
       </h3>
       <p className="mt-1.5 text-sm leading-normal text-subtle">
         {example ? (
@@ -167,7 +177,9 @@ function LiveTable({
         ) : live.status === "ready" && state.feed ? (
           <LiveLine state={state} builtAt={new Date(state.feed.fetchedAt).toISOString()} />
         ) : live.status === "moved" ? (
-          `A new gameweek has begun since these teams were read. FPL shows everyone's Gameweek ${answer.gameweek + 1} team some time after the deadline: reload the page in a while to see them.`
+          `Gameweek ${answer.gameweek + 1}'s deadline has passed, and these are still Gameweek ${answer.gameweek}'s teams. FPL shows everyone's new team a while after a deadline: ${
+            rereads ? "this page reads them again every couple of minutes" : "reload the page in a while to see them"
+          }.`
         ) : live.status === "behind" ? (
           `The points for Gameweek ${answer.gameweek} aren't in yet. This page keeps checking.`
         ) : live.status === "missed" ? (
@@ -215,30 +227,66 @@ function LiveTable({
   );
 }
 
-function CheerList({ id, title, empty, players, data }: Readonly<{ id: string; title: string; empty: string; players: readonly CheerPlayer[]; data: LeagueData }>) {
+/** A name inside a sentence, kept to itself: a name written from the right, or with a stray direction mark, can't reorder the words around it. */
+const alone = (name: string) => `\u2068${name}\u2069`;
+
+const ROLE_WORDS: Record<CheerRole, string> = { none: "", yours: "yours", captain: "your captain", vice: "your vice-captain, with the armband", triple: "your Triple Captain" };
+
+/** The club's short name for a line: its players all play for it. */
+const clubOf = (line: CheerLine, data: LeagueData) => data.byId.get(line.players[0])?.team ?? "the club";
+
+function CheerRow({ line, data, league }: Readonly<{ line: CheerLine; data: LeagueData; league: boolean }>) {
+  const sheet = line.kind === "cleanSheet";
+  const club = clubOf(line, data);
+  const mine = line.players.slice(0, line.yours);
+  const subject = cheerSubject(line.kind, sheet ? club : nameOf(data, line.players[0]));
+  const place = placeWords(line.place);
+  return (
+    <li className="border-b border-row-line py-2.5 last:border-b-0">
+      <div className="flex items-center justify-between gap-3 text-[15px]">
+        {sheet ? (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <PlannerShirt team={club} position={2} tile="sm" />
+            <span className="min-w-0 max-sm:flex max-sm:flex-col sm:truncate">
+              <span className="font-[650]">{club} clean sheet</span>
+              <span className="text-sm text-subtle sm:ml-1.5">
+                {line.yours === 0 ? "none of yours" : `yours: ${mine.map((id) => nameOf(data, id)).join(", ")}`}
+                {line.playing ? ", playing now" : ""}
+              </span>
+            </span>
+          </span>
+        ) : (
+          <Player id={line.players[0]} data={data}>
+            {line.role !== "none" ? `, ${ROLE_WORDS[line.role]}` : ""}
+            {line.playing ? ", playing now" : ""}
+          </Player>
+        )}
+        <span className={`flex-none text-right font-[750] tabular-nums ${line.total > 0 ? "text-brand" : "text-danger"}`}>
+          {line.total > 0 ? "+" : "−"}
+          {Math.abs(line.total)}
+          {league && <span className="ml-1 text-sm font-normal text-subtle">in all</span>}
+        </span>
+      </div>
+      <p className="mt-1.5 text-sm leading-normal text-fg2">
+        {swingWords(subject, line.swings.map((s) => ({ ...s, team: alone(s.team) })))}
+        {place && <span className="font-[650] text-fg"> {place}</span>}
+      </p>
+    </li>
+  );
+}
+
+function CheerList({ id, title, empty, lines, data, league }: Readonly<{ id: string; title: string; empty: string; lines: readonly CheerLine[]; data: LeagueData; league: boolean }>) {
   return (
     <div className="min-w-0">
       <h4 id={id} className="text-[15px] font-[750]">
         {title}
       </h4>
-      {players.length === 0 ? (
+      {lines.length === 0 ? (
         <p className="mt-2 text-[15px] text-subtle">{empty}</p>
       ) : (
         <ul aria-labelledby={id} className="mt-1">
-          {players.map((p) => (
-            <li key={p.id} className="border-b border-row-line py-2.5 last:border-b-0">
-              <div className="flex items-center justify-between gap-3 text-[15px]">
-                <Player id={p.id} data={data}>
-                  {p.playing ? ", playing now" : ""}
-                </Player>
-                <span className={`flex-none text-right font-[750] tabular-nums ${p.total > 0 ? "text-brand" : "text-danger"}`}>
-                  {p.total > 0 ? "+" : "−"}
-                  {Math.abs(p.total)}
-                  <span className="ml-1 text-sm font-normal text-subtle">in all</span>
-                </span>
-              </div>
-              <p className="mt-1.5 text-sm leading-normal text-fg2">{swingWords(nameOf(data, p.id), p.event, p.swings)}</p>
-            </li>
+          {lines.map((line) => (
+            <CheerRow key={line.key} line={line} data={data} league={league} />
           ))}
         </ul>
       )}
@@ -246,50 +294,109 @@ function CheerList({ id, title, empty, players, data }: Readonly<{ id: string; t
   );
 }
 
-function CheerCard({ cheer, data, started }: Readonly<{ cheer: Cheer; data: LeagueData; started: boolean }>) {
+const EVERYONE = "league";
+
+function CheerCard({ cheer, league, answer, data, started, onAgainst }: Readonly<{ cheer: Cheer; league: LiveLeague; answer: RivalsAnswer; data: LeagueData; started: boolean; onAgainst: (entry: number | null) => void }>) {
+  const one = cheer.against;
+  const mine = league.rows.find((r) => r.yours);
+  const theirs = one && league.rows.find((r) => !r.yours && r.entry === one.entry);
+  const gap = mine && theirs && mine.total !== null && theirs.total !== null ? mine.total - theirs.total : null;
+  const whom = one ? "them" : "the league";
   return (
     <section aria-labelledby="cheer" className="panel min-w-0 p-[18px] md:p-6">
-      <h3 id="cheer" className="kicker">
-        Who to cheer for
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h3 id="cheer" className="kicker">
+          Who to cheer for
+        </h3>
+        {answer.rivals.length > 1 && (
+          <label className="flex min-w-0 items-center gap-2 text-sm font-[650]">
+            Against
+            <select className="field min-w-0 max-w-[13rem] truncate" value={one ? String(one.entry) : EVERYONE} onChange={(event) => onAgainst(event.target.value === EVERYONE ? null : Number(event.target.value))}>
+              <option value={EVERYONE}>The whole league</option>
+              {league.rows
+                .filter((r) => !r.yours)
+                .map((r) => (
+                  <option key={r.entry} value={r.entry}>
+                    {r.team}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+      </div>
       <p className="mt-1.5 max-w-prose text-sm leading-normal text-subtle">
-        {started ? "Of the players still to play or playing" : "Before kick-off, from the teams locked at the deadline"}: what a goal, or a clean sheet for
-        a defender or goalkeeper, does to your gap to each rival. &ldquo;In all&rdquo; adds every rival up.
+        {started ? "Of what can still happen this gameweek" : "Before kick-off, from the teams locked at the deadline"}: what a goal from a midfielder or forward, or a
+        clean sheet for a club, does to your gap to {one ? <bdi>{one.team}</bdi> : "each rival"}.{!one && " “In all” adds every rival up."}
+        {one && gap !== null && (
+          <>
+            {" "}
+            You are <span className="font-[650] text-fg">{gap === 0 ? "level with them" : `${number(Math.abs(gap))} ${gap > 0 ? "ahead of" : "behind"} them`}</span> in this table.
+          </>
+        )}
       </p>
       <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-1">
-        <CheerList id="cheer-for" title="Cheer for" empty="Nobody left to play helps you against the league." players={cheer.cheer} data={data} />
-        <CheerList id="cheer-against" title="Hope he blanks" empty="Nobody left to play can hurt you against the league." players={cheer.fear} data={data} />
+        <CheerList id="cheer-for" title="Cheer for" empty={`Nothing left to play for helps you against ${whom}.`} lines={cheer.cheer} data={data} league={!one} />
+        <CheerList id="cheer-against" title="Hope against" empty={`Nothing left to play for can hurt you against ${whom}.`} lines={cheer.fear} data={data} league={!one} />
       </div>
-      <p className="mt-3.5 max-w-prose text-sm leading-normal text-subtle">
-        The gap moves by the points for the event, times how often they count for you less how often for the rival (a captain counts twice). An assist is
-        worth 3 for everyone. Points per event are FPL&apos;s scoring rules as the rest of the site uses them.
-      </p>
+      <details className="mt-3.5 max-w-prose text-sm leading-normal text-subtle">
+        <summary className="cursor-pointer font-[650] text-fg2">How this is worked out</summary>
+        <p className="mt-2">
+          A gap moves by the event&apos;s points, times how often they count for you less how often for the rival: a captain counts twice, a Triple Captain three
+          times, a benched player not at all unless the table marks him Projected or the team is on a Bench Boost. A goal is 5 points for a midfielder and 4 for a
+          forward.
+        </p>
+        <p className="mt-2">
+          A clean sheet belongs to a whole club: 4 points for its goalkeeper and each defender and 1 for each midfielder, for everyone who plays 60 minutes. It
+          is listed until FPL adds those points, around the 60th minute. From then they are in the table, and a goal against would take them back off the
+          players still on the pitch.
+        </p>
+        <p className="mt-2">
+          Each line is one event on its own. A goal also ends the other club&apos;s clean sheet, and brings assists and bonus, none of which is added in. Places
+          are this table&apos;s as it stands. Nothing here says how likely anything is.
+        </p>
+      </details>
     </section>
   );
 }
 
-/** The live table and, while anyone is left to play, who to cheer for. On top of the hub they sit side by side on a wide screen. */
+/** The live table, who to cheer for while anyone is left to play, and the picture of both. On top of the hub they sit side by side on a wide screen. */
 export function LeagueLive({
   live,
   answer,
   data,
   seasonStatus,
   example = false,
-}: Readonly<{ live: HubLive; answer: RivalsAnswer; data: LeagueData; seasonStatus: SeasonStatus; example?: boolean }>) {
-  const table = <LiveTable live={live} answer={answer} data={data} seasonStatus={seasonStatus} example={example} />;
-  const cheer = live.cheer && live.facts && live.cheer.left > 0 ? <CheerCard cheer={live.cheer} data={data} started={live.facts.inPlay || live.facts.over} /> : null;
+  rereads = false,
+}: Readonly<{ live: HubLive; answer: RivalsAnswer; data: LeagueData; seasonStatus: SeasonStatus; example?: boolean; /** The page reads the teams again by itself after a deadline. */ rereads?: boolean }>) {
+  const [wanted, setAgainst] = React.useState<number | null>(null);
+  const { league, facts } = live;
+  const started = facts ? facts.inPlay || facts.over : false;
+  // The same lines the hook made, or the one rival's.
+  const cheer = React.useMemo(
+    () => (live.cheer && facts && wanted !== null ? cheerFor(answer, facts, live.position, live.club, { league, against: wanted }) : live.cheer),
+    [live.cheer, live.position, live.club, facts, league, answer, wanted],
+  );
+  const table = <LiveTable live={live} answer={answer} data={data} seasonStatus={seasonStatus} example={example} rereads={rereads} />;
+  const open = cheer !== null && cheer.left > 0;
+  const side =
+    cheer && league && facts ? (
+      <div className={`${STACK} ${started ? "" : "max-lg:order-first"}`}>
+        {open && <CheerCard cheer={cheer} league={league} answer={answer} data={data} started={started} onAgainst={setAgainst} />}
+        <CheerPicture cheer={cheer} league={league} answer={answer} data={data} facts={facts} at={live.state.feed?.fetchedAt ?? null} example={example} />
+      </div>
+    ) : null;
   if (!live.top) {
     return (
       <div className={STACK}>
         {table}
-        {cheer}
+        {side}
       </div>
     );
   }
   return (
-    <div className={cheer ? "grid min-w-0 items-start gap-3 md:gap-[18px] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : STACK}>
+    <div className={side ? "grid min-w-0 items-start gap-3 md:gap-[18px] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : STACK}>
       {table}
-      {cheer}
+      {side}
     </div>
   );
 }

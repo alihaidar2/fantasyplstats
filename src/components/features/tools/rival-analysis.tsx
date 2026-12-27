@@ -22,17 +22,24 @@ const LOADING = { status: "loading" } as const;
 const toStep = <T,>(result: Result<T>): Step<T> =>
   result.ok ? { status: "ready", data: result.data } : { status: "error", error: result.error };
 
+/** While FPL is updating the game after a deadline, the league is asked for again this often, this many times. */
+const UPDATING_RETRY_MS = 2 * 60_000;
+const UPDATING_TRIES = 30;
+
 /** Trying again can't help with these: the visitor has to change something. */
 const FINAL: readonly ApiErrorCode[] = ["bad_request", "not_found", "public_league", "not_in_league"];
 
-function ErrorPanel({ id, error, onRetry }: Readonly<{ id?: string; error: ApiErrorCode; onRetry: () => void }>) {
+function ErrorPanel({ id, error, onRetry, note }: Readonly<{ id?: string; error: ApiErrorCode; onRetry: () => void; /** A sentence after the explanation. */ note?: string }>) {
   return (
     <div role="alert" className="panel flex items-start gap-3 p-[18px] text-[15.5px] leading-normal text-fg2 md:p-6">
       <span aria-hidden className="mt-0.5 grid size-5 flex-none place-items-center rounded-full bg-gold text-xs font-extrabold text-panel">
         !
       </span>
       <div className="min-w-0">
-        <p id={id} className="max-w-prose">{API_ERRORS[error]}</p>
+        <p id={id} className="max-w-prose">
+          {API_ERRORS[error]}
+          {note && ` ${note}`}
+        </p>
         {!FINAL.includes(error) && (
           <button type="button" onClick={onRetry} className="btn mt-4">
             Try again
@@ -69,6 +76,7 @@ export default function RivalAnalysis({
   const changeTeam = React.useRef<HTMLButtonElement>(null);
   // Counts requests, so an answer that arrives after a newer question is dropped.
   const latest = React.useRef(0);
+  const entryIdRef = React.useRef<number | null>(null);
   const [entry, setEntry] = React.useState<Step<EntryAnswer>>(IDLE);
   const [league, setLeague] = React.useState<number | null>(null);
   const [rivals, setRivals] = React.useState<Step<RivalsAnswer>>(IDLE);
@@ -101,6 +109,32 @@ export default function RivalAnalysis({
     },
     [season, loadHistory],
   );
+
+  /** After a deadline: the same league again without clearing the page, kept only if it is about a later gameweek. */
+  const reread = React.useCallback(async () => {
+    if (rivals.status !== "ready" || league === null) return;
+    const request = latest.current;
+    const { you, gameweek } = rivals.data;
+    const result = await fetchRivals(you.entry, league);
+    if (request !== latest.current || !result.ok || result.data.gameweek <= gameweek) return;
+    setRivals(toStep(result));
+    void loadHistory(you.entry, league);
+  }, [rivals, league, loadHistory]);
+
+  // FPL is between gameweeks: nothing the visitor can change, so the page asks again by itself for a while.
+  const updating = rivals.status === "error" && rivals.error === "fpl_updating" && league !== null;
+  const retries = React.useRef(0);
+  React.useEffect(() => {
+    if (!updating) return;
+    if (retries.current >= UPDATING_TRIES) return;
+    const timer = window.setTimeout(() => {
+      const id = entryIdRef.current;
+      if (document.visibilityState !== "visible" || id === null || league === null) return;
+      retries.current++;
+      void compare(id, league, rival);
+    }, UPDATING_RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [updating, league, rival, compare]);
 
   // The page is static, so what was saved is read once it runs in the browser: the id fills the box, and a saved league opens.
   const started = React.useRef(false);
@@ -150,6 +184,9 @@ export default function RivalAnalysis({
 
   // The comparison can arrive before the team's own answer, or without it.
   const entryId = rivals.status === "ready" ? rivals.data.you.entry : entry.status === "ready" ? entry.data.id : null;
+  React.useEffect(() => {
+    entryIdRef.current = entryId ?? parseTeamInput(readTeamId(season));
+  });
   const teamName = rivals.status === "ready" ? rivals.data.you.team : entry.status === "ready" ? entry.data.team : null;
   const badId = entry.status === "error" && (entry.error === "bad_request" || entry.error === "not_found");
   const opening = entry.status === "loading" && league !== null;
@@ -274,6 +311,7 @@ export default function RivalAnalysis({
         {rivals.status === "error" && league !== null && (
           <ErrorPanel
             error={rivals.error}
+            note={updating ? "This usually takes a few minutes after a deadline, and this page tries again by itself every couple of minutes." : undefined}
             onRetry={() => {
               waitHere();
               const id = entryId ?? parseTeamInput(readTeamId(season));
@@ -291,6 +329,7 @@ export default function RivalAnalysis({
             rival={rival}
             onRival={pickRival}
             onRetryHistory={() => league !== null && void loadHistory(rivals.data.you.entry, league)}
+            onMoved={reread}
           />
         )}
       </div>
