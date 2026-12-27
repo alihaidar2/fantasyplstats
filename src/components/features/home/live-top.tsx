@@ -17,7 +17,7 @@ import { useLive, useLiveNames } from "@/components/features/live/use-live";
 import { LiveSquad } from "@/components/features/squad/live-squad";
 import type { HomeLive } from "@/lib/home-live";
 import { PATHS } from "@/lib/site";
-import { buildRound, chooseRound, roundFigures, roundLead, roundTitle, type Round } from "@/lib/stats/home-round";
+import { buildRound, chooseRound, justLocked, roundFigures, roundLead, roundTitle, type Round } from "@/lib/stats/home-round";
 import type { RoundPlayers } from "@/lib/stats/home-round-players";
 import type { LiveState } from "@/lib/stats/live-poller";
 import type { GameweekDeadline } from "@/lib/stats/saved-squad";
@@ -77,6 +77,12 @@ export function LiveTop({
     () => 0,
   );
 
+  const clockAhead = React.useSyncExternalStore(
+    everyQuarterMinute,
+    () => Boolean(live?.next && justLocked(live.next.deadline, Date.now())),
+    () => false,
+  );
+
   const { data, feed } = state;
   const [playersOf, setPlayersOf] = React.useState<PlayersOf | null>(() => loaded);
   // Tried again with the next feed after a failure, as the names are.
@@ -102,19 +108,26 @@ export function LiveTop({
   }, [data, names, playersOf, live]);
 
   const top = React.useMemo((): Top => {
-    const round = live && (chooseRound(live, fromFeed, passed > 0)?.round ?? null);
+    const round = live && (chooseRound(live, fromFeed, clockAhead)?.round ?? null);
     const players = [newPlayers, live?.players].find((p) => p && p.gameweek === round?.gameweek) ?? null;
     return { state, round, players, stale, live, passed };
-  }, [state, live, fromFeed, newPlayers, passed, stale]);
+  }, [state, live, fromFeed, newPlayers, passed, clockAhead, stale]);
   return <TopContext value={top}>{children}</TopContext>;
 }
 
 /** What it is given while the page is about the settled gameweek, else nothing: the build's own drawing of it. */
 type Settled = Readonly<{ settled: React.ReactNode }>;
 
-export function TopTitle({ settled }: Settled) {
+/** Two lines in every state, "Gameweek 17" and how it is going: left to itself, a long one takes a line more than a short one. */
+export function TopTitle({ settled = "" }: Readonly<{ settled?: string }>) {
   const { round, stale } = useTop();
-  return round ? roundTitle(round, stale) : settled;
+  const title = round ? roundTitle(round, stale) : settled;
+  const end = /^Gameweek \d+/.exec(title)?.[0].length ?? title.length;
+  return (
+    <>
+      <span className="block">{title.slice(0, end)}</span> <span className="block">{title.slice(end).trim()}</span>
+    </>
+  );
 }
 
 /** The longest line the gameweek can come to lies under this one, unseen (it is the stylesheet's, so nobody reads it). */
@@ -132,10 +145,10 @@ export function TopButtons({ settled }: Settled) {
   if (!useTop().round) return settled;
   return (
     <>
-      <IntentLink href={PATHS.live} className="btn btn-brand max-sm:flex-1 max-sm:px-3.5">
+      <IntentLink href={PATHS.live} className="btn btn-brand max-sm:flex-1 max-sm:px-3.5 max-[24rem]:px-2">
         Live points
       </IntentLink>
-      <IntentLink href={PATHS.planner} className="btn max-sm:flex-1 max-sm:px-3.5">
+      <IntentLink href={PATHS.planner} className="btn max-sm:flex-1 max-sm:px-3.5 max-[24rem]:px-2">
         Plan my squad
       </IntentLink>
     </>

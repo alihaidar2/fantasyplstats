@@ -9,7 +9,7 @@ import { projectedPoints } from "../src/lib/stats/live";
 import { packLiveFeed, unpackLiveFeed, type LiveFeed } from "../src/lib/stats/live-feed";
 import { sampleGameweek, type Stage } from "../test/live-sample";
 import { addBlockReason, addPlayer, EMPTY_STATE, encodePlannerState } from "../src/lib/stats/tools";
-import { gameweek, loadTools, recap, season } from "./site";
+import { gameweek, loadTools, season } from "./site";
 import { allowClipboard, expect, pastedText, test } from "./test";
 
 const MINUTE = 60_000;
@@ -91,9 +91,9 @@ const placesBelow = (page: Page) =>
   );
 
 for (const width of [320, 390, 1280]) {
-  test(`the home page's top goes from the settled gameweek through the next one without a reload, and nothing moves (${width} px)`, async ({ page }) => {
-    // The page is about gameweek 4, which has its recap. The feed brings gameweek 5.
-    const next = recap.gameweek + 1;
+  test(`the home page's top follows the next gameweek from start to end without a reload, and nothing moves (${width} px)`, async ({ page }) => {
+    // The feed brings the gameweek after the page's: over in the ordinary build, settled in the before-deadline one.
+    const next = GW;
     let now = Date.now();
     const start = now;
     let stages: Stage[] | null = null;
@@ -115,7 +115,7 @@ for (const width of [320, 390, 1280]) {
     const title = page.getByRole("heading", { level: 1 });
     const lead = page.locator(".band .lead");
     const figure = (label: string) => page.locator(".strip > div").filter({ has: page.getByText(label, { exact: true }) });
-    await expect(title).toContainText(`Gameweek ${recap.gameweek}`);
+    await expect(title).toContainText(`Gameweek ${gameweek} is `);
     await expect(main.getByText(/ to go$|^Deadline passed$/).first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const before = await placesBelow(page);
@@ -160,20 +160,23 @@ for (const width of [320, 390, 1280]) {
 }
 
 test("the home page stops saying that matches are on when updates stop", async ({ page }) => {
+  await page.clock.install();
   let answers = true;
-  await page.route("**/api/live", (route) => route.fulfill({ json: answers ? { ...packLiveFeed({ ...sampleGameweek(recap.gameweek + 1, ["live", ...Array(9).fill("full-time")]), fetchedAt: started }), season, sentAt: started } : { error: "fpl_unavailable" } }));
-  // Twenty minutes into the recorded match, which was put back to then.
-  const [first] = sampleGameweek(recap.gameweek + 1, []).fixtures;
-  const started = Date.parse(first.kickoff_time!) + 20 * MINUTE;
-  await page.clock.install({ time: started });
+  await page.route("**/api/live", (route) => route.fulfill({ json: answers ? feedAt(Date.now()) : { error: "fpl_unavailable" } }));
   await page.goto(PATHS.home);
   const title = page.getByRole("heading", { level: 1 });
-  await expect(title).toContainText("is live");
+  const lead = page.locator(".band .lead");
+  await expect(title).toHaveText(`FPL Stats: Gameweek ${GW} is live`);
+  await expect(lead).toContainText("1 match is on now, 1 is over and 8 are still to come.");
   answers = false;
   await page.clock.fastForward(2 * MINUTE);
-  await expect(title).toContainText("so far");
-  await expect(page.locator(".band .lead")).toContainText("At the last update, 9 of 10 matches were over.");
+  await expect(title).toHaveText(`FPL Stats: Gameweek ${GW} so far`);
+  await expect(lead).toContainText("At the last update, 1 of 10 matches was over.");
   await expect(page.locator(".strip")).toContainText("not known");
+  // And says so again once they are back.
+  answers = true;
+  await page.clock.fastForward(2 * MINUTE);
+  await expect(title).toHaveText(`FPL Stats: Gameweek ${GW} is live`);
 });
 
 test("an answer from another season never reaches the pages", async ({ page }) => {

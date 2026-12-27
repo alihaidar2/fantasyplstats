@@ -95,10 +95,19 @@ export interface RoundSources {
   next: NextRound | null;
 }
 
+/** How long the clock alone may say that a gameweek has begun. FPL takes an hour or so to move on after a deadline; much later, something is wrong. */
+const CLOCK_MS = 12 * 60 * 60_000;
+
+/** Whether a deadline has passed so lately that FPL may not have moved on. */
+export function justLocked(deadline: string, now: number): boolean {
+  const since = now - Date.parse(deadline);
+  return since >= 0 && since < CLOCK_MS;
+}
+
 /**
  * The gameweek the top is about: the newest that anything says has started.
- * The feed counts from its gameweek on, the clock once a deadline has passed
- * (FPL takes an hour or so to move on). Null leaves the settled gameweek's
+ * The feed counts from its gameweek on, the clock from a deadline
+ * (justLocked). Null leaves the settled gameweek's
  * page as it was built: a feed about that gameweek has no news for it.
  */
 export function chooseRound(

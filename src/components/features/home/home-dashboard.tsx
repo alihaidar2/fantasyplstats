@@ -132,7 +132,7 @@ export function HomeHeader({ gameweek, deadline }: { gameweek: HomeGameweek | nu
         lead="The next deadline, the easiest runs of fixtures and this week's price and transfer moves."
         actions={
           <>
-            <IntentLink href={PATHS.planner} className="btn btn-brand max-sm:flex-1 max-sm:px-3.5">
+            <IntentLink href={PATHS.planner} className="btn btn-brand max-sm:flex-1 max-sm:px-3.5 max-[24rem]:px-2">
               Plan my squad
             </IntentLink>
             <DeadlineLine deadline={deadline} />
@@ -199,10 +199,10 @@ function GameweekBand({ overlap, title, lead, buttons, deadline, aside }: Record
 function SettledButtons({ gameweek }: { gameweek: HomeGameweek }) {
   return (
     <>
-      <IntentLink href={PATHS.planner} className="btn btn-brand max-sm:flex-1 max-sm:px-3.5">
+      <IntentLink href={PATHS.planner} className="btn btn-brand max-sm:flex-1 max-sm:px-3.5 max-[24rem]:px-2">
         Plan my squad
       </IntentLink>
-      <Link href={gameweek.path} prefetch={false} className="btn max-sm:flex-1 max-sm:px-3.5">
+      <Link href={gameweek.path} prefetch={false} className="btn max-sm:flex-1 max-sm:px-3.5 max-[24rem]:px-2">
         See the results
       </Link>
     </>

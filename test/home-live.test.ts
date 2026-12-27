@@ -7,7 +7,7 @@ import type { Snapshot } from "../src/lib/fpl";
 import { buildHomePage } from "../src/lib/home";
 import { buildHomeLive } from "../src/lib/home-live";
 import type { PublishedRecap } from "../src/lib/recaps";
-import { buildRound, chooseRound, longestLead, roundFigures, roundLead, roundTitle, type Round, type RoundPhase } from "../src/lib/stats/home-round";
+import { buildRound, chooseRound, justLocked, longestLead, roundFigures, roundLead, roundTitle, type Round, type RoundPhase } from "../src/lib/stats/home-round";
 import { roundPlayers } from "../src/lib/stats/home-round-players";
 import { buildLivePage } from "../src/lib/stats/live";
 import { packLiveNames, unpackLiveNames } from "../src/lib/stats/live-names";
@@ -175,6 +175,11 @@ describe("a gameweek that moves on between two builds", () => {
     expect(round).toMatchObject({ gameweek: 4, phase: "locked" });
     expect(live!.players).toBeNull();
     expect(live!.deadlines[0].gameweek).toBe(5);
+  });
+
+  it("the clock's word is good for half a day: later, FPL would have moved on", () => {
+    const at = (hours: number) => Date.parse("2026-09-12T12:30:00Z") + hours * 60 * 60_000;
+    expect([-0.01, 0, 1, 11.9, 12, 2000].map((h) => justLocked("2026-09-12T12:30:00Z", at(h)))).toEqual([false, true, true, true, false, false]);
   });
 
   it("a gameweek nobody has settled gives way once the next deadline has passed", async () => {

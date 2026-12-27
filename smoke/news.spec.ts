@@ -281,7 +281,7 @@ test("a new flag in a saved squad is on the home page's card, with its points sa
     return route.fallback();
   });
   await page.goto(PATHS.home);
-  const card = page.getByRole("region", { name: "Your squad", exact: true });
+  const card = page.getByRole("region", { name: /^Your squad for Gameweek/ });
   await expect(card).toContainText(`${well.web_name} (now doubt)`);
   await expect(card).toContainText(/with figures from \d+ \w+, \d\d:\d\d\./);
   await expect(card).toContainText(`From before the news on ${well.web_name}`);

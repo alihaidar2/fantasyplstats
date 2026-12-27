@@ -30,9 +30,9 @@ test.describe("a busy week", () => {
   test.skip(scenario !== "busy-week", "needs the busy-week build");
 
   test("the home page is about the gameweek being played, before any script and without the live service", async ({ page, request }) => {
-    const html = await (await request.get(PATHS.home)).text();
-    expect(html).toContain("Gameweek 3 is live");
-    expect(html).toContain("1 match is on now and 10 are over.");
+    const text = (await (await request.get(PATHS.home)).text()).replace(/<[^>]*>/g, "");
+    expect(text.includes("Gameweek 3 is live")).toBe(true);
+    expect(text.includes("1 match is on now and 10 are over.")).toBe(true);
     await page.goto(PATHS.home);
     // Nobody answers: nothing is said to be on, and the build's figures stay.
     await expect(title(page)).toContainText("Gameweek 3 so far");

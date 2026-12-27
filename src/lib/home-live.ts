@@ -5,7 +5,7 @@
 
 import { formatDeadline } from "./deadline";
 import { isSettled, type Snapshot } from "./fpl";
-import { buildRound, longestLead, type NextRound, type Round, type RoundSources } from "./stats/home-round";
+import { buildRound, justLocked, longestLead, type NextRound, type Round, type RoundSources } from "./stats/home-round";
 import { roundPlayers, type RoundPlayers } from "./stats/home-round-players";
 import { buildLivePage } from "./stats/live";
 import { SCORES_LEAD_MS, scoresGameweek } from "./stats/score-tiles";
@@ -17,7 +17,7 @@ export interface HomeLive extends RoundSources {
   players: RoundPlayers | null;
   /** The most-captained player of `built`'s gameweek, once FPL says. */
   captain: { gameweek: number; id: number } | null;
-  /** The deadlines still to come when the site was built, soonest first: the one to show and the one after it. */
+  /** The deadlines still to come when the site was built (and the next one by FPL's word), soonest first: the one to show and the one after it. */
   deadlines: { gameweek: number; time: string; label: string }[];
   /** Keeps the room of the band's line: see longestLead. */
   longestLead: string;
@@ -38,14 +38,14 @@ export function buildHomeLive({ bootstrap, fixtures, live, generatedAt }: Parts,
   const settled = page?.over ? page.gameweek : null;
 
   const current = events.find((e) => e.is_current && !isSettled(e) && e.id > (settled ?? 0));
-  const upcoming = events.find((e) => e.is_next);
+  const upcoming = events.find((e) => e.is_next && e.id > (settled ?? 0));
   const locks = upcoming?.deadline_time ? Date.parse(upcoming.deadline_time) : null;
   // FPL takes a while to move on after a deadline: a build in between goes by the time.
-  const locked = locks !== null && locks <= at;
+  const locked = locks !== null && justLocked(upcoming!.deadline_time!, at);
   const now = locked ? upcoming! : current;
   const built: Round | null = now ? buildRound(fixtures, now.id, clubs, at) : null;
 
-  const nextRound = !locked && locks !== null && locks - at < SCORES_LEAD_MS ? buildRound(fixtures, upcoming!.id, clubs, at) : null;
+  const nextRound = locks !== null && locks > at && locks - at < SCORES_LEAD_MS ? buildRound(fixtures, upcoming!.id, clubs, at) : null;
   const next: NextRound | null = nextRound && { deadline: upcoming!.deadline_time!, round: nextRound };
   // Before the season the page is the site's introduction, which is no gameweek's. Otherwise, while the page
   // follows matches at all (its scores), the feed can bring it a gameweek the build knew nothing of.
@@ -60,7 +60,7 @@ export function buildHomeLive({ bootstrap, fixtures, live, generatedAt }: Parts,
     players: figures && roundPlayers(figures, bootstrap, captain?.id ?? null),
     captain,
     deadlines: events
-      .filter((e) => e.deadline_time && Date.parse(e.deadline_time) > at)
+      .filter((e) => e.deadline_time && (Date.parse(e.deadline_time) > at || (e.is_next && e !== now)))
       .slice(0, 2)
       .map((e) => ({ gameweek: e.id, time: e.deadline_time!, label: formatDeadline(e.deadline_time!) })),
     longestLead: longestLead(Math.max(built?.total ?? 0, next?.round.total ?? 0, USUAL_MATCHES), built ? [] : [page?.lead ?? ""]),

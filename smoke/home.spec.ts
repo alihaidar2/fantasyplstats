@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { PATHS } from "../src/lib/site";
-import { loadTools } from "./site";
+import { loadTools, recap } from "./site";
 import { expect, test } from "./test";
 
 // What the home page (and the deadline on two others) fits to the visitor: the deadline in their own time, and the
@@ -89,7 +89,8 @@ test("the static page has UK time alone", async ({ request }) => {
 // ─── The home page's order ──────────────────────────────────────────────────
 
 const TOOLS = "Get your team ready";
-const RECAP = "The story of the week";
+/** The sample's gameweek isn't settled, so the recap below it says which one it is of. */
+const RECAP = `The story of Gameweek ${recap.gameweek}`;
 
 /** The sections' titles, down the screen and in the document. */
 const order = (page: Page) =>

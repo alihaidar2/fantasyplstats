@@ -80,7 +80,7 @@ export function ScoresPanel({
           <h2 id="scores" className="sec-title">
             Gameweek {isNews ? data.live.gameweek : gameweek} scores
           </h2>
-          <p className="mt-[3px] min-h-[3rem] text-subtle sm:min-h-0">
+          <p className="mt-[3px] min-h-[3rem] text-subtle max-[24rem]:min-h-[4.5rem] sm:min-h-0">
             <LiveLine state={isNews ? state : { ...state, feed: null }} builtAt={builtAt} />
           </p>
         </div>
