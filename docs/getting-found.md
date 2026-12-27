@@ -29,17 +29,19 @@ Then:
 
 ## 2. Send `www` to the main address
 
-A search index has pages under both `www.fantasyplstats.com` and `fantasyplstats.com`, so the site has been answering at both. Every page names the one without `www` as the real one, which search engines mostly follow, but a redirect settles it.
+A search index has pages under both `www.fantasyplstats.com` and `fantasyplstats.com`, so the site seems to answer at both. Every page names the one without `www` as the real one, which search engines mostly follow, but a redirect settles it.
+
+First open `https://www.fantasyplstats.com/fixtures/`. If the address bar already changes to the one without `www`, this is done: skip to section 3.
 
 1. Open the site's Static Web App in the [Azure portal](https://portal.azure.com) and choose **Custom domains**.
 2. Select `fantasyplstats.com` (no `www`), then **Set default**. Azure then redirects the app's other addresses to it.
-3. Check: open `https://www.fantasyplstats.com/fixtures/`. The address bar should change to `https://fantasyplstats.com/fixtures/`.
+3. Open the `www` address again. The address bar should now change.
 
 **One cost to know first:** a browser keeps a saved squad, watchlist and league separately for each address. Anyone who has been using `www` will need to import their team once more. That is a reason to do it soon, while few people do. **Unset default** undoes it.
 
 ## 3. Bing Webmaster Tools
 
-Bing's list also feeds some other search engines. Do this after step 1.
+Bing's list also feeds some other search engines. Do this after section 1.
 
 1. Go to [bing.com/webmasters](https://www.bing.com/webmasters) and sign in.
 2. On **My Sites**, choose **Import**, sign in with the same Google account and allow it. Pick `fantasyplstats.com`. This verifies the site and brings the sitemap with it, with no second DNS record.

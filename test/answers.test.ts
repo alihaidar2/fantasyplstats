@@ -47,7 +47,7 @@ describe("the prices answer", () => {
   it("goes by ownership, not by the size of the change", () => {
     const risers = [row("Big rise", 1), row("Popular", 50), row("Known", 20), row("Fourth", 0.5)];
     expect(pricesAnswer({ risers, fallers: [row("Faller", 3)] }, "since Gameweek 1")).toBe(
-      "Among the most-owned players, the price has gone up for Popular, Known and Big rise and down for Faller since Gameweek 1.",
+      "Since Gameweek 1, the most-owned risers are Popular, Known and Big rise, and the most-owned faller is Faller.",
     );
     expect(pricesAnswer({ risers: [], fallers: [] }, "since Gameweek 1")).toBeNull();
   });

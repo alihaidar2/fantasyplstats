@@ -62,10 +62,12 @@ export function suspendedAnswer(suspended: readonly HubPlayer[]): string | null 
 
 /** The most-owned players whose price has moved. `since` is the period: "since the Gameweek 16 deadline". */
 export function pricesAnswer({ risers, fallers }: Pick<PriceChanges, "risers" | "fallers">, since: string): string | null {
-  const parts = ([["up", risers], ["down", fallers]] as const).flatMap(([way, rows]) =>
-    rows.length ? [`${way} for ${listWords([...rows].sort((a, b) => b.ownership - a.ownership).slice(0, NAMES).map((p) => p.name))}`] : [],
+  const parts = ([["riser", risers], ["faller", fallers]] as const).flatMap(([word, rows]) =>
+    rows.length
+      ? [`the most-owned ${word}${rows.length > 1 ? "s are" : " is"} ${listWords([...rows].sort((a, b) => b.ownership - a.ownership).slice(0, NAMES).map((p) => p.name))}`]
+      : [],
   );
-  return parts.length ? `Among the most-owned players, the price has gone ${parts.join(" and ")} ${since}.` : null;
+  return parts.length ? `${since[0].toUpperCase()}${since.slice(1)}, ${parts.join(", and ")}.` : null;
 }
 
 /** When the next double and the next blank are and whose, or that there are none. Null when no gameweek is left. */

@@ -160,7 +160,7 @@ export default function PricesPage() {
         <>
           {answer && <p>{answer}</p>}
           <p>
-            Below are every rise and fall {since}, the biggest moves of the season, and the transfers behind them. FPL
+            Below is every rise and fall {answer ? "in that time" : since}, the biggest moves of the season, and the transfers behind them. FPL
             changes prices once a day, overnight UK time, mostly in response to transfers.
           </p>
         </>
