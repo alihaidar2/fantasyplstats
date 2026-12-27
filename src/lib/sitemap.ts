@@ -48,6 +48,7 @@ const FIXED_PAGES: readonly [path: string, priority: number, changeFrequency: Ch
   [PATHS.captain, 0.7, "daily"],
   [PATHS.tools, 0.6, "weekly"],
   [PATHS.points, 0.5, "weekly"],
+  [PATHS.privacy, 0.2, "yearly"],
 ];
 
 /**

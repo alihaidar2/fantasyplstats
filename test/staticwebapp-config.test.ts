@@ -89,6 +89,12 @@ describe("staticwebapp.config.json", () => {
     expect(matchRoute("/deadlines.ics")?.headers?.["Cache-Control"]).toMatch(/max-age=0/);
   });
 
+  it("serves the web app manifest as one, checked again on every visit", () => {
+    expect(config.mimeTypes?.[".webmanifest"]).toBe("application/manifest+json");
+    expect(matchRoute("/manifest.webmanifest")?.headers?.["Cache-Control"]).toMatch(/max-age=0/);
+    expect(matchRoute("/icons/icon-192.png")?.headers?.["Cache-Control"]).toMatch(/max-age=0/);
+  });
+
   it("sends basic security headers", () => {
     expect(config.globalHeaders).toMatchObject({
       "X-Content-Type-Options": "nosniff",

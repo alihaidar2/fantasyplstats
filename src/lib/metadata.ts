@@ -10,8 +10,9 @@
 // into its own segment, and a child page's openGraph object replaces the
 // inherited images.
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { PlayerDetail } from "./fpl";
+import { APPLE_ICON, THEME_COLOURS } from "./app-install";
 import { formatSeason, type PublishedRecap } from "./recaps";
 import { absoluteUrl, creatorPath, FEED_PATH, FEED_TITLE, managerPath, PATHS, playerPath, SITE_DESCRIPTION, SITE_NAME, SITE_OG_IMAGE, SITE_URL } from "./site";
 import { shareImageFor } from "./share-images";
@@ -53,6 +54,20 @@ export const rootMetadata: Metadata = {
     description: SITE_DESCRIPTION,
   },
   twitter: BASE_TWITTER,
+  // Naming one kind makes Next.js leave out the link it adds for src/app/icon.svg, so that one is named too.
+  icons: { icon: { url: "/icon.svg", sizes: "any", type: "image/svg+xml" }, apple: { url: APPLE_ICON.path, sizes: `${APPLE_ICON.size}x${APPLE_ICON.size}`, type: "image/png" } },
+  appleWebApp: { title: SITE_NAME, statusBarStyle: "default" },
+};
+
+/**
+ * The browser's own bars take the colour of the grass at the top of every page.
+ * No `viewportFit: "cover"`: see "Installed on a phone" in globals.css.
+ */
+export const rootViewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOURS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOURS.dark },
+  ],
 };
 
 interface PageMetadataInput {
@@ -276,6 +291,13 @@ export const watchlistMetadata: Metadata = {
   }),
   robots: { index: false },
 };
+
+export const privacyMetadata: Metadata = pageMetadata({
+  title: "Privacy: what this site keeps and what it doesn't",
+  description:
+    "What FPL Stats saves in your browser, what its server receives when you enter a team id, how visits are counted without cookies, and how to clear it.",
+  path: PATHS.privacy,
+});
 
 /** A tracked manager's page: their name and gameweek in the title. */
 export function managerMetadata(manager: { id: string; name: string; gameweek: number }): Metadata {

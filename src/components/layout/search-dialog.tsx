@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { POS_CLASS } from "@/components/common/pos";
 import { Shirt } from "@/components/common/shirt";
-import { TOP_LINKS, type NavSection } from "@/lib/nav";
+import { FOOTER_LINKS, TOP_LINKS, type NavSection } from "@/lib/nav";
 import {
   addRecent,
   decodeRecent,
@@ -169,7 +169,7 @@ export function SearchDialog({ sections, standIn, opener, onClose }: Readonly<Se
     };
   }, [standIn, opener]);
 
-  const pages = React.useMemo(() => pageEntries(sections, TOP_LINKS), [sections]);
+  const pages = React.useMemo(() => pageEntries(sections, [...TOP_LINKS, ...FOOTER_LINKS]), [sections]);
   const entries = React.useMemo(() => [...pages, ...(index?.entries ?? [])], [pages, index]);
   const typed = query.trim() !== "";
   const hits = React.useMemo(() => search(entries, query), [entries, query]);

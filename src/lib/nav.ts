@@ -131,6 +131,9 @@ export const TOP_LINKS: readonly NavLink[] = [
   { label: "Deadline briefing", href: PATHS.briefing },
 ];
 
+/** The footer's pages, which are in no menu: the search finds them all the same. */
+export const FOOTER_LINKS: readonly NavLink[] = [{ label: "Privacy", href: PATHS.privacy }];
+
 /** The top link that is the current page, if any; none on the not-found page, like navState. */
 export function currentTopLink(pathname: string, segment: string | null): string | null {
   if (segment === NOT_FOUND_SEGMENT) return null;

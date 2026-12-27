@@ -24,6 +24,20 @@
 }
 
 /*
+ * Installed on a phone (src/app/manifest.ts), where there is no browser bar:
+ * `installed:` utilities apply only there.
+ *
+ * The page doesn't ask for viewport-fit=cover. Without it the phone keeps the
+ * page under the status bar and beside the notch by itself, in the browser and
+ * installed. With it, iPhones have laid installed pages out at the wrong
+ * height (reported in WebKit bugs 254868, 313800 and 336512). What the
+ * phone doesn't do is keep an installed page off the home bar: it draws the
+ * page behind it and says the inset is 0 (WebKit bug 236445). So the tab bar
+ * floats higher there (.tabs), and the page ends higher to match (layout.tsx).
+ */
+@custom-variant installed (@media (display-mode: standalone));
+
+/*
  * Design tokens: the Matchday design's palette (light is the default; dark is
  * a night match, deep green rather than grey). Components use them through
  * the Tailwind colours below (bg-panel, text-subtle, border-line ...), so
@@ -271,6 +285,11 @@
 @media (width < 77.5rem) {
   html {
     scroll-padding: 5rem 0 calc(6rem + env(safe-area-inset-bottom));
+  }
+}
+@media (width < 77.5rem) and (display-mode: standalone) {
+  html {
+    scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -863,6 +882,19 @@
   .nav-panel {
     @apply absolute inset-x-0 top-full h-[calc(100dvh-4rem)] overflow-y-auto bg-canvas px-4 pt-4 pb-32 text-fg md:h-[calc(100dvh-76px)] md:px-8;
   }
+  /* The way back, for an installed site: a window on a computer has its own button. */
+  .icon-btn.back {
+    @apply mr-1 ml-0 hidden installed:max-nav:grid max-[24.375rem]:mr-0 max-[24.375rem]:-ml-2;
+  }
+  .icon-btn.back::before {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 5-7 7 7 7'/%3E%3C/svg%3E");
+  }
+  /* Beside it a phone has no room for the site's name: the logo is its mark. */
+  @media (width < 40rem) and (display-mode: standalone) {
+    .icon-btn.back + .logo {
+      font-size: 0;
+    }
+  }
   /* The site-wide search in the menu: a button that looks like the field it opens. */
   .menu-search {
     @apply mx-auto mb-3 flex h-12 w-full max-w-2xl items-center gap-2.5 rounded-[14px] border-[1.5px] border-field-line bg-field px-3.5 text-left text-base text-subtle;
@@ -881,7 +913,7 @@
   }
   /* The phone's floating tab bar. The icons go by place: Home, Fixtures, Players, Live, More (TAB_BAR in src/lib/nav.ts). */
   .tabs {
-    @apply fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto grid max-w-[520px] grid-cols-5 rounded-[26px] bg-panel p-1.5 shadow-[0_0_0_1px_var(--row-line),0_14px_34px_-8px_rgb(11_43_26/0.5)] nav:hidden;
+    @apply fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto grid max-w-[520px] grid-cols-5 rounded-[26px] bg-panel p-1.5 shadow-[0_0_0_1px_var(--row-line),0_14px_34px_-8px_rgb(11_43_26/0.5)] installed:bottom-[max(1.75rem,env(safe-area-inset-bottom))] nav:hidden;
   }
   .tab {
     @apply flex h-[54px] flex-col items-center justify-center gap-[3px] rounded-[20px] text-xs font-[650] text-subtle;

@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { activeTab, buildNav, currentHref, currentTopLink, navState, normalisePath, NOT_FOUND_SEGMENT, sectionOf, TAB_BAR, TOP_LINKS } from "../src/lib/nav";
+import { activeTab, buildNav, currentHref, currentTopLink, FOOTER_LINKS, navState, normalisePath, NOT_FOUND_SEGMENT, sectionOf, TAB_BAR, TOP_LINKS } from "../src/lib/nav";
 
 const APP = join(__dirname, "..", "src", "app");
 
@@ -66,7 +66,7 @@ describe("main navigation", () => {
 
   it("covers every top-level route folder in src/app", () => {
     const routes = readdirSync(APP).filter((f) => statSync(join(APP, f)).isDirectory() && !f.startsWith("_"));
-    const unlisted = routes.filter((r) => !sectionOf(`/${r}/`) && !["health.json", "search.json", "feed.xml", "deadlines.ics", "shirts.svg", "projections.json", "opengraph-image", "share", ...TOP_LINKS.map((l) => l.href.slice(1, -1))].includes(r));
+    const unlisted = routes.filter((r) => !sectionOf(`/${r}/`) && !["health.json", "search.json", "feed.xml", "deadlines.ics", "shirts.svg", "projections.json", "opengraph-image", "share", "icons", ...FOOTER_LINKS.map((l) => l.href.slice(1, -1)), ...TOP_LINKS.map((l) => l.href.slice(1, -1))].includes(r));
     expect(unlisted).toEqual([]);
   });
 
