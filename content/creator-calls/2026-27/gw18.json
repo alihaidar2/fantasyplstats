@@ -32,39 +32,6 @@
       ]
     },
     {
-      "creatorId": "lateriser",
-      "status": "provisional",
-      "episode": {
-        "title": "Gameweek 18 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
-        "url": "https://traffic.megaphone.fm/COMG9845805587.mp3",
-        "published": "2026-12-28T16:00:00.000Z"
-      },
-      "transfersOut": [],
-      "transfersIn": [],
-      "captain": {
-        "id": 411,
-        "name": "Haaland"
-      },
-      "viceCaptain": {
-        "id": 106,
-        "name": "Thiago"
-      },
-      "chip": "freehit",
-      "notes": "S3 is Lateriser (addressed as \"Ellar\"). He says \"if I wasn't free hit\" (51:46), so a free hit is likely. Yet he reads out his normal team and says he'll save the transfer. He'd switch Calvert-Lewin to Jota-Pedro only on very positive news. The captain line is garbled. He'd captain Bruno if not on free hit.",
-      "evidence": [
-        {
-          "at": "84:17",
-          "text": "Harland, Captain, Thiago",
-          "speaker": "S3"
-        },
-        {
-          "at": "85:00",
-          "text": "So, that's me looking to save the transfer unless we get very, very positive news on Japato.",
-          "speaker": "S3"
-        }
-      ]
-    },
-    {
       "creatorId": "zophar",
       "status": "provisional",
       "episode": {
@@ -86,46 +53,6 @@
           "at": "61:07",
           "text": "I mentioned I would be on Bruno this week but seeing how poor Everton was giving me a bit of pause.",
           "speaker": "S2"
-        }
-      ]
-    },
-    {
-      "creatorId": "ltfpl-andy",
-      "status": "provisional",
-      "episode": {
-        "title": "73 points 🙌 Top 100k! 🌎 My FPL Team for GW18 🔥",
-        "url": "https://traffic.megaphone.fm/COMG4389466654.mp3",
-        "published": "2026-12-28T09:59:00.000Z"
-      },
-      "transfersOut": [
-        {
-          "id": 504,
-          "name": "Vuskovic"
-        }
-      ],
-      "transfersIn": [
-        {
-          "id": 327,
-          "name": "Bijol"
-        }
-      ],
-      "captain": {
-        "id": 411,
-        "name": "Haaland"
-      },
-      "viceCaptain": null,
-      "chip": "none",
-      "notes": "Andy is leaning towards Vuskovic to a Leeds defender transcribed \"Murremovitch\"/\"Miramovich\" (spelling uncertain, I guessed Bijol). Not final: he says \"otherwise I'm rolling, I think\". Silver rejected as too risky (four yellows) and Hill unaffordable. No midfield or attack moves planned. Three free transfers available.",
-      "evidence": [
-        {
-          "at": "12:41",
-          "text": "I'm very tempted to do Vuskevitch to Murremovitch.",
-          "speaker": "S4"
-        },
-        {
-          "at": "20:55",
-          "text": "So I think he's probably just going to be my captain this week and maybe 19 as well.",
-          "speaker": "S4"
         }
       ]
     }
