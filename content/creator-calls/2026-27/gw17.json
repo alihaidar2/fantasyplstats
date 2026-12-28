@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 17,
   "deadline": "2026-12-26T11:00:00.000Z",
-  "updatedAt": "2026-12-25T09:07:33.561Z",
+  "updatedAt": "2026-12-26T08:25:47.806Z",
   "model": "claude-sonnet-5-5",
   "calls": [
     {
@@ -148,6 +148,52 @@
         {
           "at": "42:04",
           "text": "So I want to be patient in this period."
+        }
+      ]
+    },
+    {
+      "creatorId": "lateriser",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 17 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG2542069522.mp3",
+        "published": "2026-12-24T02:30:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 68,
+          "name": "Tavernier"
+        },
+        {
+          "id": 166,
+          "name": "N.Jackson"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 154,
+          "name": "Palmer"
+        },
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Palmer and Thiago in for Tavernier and N.Jackson. He leans towards Haaland as captain, with Thiago the alternative. He keeps one free transfer for next week, and is considering starting Manzambi over Calvert-Lewin.",
+      "evidence": [
+        {
+          "at": "99:15",
+          "text": "My moves were Palmer and Thiago in for Tavenir and Jackson"
+        },
+        {
+          "at": "100:01",
+          "text": "So there are captaincy on Holland, 70% Thiago"
         }
       ]
     },
