@@ -352,7 +352,7 @@ jobs:
       # GitHub merges when master's required check passes, and only this commit.
       # A merge made with this token starts no deploy, so start one.
       - name: 🚀 Publish the calls
-        if: ${{ steps.pr.outputs.url != '' && vars.CREATOR_CALLS_AUTO_MERGE != 'off' }}
+        if: ${{ steps.pr.outputs.url != '' && vars.CREATOR_CALLS_AUTO_MERGE == 'on' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ steps.pr.outputs.url }}
