@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agreeOn, publishableNote, soundsNamed } from "../src/lib/creators/agree";
+import { agreeOn, corroborated, publishableNote, soundsNamed } from "../src/lib/creators/agree";
 import type { CreatorCall } from "../src/lib/creators/calls";
 import { checkSubmission, checkTables, squadList } from "../src/lib/creators/extract";
 
@@ -97,6 +97,14 @@ describe("agreeOn", () => {
   it("uses the note that is fit to publish, or none", () => {
     expect(agree({ notes: "I guessed Bijol." }, {}).call?.notes).toBe("He may roll the transfer instead.");
     expect(agree({ notes: "I guessed Bijol." }, { notes: "S3 is Andy." }).call?.notes).toBe("");
+  });
+});
+
+describe("corroborated", () => {
+  it("drops the sentence with a player only one reader heard", () => {
+    const note = "He may roll. Bijol and Haaland are in his draft. Leaning towards Haaland.";
+    expect(corroborated(note, "Haaland is his captain, with Muharemović in the draft.", call())).toBe("He may roll. Leaning towards Haaland.");
+    expect(corroborated(note, "Haaland and Bijol.", call())).toBe(note);
   });
 });
 

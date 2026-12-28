@@ -65,6 +65,10 @@ export function soundsNamed(text: string, player: Extract<NameEntry, { kind: "pl
 const NOTE_WORDS = new Set(
   "free hit hits wildcard bench boost triple captain captaincy vice gameweek gameweeks gw fpl xi i he she they it his her their this that if no not the a an on in out for with but and or all premier league european christmas new year monday tuesday wednesday thursday friday saturday sunday".split(" "),
 );
+/** Words that open a sentence and name nobody. */
+const NOTE_OPENERS = new Set(
+  "also after another any as at bench both but could chip considering draft either even fallback free from game had happy has having here his if in is it keeping later leaning likely long may might money names no none not on one only options other otherwise planning plans playing possible possibly rolling says second selling sees seems since so some starting still team there thinking this though three to transfer transfers two unless unsure wants weighing when while will with would".split(" "),
+);
 /** Remarks about the reading rather than the plan, and anything quoted from the episode. */
 const ABOUT_THE_READING = /["“”]|\d{1,3}:\d{2}|\bS\d{1,2}\b|transcri|garbl|guess|unclear|misheard|spell|speaker|\blabel|\bclip\b/i;
 
@@ -87,6 +91,25 @@ export function publishableNote(note: string, names: readonly NameEntry[], creat
     }
   }
   return text;
+}
+
+const sentencesOf = (text: string) => text.trim().split(/(?<=[.!?])\s+(?=\p{Lu})/u);
+
+/**
+ * The sentences of a note whose names the other reader wrote too. A real
+ * player's name can still be the wrong player, and nothing else checks a note.
+ */
+export function corroborated(note: string, other: string, call: CreatorCall): string {
+  const heard = new Set(wordsOf([other, ...[...call.transfersOut, ...call.transfersIn, call.captain, call.viceCaptain].map((p) => p?.name ?? "")].join(" ")));
+  return sentencesOf(note)
+    .filter((sentence) =>
+      sentence
+        .split(/\s+/)
+        .filter((word, i) => /^[^\p{L}]*\p{Lu}/u.test(word) && !(i === 0 && NOTE_OPENERS.has(wordsOf(word)[0])))
+        .flatMap((word) => wordsOf(word.replace(/['’]s\b/g, "")))
+        .every((w) => NOTE_WORDS.has(w) || heard.has(w)),
+    )
+    .join(" ");
 }
 
 const ids = (players: readonly PlayerRef[]) => players.map((p) => p.id).sort((a, b) => a - b).join();
@@ -122,6 +145,7 @@ export function agreeOn(first: ReadCall, second: ReadCall, names: readonly NameE
     if (!entry || !quotes.some((q) => soundsNamed(q, entry))) return held(`no quote has a word that sounds like ${p.name}`);
   }
 
+  const noteFor = (note: string, other: string) => corroborated(publishableNote(note, names, creatorNames), `${other} ${creatorNames.join(" ")}`, a);
   // A captain only one of them heard isn't published, nor is a vice-captain.
   const sureOfCaptain = readers.every((c) => c?.captain !== "guess");
   const captain = sureOfCaptain && a.captain && b.captain ? a.captain : null;
@@ -137,7 +161,7 @@ export function agreeOn(first: ReadCall, second: ReadCall, names: readonly NameE
       captain,
       viceCaptain,
       chip: a.chip === b.chip ? a.chip : null,
-      notes: publishableNote(a.notes, names, creatorNames) || publishableNote(b.notes, names, creatorNames),
+      notes: noteFor(a.notes, b.notes) || noteFor(b.notes, a.notes),
     },
   };
 }
