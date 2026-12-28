@@ -55,6 +55,46 @@
           "speaker": "S2"
         }
       ]
+    },
+    {
+      "creatorId": "ltfpl-andy",
+      "status": "provisional",
+      "episode": {
+        "title": "73 points 🙌 Top 100k! 🌎 My FPL Team for GW18 🔥",
+        "url": "https://traffic.megaphone.fm/COMG4389466654.mp3",
+        "published": "2026-12-28T09:59:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 504,
+          "name": "Vuskovic"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 334,
+          "name": "Muharemović"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Andy is leaning towards Vuskovic to Muharemović, but it isn't final: otherwise he'll roll the transfer. He has three free transfers and plans no moves in midfield or attack. He expects to captain Haaland.",
+      "evidence": [
+        {
+          "at": "12:41",
+          "text": "I'm very tempted to do Vuskevitch to Murremovitch.",
+          "speaker": "S4"
+        },
+        {
+          "at": "20:55",
+          "text": "So I think he's probably just going to be my captain this week and maybe 19 as well.",
+          "speaker": "S4"
+        }
+      ]
     }
   ]
 }
