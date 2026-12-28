@@ -184,9 +184,12 @@ async function main(): Promise<number> {
     `Fantasy Premier League team reveal. Players: ${top.map((e) => e.web_name).join(", ")}. Clubs: ${bootstrap.teams.map((t) => t.name).join(", ")}.`,
   );
 
+  // One client for both readers: each signs in with the workflow's identity
+  // token, and the token exchange refuses the same token a second time.
+  let client: Anthropic | undefined;
   const readerFor = (id: string): RecapModel => values.fake
     ? scriptedModel("fake", [{ calls: [{ name: SUBMIT_TOOL, input: { mentioned: false, status: "provisional", transfersOut: [], transfersIn: [], captain: null, viceCaptain: null, chip: null, notes: "" } }] }])
-    : anthropicModel(id, new Anthropic());
+    : anthropicModel(id, (client ??= new Anthropic()));
   const model = readerFor(values.model!);
   const secondModel = readerFor(values["second-model"]!);
   const tables = checkTables(bootstrap);
