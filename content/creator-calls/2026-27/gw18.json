@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "season": "2026-27",
+  "gameweek": 18,
+  "deadline": "2026-12-29T18:00:00.000Z",
+  "updatedAt": "2026-12-28T17:51:42.747Z",
+  "model": "claude-sonnet-5-5",
+  "calls": [
+    {
+      "creatorId": "pras",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 18 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG9845805587.mp3",
+        "published": "2026-12-28T16:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 426,
+        "name": "B.Fernandes"
+      },
+      "viceCaptain": null,
+      "chip": "freehit",
+      "notes": "Pras is on a free hit this week, so no individual transfers were recorded. His front seven is Bruno, Haaland, Thiago, Palmer, Rogers, Barnes and Rashford, with Joao Pedro only if there's positive news. The defence is undecided: De Cuyper, Bogle and Silva were all in discussion. He said he's \"now committed\" to Bruno over Haaland as captain.",
+      "evidence": [
+        {
+          "at": "60:18",
+          "text": "So my mindset is definitely to captain Bruno.",
+          "speaker": "S4"
+        }
+      ]
+    },
+    {
+      "creatorId": "zophar",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 18 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG9845805587.mp3",
+        "published": "2026-12-28T16:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 426,
+        "name": "B.Fernandes"
+      },
+      "viceCaptain": null,
+      "chip": "freehit",
+      "notes": "Zophar is on a Free Hit this week. His draft has Raya, Bogle, De Cuyper, B.Fernandes, Palmer, Rogers, Barnes, Rashford, Haaland and Thiago, with one more defender. Silva is an alternative to De Cuyper. He wants to save £2m to £3m: Raya to Trafford, and maybe Palmer to Ødegaard or Rashford to Calvert-Lewin. He leans towards B.Fernandes as captain but isn't certain.",
+      "evidence": [
+        {
+          "at": "61:07",
+          "text": "I mentioned I would be on Bruno this week but seeing how poor Everton was giving me a bit of pause.",
+          "speaker": "S2"
+        }
+      ]
+    }
+  ]
+}
