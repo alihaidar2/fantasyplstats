@@ -1,24 +1,25 @@
 name: Creator calls
 
 # Captures what FPL creators say they're doing before the next deadline, from
-# their free podcast feeds, and proposes them in a pull request
-# (npm run creators:capture, PLAN.md step 7b). Two models read each episode and
-# only a call both agree on, with nothing guessed, is proposed
-# (src/lib/creators/agree.ts). So the PR merges itself once the required check
-# passes, and the site is deployed. The rest are held back and named in the job
-# summary; nobody has to do anything about them.
-# To stop publishing without a person, set the repository variable
-# CREATOR_CALLS_AUTO_MERGE to "off": the PR then waits to be merged by hand.
+# their free podcast feeds (npm run creators:capture, PLAN.md step 7b), and
+# publishes them. Two models read each episode, and only a call both agree on,
+# with nothing guessed, is kept (src/lib/creators/agree.ts). The rest are held
+# back and named in the job summary; nobody has to do anything about them.
+#
+# The calls go to the `data` branch (docs/data-branch.md) and a deploy starts;
+# the build uses the newer of that file and the one in content/creator-calls/.
+# Not a pull request: the checks of one opened with this workflow's token don't
+# count towards master's required check, so it could never merge itself.
+#
+# To approve calls by hand instead, set the repository variable
+# CREATOR_CALLS_PUBLISH to "off". The run then opens or updates the pull request
+# "Creator calls: Gameweek N" on creator-calls/<season>-gw<NN>.
 #
 # Runs every 6 hours and does nothing until the next deadline is within
-# DUE_WITHIN_HOURS. Each run only reads episodes it hasn't captured yet, so the
-# gameweek's PR grows as creators publish: the first run opens
-# "Creator calls: Gameweek N" on creator-calls/<season>-gw<NN>, and later runs
-# push to that branch while its PR is open. A branch left by a merged or closed
-# PR is deleted, and the next run starts again from master (which keeps the
-# merged calls). Run it by hand from master to pick the gameweek, the creators
-# or the reader model, or tick `fake` for a free plumbing check that writes
-# nothing and asks for no token.
+# DUE_WITHIN_HOURS. Each run only reads episodes it hasn't read yet. Run it by
+# hand from master to pick the gameweek, the creators or the reader model, tick
+# `check_only` to see what would be published, or `fake` for a free plumbing
+# check that writes nothing and asks for no token.
 #
 # No API key is stored: it signs in to the Claude API with Workload Identity
 # Federation like recap.yml (see recap-eval.yml for the notes), and the
@@ -151,7 +152,7 @@ jobs:
       # for a person.
       - name: 🔎 Look for this gameweek's branch
         id: existing
-        if: ${{ steps.select.outputs.status == 'due' && env.FAKE != 'true' }}
+        if: ${{ steps.select.outputs.status == 'due' && env.FAKE != 'true' && vars.CREATOR_CALLS_PUBLISH == 'off' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -183,6 +184,11 @@ jobs:
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      # Calls published by earlier runs, so they are kept and not read again.
+      - name: 🗄️ Bring in the published calls
+        if: ${{ steps.select.outputs.status == 'due' }}
+        run: npm run -s creators:sync
 
       - name: 🧰 Set up the transcriber
         id: tools
@@ -315,7 +321,7 @@ jobs:
       # never forced.
       - name: 📬 Open or update the PR
         id: pr
-        if: ${{ steps.capture.outputs.status == 'captured' && env.FAKE != 'true' && env.CHECK_ONLY != 'true' }}
+        if: ${{ steps.capture.outputs.status == 'captured' && env.FAKE != 'true' && env.CHECK_ONLY != 'true' && vars.CREATOR_CALLS_PUBLISH == 'off' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.existing.outputs.branch }}
@@ -349,28 +355,22 @@ jobs:
           BRANCH: ${{ steps.existing.outputs.branch }}
         run: gh workflow run ci.yml --ref "$BRANCH"
 
-      # GitHub merges when master's required check passes, and only this commit.
-      # A merge made with this token starts no deploy, so start one.
+      # Pushing to the data branch starts nothing, so start a deploy.
       - name: 🚀 Publish the calls
-        if: ${{ steps.pr.outputs.url != '' && vars.CREATOR_CALLS_AUTO_MERGE != 'off' }}
+        id: publish
+        if: ${{ steps.capture.outputs.status == 'captured' && env.FAKE != 'true' && env.CHECK_ONLY != 'true' && vars.CREATOR_CALLS_PUBLISH != 'off' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_URL: ${{ steps.pr.outputs.url }}
+          FILE: ${{ steps.capture.outputs.file }}
+          GIT_AUTHOR_NAME: Ali Haidar
+          GIT_AUTHOR_EMAIL: ahaidar97@outlook.com
+          GIT_COMMITTER_NAME: Ali Haidar
+          GIT_COMMITTER_EMAIL: ahaidar97@outlook.com
         run: |
           set -euo pipefail
-          gh pr merge --auto --merge --match-head-commit "$(git rev-parse HEAD)" "$PR_URL"
-          for _ in $(seq 1 60); do
-            state="$(gh pr view "$PR_URL" --json state --jq .state || echo unknown)"
-            if [ "$state" = "MERGED" ]; then
-              gh workflow run azure-static-web-apps-green-plant-0bd68360f.yml --ref master
-              echo "Merged $PR_URL and started a deploy."
-              exit 0
-            fi
-            [ "$state" = "CLOSED" ] && { echo "::error::$PR_URL was closed."; exit 1; }
-            sleep 20
-          done
-          echo "::error::$PR_URL hasn't merged after 20 minutes. Look at its checks."
-          exit 1
+          npm run -s creators:sync -- --publish "$FILE"
+          echo "done=true" >> "$GITHUB_OUTPUT"
+          gh workflow run azure-static-web-apps-green-plant-0bd68360f.yml --ref master
 
       - name: 📝 Write job summary
         if: ${{ always() }}
@@ -379,6 +379,7 @@ jobs:
           SKIP: ${{ steps.existing.outputs.skip }}
           CAPTURED: ${{ steps.capture.outputs.status }}
           PR_URL: ${{ steps.pr.outputs.url }}
+          PUBLISHED: ${{ steps.publish.outputs.done }}
           PR_BODY: ${{ runner.temp }}/creator-calls-pr-body.md
         run: |
           {
@@ -390,6 +391,10 @@ jobs:
               echo "No new team episodes since the last run."
             elif [ -n "$PR_URL" ]; then
               echo "Opened or updated $PR_URL"
+              echo
+              cat "$PR_BODY"
+            elif [ "$PUBLISHED" = "true" ]; then
+              echo "Published, and a deploy started."
               echo
               cat "$PR_BODY"
             elif [ "$CHECK_ONLY" = "true" ]; then

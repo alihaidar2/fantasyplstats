@@ -104,20 +104,22 @@ export function publishableNote(note: string, names: readonly NameEntry[], creat
 const sentencesOf = (text: string) => text.trim().split(/(?<=[.!?])\s+(?=\p{Lu})/u);
 
 /**
- * The sentences of a note whose names the other reader wrote too. A real
- * player's name can still be the wrong player, and nothing else checks a note.
+ * The note up to the first sentence naming someone the other reader didn't. A
+ * real player's name can still be the wrong player, and nothing else checks a
+ * note. What follows is left out too: it may lean on the sentence that went.
  */
 export function corroborated(note: string, other: string, call: CreatorCall): string {
   const heard = new Set(wordsOf([other, ...[...call.transfersOut, ...call.transfersIn, call.captain, call.viceCaptain].map((p) => p?.name ?? "")].join(" ")));
-  return sentencesOf(note)
-    .filter((sentence) =>
-      sentence
+  const sentences = sentencesOf(note);
+  const stop = sentences.findIndex(
+    (sentence) =>
+      !sentence
         .split(/\s+/)
         .filter((word, i) => /^[^\p{L}]*\p{Lu}/u.test(word) && !(i === 0 && NOTE_OPENERS.has(wordsOf(word)[0])))
         .flatMap((word) => wordsOf(word.replace(/['’]s\b/g, "")))
         .every((w) => NOTE_WORDS.has(w) || heard.has(w)),
-    )
-    .join(" ");
+  );
+  return (stop < 0 ? sentences : sentences.slice(0, stop)).join(" ");
 }
 
 const ids = (players: readonly PlayerRef[]) => players.map((p) => p.id).sort((a, b) => a - b).join();
