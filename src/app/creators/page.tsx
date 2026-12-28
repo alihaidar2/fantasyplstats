@@ -149,9 +149,9 @@ export default function CreatorsPage() {
         )}
 
         <p className="cr-note">
-          Calls are read from each creator&apos;s public podcast by an AI model and checked against the episode before
-          they&apos;re published; follow the Listen link to hear it in their own words. FPL Stats isn&apos;t affiliated
-          with any of them.
+          AI models read each creator&apos;s public podcast, and every call is checked against the episode before
+          it&apos;s published; follow the Listen link to hear it in their own words. FPL Stats isn&apos;t affiliated with
+          any of them.
         </p>
       </div>
     </>
