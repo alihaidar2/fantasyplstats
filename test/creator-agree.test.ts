@@ -52,6 +52,7 @@ describe("soundsNamed", () => {
     expect(soundsNamed("my mindset is definitely to captain Bruno", player(426))).toBe(true);
     expect(soundsNamed("bringing in Calvert Lewin this week", player(346))).toBe(true);
     expect(soundsNamed("I've got DCL coming in", player(346))).toBe(true);
+    expect(soundsNamed("I've already done Calv to him", player(346))).toBe(true);
     expect(soundsNamed("that is on the list for now", player(10))).toBe(false);
   });
 });

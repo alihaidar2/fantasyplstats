@@ -36,6 +36,11 @@ function distance(a: string, b: string): number {
 /** How alike a misheard long name and the real one must be: "Murremovitch" and Muharemović are 0.67, unrelated words below 0.4. */
 export const SOUNDS_LIKE = 0.5;
 
+/** Everyday words that begin some player's surname. */
+const NOT_SHORT_NAMES = new Set(
+  "and are bar bed ben big bit bow bra bro buy can car dan day did don for free get got had ham har has her him his how kin let man mar may men mid mit new not now one our out own per pop ram ran red rob rod see she sou sun ten the tim too two van war was way who why will win won you".split(" "),
+);
+
 /** Whether some one to three words of the text could be this player's name, as a transcriber might have heard it. */
 export function soundsNamed(text: string, player: Extract<NameEntry, { kind: "player" }>): boolean {
   const full = `${player.firstName} ${player.secondName}`;
@@ -45,12 +50,15 @@ export function soundsNamed(text: string, player: Extract<NameEntry, { kind: "pl
       .map(letters)
       .filter((n) => n.length >= 3),
   );
+  const surnames = [player.webName, player.secondName].flatMap(wordsOf);
   const words = wordsOf(text);
   for (let i = 0; i < words.length; i++) {
     for (let n = 1; n <= 3 && i + n <= words.length; n++) {
       const heard = words.slice(i, i + n).join("");
       if (initials.length >= 3 && heard === initials) return true;
       if (heard.length < 3) continue;
+      // "Tav" for Tavernier, "Szobo" for Szoboszlai.
+      if (n === 1 && !NOT_SHORT_NAMES.has(heard) && surnames.some((s) => s.length > heard.length && s.startsWith(heard))) return true;
       for (const name of names) {
         // Short names, and words run together, sit close to ordinary speech, so they have to be closer.
         const needed = name.length <= 4 ? (n > 1 ? 1 : 0.75) : name.length <= 6 || n > 1 ? 0.6 : SOUNDS_LIKE;
