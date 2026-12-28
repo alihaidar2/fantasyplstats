@@ -35,6 +35,7 @@
     "recap:eval": "tsx scripts/eval-recaps.ts",
     "recap:record": "tsx scripts/record-gameweeks.ts",
     "recap:publish": "tsx scripts/publish-recap.ts",
+    "creators:sync": "tsx scripts/sync-creator-calls.ts",
     "creators:capture": "tsx scripts/capture-creator-calls.ts",
     "archive:deadline": "tsx scripts/archive-deadline.ts",
     "fetch:top-managers": "tsx scripts/fetch-top-managers.ts",

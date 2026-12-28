@@ -1,12 +1,13 @@
 # The data branch
 
-What the site keeps because FPL doesn't. The `data` branch shares no history with `master`, is never merged and never deployed; workflows commit to it with their own `GITHUB_TOKEN`, and pushing to it starts nothing. Why a branch and not a cache, a release or `master`: [deadline-archive.md](deadline-archive.md#where-it-lives).
+What the site keeps because FPL doesn't, and creator calls, which their workflow publishes here because it can't merge its own pull request into `master`. A build uses the newer (`updatedAt`) of a gameweek's calls here and in `content/creator-calls/`; a file that isn't valid is skipped. The `data` branch shares no history with `master`, is never merged and never deployed; workflows commit to it with their own `GITHUB_TOKEN`, and pushing to it starts nothing. Why a branch and not a cache, a release or `master`: [deadline-archive.md](deadline-archive.md#where-it-lives).
 
 | On the branch | Written by | When | Size |
 | --- | --- | --- | --- |
 | `deadlines/<season>/gw<NN>.json` and `gw<NN>-tools.json` | Deadline archive ([deadline-archive.md](deadline-archive.md)) | 72, 24 and 6 hours before each deadline, then every 20 minutes for the last 3 hours | about 105 KB gzipped a gameweek |
 | `prices/<season>/<YYYY-MM>.json` | Price record (below) | once a day, after 03:00 UK | about 1.2 MB a month as written, 380 KB gzipped |
 | `top-managers/<season>/gw<NN>.json` | Top managers ([top-managers.md](top-managers.md)) | once after each deadline | about 2 KB gzipped a gameweek |
+| `creator-calls/<season>/gw<NN>.json` | Creator calls (`scripts/creator-calls-branch.ts`) | as creators publish, in the last 96 hours before a deadline | about 3 KB a gameweek |
 
 ```mermaid
 flowchart LR
@@ -104,7 +105,7 @@ It runs hourly, and after every run of the jobs it watches, the deploy and the f
 | --- | --- | --- |
 | Deadline archive needs attention | **Before a deadline:** no capture at all with 48 hours left; none from the last day with 18 hours left; no run under way in the last 3½ hours; the record lacks projections or tools data in the last 24 hours. **After it:** no record, the last capture more than 90 minutes early, or the record incomplete. | Before: the capture is there. After: 48 hours on or when the next gameweek's first capture is due, whichever is later. No reminders, since nothing can be done. |
 | Daily price record is missing | Today isn't recorded by 15:00 UK. | A day is recorded, or the season ends. |
-| Creator calls are missing before a deadline | 24 hours left, no file on master and no open pull request. | Either appears, or the deadline passes. |
+| Creator calls are missing before a deadline | 24 hours left, no file on master or this branch and no open pull request. | Either appears, or the deadline passes. |
 | The clock has stopped | [The clock](clock.md) failed three times in six hours, or reached its daily limit. | It runs again, isn't needed, or is switched off. |
 | Gameweek recap is overdue | The latest settled gameweek has no recap and no open pull request 48 hours after its last kickoff (they have taken 19 to 36). | Either appears, or two weeks after the season. |
 

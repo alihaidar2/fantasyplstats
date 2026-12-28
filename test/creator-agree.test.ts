@@ -102,9 +102,9 @@ describe("agreeOn", () => {
 });
 
 describe("corroborated", () => {
-  it("drops the sentence with a player only one reader heard", () => {
+  it("stops at a player only one reader heard", () => {
     const note = "He may roll. Bijol and Haaland are in his draft. Leaning towards Haaland.";
-    expect(corroborated(note, "Haaland is his captain, with Muharemović in the draft.", call())).toBe("He may roll. Leaning towards Haaland.");
+    expect(corroborated(note, "Haaland is his captain, with Muharemović in the draft.", call())).toBe("He may roll.");
     expect(corroborated(note, "Haaland and Bijol.", call())).toBe(note);
   });
 });

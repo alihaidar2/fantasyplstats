@@ -254,13 +254,13 @@ export function checkCreatorCalls({ events, now, published, openPulls }: Creator
   const next = nextDeadline(events);
   const left = next ? next.deadline.getTime() - now.getTime() : 0;
   if (!next || left <= 0) return fine("No deadline ahead.", true);
-  if (published(next.gameweek)) return fine(`Gameweek ${next.gameweek}'s creator calls are on master.`);
+  if (published(next.gameweek)) return fine(`Gameweek ${next.gameweek}'s creator calls are published.`);
   if (openPulls.includes(creatorCallsTitle(next.gameweek))) return fine(`Gameweek ${next.gameweek}'s creator calls are in an open pull request.`);
   if (left > DATA_JOB_LIMITS.creatorCallsHoursLeft * HOUR) return fine(`Gameweek ${next.gameweek}'s creator calls aren't due yet.`, true);
   return problem(
     "no creator calls",
-    `Gameweek ${next.gameweek}'s deadline is in ${hours(left)} (${utc(next.deadline)}) and no creator calls are captured: there is no file on master and no open pull request.`,
-    `${runByHand("Creator calls")}: the pull request it opens merges itself. If a run says it captured nothing, the creators may not have published yet; its summary names any calls held back as unclear. If a branch creator-calls/… exists with no pull request, open one from it.`,
+    `Gameweek ${next.gameweek}'s deadline is in ${hours(left)} (${utc(next.deadline)}) and no creator calls are captured: there is no file on master or the data branch and no open pull request.`,
+    `${runByHand("Creator calls")}: it publishes what it finds. If a run says it captured nothing, the creators may not have published yet; its summary names any calls held back as unclear. If a branch creator-calls/… exists with no pull request, open one from it.`,
   );
 }
 

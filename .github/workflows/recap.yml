@@ -218,6 +218,12 @@ jobs:
       # Fetches a full FPL snapshot and the gameweek's data, runs the agent and
       # writes content/recaps/<season>/gw<NN>.json only if the checker passed
       # the model's recap (a template fallback fails this step instead).
+      # The recap compares what creators said with what they did.
+      - name: 🎧 Bring in the newest creator calls
+        if: ${{ steps.select.outputs.status == 'selected' }}
+        continue-on-error: true
+        run: npm run -s creators:sync
+
       - name: 🤖 Write the recap
         id: publish
         if: ${{ steps.existing.outputs.skip == 'false' }}

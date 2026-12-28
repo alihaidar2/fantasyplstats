@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { publishCalls, pullCalls } from "../scripts/creator-calls-branch";
 import { commitToDataBranch, PUSH_ATTEMPTS } from "../scripts/data-branch";
 
 // Real git against a bare repository on disk: the data branch as two jobs share it.
@@ -162,5 +163,55 @@ printf 'status=captured\\ngameweek=17\\nfile=deadlines/2026-27/gw17.json\\nagain
     expect(commits()[0]).toMatch(/^Gameweek 17: captured 20/);
     expect(git(origin, "show", "data:prices/a.json")).toBe("1");
     expect(git(origin, "show", "data:deadlines/2026-27/gw17.json")).toBe("captured");
+  });
+});
+
+describe("creator calls on the data branch", () => {
+  const calls = (updatedAt: string, gameweek = 18, creators = ["pras"]) =>
+    `${JSON.stringify({
+      version: 1, season: "2026-27", gameweek, deadline: "2026-12-29T18:00:00.000Z", updatedAt, model: "m",
+      calls: creators.map((creatorId) => ({
+        creatorId, status: "provisional", episode: { title: "Pod", url: "https://example.com/a.mp3", published: "2026-12-28T16:00:00.000Z" },
+        transfersOut: [], transfersIn: [], captain: null, viceCaptain: null, chip: "none", notes: "", evidence: [{ at: "1:00", text: "I am rolling the transfer" }],
+      })),
+    })}\n`;
+  const EARLY = "2026-12-28T17:00:00.000Z";
+  const LATE = "2026-12-28T20:00:00.000Z";
+
+  it("publishes a gameweek beside the other jobs' files, and never an older capture", async () => {
+    seedData();
+    const job = writer("calls");
+    put(root, "gw18.json", calls(LATE));
+    expect(await publishCalls(job, path.join(root, "gw18.json"))).toMatch(/^[0-9a-f]+$/);
+    expect(files()).toEqual(["README.md", "creator-calls/2026-27/gw18.json", "deadlines/2026-27/gw17.json"]);
+    expect(commits()[0]).toBe("Creator calls: Gameweek 18");
+    expect(git(origin, "show", "data:README.md")).toContain("`creator-calls/");
+    put(root, "gw18.json", calls(EARLY));
+    expect(await publishCalls(job, path.join(root, "gw18.json"))).toBeNull();
+  });
+
+  it("brings in only what is newer than master's copy", () => {
+    const data = path.join(root, "d");
+    const content = path.join(root, "c");
+    put(data, "creator-calls/2026-27/gw17.json", calls(EARLY, 17));
+    put(data, "creator-calls/2026-27/gw18.json", calls(LATE, 18, ["pras", "zophar"]));
+    put(content, "2026-27/gw17.json", calls(LATE, 17));
+    put(content, "2026-27/gw18.json", calls(EARLY));
+    expect(pullCalls(data, content)).toEqual({ copied: ["2026-27/gw18.json"], skipped: [] });
+    expect(readFileSync(path.join(content, "2026-27/gw18.json"), "utf8")).toContain("zophar");
+    expect(pullCalls(data, content).copied).toEqual([]);
+    expect(pullCalls(path.join(root, "nothing"), content)).toEqual({ copied: [], skipped: [] });
+  });
+
+  it("skips a file that isn't valid or is in the wrong place, and copies the rest", () => {
+    const data = path.join(root, "d");
+    const content = path.join(root, "c");
+    put(data, "creator-calls/2026-27/gw16.json", "{ not json");
+    put(data, "creator-calls/2026-27/gw17.json", calls(LATE, 18));
+    put(data, "creator-calls/2026-27/gw18.json", calls(LATE));
+    const { copied, skipped } = pullCalls(data, content);
+    expect(copied).toEqual(["2026-27/gw18.json"]);
+    expect(skipped).toHaveLength(2);
+    expect(existsSync(path.join(content, "2026-27/gw17.json"))).toBe(false);
   });
 });
