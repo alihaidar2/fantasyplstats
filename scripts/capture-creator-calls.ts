@@ -70,7 +70,7 @@ import {
   type FeedItem,
   type Reading,
 } from "../src/lib/creators";
-import { checkTables, extractCall, SUBMIT_TOOL } from "../src/lib/creators/extract";
+import { checkTables, extractCall, SUBMIT_TOOL, type ExtractResult } from "../src/lib/creators/extract";
 import { anthropicModel } from "../src/lib/recap/anthropic-model";
 import { seasonOf } from "../src/lib/recap/context";
 import { scriptedModel, type RecapModel } from "../src/lib/recap/model";
@@ -245,12 +245,12 @@ async function main(): Promise<number> {
     let call: CreatorCall | null = null;
     let reason = first.reason ?? "";
     if (first.call && second) {
-      log(`${creator.name}, first reader: ${describe(first.call)}`);
+      log(`${creator.name}, first reader: ${describe(first.call)} ${sureness(first.certainty)}`);
       if (second.call) {
-        log(`${creator.name}, second reader: ${describe(second.call)}`);
+        log(`${creator.name}, second reader: ${describe(second.call)} ${sureness(second.certainty)}`);
         const verdict = agreeOn(
-          { call: first.call, doubts: first.doubts ?? [] },
-          { call: second.call, doubts: second.doubts ?? [] },
+          { call: first.call, certainty: first.certainty },
+          { call: second.call, certainty: second.certainty },
           tables.names,
           CREATORS.flatMap((c) => [c.name, ...c.spokenAs]),
         );
@@ -319,6 +319,9 @@ async function main(): Promise<number> {
   setOutputs({ status: "captured", season, gameweek: window.gameweek, file: rel });
   return 0;
 }
+
+const sureness = (c?: ExtractResult["certainty"]) =>
+  c ? `[voice ${c.speaker}, transfers ${c.transfers}, captain ${c.captain}, chip ${c.chip}${c.why ? `: ${c.why}` : ""}]` : "[certainty not given]";
 
 function describe(call: CreatorCall): string {
   const names = (ps: { name: string }[]) => ps.map((p) => p.name).join(", ") || "none";

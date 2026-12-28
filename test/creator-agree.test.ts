@@ -36,8 +36,9 @@ const call = (over: Partial<CreatorCall> = {}): CreatorCall => ({
   evidence: [{ at: "12:41", text: "I'm very tempted to do Vuskevitch to Murremovitch.", speaker: "S4" }],
   ...over,
 });
-const agree = (a: Partial<CreatorCall>, b: Partial<CreatorCall>, doubts: string[] = []) =>
-  agreeOn({ call: call(a), doubts: [] }, { call: call(b), doubts }, tables.names);
+const clear = { speaker: "clear", transfers: "clear", captain: "clear", chip: "likely", why: "" } as const;
+const agree = (a: Partial<CreatorCall>, b: Partial<CreatorCall>, unsure: Partial<Record<keyof typeof clear, string>> = {}) =>
+  agreeOn({ call: call(a), certainty: clear }, { call: call(b), certainty: { ...clear, ...unsure } as typeof clear }, tables.names);
 
 describe("soundsNamed", () => {
   it("knows a misheard name from a guess", () => {
@@ -62,7 +63,10 @@ describe("agreeOn", () => {
   });
 
   it("holds a call a reader had to guess at", () => {
-    expect(agree({}, {}, ["The captain line is garbled"]).held).toMatch(/wasn't sure: The captain line is garbled/);
+    expect(agree({}, {}, { transfers: "guess", why: "Bijol or Muharemović" }).held).toMatch(/guess at the transfers: Bijol or Muharemović/);
+    expect(agree({}, {}, { speaker: "guess" }).held).toMatch(/speaker/);
+    expect(agree({}, {}, { chip: "guess" }).held).toMatch(/chip/);
+    expect(agreeOn({ call: call(), certainty: clear }, { call: call(), certainty: undefined }, tables.names).held).toMatch(/had to guess/);
   });
 
   it("holds a call when the readers disagree on what matters", () => {
@@ -76,10 +80,14 @@ describe("agreeOn", () => {
     expect(agree({ transfersIn: [ref(327)] }, { transfersIn: [ref(327)] }).held).toMatch(/sounds like Bijol/);
   });
 
+  it("leaves out a guessed captain and keeps the rest", () => {
+    expect(agree({}, {}, { captain: "guess" }).call).toMatchObject({ captain: null, transfersIn: [ref(334)] });
+  });
+
   it("leaves out a captain or vice-captain only one reader heard", () => {
     const { call: kept } = agree({ viceCaptain: ref(426) }, { captain: null });
     expect(kept).toMatchObject({ captain: null, viceCaptain: null, transfersIn: [ref(334)] });
-    expect(agree({ transfersIn: [], transfersOut: [] }, { transfersIn: [], transfersOut: [], captain: null }).held).toMatch(/only one reader/);
+    expect(agree({ transfersIn: [], transfersOut: [] }, { transfersIn: [], transfersOut: [], captain: null }).held).toMatch(/captain isn't clear/);
   });
 
   it("claims no chip when one says none and the other says nothing", () => {
@@ -111,6 +119,9 @@ describe("the reader's rules", () => {
   it("needs a quote for a chip", () => {
     expect(checkSubmission(submitted, ctx).errors.join()).toMatch(/Give chipQuote/);
     expect(checkSubmission({ ...submitted, chipQuote: { at: "10:00", quote: "I'm on a free hit this week" } }, ctx)).toMatchObject({ errors: [], call: { chip: "freehit" } });
+    // The names of a Free Hit squad aren't transfers.
+    const named = { ...submitted, chipQuote: { at: "10:00", quote: "I'm on a free hit this week" }, transfersIn: [{ player: "Haaland", at: "10:00", quote: "not said" }] };
+    expect(checkSubmission(named, ctx)).toMatchObject({ errors: [], call: { transfersIn: [] } });
     expect(checkSubmission({ ...submitted, chip: "none" }, ctx).errors).toEqual([]);
   });
   it("lists the players by club", () => {

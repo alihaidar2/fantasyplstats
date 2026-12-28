@@ -1,6 +1,6 @@
 // Whether a call is clear enough to publish without a person reading it.
 // Two models read the episode separately. The call is kept only when
-//   - neither says it had to guess at something that matters,
+//   - neither rates the voice, the transfers or the chip as a guess (a guessed captain is left out),
 //   - they agree on the creator's voice, the transfers, the captain and the chip,
 //   - every player bought or sold sounds like a word in a quote.
 // Anything else is held: the site shows no call for that creator, never a wrong one.
@@ -8,11 +8,12 @@
 import type { NameEntry } from "../recap/context";
 import { fold } from "../recap/names";
 import type { CreatorCall, PlayerRef } from "./calls";
+import type { SubmittedCalls } from "./extract";
 
 export interface ReadCall {
   call: CreatorCall;
-  /** What the reader wasn't sure of, in its own words. */
-  doubts: readonly string[];
+  /** How sure the reader was. A reader that doesn't say is taken to have guessed. */
+  certainty: SubmittedCalls["certainty"];
 }
 
 export type Verdict = { call: CreatorCall; held: null } | { call: null; held: string };
@@ -96,8 +97,11 @@ const playedChip = (call: CreatorCall) => (call.chip === "none" ? null : call.ch
 
 export function agreeOn(first: ReadCall, second: ReadCall, names: readonly NameEntry[], creatorNames: readonly string[] = []): Verdict {
   const held = (reason: string): Verdict => ({ call: null, held: reason });
-  const doubts = [...first.doubts, ...second.doubts].filter((d) => d.trim());
-  if (doubts.length) return held(`a reader wasn't sure: ${doubts.join("; ")}`);
+  const readers = [first.certainty, second.certainty];
+  for (const part of ["speaker", "transfers", "chip"] as const) {
+    const guess = readers.find((c) => !c || c[part] === "guess");
+    if (guess !== undefined || readers.includes(undefined)) return held(`a reader had to guess at the ${part}${guess?.why ? `: ${guess.why}` : ""}`);
+  }
 
   const a = first.call;
   const b = second.call;
@@ -119,10 +123,11 @@ export function agreeOn(first: ReadCall, second: ReadCall, names: readonly NameE
   }
 
   // A captain only one of them heard isn't published, nor is a vice-captain.
-  const captain = a.captain && b.captain ? a.captain : null;
+  const sureOfCaptain = readers.every((c) => c?.captain !== "guess");
+  const captain = sureOfCaptain && a.captain && b.captain ? a.captain : null;
   const viceCaptain = a.viceCaptain && a.viceCaptain.id === b.viceCaptain?.id ? a.viceCaptain : null;
   if (!captain && !playedChip(a) && a.transfersIn.length + a.transfersOut.length === 0 && (a.captain || b.captain)) {
-    return held("only one reader heard a captain, and there is nothing else to report");
+    return held("the captain isn't clear, and there is nothing else to report");
   }
   return {
     held: null,
