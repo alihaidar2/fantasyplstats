@@ -4,7 +4,7 @@
 //   - every pick cites a quote that is really in the transcript, and when the
 //     transcript has speaker labels, one said by the creator's own voice,
 //   - nobody is both bought and sold, and the captain is someone they'd own.
-// On a failed check the model gets one retry with the errors; after that the
+// On a failed check the model gets two retries with the errors; after that the
 // call is dropped rather than saved wrong.
 
 import { z } from "zod";
@@ -17,6 +17,13 @@ import { CHIPS, type CreatorCall, type PlayerRef } from "./calls";
 import type { TeamEpisode } from "./feed";
 import type { CreatorFeed } from "./sources";
 import { parseTranscript } from "./speakers";
+
+/**
+ * clear: said outright, or a misheard name that can only be one player.
+ * likely: pieced together, and nothing in the episode points another way.
+ * guess: another reading is about as likely, or the episode contradicts itself.
+ */
+export const CERTAINTIES = ["clear", "likely", "guess"] as const;
 
 const pickSchema = z.object({
   player: z.string().min(1).describe("The player's usual name, spelled correctly, e.g. \"Calvert-Lewin\" (transcripts misspell names)."),
@@ -47,10 +54,16 @@ const submitSchema = z.object({
     .string()
     .max(400)
     .describe("Published as it is. One or two plain sentences: alternatives weighed, conditions (\"if X is fit\"). Correct player names, no quotes, nothing about the transcript."),
-  doubts: z
-    .array(z.string().min(1).max(200))
+  certainty: z
+    .object({
+      speaker: z.enum(CERTAINTIES).describe("That the moves are this creator's own."),
+      transfers: z.enum(CERTAINTIES).describe("Which players are bought and sold, or that there are no moves to record."),
+      captain: z.enum(CERTAINTIES).describe("Who the captain is, or that none is named."),
+      chip: z.enum(CERTAINTIES).describe("Which chip is played, or that none is."),
+      why: z.string().max(300).describe("For each guess, what else it could be. Empty when there is no guess."),
+    })
     .optional()
-    .describe("What you weren't sure of or guessed: who is speaking, which player a misheard name is, what they said. Empty when everything recorded is clear."),
+    .describe("How sure you are of what you recorded. Required when mentioned is true."),
   planQuote: z
     .object({
       at: z.string().describe("Timestamp of the transcript line the quote is on, mm:ss."),
@@ -107,7 +120,8 @@ export function systemPrompt(creator: CreatorFeed, gameweek: number, labelled = 
     ...speakerRules(creator.name, labelled),
     "Mark the call provisional when they're still deciding, or a move depends on news.",
     "Give chipQuote for any chip they are playing. A chip they only consider, or mention as something they aren't doing, isn't recorded.",
-    "Nobody checks your answer before it is published, so say in doubts whatever you guessed or couldn't make out that bears on the transfers, the captain or the chip: a garbled name you could only guess at, a line that contradicts another, a speaker you aren't sure of. The creator being undecided is not a doubt: that is a provisional call. A misspelled name that is plainly one player is not a doubt either.",
+    "On a Free Hit or a Wildcard the whole squad changes: record no transfers, only the chip and the captain, and describe the squad in notes.",
+    "Nobody checks your answer before it is published, so rate each part in certainty. clear: said outright, or a misheard name that can only be one player. likely: you pieced it together and nothing in the episode points another way. guess: another reading is about as likely, a name could be two players, or the episode contradicts itself. The creator being undecided is not a guess: that is a provisional call, and you can be clear about it. Don't be shy of guess: a part left out is better than a wrong one.",
     ...(squads ? [`The players in the game, by club, to match misheard names against: ${squads}.`] : []),
     `If ${creator.name} doesn't share their own plans, submit with mentioned false and empty lists.`,
     `Reply only by calling ${SUBMIT_TOOL}.`,
@@ -264,8 +278,10 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
 
   if (!submitted.mentioned) return { errors: [], call: null };
 
-  const out = submitted.transfersOut.map((p) => resolve(p, "Transfer out"));
-  const inn = submitted.transfersIn.map((p) => resolve(p, "Transfer in"));
+  // A Free Hit or a Wildcard changes the whole squad: a few names of it aren't transfers.
+  const newSquad = submitted.chip === "freehit" || submitted.chip === "wildcard";
+  const out = newSquad ? [] : submitted.transfersOut.map((p) => resolve(p, "Transfer out"));
+  const inn = newSquad ? [] : submitted.transfersIn.map((p) => resolve(p, "Transfer in"));
   const captain = submitted.captain ? resolve(submitted.captain, "Captain") : null;
   const vice = submitted.viceCaptain ? resolve(submitted.viceCaptain, "Vice-captain") : null;
 
@@ -305,10 +321,10 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
 
 export interface ExtractResult {
   call: CreatorCall | null;
-  /** Why there's no call: not mentioned, or the check failed twice (with its errors). */
+  /** Why there's no call: not mentioned, or the check kept failing (with its errors). */
   reason?: string;
-  /** What the reader wasn't sure of. */
-  doubts?: string[];
+  /** How sure the reader was, part by part. */
+  certainty?: SubmittedCalls["certainty"];
   attempts: number;
   usage: ModelUsage;
 }
@@ -320,7 +336,10 @@ export function squadList({ players, teamsByShortName }: Pick<CheckContext, "pla
   return [...teamsByShortName].map(([short, id]) => `${short}: ${(byTeam.get(id) ?? []).join(", ")}`).join("; ");
 }
 
-/** Runs the model on one creator's episode, with one retry on a failed check. */
+/** How often a reader may answer: the checks have several rules, and fixing one can trip another. */
+export const MAX_ATTEMPTS = 3;
+
+/** Runs the model on one creator's episode, with two retries on a failed check. */
 export async function extractCall(args: {
   model: RecapModel;
   creator: CreatorFeed;
@@ -342,7 +361,7 @@ export async function extractCall(args: {
   let usage = NO_USAGE;
   let lastErrors: string[] = [];
 
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const response = await model.send({ system, messages, tools, maxOutputTokens: args.maxOutputTokens ?? 4000 });
     usage = addUsage(usage, response.usage);
     const use = response.content.find((b) => b.type === "tool_use" && b.name === SUBMIT_TOOL);
@@ -371,7 +390,7 @@ export async function extractCall(args: {
           // An early-week episode stays provisional whatever the creator says.
           status: episode.kind === "provisional" ? "provisional" : result.call.status,
         },
-        doubts: parsed.data?.doubts ?? [],
+        certainty: parsed.data?.certainty,
         attempts: attempt,
         usage,
       };
@@ -390,7 +409,7 @@ export async function extractCall(args: {
       ],
     });
   }
-  return { call: null, reason: `check failed: ${lastErrors.join(" ")}`, attempts: 2, usage };
+  return { call: null, reason: `check failed: ${lastErrors.join(" ")}`, attempts: MAX_ATTEMPTS, usage };
 }
 
 /** The lookups the checker needs, from FPL's bootstrap players and teams. */
