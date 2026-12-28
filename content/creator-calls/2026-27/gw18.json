@@ -3,9 +3,31 @@
   "season": "2026-27",
   "gameweek": 18,
   "deadline": "2026-12-29T18:00:00.000Z",
-  "updatedAt": "2026-12-28T17:51:42.747Z",
-  "model": "claude-sonnet-5-5",
+  "updatedAt": "2026-12-28T20:31:17.368Z",
+  "model": "claude-sonnet-5-5, claude-opus-5-5",
   "calls": [
+    {
+      "creatorId": "fpl-harry",
+      "status": "provisional",
+      "episode": {
+        "title": "JOAO PEDRO HATRICK BUT INJURED? 🇧🇷 FREE HIT ACTIVE! 🚨 MY FPL GW18 TEAM SELECTION 📝 | FPL 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG8090575048.mp3",
+        "published": "2026-12-28T16:36:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": "freehit",
+      "notes": "No captain was named.",
+      "evidence": [
+        {
+          "at": "00:00",
+          "text": "My free hit is active for Game Week 18.",
+          "speaker": "S1"
+        }
+      ]
+    },
     {
       "creatorId": "pras",
       "status": "provisional",
@@ -28,6 +50,39 @@
           "at": "60:18",
           "text": "So my mindset is definitely to captain Bruno.",
           "speaker": "S4"
+        }
+      ]
+    },
+    {
+      "creatorId": "lateriser",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 18 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG9845805587.mp3",
+        "published": "2026-12-28T16:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": {
+        "id": 106,
+        "name": "Thiago"
+      },
+      "chip": "none",
+      "notes": "In that case he would sell Calvert-Lewin for João Pedro and downgrade Manzambi to pay for it.",
+      "evidence": [
+        {
+          "at": "84:17",
+          "text": "Harland, Captain, Thiago, Wise, Captain",
+          "speaker": "S3"
+        },
+        {
+          "at": "85:00",
+          "text": "So, that's me looking to save the transfer unless we get very, very positive news on Japato.",
+          "speaker": "S3"
         }
       ]
     },
