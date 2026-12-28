@@ -260,7 +260,7 @@ export function checkCreatorCalls({ events, now, published, openPulls }: Creator
   return problem(
     "no creator calls",
     `Gameweek ${next.gameweek}'s deadline is in ${hours(left)} (${utc(next.deadline)}) and no creator calls are captured: there is no file on master and no open pull request.`,
-    `${runByHand("Creator calls")}, then merge the pull request it opens. If a run says it captured nothing, the creators may not have published yet. If a branch creator-calls/… exists with no pull request, open one from it.`,
+    `${runByHand("Creator calls")}: the pull request it opens merges itself. If a run says it captured nothing, the creators may not have published yet; its summary names any calls held back as unclear. If a branch creator-calls/… exists with no pull request, open one from it.`,
   );
 }
 

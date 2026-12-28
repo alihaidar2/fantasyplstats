@@ -38,7 +38,19 @@ const submitSchema = z.object({
   captain: pickSchema.nullable(),
   viceCaptain: pickSchema.nullable(),
   chip: z.enum(CHIPS).nullable().describe("null when the episode doesn't say."),
-  notes: z.string().max(400).describe("One or two plain sentences: alternatives weighed, conditions (\"if X is fit\")."),
+  chipQuote: z
+    .object({ at: z.string().describe("Timestamp of the transcript line the quote is on, mm:ss."), quote: z.string().min(1).describe("Words copied exactly from the transcript.") })
+    .nullable()
+    .optional()
+    .describe("Required when chip is a real chip: the words where they say they are playing it this gameweek."),
+  notes: z
+    .string()
+    .max(400)
+    .describe("Published as it is. One or two plain sentences: alternatives weighed, conditions (\"if X is fit\"). Correct player names, no quotes, nothing about the transcript."),
+  doubts: z
+    .array(z.string().min(1).max(200))
+    .optional()
+    .describe("What you weren't sure of or guessed: who is speaking, which player a misheard name is, what they said. Empty when everything recorded is clear."),
   planQuote: z
     .object({
       at: z.string().describe("Timestamp of the transcript line the quote is on, mm:ss."),
@@ -80,7 +92,7 @@ function speakerRules(name: string, labelled: boolean): string[] {
 }
 
 /** `labelled`: whether the transcript's lines carry speaker labels. */
-export function systemPrompt(creator: CreatorFeed, gameweek: number, labelled = false): string {
+export function systemPrompt(creator: CreatorFeed, gameweek: number, labelled = false, squads = ""): string {
   return [
     `You read a Fantasy Premier League podcast transcript and record ${creator.name}'s own plans for gameweek ${gameweek}:`,
     "the players they're selling and buying, their captain and vice-captain, and any chip.",
@@ -94,6 +106,9 @@ export function systemPrompt(creator: CreatorFeed, gameweek: number, labelled = 
     "Give a club only when two players share the name, and take it from the transcript, not from memory: players move.",
     ...speakerRules(creator.name, labelled),
     "Mark the call provisional when they're still deciding, or a move depends on news.",
+    "Give chipQuote for any chip they are playing. A chip they only consider, or mention as something they aren't doing, isn't recorded.",
+    "Nobody checks your answer before it is published, so say in doubts whatever you guessed or couldn't make out that bears on the transfers, the captain or the chip: a garbled name you could only guess at, a line that contradicts another, a speaker you aren't sure of. The creator being undecided is not a doubt: that is a provisional call. A misspelled name that is plainly one player is not a doubt either.",
+    ...(squads ? [`The players in the game, by club, to match misheard names against: ${squads}.`] : []),
     `If ${creator.name} doesn't share their own plans, submit with mentioned false and empty lists.`,
     `Reply only by calling ${SUBMIT_TOOL}.`,
   ].join(" ");
@@ -262,6 +277,10 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
     errors.push("Nothing recorded: if they don't share their plans, submit with mentioned false.");
   }
 
+  if (submitted.chip && submitted.chip !== "none") {
+    if (submitted.chipQuote) keepQuote(submitted.chipQuote, "chipQuote");
+    else errors.push("No quote backs the chip. Give chipQuote: the words where they say they are playing it, or don't record it.");
+  }
   if (submitted.planQuote) keepQuote(submitted.planQuote, "planQuote");
   // A call with no picks (rolling the transfer, or still undecided) has no pick quotes: it needs this one.
   if (!errors.length && evidence.length === 0) {
@@ -288,8 +307,17 @@ export interface ExtractResult {
   call: CreatorCall | null;
   /** Why there's no call: not mentioned, or the check failed twice (with its errors). */
   reason?: string;
+  /** What the reader wasn't sure of. */
+  doubts?: string[];
   attempts: number;
   usage: ModelUsage;
+}
+
+/** "ARS: Raya, Saliba; AVL: ...", from the checker's own tables. */
+export function squadList({ players, teamsByShortName }: Pick<CheckContext, "players" | "teamsByShortName">): string {
+  const byTeam = new Map<number, string[]>();
+  for (const p of players.values()) byTeam.set(p.team, [...(byTeam.get(p.team) ?? []), p.webName]);
+  return [...teamsByShortName].map(([short, id]) => `${short}: ${(byTeam.get(id) ?? []).join(", ")}`).join("; ");
 }
 
 /** Runs the model on one creator's episode, with one retry on a failed check. */
@@ -304,7 +332,7 @@ export async function extractCall(args: {
 }): Promise<ExtractResult> {
   const { model, creator, episode, gameweek, check } = args;
   const tools = [submitTool()];
-  const system = systemPrompt(creator, gameweek, parseTranscript(check.transcript).some((line) => line.speaker));
+  const system = systemPrompt(creator, gameweek, parseTranscript(check.transcript).some((line) => line.speaker), squadList(check));
   const messages: ModelMessage[] = [
     {
       role: "user",
@@ -343,6 +371,7 @@ export async function extractCall(args: {
           // An early-week episode stays provisional whatever the creator says.
           status: episode.kind === "provisional" ? "provisional" : result.call.status,
         },
+        doubts: parsed.data?.doubts ?? [],
         attempts: attempt,
         usage,
       };

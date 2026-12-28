@@ -2,6 +2,7 @@
 // deadline (PLAN.md step 7). Framework-free so scripts and a future Azure
 // Function can reuse it.
 
+export * from "./agree";
 export * from "./calls";
 export * from "./feed";
 export * from "./settle";

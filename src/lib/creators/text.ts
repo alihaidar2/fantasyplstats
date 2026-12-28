@@ -62,6 +62,6 @@ export function callsToText(file: CreatorCallsFile, missing: readonly string[] =
     for (const q of call.evidence) lines.push(`- ${q.at}${q.speaker ? ` (${q.speaker})` : ""}: "${cell(q.text)}"`);
     lines.push("");
   }
-  lines.push("</details>", "", "Read the calls against the quotes, then merge to keep them. Quotes come from a machine transcript, so names can be misspelled.");
+  lines.push("</details>", "", "Two models read each episode and agreed on every call here. It merges itself once the checks pass. Quotes come from a machine transcript, so names can be misspelled.");
   return `${lines.join("\n")}\n`;
 }

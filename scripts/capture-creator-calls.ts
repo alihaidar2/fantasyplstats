@@ -12,7 +12,9 @@
 // (scripts/transcribe.py: ffmpeg and faster-whisper), labels who is speaking
 // (scripts/diarize.py; the run goes on without labels if that fails), and has a
 // model read the creator's moves, which src/lib/creators/extract.ts checks
-// against FPL's players and the transcript. Calls already captured from the same episode
+// against FPL's players and the transcript. A second model reads the episode
+// too, and only a call both agree on, with nothing guessed, is kept
+// (src/lib/creators/agree.ts). An episode with no clear call isn't read again. Calls already captured from the same episode
 // are kept; a newer episode replaces a creator's call. With --force the new
 // reading's word goes: a saved call it no longer finds is removed (src/lib/creators/settle.ts).
 //
@@ -20,6 +22,7 @@
 //   --gameweek <n>        capture this gameweek (default: the next deadline)
 //   --creator <ids>       only these creators (comma-separated ids from src/lib/creators/sources.ts)
 //   --model <id>          the reader (default claude-sonnet-5-5)
+//   --second-model <id>   the second reader (default claude-opus-5-5)
 //   --whisper-model <m>   faster-whisper model (default base.en)
 //   --work-dir <dir>      audio and transcripts cache; read/ holds each transcript as the model saw it (default .data/creators)
 //   --content-dir <dir>   default content/creator-calls
@@ -47,6 +50,7 @@ import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
 import { createFplClient } from "../src/lib/fpl";
 import {
+  agreeOn,
   CREATORS,
   CREATOR_CALLS_VERSION,
   DEFAULT_CREATOR_CALLS_DIR,
@@ -58,6 +62,7 @@ import {
   creatorById,
   settleCalls,
   parseFeed,
+  parseTranscript,
   teamEpisodes,
   callsToText,
   type CreatorCall,
@@ -76,6 +81,7 @@ const { values } = parseArgs({
     gameweek: { type: "string" },
     creator: { type: "string" },
     model: { type: "string", default: "claude-sonnet-5-5" },
+    "second-model": { type: "string", default: "claude-opus-5-5" },
     "whisper-model": { type: "string", default: "base.en" },
     "work-dir": { type: "string", default: ".data/creators" },
     "content-dir": { type: "string", default: DEFAULT_CREATOR_CALLS_DIR },
@@ -178,9 +184,11 @@ async function main(): Promise<number> {
     `Fantasy Premier League team reveal. Players: ${top.map((e) => e.web_name).join(", ")}. Clubs: ${bootstrap.teams.map((t) => t.name).join(", ")}.`,
   );
 
-  const model: RecapModel = values.fake
+  const readerFor = (id: string): RecapModel => values.fake
     ? scriptedModel("fake", [{ calls: [{ name: SUBMIT_TOOL, input: { mentioned: false, status: "provisional", transfersOut: [], transfersIn: [], captain: null, viceCaptain: null, chip: null, notes: "" } }] }])
-    : anthropicModel(values.model!, new Anthropic());
+    : anthropicModel(id, new Anthropic());
+  const model = readerFor(values.model!);
+  const secondModel = readerFor(values["second-model"]!);
   const tables = checkTables(bootstrap);
   const transcripts = new EpisodeTranscripts(workDir, promptFile, values["whisper-model"]!);
 
@@ -188,6 +196,8 @@ async function main(): Promise<number> {
   const readings: Reading[] = [];
   const missing: string[] = [];
   const rejected: string[] = [];
+  /** Creators whose episode gave no call that is clear enough, and why. */
+  const held: { creatorId: string; reason: string }[] = [];
   for (const creator of creators) {
     if (!feeds.has(creator.feedUrl)) feeds.set(creator.feedUrl, parseFeed(await fetchText(creator.feedUrl)));
     const episode = bestEpisode(teamEpisodes(creator, feeds.get(creator.feedUrl)!, window.gameweek, window));
@@ -206,6 +216,13 @@ async function main(): Promise<number> {
       continue;
     }
     const key = hashOf(episode.item.guid);
+    // Kept with the transcripts, so an episode with no clear call isn't read
+    // (and paid for) at every run until one reading happens to pass.
+    const settledFile = path.join(workDir, "transcripts", `no-call-v1-gw${window.gameweek}-${creator.id}-${key}.json`);
+    if (!values.force && existsSync(settledFile)) {
+      log(`${creator.name}: no clear call in "${episode.item.title}", read before.`);
+      continue;
+    }
     const audio = path.join(workDir, "audio", `${key}.mp3`);
     const transcript = await transcripts.get(key, {
       audio: async () => {
@@ -218,21 +235,36 @@ async function main(): Promise<number> {
       run: runPython,
       log,
     });
-    const result = await extractCall({
-      model,
-      creator,
-      episode,
-      episodeUrl: url,
-      gameweek: window.gameweek,
-      check: { ...tables, transcript },
-    });
-    readings.push({ creatorId: creator.id, episodeUrl: url, call: result.call });
-    if (result.call) {
-      log(`${creator.name}: ${describe(result.call)}`);
-    } else {
-      log(`${creator.name}: no call (${result.reason}).`);
-      if (result.reason?.startsWith("check failed")) rejected.push(creator.id);
+    const read = (reader: RecapModel) =>
+      extractCall({ model: reader, creator, episode, episodeUrl: url, gameweek: window.gameweek, check: { ...tables, transcript } });
+    const first = await read(model);
+    const second = first.call ? await read(secondModel) : null;
+    let call: CreatorCall | null = null;
+    let reason = first.reason ?? "";
+    if (first.call && second) {
+      log(`${creator.name}, first reader: ${describe(first.call)}`);
+      if (second.call) {
+        log(`${creator.name}, second reader: ${describe(second.call)}`);
+        const verdict = agreeOn(
+          { call: first.call, doubts: first.doubts ?? [] },
+          { call: second.call, doubts: second.doubts ?? [] },
+          tables.names,
+          CREATORS.flatMap((c) => [c.name, ...c.spokenAs]),
+        );
+        call = verdict.call;
+        reason = verdict.held ?? "";
+      } else {
+        reason = `the second reader found no call (${second.reason})`;
+      }
+      if (!call) held.push({ creatorId: creator.id, reason });
+    } else if (reason.startsWith("check failed")) {
+      rejected.push(creator.id);
     }
+    readings.push({ creatorId: creator.id, episodeUrl: url, call });
+    log(call ? `${creator.name}: ${describe(call)}` : `${creator.name}: no call (${reason}).`);
+    // Without speaker labels the next run may do better, so that isn't the last word.
+    const labelled = parseTranscript(transcript).some((line) => line.speaker);
+    if (!call && labelled && !values.fake && !values["dry-run"]) writeFileSync(settledFile, "{}\n");
   }
 
   // A shared pod can yield the same sentence, the same voice or the same moves
@@ -245,6 +277,12 @@ async function main(): Promise<number> {
   }
   for (const { creatorId, reason } of removed) log(`Removed ${nameOf(creatorId)}'s saved call: ${reason}.`);
 
+  if (held.length) {
+    const lines = held.map((h) => `- ${nameOf(h.creatorId)}: ${h.reason}`);
+    log(`Held back, not published:\n${lines.join("\n")}`);
+    const summary = process.env.GITHUB_STEP_SUMMARY;
+    if (summary) appendFileSync(summary, `Held back, not published:\n${lines.join("\n")}\n\n`);
+  }
   if (rejected.length) log(`Rejected by the checker: ${rejected.join(", ")}.`);
   const order = new Map(CREATORS.map((c, i) => [c.id, i]));
   const sorted = (list: readonly CreatorCall[]) => [...list].sort((a, b) => (order.get(a.creatorId) ?? 99) - (order.get(b.creatorId) ?? 99));
@@ -259,7 +297,7 @@ async function main(): Promise<number> {
     gameweek: window.gameweek,
     deadline: window.to.toISOString(),
     updatedAt: now.toISOString(),
-    model: model.id,
+    model: values.fake ? model.id : `${model.id}, ${secondModel.id}`,
     calls: sorted(calls),
   });
   const json = `${JSON.stringify(out, null, 2)}\n`;
