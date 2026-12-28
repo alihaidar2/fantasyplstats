@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "season": "2026-27",
+  "gameweek": 18,
+  "deadline": "2026-12-29T18:00:00.000Z",
+  "updatedAt": "2026-12-28T21:01:14.569Z",
+  "model": "claude-sonnet-5-5, claude-opus-5-5",
+  "calls": [
+    {
+      "creatorId": "fpl-harry",
+      "status": "provisional",
+      "episode": {
+        "title": "JOAO PEDRO HATRICK BUT INJURED? 🇧🇷 FREE HIT ACTIVE! 🚨 MY FPL GW18 TEAM SELECTION 📝 | FPL 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG8090575048.mp3",
+        "published": "2026-12-28T16:36:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": "freehit",
+      "notes": "",
+      "evidence": [
+        {
+          "at": "00:00",
+          "text": "My free hit is active for Game Week 18.",
+          "speaker": "S1"
+        }
+      ]
+    },
+    {
+      "creatorId": "pras",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 18 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG9845805587.mp3",
+        "published": "2026-12-28T16:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 426,
+        "name": "B.Fernandes"
+      },
+      "viceCaptain": null,
+      "chip": "freehit",
+      "notes": "Pras is on a free hit this week, so no individual transfers were recorded. His front seven is Bruno, Haaland, Thiago, Palmer, Rogers, Barnes and Rashford, with Joao Pedro only if there's positive news. The defence is undecided: De Cuyper, Bogle and Silva were all in discussion. He said he's \"now committed\" to Bruno over Haaland as captain.",
+      "evidence": [
+        {
+          "at": "60:18",
+          "text": "So my mindset is definitely to captain Bruno.",
+          "speaker": "S4"
+        }
+      ]
+    },
+    {
+      "creatorId": "lateriser",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 18 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG9845805587.mp3",
+        "published": "2026-12-28T16:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": {
+        "id": 106,
+        "name": "Thiago"
+      },
+      "chip": "none",
+      "notes": "He plans to save the transfer unless João Pedro gets very positive fitness news. In that case he would sell Calvert-Lewin for him and downgrade Manzambi to pay for it.",
+      "evidence": [
+        {
+          "at": "84:17",
+          "text": "Harland, Captain, Thiago, Wise, Captain",
+          "speaker": "S3"
+        },
+        {
+          "at": "85:00",
+          "text": "So, that's me looking to save the transfer unless we get very, very positive news on Japato.",
+          "speaker": "S3"
+        }
+      ]
+    },
+    {
+      "creatorId": "zophar",
+      "status": "provisional",
+      "episode": {
+        "title": "Gameweek 18 Pod | The FPL Wire | Fantasy Premier League Tips 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG9845805587.mp3",
+        "published": "2026-12-28T16:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 426,
+        "name": "B.Fernandes"
+      },
+      "viceCaptain": null,
+      "chip": "freehit",
+      "notes": "Zophar is on a Free Hit this week. His draft has Raya, Bogle, De Cuyper, B.Fernandes, Palmer, Rogers, Barnes, Rashford, Haaland and Thiago, with one more defender. Silva is an alternative to De Cuyper. He wants to save £2m to £3m: Raya to Trafford, and maybe Palmer to Ødegaard or Rashford to Calvert-Lewin. He leans towards B.Fernandes as captain but isn't certain.",
+      "evidence": [
+        {
+          "at": "61:07",
+          "text": "I mentioned I would be on Bruno this week but seeing how poor Everton was giving me a bit of pause.",
+          "speaker": "S2"
+        }
+      ]
+    },
+    {
+      "creatorId": "ltfpl-andy",
+      "status": "provisional",
+      "episode": {
+        "title": "73 points 🙌 Top 100k! 🌎 My FPL Team for GW18 🔥",
+        "url": "https://traffic.megaphone.fm/COMG4389466654.mp3",
+        "published": "2026-12-28T09:59:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 504,
+          "name": "Vuskovic"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 334,
+          "name": "Muharemović"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Andy is leaning towards Vuskovic to Muharemović, but it isn't final: otherwise he'll roll the transfer. He has three free transfers and plans no moves in midfield or attack. He expects to captain Haaland.",
+      "evidence": [
+        {
+          "at": "12:41",
+          "text": "I'm very tempted to do Vuskevitch to Murremovitch.",
+          "speaker": "S4"
+        },
+        {
+          "at": "20:55",
+          "text": "So I think he's probably just going to be my captain this week and maybe 19 as well.",
+          "speaker": "S4"
+        }
+      ]
+    }
+  ]
+}
