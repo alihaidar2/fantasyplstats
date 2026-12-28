@@ -165,6 +165,9 @@ export interface CheckResult {
   call: Omit<CreatorCall, "creatorId" | "episode"> | null;
 }
 
+/** A player named twice, with a quote for each, is still one transfer. */
+const once = (players: PlayerRef[]) => players.filter((p, i) => players.findIndex((q) => q.id === p.id) === i);
+
 /** Checks a submission and turns its names into FPL player ids. */
 export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): CheckResult {
   const errors: string[] = [];
@@ -308,8 +311,8 @@ export function checkSubmission(submitted: SubmittedCalls, ctx: CheckContext): C
     errors: [],
     call: {
       status: submitted.status,
-      transfersOut: out as PlayerRef[],
-      transfersIn: inn as PlayerRef[],
+      transfersOut: once(out as PlayerRef[]),
+      transfersIn: once(inn as PlayerRef[]),
       captain,
       viceCaptain: vice,
       chip: submitted.chip,

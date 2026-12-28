@@ -234,6 +234,9 @@ describe("checkSubmission", () => {
     const shared = pick("Jackson", "is to sell Jackson and buy either Calvalloon");
     const one = checkSubmission(submission({ transfersOut: [shared], transfersIn: [{ ...shared, player: "Calvert-Lewin" }], captain: null }), ctx);
     expect(one.call?.evidence).toHaveLength(1);
+    // Nor is a player named twice sold twice.
+    const twice = checkSubmission(submission({ transfersOut: [shared, pick("Jackson", "is to sell Jackson")] }), ctx);
+    expect(twice.call?.transfersOut).toEqual([{ id: 166, name: "N.Jackson" }]);
   });
 
   it("rejects a quote that isn't in the transcript", () => {
