@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 18,
   "deadline": "2026-12-29T18:00:00.000Z",
-  "updatedAt": "2026-12-28T21:01:14.569Z",
+  "updatedAt": "2026-12-29T09:42:47.162Z",
   "model": "claude-sonnet-5-5, claude-opus-5-5",
   "calls": [
     {
@@ -115,39 +115,75 @@
       "creatorId": "ltfpl-andy",
       "status": "provisional",
       "episode": {
-        "title": "73 points 🙌 Top 100k! 🌎 My FPL Team for GW18 🔥",
-        "url": "https://traffic.megaphone.fm/COMG4389466654.mp3",
-        "published": "2026-12-28T09:59:00.000Z"
+        "title": "Will Haaland be rested? 😬 FPL GW18 Final Thoughts 🔥",
+        "url": "https://traffic.megaphone.fm/COMG3740857254.mp3",
+        "published": "2026-12-29T09:30:00.000Z"
       },
-      "transfersOut": [
-        {
-          "id": 504,
-          "name": "Vuskovic"
-        }
-      ],
-      "transfersIn": [
-        {
-          "id": 334,
-          "name": "Muharemović"
-        }
-      ],
+      "transfersOut": [],
+      "transfersIn": [],
       "captain": {
         "id": 411,
         "name": "Haaland"
       },
-      "viceCaptain": null,
+      "viceCaptain": {
+        "id": 106,
+        "name": "Thiago"
+      },
       "chip": "none",
-      "notes": "Andy is leaning towards Vuskovic to Muharemović, but it isn't final: otherwise he'll roll the transfer. He has three free transfers and plans no moves in midfield or attack. He expects to captain Haaland.",
+      "notes": "",
       "evidence": [
         {
-          "at": "12:41",
-          "text": "I'm very tempted to do Vuskevitch to Murremovitch.",
+          "at": "48:44",
+          "text": "Vice captain, Harlan captain against",
           "speaker": "S4"
         },
         {
-          "at": "20:55",
-          "text": "So I think he's probably just going to be my captain this week and maybe 19 as well.",
+          "at": "48:44",
+          "text": "Tiago, Coventry away, Vice captain",
           "speaker": "S4"
+        },
+        {
+          "at": "48:18",
+          "text": "I'm leaning towards rolling, I think, which I know is not a surprise",
+          "speaker": "S4"
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-raptor",
+      "status": "provisional",
+      "episode": {
+        "title": "FH18 vs. FH19? 🤔 | MY FPL GW18 TEAM SELECTION & COMPLETE GUIDE 🚀 | Fantasy Premier League 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG2667295969.mp3",
+        "published": "2026-12-29T07:00:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": {
+        "id": 106,
+        "name": "Thiago"
+      },
+      "chip": "none",
+      "notes": "",
+      "evidence": [
+        {
+          "at": "15:01",
+          "text": "Harlan will be my captain this week even if I free hit.",
+          "speaker": "S5"
+        },
+        {
+          "at": "15:17",
+          "text": "So Harlan has the arm down. For me, Tiago's got the vice.",
+          "speaker": "S5"
+        },
+        {
+          "at": "07:40",
+          "text": "because I'm almost definitely not making a transfer in gaming 18",
+          "speaker": "S5"
         }
       ]
     }
