@@ -33,7 +33,7 @@ import { DEFAULT_FPL_BASE_URL, clockNeeded, createFplClient, seasonOfEvents, typ
 import { loadRecaps, recapContentDir } from "../src/lib/recaps";
 import { countDayDispatches, readSiteDataAt } from "./clock-inputs";
 import { CLOCK_WORKFLOW, CLOCK_WORKFLOWS, toClockRuns } from "./clock-runner";
-import { CALLS_FOLDER } from "./creator-calls-branch";
+import { CREATOR_CALLS, onDataBranch, RECAPS } from "./content-branch";
 import { syncDataBranch } from "./data-branch";
 import {
   alertSpecFor,
@@ -130,8 +130,8 @@ async function main(): Promise<void> {
   const lastDay = lastPriceDay(season, undefined, dir)?.date ?? null;
   const recaps = loadRecaps(recapContentDir());
   const callsPublished = (gameweek: number) => 
-    [path.resolve(DEFAULT_CREATOR_CALLS_DIR), path.join(dir, CALLS_FOLDER)].some((folder) => existsSync(creatorCallsPath(folder, season, gameweek)));
-  const recapPublished = (gameweek: number) => recaps.some((r) => r.season === season && r.gameweek === gameweek);
+    existsSync(creatorCallsPath(path.resolve(DEFAULT_CREATOR_CALLS_DIR), season, gameweek)) || onDataBranch(CREATOR_CALLS, dir, season, gameweek);
+  const recapPublished = (gameweek: number) => recaps.some((r) => r.season === season && r.gameweek === gameweek) || onDataBranch(RECAPS, dir, season, gameweek);
 
   // The clock: is this a window it should be up for?
   const fixtures = await client.getFixtures().catch(() => null);

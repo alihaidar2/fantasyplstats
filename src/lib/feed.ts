@@ -68,12 +68,13 @@ function callsItem(file: CreatorCallsFile): FeedItem {
   const final = file.calls.filter((c) => c.status === "final").length;
   const top = (label: string, [first]: readonly PlayerCount[], of: number) =>
     first ? [`${label}: ${first.name} (${first.count} of ${of}).`] : [];
+  const level = captains.filter((p) => p.count === captains[0].count);
   return {
     title: `Creator calls: Gameweek ${file.gameweek}`,
     link: absoluteUrl(PATHS.creators),
     description: [
       `${creators} FPL ${creators === 1 ? "creator's plans" : "creators' plans"} for Gameweek ${file.gameweek}: ${final} final, ${creators - final} early.`,
-      ...top("Top captain", captains, captainCalls),
+      ...(level.length > 1 ? [`Captain, tied: ${level.map((p) => p.name).join(", ")} (${level[0].count} each of ${captainCalls}).`] : top("Top captain", captains, captainCalls)),
       ...top("Most bought", bought, creators),
       ...top("Most sold", sold, creators),
     ].join(" "),

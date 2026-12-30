@@ -19,6 +19,8 @@ const TOP_MANAGERS_LINE =
   "- `top-managers/<season>/gw<NN>.json`: how many of the top 1,000 and proven managers own, start, captain, buy and sell each player, written by the Top managers workflow. Counts only.";
 const CREATOR_CALLS_LINE =
   "- `creator-calls/<season>/gw<NN>.json`: what FPL creators said before each deadline, written by the Creator calls workflow. The site publishes the newer of this and `content/creator-calls/` on `master`.";
+const RECAPS_LINE =
+  "- `recaps/<season>/gw<NN>.json`: the AI recap of each gameweek, written by the Recap workflow. The site publishes the newer of this and `content/recaps/` on `master`.";
 const README_LINES = [
   "# fantasyplstats data",
   "",
@@ -28,6 +30,7 @@ const README_LINES = [
   PRICES_LINE,
   TOP_MANAGERS_LINE,
   CREATOR_CALLS_LINE,
+  RECAPS_LINE,
   "",
   "`docs/data-branch.md` on `master` describes everything here. Don't edit these files by hand or rewrite this branch's history: each commit is one capture.",
   "",
@@ -85,7 +88,7 @@ function describeInReadme(dir: string): void {
   const file = path.join(dir, "README.md");
   if (existsSync(file)) {
     const text = readFileSync(file, "utf8");
-    if (["`prices/", "`top-managers/", "`creator-calls/"].every((folder) => text.includes(folder))) return;
+    if (["`prices/", "`top-managers/", "`creator-calls/", "`recaps/"].every((folder) => text.includes(folder))) return;
   }
   writeFileSync(file, README_LINES.join("\n"));
 }

@@ -194,11 +194,11 @@ export function wideCards(types: readonly PublishedCard["type"][]): boolean[] {
 }
 
 /** Who wrote the recap, in words for the note under it. */
-export function authorshipNote(model: string): string {
+export function authorshipNote(model: string, reviewModel: string | null = null): string {
   if (model === "hand-written") {
-    return "Written by hand from verified Fantasy Premier League data. Every number was checked automatically against that data, and the recap was reviewed by a person before it was published.";
+    return "Written by hand from verified Fantasy Premier League data. Every number was checked automatically against that data.";
   }
-  return `Written by AI (${model}) from verified Fantasy Premier League data. Every number was checked automatically against that data, and a person reviewed the recap before it was published.`;
+  return `Written by AI (${model}) from verified Fantasy Premier League data. Every number was checked automatically against that data${reviewModel ? `, and a second AI model (${reviewModel}) read it for mistakes before it was published` : ""}.`;
 }
 
 export interface RecapLink {
@@ -246,7 +246,7 @@ export function buildRecapPage(
     seasonLabel: formatSeason(recap.season),
     stats: buildGameweekStats(snapshot, recap.season, recap.gameweek),
     entities: buildRecapEntities(snapshot, recap),
-    note: authorshipNote(recap.model),
+    note: authorshipNote(recap.model, recap.reviewModel),
     previous: linkTo(previous, recap),
     next: linkTo(next, recap),
   };

@@ -98,6 +98,7 @@ describe("loadRecaps", () => {
         body: { kind: "cards", cards: sample.cards.map(({ evidence, ...card }) => (void evidence, card)) },
         summary: expect.stringMatching(/^A steady return from the armband/),
         model: "hand-written",
+        reviewModel: null,
         generatedAt: sample.generatedAt,
       },
     ]);

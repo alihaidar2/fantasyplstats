@@ -152,6 +152,8 @@ const savedRecapBase = {
   generatedAt: z.iso.datetime(),
   /** Attempts, and whether the template fallback was used. Optional: older recaps don't have it. */
   run: recapRunSchema.optional(),
+  /** The second reader that found nothing wrong with it (review.ts). Recaps up to Gameweek 17 of 2026/27 have none. */
+  review: z.object({ model: z.string().min(1), inputTokens: z.number().int().nonnegative(), outputTokens: z.number().int().nonnegative() }).optional(),
 };
 
 /** A saved version 1 recap: paragraphs and claims. Still read, never written. */

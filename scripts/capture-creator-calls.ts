@@ -50,6 +50,7 @@ import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
 import { createFplClient } from "../src/lib/fpl";
 import {
+  ACTIVE_CREATORS,
   agreeOn,
   CREATORS,
   CREATOR_CALLS_VERSION,
@@ -135,10 +136,10 @@ async function main(): Promise<number> {
   }
   const wanted = values.creator ? new Set(values.creator.split(",").map((s) => s.trim())) : null;
   if (wanted) {
-    const unknown = [...wanted].filter((id) => !CREATORS.some((c) => c.id === id));
+    const unknown = [...wanted].filter((id) => !ACTIVE_CREATORS.some((c) => c.id === id));
     if (unknown.length) throw new CaptureError(`Unknown creator id(s): ${unknown.join(", ")}.`);
   }
-  const creators = CREATORS.filter((c) => !wanted || wanted.has(c.id));
+  const creators = ACTIVE_CREATORS.filter((c) => !wanted || wanted.has(c.id));
 
   const now = new Date();
   const bootstrap = await createFplClient({ baseUrl: process.env.FPL_BASE_URL || undefined }).getBootstrap();

@@ -1,8 +1,8 @@
 // The weekly recap publisher (PLAN.md step 5b, item 4): picks the gameweek to
 // recap, builds its no-hindsight context from live FPL data, runs the recap
 // agent and writes content/recaps/<season>/gw<NN>.json, but only when the
-// checker passed. scripts/publish-recap.ts is the command line for it, and
-// .github/workflows/recap.yml turns a written recap into a pull request. The
+// checker passed and a second model found nothing wrong. scripts/publish-recap.ts
+// is the command line for it, and .github/workflows/recap.yml publishes it. The
 // tests call these functions with recorded data and scripted models.
 
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
@@ -26,6 +26,7 @@ import {
   type SeasonData,
 } from "../src/lib/recap/context";
 import type { RecapModel } from "../src/lib/recap/model";
+import { describeProblems, reviewRecap } from "../src/lib/recap/review";
 import type { PickSources } from "../src/lib/recap/picks";
 import type { Recap } from "../src/lib/recap/recap";
 import { recapToText, type RecapContent } from "../src/lib/recap/text";
@@ -260,12 +261,19 @@ export function recordedSource(recording: Recording): PublishSource {
   };
 }
 
+/** The second reader. Not the writer's model, so that it doesn't share its blind spots. */
+export const DEFAULT_REVIEW_MODEL = "claude-opus-5-6";
+/** How many recaps a run may write before it gives up: a second one when the reader finds something in the first. */
+export const MAX_WRITES = 2;
+
 export interface PublishOptions {
   source: PublishSource;
   /** The tracked managers' teams and the creators' calls, when there are any. */
   picks?: PickSources;
   /** The writer. Only null with selectOnly. */
   model: RecapModel | null;
+  /** The second reader. Without one nothing reads the wording; the workflow always has one. */
+  reviewer?: RecapModel;
   /** The published recaps folder (content/recaps). */
   contentDir: string;
   gameweek?: number;
@@ -283,6 +291,19 @@ export type PublishResult =
   | { status: "selected"; season: string; gameweek: number; file: string }
   /** `written` is false on a dry run. */
   | { status: "published"; season: string; gameweek: number; file: string; recap: Recap; written: boolean };
+
+/** Throws unless the model's own recap passed the checker. */
+function refuseFallback(recap: Recap, gameweek: number): void {
+  if (recap.run?.fallback || !recap.checks.passed) {
+    const why = recap.run?.fallbackReason ?? "the checker rejected it";
+    const issues = recap.run?.attempts.flatMap((a) => a.issues.map((i) => `  - attempt ${a.attempt}, ${i.where}: ${i.message}`)) ?? [];
+    throw new PublishError(
+      `Not published: the model's recap of gameweek ${gameweek} didn't pass the checker (${why}), ` +
+        `so the run fell back to the template, which is never published.` +
+        (issues.length ? `\nThe checker's complaints:\n${issues.join("\n")}` : ""),
+    );
+  }
+}
 
 export async function publishRecap(options: PublishOptions): Promise<PublishResult> {
   const { source, model, contentDir } = options;
@@ -304,17 +325,22 @@ export async function publishRecap(options: PublishOptions): Promise<PublishResu
   if (context.season !== season) {
     throw new PublishError(`The snapshot is from the ${context.season} season, but FPL's events are from ${season}.`);
   }
-  log(`Writing the gameweek ${gameweek} recap with ${model.id} (${describePicks(context)})...`);
-  const recap = await runRecapAgent({ context, model, limits: options.limits, now: options.now });
-
-  if (recap.run?.fallback || !recap.checks.passed) {
-    const why = recap.run?.fallbackReason ?? "the checker rejected it";
-    const issues = recap.run?.attempts.flatMap((a) => a.issues.map((i) => `  - attempt ${a.attempt}, ${i.where}: ${i.message}`)) ?? [];
-    throw new PublishError(
-      `Not published: the model's recap of gameweek ${gameweek} didn't pass the checker (${why}), ` +
-        `so the run fell back to the template, which is never published.` +
-        (issues.length ? `\nThe checker's complaints:\n${issues.join("\n")}` : ""),
-    );
+  let recap: Recap;
+  for (let write = 1; ; write++) {
+    log(`Writing the gameweek ${gameweek} recap with ${model.id} (${describePicks(context)})...`);
+    recap = await runRecapAgent({ context, model, limits: options.limits, now: options.now });
+    refuseFallback(recap, gameweek);
+    if (!options.reviewer) break;
+    const review = await reviewRecap({ model: options.reviewer, text: recapToText(recap), evidence: recap.evidence });
+    if (!review.problems.length) {
+      log(`${review.model} read it against the results and found nothing wrong.`);
+      const { inputTokens, cacheReadInputTokens, cacheCreationInputTokens, outputTokens } = review.usage;
+      recap = { ...recap, review: { model: review.model, inputTokens: inputTokens + cacheReadInputTokens + cacheCreationInputTokens, outputTokens } };
+      break;
+    }
+    const found = `${review.model} found ${review.problems.length} thing${review.problems.length === 1 ? "" : "s"} the results don't back:\n${describeProblems(review.problems)}`;
+    if (write >= MAX_WRITES) throw new PublishError(`Not published: the second reader refused ${write} recaps of gameweek ${gameweek}. ${found}`);
+    log(`${found}\nWriting it again.`);
   }
 
   if (!options.dryRun) {
@@ -351,10 +377,10 @@ export function recapStats(recap: Recap): string {
   );
 }
 
-/** The recap pull request's description: the whole recap, readable on a phone, then how it was made and what to do. */
+/** The run's summary (and a pull request's description, when publishing by hand): the whole recap, then how it was made. */
 export function recapPullRequestBody(recap: Recap, file: string): string {
   return [
-    `The AI recap of Gameweek ${recap.gameweek} (${recap.season.replace("-", "/")}), written by the recap workflow. **Merging publishes it** on fantasyplstats.com.`,
+    `The AI recap of Gameweek ${recap.gameweek} (${recap.season.replace("-", "/")}), written by the recap workflow.`,
     "",
     "---",
     "",
@@ -366,8 +392,6 @@ export function recapPullRequestBody(recap: Recap, file: string): string {
     "",
     `Every number and name above was checked against the tool results in \`${file}\`: each card cites the results in its \`evidence\` list, and the page shows the cards as graphics.`,
     "",
-    "**To publish:** read it, and merge if it's right. Hand edits to the file aren't re-checked, so for a different recap close this PR, delete its branch and run the Recap workflow again.",
-    "",
-    "CI was started by the recap workflow (a PR opened by the workflow doesn't trigger it by itself). There's no Azure preview for a PR opened by a workflow: close and reopen this PR to get one.",
+    recap.review ? `\`${recap.review.model}\` then read it against those results and found nothing wrong.` : "No second reader read it.",
   ].join("\n");
 }

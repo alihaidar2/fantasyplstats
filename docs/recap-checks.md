@@ -1,6 +1,6 @@
 # What the recap checker checks, and what it can't
 
-Every recap passes `checkRecap` (`src/lib/recap/checker.ts`) before its pull request is opened. It uses no AI. This is for the person who reads the pull request: the last section is what to look at.
+Every recap passes `checkRecap` (`src/lib/recap/checker.ts`) before it is published. It uses no AI. A second model then reads the wording, because the checker can't see all of it. Nobody has to read a recap for it to go live, so the list of what the checker can't see is also what to look at if one seems wrong.
 
 ## What it checks
 
@@ -23,9 +23,13 @@ Every recap passes `checkRecap` (`src/lib/recap/checker.ts`) before its pull req
 
 `test/recap/mutations.test.ts` takes the 16 published recaps and the sample and changes one field at a time: about 3,700 changes, such as sides swapped, signs, directions, another player or a neighbour's figure. All are refused. It also adds one to each number in the free text and turns words such as "beat" and "blanked" into their opposites: 261 changes, two of which pass (below). Every published recap passes unchanged. Recaps from Gameweek 17 on are not in this test (`LAST_GAMEWEEK` in `test/recap/published.ts`), so a gap in the checker can't hold back a true recap.
 
-## What to read for in the pull request
+## The second reader
 
-The checker can't see these:
+The checker can't see everything (the list below). So a second model, not the one that wrote the recap, reads the finished recap against the same results and lists anything they contradict or don't support (`src/lib/recap/review.ts`). It has to quote the recap's own words, and an answer that can't be used is never a pass. If it finds something, the recap is written once more; if it finds something again, nothing is published and the run fails with its reasons. A published recap says which model read it (`review`).
+
+It is a model, so it can miss things. Try it with Actions, Recap, `review_only`: it reads published recaps, which it should pass, and copies with one planted mistake each, which it should catch.
+
+## What the checker can't see
 
 - **Two players in one sentence.** A number may be either's. "The rush for Ødegaard brought just 3 points, while those who sold B.Fernandes ..." passes, because B.Fernandes had 3 bonus points.
 - **A word far from its name**, or said with "he", "his owners" or "the pair". "Groß ended a run of hauls" passes: it isn't read as a claim about this gameweek.
@@ -40,7 +44,7 @@ The checker can't see these:
 
 ## When a good recap is refused
 
-The writer gets each problem in words, with the right figure when the results have it, and one more try. If that fails too, no pull request is opened and the run fails.
+The writer gets each problem in words, with the right figure when the results have it, and one more try. If that fails too, nothing is published and the run fails.
 
 The stricter rules were run on every submission the writer has made for the published gameweeks: the 16 accepted and the 7 rejected. They added no refusal to any. With 23 submissions that is no proof: the true rate could still be about one in eight a submission, and then two tries would both have to fail. The likeliest causes are an unusual word order for a result ("Brentford, beaten by Newcastle, ...") and a figure of speech such as "blanked" or "sank" used for something else.
 

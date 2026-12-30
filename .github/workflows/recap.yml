@@ -1,27 +1,30 @@
 name: Recap
 
-# Writes the AI recap of the latest settled gameweek and opens a pull request
-# with it (npm run recap:publish, PLAN.md step 5b item 4). Merging the PR
-# publishes the recap; recap PRs never merge themselves.
+# Writes the AI recap of the latest settled gameweek (npm run recap:publish,
+# PLAN.md step 5b item 4) and publishes it. The checker holds every figure and
+# name to FPL's data, then a second model reads the wording against the same
+# data (src/lib/recap/review.ts). A recap either of them refuses is written once
+# more; if that fails too the run fails, nothing is published, and the next run
+# tries again. Data jobs opens an issue when a recap is 48 hours late.
+#
+# The recap goes to the `data` branch (docs/data-branch.md) and a deploy
+# starts. Not a pull request: the checks of one opened with this workflow's
+# token don't count towards master's required check, so it could never merge
+# itself. To approve recaps by hand instead, set the repository variable
+# RECAP_PUBLISH to "off": the run then opens a pull request "Recap: Gameweek N",
+# and merging it publishes the recap.
 #
 # Runs on a schedule after each gameweek and exits quietly when nothing new is
-# settled (finished and data_checked, points and bonus final in event-status),
-# when the gameweek already has a recap on master, or when its recap pull
-# request is still open (a branch whose pull request was merged or closed is
-# stale and is deleted first). Run it by hand (from master) to pick the
-# gameweek or the writer model.
+# settled (finished and data_checked, points and bonus final in event-status)
+# or when the gameweek already has a recap. Run it by hand (from master) to pick
+# the gameweek or the writer model, or tick `review_only` to try the second
+# reader on recaps already published (npm run recap:review); that writes nothing.
 #
 # No API key is stored anywhere: it signs in to the Claude API with Workload
 # Identity Federation exactly like recap-eval.yml (see the notes there), with
 # the IDs in repository variables. The federation rule only trusts master, so
 # a run from any other branch stops before asking for a token. Spend is capped
-# by the organization's prepaid credits; the PR shows what each recap cost.
-#
-# After opening the PR the workflow starts ci.yml on the recap branch: a PR
-# opened with GITHUB_TOKEN triggers no pull_request workflows, and master
-# requires the "Lint, Test and Build" check, which a dispatched run reports on
-# the branch's head commit under the same name. It never starts the deploy
-# workflow; for an Azure preview, close and reopen the PR from the app.
+# by the organization's prepaid credits; the job summary shows what each cost.
 
 on:
   workflow_dispatch:
@@ -34,6 +37,10 @@ on:
         description: Writer model
         type: string
         default: claude-opus-5-5
+      review_only:
+        description: Try the second reader on published recaps, with and without planted mistakes. Writes nothing
+        type: boolean
+        default: false
   # GitHub cron is UTC, and schedules only run on master. Gameweeks end any
   # day of the week (midweek rounds on Tuesday to Thursday) and FPL marks them
   # data_checked within a day, so this runs every day.
@@ -77,7 +84,7 @@ jobs:
           RUN_REF: ${{ github.ref }}
         run: |
           if [ "$RUN_REF" != "refs/heads/master" ]; then
-            echo "::error::Run the recap workflow from master (this one is $RUN_REF): the federation rule only trusts master, and recaps are proposed against master."
+            echo "::error::Run the recap workflow from master (this one is $RUN_REF): the federation rule only trusts master, and recaps are published from it."
             exit 1
           fi
 
@@ -93,11 +100,18 @@ jobs:
       - name: 📦 Install dependencies
         run: npm ci
 
+      # Recaps already published there, so none is written twice, and the calls
+      # the recap compares with what the creators did. Without them a gameweek
+      # would be recapped again at every run, so a failure stops the run.
+      - name: 🗄️ Bring in the published recaps and creator calls
+        run: npm run -s content:sync
+
       # Two FPL requests (bootstrap-static and event-status) and no model:
       # which gameweek is due, if any. An explicit gameweek that isn't settled
       # or already has a recap fails here, with the reason.
       - name: 🗓️ Choose the gameweek
         id: select
+        if: ${{ inputs.review_only != true }}
         env:
           GAMEWEEK: ${{ inputs.gameweek }}
         run: |
@@ -120,7 +134,7 @@ jobs:
       # failed) is left for a person to open.
       - name: 🔎 Look for an existing recap branch or PR
         id: existing
-        if: ${{ steps.select.outputs.status == 'selected' }}
+        if: ${{ steps.select.outputs.status == 'selected' && vars.RECAP_PUBLISH == 'off' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -160,7 +174,7 @@ jobs:
       # here never stops it. The deploy workflow saves this cache after every
       # build, so there is usually nothing left to fetch.
       - name: ♻️ Restore previous manager teams
-        if: ${{ steps.existing.outputs.skip == 'false' }}
+        if: ${{ steps.select.outputs.status == 'selected' && steps.existing.outputs.skip != 'true' }}
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -169,7 +183,7 @@ jobs:
           restore-keys: fpl-managers-
 
       - name: 🧑‍🤝‍🧑 Fetch manager teams
-        if: ${{ steps.existing.outputs.skip == 'false' }}
+        if: ${{ steps.select.outputs.status == 'selected' && steps.existing.outputs.skip != 'true' }}
         continue-on-error: true
         timeout-minutes: 5
         run: npm run fetch:managers
@@ -178,7 +192,7 @@ jobs:
       # first token and saves the fetch function for the next step, which
       # refreshes the file while the agent runs.
       - name: 🔑 Get GitHub OIDC token
-        if: ${{ steps.existing.outputs.skip == 'false' }}
+        if: ${{ inputs.review_only == true || (steps.select.outputs.status == 'selected' && steps.existing.outputs.skip != 'true') }}
         env:
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-oidc/token
         run: |
@@ -216,17 +230,12 @@ jobs:
           echo "Got a GitHub OIDC token for audience $OIDC_AUDIENCE."
 
       # Fetches a full FPL snapshot and the gameweek's data, runs the agent and
-      # writes content/recaps/<season>/gw<NN>.json only if the checker passed
-      # the model's recap (a template fallback fails this step instead).
-      # The recap compares what creators said with what they did.
-      - name: 🎧 Bring in the newest creator calls
-        if: ${{ steps.select.outputs.status == 'selected' }}
-        continue-on-error: true
-        run: npm run -s creators:sync
-
+      # writes content/recaps/<season>/gw<NN>.json only if the checker
+      # and the second reader both passed it (a template fallback fails this
+      # step instead).
       - name: 🤖 Write the recap
         id: publish
-        if: ${{ steps.existing.outputs.skip == 'false' }}
+        if: ${{ steps.select.outputs.status == 'selected' && steps.existing.outputs.skip != 'true' }}
         env:
           GAMEWEEK: ${{ steps.select.outputs.gameweek }}
           MODEL: ${{ inputs.model || 'claude-opus-5-5' }}
@@ -242,6 +251,19 @@ jobs:
           trap 'kill "$refresher" 2>/dev/null || true' EXIT
           npm run -s recap:publish -- --gameweek "$GAMEWEEK" --model "$MODEL" --pr-body "$PR_BODY" | tee "$RUNNER_TEMP/recap.txt"
 
+      - name: 🔍 Try the second reader
+        if: ${{ inputs.review_only == true }}
+        env:
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-oidc/token
+        run: |
+          set -euo pipefail
+          source "$(dirname "$ANTHROPIC_IDENTITY_TOKEN_FILE")/fetch-token.sh"
+          ( while sleep 120; do fetch_token || echo "::warning::Could not refresh the GitHub OIDC token."; done ) &
+          refresher=$!
+          trap 'kill "$refresher" 2>/dev/null || true' EXIT
+          npm run -s recap:review | tee "$RUNNER_TEMP/review.txt"
+          { echo '```'; cat "$RUNNER_TEMP/review.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
       - name: 🧹 Delete OIDC token
         if: ${{ always() }}
         run: rm -rf "$RUNNER_TEMP/anthropic-oidc"
@@ -250,7 +272,7 @@ jobs:
       # branch. Never pushed to master, never forced.
       - name: 📬 Open the recap PR
         id: pr
-        if: ${{ steps.publish.outputs.status == 'published' }}
+        if: ${{ steps.publish.outputs.status == 'published' && vars.RECAP_PUBLISH == 'off' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.existing.outputs.branch }}
@@ -279,12 +301,30 @@ jobs:
           BRANCH: ${{ steps.existing.outputs.branch }}
         run: gh workflow run ci.yml --ref "$BRANCH"
 
+      # Pushing to the data branch starts nothing, so start a deploy.
+      - name: 🚀 Publish the recap
+        id: live
+        if: ${{ steps.publish.outputs.status == 'published' && vars.RECAP_PUBLISH != 'off' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ steps.publish.outputs.file }}
+          GIT_AUTHOR_NAME: Ali Haidar
+          GIT_AUTHOR_EMAIL: ahaidar97@outlook.com
+          GIT_COMMITTER_NAME: Ali Haidar
+          GIT_COMMITTER_EMAIL: ahaidar97@outlook.com
+        run: |
+          set -euo pipefail
+          npm run -s content:sync -- --publish "$FILE"
+          echo "done=true" >> "$GITHUB_OUTPUT"
+          gh workflow run azure-static-web-apps-green-plant-0bd68360f.yml --ref master
+
       - name: 📝 Write job summary
-        if: ${{ always() }}
+        if: ${{ always() && inputs.review_only != true }}
         env:
           STATUS: ${{ steps.select.outputs.status }}
           SKIP: ${{ steps.existing.outputs.skip }}
           PR_URL: ${{ steps.pr.outputs.url }}
+          LIVE: ${{ steps.live.outputs.done }}
           PR_BODY: ${{ runner.temp }}/recap-pr-body.md
         run: |
           {
@@ -292,11 +332,15 @@ jobs:
               echo "Nothing to publish. See the **Choose the gameweek** step for why."
             elif [ "$SKIP" = "true" ]; then
               echo "This gameweek's recap is already proposed (or its branch needs a person). See the **Look for an existing recap branch or PR** step."
+            elif [ "$LIVE" = "true" ]; then
+              echo "Published, and a deploy started."
+              echo
+              cat "$PR_BODY"
             elif [ -n "$PR_URL" ]; then
               echo "Opened $PR_URL"
               echo
               cat "$PR_BODY"
             else
-              echo "No recap PR was opened. See the failed step's log."
+              echo "No recap was published. See the failed step's log."
             fi
           } >> "$GITHUB_STEP_SUMMARY"

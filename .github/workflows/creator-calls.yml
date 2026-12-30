@@ -188,7 +188,7 @@ jobs:
       # Calls published by earlier runs, so they are kept and not read again.
       - name: 🗄️ Bring in the published calls
         if: ${{ steps.select.outputs.status == 'due' }}
-        run: npm run -s creators:sync
+        run: npm run -s content:sync
 
       - name: 🧰 Set up the transcriber
         id: tools
@@ -368,7 +368,7 @@ jobs:
           GIT_COMMITTER_EMAIL: ahaidar97@outlook.com
         run: |
           set -euo pipefail
-          npm run -s creators:sync -- --publish "$FILE"
+          npm run -s content:sync -- --publish "$FILE"
           echo "done=true" >> "$GITHUB_OUTPUT"
           gh workflow run azure-static-web-apps-green-plant-0bd68360f.yml --ref master
 

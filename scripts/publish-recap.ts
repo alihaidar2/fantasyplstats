@@ -1,6 +1,6 @@
 // Writes the AI recap of the latest settled gameweek to
 // content/recaps/<season>/gw<NN>.json (PLAN.md step 5b, item 4). The recap
-// workflow (.github/workflows/recap.yml) runs it and opens a PR with the file.
+// workflow (.github/workflows/recap.yml) runs it and publishes the file.
 //
 //   npm run recap:publish                                # latest settled gameweek, if it has no recap yet
 //   npm run recap:publish -- --gameweek 11 --dry-run     # write nothing, print the recap
@@ -10,6 +10,7 @@
 // Options:
 //   --gameweek <n>      recap this gameweek (must be settled and not yet published)
 //   --model <id>        the writer (default claude-opus-5-5)
+//   --review-model <id> the second reader (default claude-opus-5-6)
 //   --dry-run           print the recap and write nothing
 //   --select-only       choose the gameweek and stop (two FPL requests, no model)
 //   --snapshot <file>   use this snapshot (from `npm run fetch`) instead of fetching a fresh one
@@ -19,8 +20,8 @@
 //   --recorded          read test/fixtures/gameweeks/ instead of FPL (same rule as --fake)
 //
 // Exit codes: 0 when a recap was written (or would be, on a dry run) or there
-// is nothing to do; 1 when the checker rejected the model's recap (the
-// template fallback is never published), the gameweek asked for isn't
+// is nothing to do; 1 when the checker or the second reader rejected the
+// recap (the template fallback is never published), the gameweek asked for isn't
 // settled or already has a recap, or anything failed.
 //
 // It also reads the tracked managers' teams (.data/managers.json, or
@@ -45,6 +46,7 @@ import { DEFAULT_RECAP_DIR } from "../src/lib/recaps";
 import { loadRecording } from "./recorded-gameweeks";
 import { loadPickSources } from "./pick-sources";
 import {
+  DEFAULT_REVIEW_MODEL,
   PublishError,
   liveSource,
   publishRecap,
@@ -58,6 +60,7 @@ const { values } = parseArgs({
   options: {
     gameweek: { type: "string" },
     model: { type: "string", default: "claude-opus-5-5" },
+    "review-model": { type: "string", default: DEFAULT_REVIEW_MODEL },
     "dry-run": { type: "boolean", default: false },
     "select-only": { type: "boolean", default: false },
     snapshot: { type: "string" },
@@ -100,16 +103,18 @@ async function main(): Promise<number> {
   // One client for the whole run: with Workload Identity Federation a second
   // client would exchange the same GitHub token again, which is refused.
   // Not created at all for --select-only, which needs no credentials.
+  const client = values["select-only"] || values.fake ? null : new Anthropic();
   const model: RecapModel | null = values["select-only"]
     ? null
     : values.fake
       ? fakeWriterModel()
-      : anthropicModel(values.model!, new Anthropic());
+      : anthropicModel(values.model!, client!);
 
   const result = await publishRecap({
     source,
     picks: values["select-only"] ? undefined : loadPickSources({ log }),
     model,
+    reviewer: client ? anthropicModel(values["review-model"]!, client) : undefined,
     contentDir,
     gameweek,
     selectOnly: values["select-only"],

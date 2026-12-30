@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { PROSE_LINK_CLASS } from "@/components/common/styles";
 import type { CreatorPage, CreatorWeek, GradedGameweek, PageCall, PageCount, PageGameweek, PagePlayer, PageRecord, PageStat } from "@/lib/creator-pages";
+import { levelTop } from "@/lib/creator-pages";
 import { cn } from "@/lib/utils";
 import { Arrow, Player as Name, PlayerChips, posClass, Sec, signClass, Tile } from "./creators-ui";
 
@@ -71,9 +72,13 @@ export function ConsensusPanels({ gameweek }: { gameweek: PageGameweek }) {
 export function ConsensusPicks({ gameweek }: { gameweek: PageGameweek }) {
   const creators = gameweek.calls.length;
   const captainCalls = gameweek.calls.filter((c) => c.captain).length;
+  const top = levelTop(gameweek.captains);
+  // With more than three level there is no consensus to show: the list below has them all.
+  const level = top.length <= 3 ? top : [];
   const picks = (
     [
-      ["Captain", gameweek.captains[0], captainCalls],
+      // A tie is a tie: every captain level at the top, not the first by name.
+      ...level.map((player) => [level.length > 1 ? "Captain, tied" : "Captain", player, captainCalls] as const),
       ["Most bought", gameweek.bought[0], creators],
       ["Most sold", gameweek.sold[0], creators],
     ] as const
@@ -86,7 +91,7 @@ export function ConsensusPicks({ gameweek }: { gameweek: PageGameweek }) {
       </h2>
       <ul className="cr-picks">
         {picks.map(([label, player, of]) => (
-          <li key={label} className="panel">
+          <li key={`${label} ${player.name}`} className="panel">
             <Tile player={player} size={34} />
             <span>
               <small>{label}</small>

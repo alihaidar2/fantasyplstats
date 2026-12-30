@@ -124,7 +124,9 @@ describe("buildRecapPage", () => {
     const ai = authorshipNote("claude-sonnet-4-5");
     expect(ai).toMatch(/^Written by AI \(claude-sonnet-4-5\) from verified Fantasy Premier League data\./);
     expect(ai).toMatch(/Every number was checked automatically/);
-    expect(ai).toMatch(/a person reviewed the recap before it was published/);
+    // No claim that anyone read it, unless something did.
+    expect(ai).not.toMatch(/person|second/);
+    expect(authorshipNote("claude-a", "claude-b")).toMatch(/a second AI model \(claude-b\) read it for mistakes before it was published/);
     expect(authorshipNote("hand-written")).toMatch(/^Written by hand/);
     const page = buildRecapPage(loadSnapshot(), [published("2026-27", 4, { model: "claude-haiku-4-5" })], "2026-27", 4)!;
     expect(page.note).toContain("(claude-haiku-4-5)");

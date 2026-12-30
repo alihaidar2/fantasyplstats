@@ -1,6 +1,7 @@
 // Published gameweek recaps: content/recaps/<season>/gw<NN>.json, one file per
-// gameweek, each a saved recap (src/lib/recap/recap.ts) that a person approved
-// in a pull request. Read and validated at build time; an invalid file fails
+// gameweek, each a saved recap (src/lib/recap/recap.ts) whose checks passed.
+// The recap workflow publishes new ones on the data branch (docs/data-branch.md)
+// and the deploy copies them here. Read and validated at build time; an invalid file fails
 // the build. With no files (or no folder) the site builds without recaps.
 //
 // Relative imports, not `@/`, so the Vitest tests can import this file.
@@ -53,6 +54,8 @@ export interface PublishedRecap {
   summary: string;
   /** The model that wrote it, or "hand-written". */
   model: string;
+  /** The model that read it against the data before it was published; null for recaps from before there was one. */
+  reviewModel: string | null;
   generatedAt: string;
 }
 
@@ -82,7 +85,7 @@ function listFiles(dir: string, prefix = ""): string[] {
 }
 
 /** One file's problems, or the recap it holds. */
-function readRecapFile(dir: string, rel: string): { recap: Recap } | { problems: string[] } {
+export function readRecapFile(dir: string, rel: string): { recap: Recap } | { problems: string[] } {
   const parts = rel.split("/");
   const fileMatch = parts.length === 2 ? GAMEWEEK_FILE.exec(parts[1]) : null;
   if (!fileMatch || !SEASON_DIR.test(parts[0])) {
@@ -141,6 +144,7 @@ export function toPublishedRecap(recap: Recap): PublishedRecap {
         : { kind: "paragraphs", paragraphs: recap.paragraphs.map(formatNumbersInText) },
     summary: recapSummary(recap),
     model: recap.model,
+    reviewModel: recap.review?.model ?? null,
     generatedAt: recap.generatedAt,
   };
 }
