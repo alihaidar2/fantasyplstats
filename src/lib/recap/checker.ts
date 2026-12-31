@@ -45,8 +45,8 @@
 //   refused, and so are plain claims the results contradict: who blanked,
 //   hauled or didn't play, who beat whom, whose price rose (claims.ts).
 //
-// What it can't see is listed for the person who reads the pull request in
-// docs/recap-checks.md.
+// What it can't see is listed in docs/recap-checks.md, and is what the second
+// reader (review.ts) looks for.
 //
 // It errs towards rejecting: a club or gameweek figure in a sentence that
 // names a player is refused even when the sentence means the club. The

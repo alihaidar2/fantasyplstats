@@ -1,6 +1,6 @@
 // Captured creator calls for pages: content/creator-calls/<season>/gw<NN>.json,
-// one file per gameweek (src/lib/creators/calls.ts), each proposed by the
-// Creator calls workflow and approved in a pull request. Read and validated at
+// one file per gameweek (src/lib/creators/calls.ts), each written by the
+// Creator calls workflow (docs/data-branch.md). Read and validated at
 // build time; an invalid file fails the build. With no files (or no folder)
 // the site builds without them.
 //

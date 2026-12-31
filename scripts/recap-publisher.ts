@@ -164,7 +164,7 @@ export function selectGameweek(options: SelectOptions): Selection {
     if (reason) throw new PublishError(`Gameweek ${requested} isn't settled: ${reason}.`);
     if (published.includes(requested)) {
       throw new PublishError(
-        `Gameweek ${requested} already has a recap. Delete its file first if it really should be written again.`,
+        `Gameweek ${requested} already has a recap. To have it written again, delete its file from content/recaps/ and from recaps/ on the data branch first.`,
       );
     }
     return { gameweek: requested };
@@ -325,6 +325,7 @@ export async function publishRecap(options: PublishOptions): Promise<PublishResu
   if (context.season !== season) {
     throw new PublishError(`The snapshot is from the ${context.season} season, but FPL's events are from ${season}.`);
   }
+  if (options.reviewer?.id === model.id) throw new PublishError(`${model.id} can't be both the writer and the second reader: pick another writer.`);
   let recap: Recap;
   for (let write = 1; ; write++) {
     log(`Writing the gameweek ${gameweek} recap with ${model.id} (${describePicks(context)})...`);

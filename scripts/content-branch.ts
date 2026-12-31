@@ -53,9 +53,9 @@ export const CONTENT_KINDS: readonly ContentKind[] = [CREATOR_CALLS, RECAPS];
 
 const relOf = ({ season, gameweek }: Pick<Published, "season" | "gameweek">) => `${season}/gw${String(gameweek).padStart(2, "0")}.json`;
 
-/** Whether the data branch's checkout has this gameweek's file. */
+/** Whether the data branch's checkout has this gameweek's file, and the site would use it. */
 export const onDataBranch = (kind: ContentKind, dataDir: string, season: string, gameweek: number): boolean =>
-  existsSync(path.join(dataDir, kind.folder, relOf({ season, gameweek })));
+  writtenAt(kind, path.join(dataDir, kind.folder), relOf({ season, gameweek })) > -Infinity;
 
 function read(kind: ContentKind, dir: string, rel: string): Published {
   const file = kind.read(dir, rel);
@@ -63,7 +63,15 @@ function read(kind: ContentKind, dir: string, rel: string): Published {
   return file;
 }
 
-const writtenAt = (kind: ContentKind, dir: string, rel: string): number => (existsSync(path.join(dir, rel)) ? kind.read(dir, rel).at : -Infinity);
+/** When the file there was written. A missing or invalid one is older than any, so a good one can replace it. */
+function writtenAt(kind: ContentKind, dir: string, rel: string): number {
+  if (!existsSync(path.join(dir, rel))) return -Infinity;
+  try {
+    return read(kind, dir, rel).at;
+  } catch {
+    return -Infinity;
+  }
+}
 
 function copy(from: string, to: string): void {
   mkdirSync(path.dirname(to), { recursive: true });

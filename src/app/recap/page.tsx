@@ -126,7 +126,7 @@ export default function RecapArchivePage() {
             <h2 className="kicker">No recaps yet</h2>
             <p className="mt-2 text-[15.5px] leading-normal text-fg2">
               The first one will appear here once a gameweek has finished and
-              its recap has been reviewed.
+              its recap has been checked.
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link href={PATHS.fixtures} className="btn">

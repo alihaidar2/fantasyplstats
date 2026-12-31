@@ -191,8 +191,9 @@ export function levelTop<T extends { count: number }>(players: readonly T[]): T[
   return players.filter((p) => p.count === players[0].count);
 }
 
-function counts(players: readonly PlayerCount[], base: number, link: (p: { id: number; name: string }) => PagePlayer): PageCount[] {
-  return players.slice(0, CONSENSUS_LENGTH).map((p) => ({
+/** The first few of a list, or its first `whole` when that is more. */
+function counts(players: readonly PlayerCount[], base: number, link: (p: { id: number; name: string }) => PagePlayer, whole = 0): PageCount[] {
+  return players.slice(0, Math.max(CONSENSUS_LENGTH, whole)).map((p) => ({
     ...link(p),
     count: p.count,
     percent: base > 0 ? Math.round((p.count / base) * 100) : 0,
@@ -357,7 +358,7 @@ export function buildCreatorsPage(
           provisionalCount: newest.calls.length - finalCount,
           bought: counts(consensus.bought, newest.calls.length, link),
           sold: counts(consensus.sold, newest.calls.length, link),
-          captains: counts(consensus.captains, consensus.captainCalls, link),
+          captains: counts(consensus.captains, consensus.captainCalls, link, levelTop(consensus.captains).length),
           missing: ACTIVE_CREATORS.filter((c) => !have.has(c.id)).map((c) => c.name),
         };
       })()

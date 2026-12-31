@@ -42,7 +42,7 @@ flowchart LR
 - **API**: Azure Functions in [`api/`](api/src/). All visitors share one [live feed](docs/live-data.md), so more visitors don't mean more requests to FPL.
 - **Transfer solver**: written for this problem, and runs in a Web Worker in your browser. Up to three gameweeks its answers are proven best; they matched a general-purpose solver in 300 of 300 random cases ([how](docs/transfer-solver.md)).
 - **Expected points**: a model of minutes, team strength and scoring rates in plain TypeScript, with no machine-learning library at run time ([the model and its record](docs/projections.md)).
-- **AI, checked**: Claude writes the gameweek recaps and picks out creators' calls. Code checks every figure and name in a recap against the data, and a person merges it before it is published.
+- **AI, checked**: Claude writes the gameweek recaps and picks out creators' calls. Code checks every figure and name in a recap against the data, and a second model reads it for mistakes before it is published.
 
 **Claims are tested.** Before the site says that something helps, it is tried on past gameweeks, and the page gives the result even when it is dull: [low-owned picks](docs/differentials.md) scored no better than popular ones at the same price, and [following the planner](docs/transfer-solver.md#does-following-it-help) didn't beat good managers' own transfers. For newer work the pass mark is [written down before the test is run](docs/minutes-model-plan.md).
 
@@ -74,7 +74,7 @@ Most of the code is in `src/lib/`: `fpl/` fetches and validates, `stats/` does t
 
 ## Running the site
 
-Merging to `master` deploys. Scheduled GitHub Actions rebuild the site as FPL's data changes, [save what was known at each deadline](docs/deadline-archive.md), draft recaps as pull requests, and open an issue if the data goes stale. GitHub runs schedules hours late, so [a clock workflow](docs/clock.md) starts the ones that matter on time. If FPL is down, the last good version stays up.
+Merging to `master` deploys. Scheduled GitHub Actions rebuild the site as FPL's data changes, [save what was known at each deadline](docs/deadline-archive.md), write and publish the recaps, and open an issue if the data goes stale. GitHub runs schedules hours late, so [a clock workflow](docs/clock.md) starts the ones that matter on time. If FPL is down, the last good version stays up.
 
 More: [FPL's API, as far as it is known](docs/fpl-api.md), [what to do each new season](docs/new-season.md) and [the plan and its history](PLAN.md).
 

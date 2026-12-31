@@ -81,7 +81,7 @@ export interface Review {
 /** Quotes are compared without punctuation or case: a reader may straighten an apostrophe. */
 const plain = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Asks the model to review a recap. Re-asks once when the reply can't be read, then throws: no answer is not a pass. */
+/** Asks the model to review a recap. Re-asks once when the reply can't be read or misquotes the recap, then throws: no answer is not a pass, and neither is dropping a problem when asked to quote it properly. */
 export async function reviewRecap({ model, text, evidence, maxOutputTokens = 8000, signal }: ReviewOptions): Promise<Review> {
   const results = evidence.map((e) => `<result id="${e.id}" tool="${e.tool}" input=${JSON.stringify(JSON.stringify(e.input))}>\n${JSON.stringify(e.result)}\n</result>`).join("\n");
   const messages: ModelMessage[] = [
@@ -89,6 +89,8 @@ export async function reviewRecap({ model, text, evidence, maxOutputTokens = 800
   ];
   let usage = NO_USAGE;
   let problem = "";
+  const kept = new Map<string, ReviewProblem>();
+  let misquoted = false;
   for (let ask = 0; ask < 2; ask++) {
     const response = await model.send({ system: reviewSystemPrompt(), messages, tools: [reviewToolDefinition()], maxOutputTokens, signal });
     usage = addUsage(usage, response.usage);
@@ -96,8 +98,10 @@ export async function reviewRecap({ model, text, evidence, maxOutputTokens = 800
     const parsed = call ? reviewSchema.safeParse(call.input) : null;
     if (parsed?.success) {
       const invented = parsed.data.problems.filter((p) => !plain(text).includes(plain(p.quote)));
-      if (!invented.length) return { problems: parsed.data.problems, model: model.id, usage };
-      problem = `Copy each quote exactly from the recap. Not in it: ${invented.map((p) => `"${p.quote}"`).join(", ")}.`;
+      for (const p of parsed.data.problems) if (!invented.includes(p)) kept.set(plain(p.quote), p);
+      if (!invented.length && (kept.size || !misquoted)) return { problems: [...kept.values()], model: model.id, usage };
+      misquoted = true;
+      if (invented.length) problem = `Copy each quote exactly from the recap. Not in it: ${invented.map((p) => `"${p.quote}"`).join(", ")}.`;
     } else {
       problem = parsed ? `The review was not in the expected shape: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}.` : `Reply by calling ${REVIEW_TOOL}.`;
     }
@@ -108,6 +112,7 @@ export async function reviewRecap({ model, text, evidence, maxOutputTokens = 800
       content: calls.length ? calls.map((c) => ({ type: "tool_result" as const, toolUseId: c.id, content: problem, isError: true })) : [{ type: "text", text: problem }],
     });
   }
+  if (kept.size) return { problems: [...kept.values()], model: model.id, usage };
   throw new ReviewError(`The second reader (${model.id}) gave no usable review: ${problem}`);
 }
 

@@ -235,5 +235,14 @@ describe("recaps on the data branch", () => {
     failed.checks.passed = false;
     put(root, "2026-27/gw17.json", JSON.stringify({ ...failed, generatedAt: "2027-01-01T00:00:00.000Z" }));
     await expect(publishContent(RECAPS, job, path.join(root, "2026-27/gw17.json"))).rejects.toThrow(/checks did not pass/);
+
+    // An invalid file on the branch counts as none, and a good one replaces it.
+    put(job.dir, "recaps/2026-27/gw17.json", JSON.stringify(failed));
+    expect(onDataBranch(RECAPS, job.dir, "2026-27", 17)).toBe(false);
+    git(job.dir, "commit", "-qam", "broken");
+    git(job.dir, "push", "-q", "origin", "HEAD:data");
+    put(root, "2026-27/gw17.json", published);
+    expect(await publishContent(RECAPS, job, path.join(root, "2026-27/gw17.json"))).toMatch(/^[0-9a-f]+$/);
+    expect(onDataBranch(RECAPS, job.dir, "2026-27", 17)).toBe(true);
   });
 });

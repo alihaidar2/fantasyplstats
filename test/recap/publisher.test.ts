@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { EventStatus, SnapshotClient, FplGameweekClient } from "../../src/lib/fpl";
 import { fakeWriterModel } from "../../src/lib/recap/fakes";
 import { scriptedModel } from "../../src/lib/recap/model";
-import { REVIEW_TOOL } from "../../src/lib/recap/review";
+import { REVIEW_TOOL, reviewRecap } from "../../src/lib/recap/review";
 import { cardRecapSchema } from "../../src/lib/recap/recap";
 import { recapTextBlocks } from "../../src/lib/recap/text";
 import { loadRecaps } from "../../src/lib/recaps";
@@ -271,6 +271,19 @@ describe("publishRecap", () => {
       rmSync(path.join(dir, "2026-27"), { recursive: true });
       await expect(run(reader([{ ...wrong, quote }]))).rejects.toThrow(/second reader refused 2 recaps of gameweek 4[^]*The results say otherwise/);
       expect(existsSync(path.join(dir, "2026-27"))).toBe(false);
+    });
+
+    it("keeps a problem it reported even if it drops it when asked to quote another properly", async () => {
+      const fine = { ...wrong, quote: "Alpha won" };
+      const bad = { ...wrong, quote: "nobody wrote this" };
+      const review = (...replies: unknown[]) => reviewRecap({ model: reader(...replies), text: "Alpha won. Beta lost.", evidence: [] });
+      expect((await review([fine, bad], [])).problems).toEqual([fine]);
+      expect((await review([bad], [fine])).problems).toEqual([fine]);
+      await expect(review([bad], [])).rejects.toThrow(/no usable review/);
+    });
+
+    it("doesn't let a model read its own recap", async () => {
+      await expect(run(scriptedModel(fakeWriterModel().id, []))).rejects.toThrow(/both the writer and the second reader/);
     });
 
     it("never takes no usable answer, or a quote that isn't in the recap, as a pass", async () => {
