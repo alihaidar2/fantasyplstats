@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { EventStatus, SnapshotClient, FplGameweekClient } from "../../src/lib/fpl";
 import { fakeWriterModel } from "../../src/lib/recap/fakes";
 import { scriptedModel } from "../../src/lib/recap/model";
+import { REVIEW_TOOL, reviewRecap } from "../../src/lib/recap/review";
 import { cardRecapSchema } from "../../src/lib/recap/recap";
 import { recapTextBlocks } from "../../src/lib/recap/text";
 import { loadRecaps } from "../../src/lib/recaps";
@@ -213,7 +214,7 @@ describe("publishRecap", () => {
     expect(body).toContain("In numbers: 69 average score");
     expect(body).not.toContain("paragraph");
     expect(body).toMatch(/checker passed on the first try/);
-    expect(body).toMatch(/close and reopen this PR/);
+    expect(body).toMatch(/No second reader read it/);
   });
 
   it("refuses a gameweek that already has a recap, before calling the model", async () => {
@@ -245,6 +246,51 @@ describe("publishRecap", () => {
     expect(error.message).toMatch(/attempt 2, /);
     expect(model.requests).toHaveLength(2);
     expect(existsSync(path.join(dir, "2026-27"))).toBe(false);
+  });
+
+  describe("with a second reader", () => {
+    const reader = (...replies: unknown[]) => scriptedModel("reader", replies.map((problems) => ({ calls: [{ name: REVIEW_TOOL, input: { problems } }], usage: { inputTokens: 10, outputTokens: 2 } })));
+    const run = (reviewer: ReturnType<typeof reader>, model = fakeWriterModel()) => publishRecap({ source: fakeLive().source, model, reviewer, contentDir: dir, gameweek: 4 });
+    const wrong = { quote: "Gameweek 4", kind: "false", why: "The results say otherwise." };
+
+    it("publishes what it passes, and says which model read it", async () => {
+      const result = await run(reader([]));
+      expect(result).toMatchObject({ status: "published", written: true, recap: { review: { model: "reader", inputTokens: 10, outputTokens: 2 } } });
+      expect(loadRecaps(dir)[0].reviewModel).toBe("reader");
+    });
+
+    it("writes the recap again when it finds something, and publishes nothing when that is wrong too", async () => {
+      const text = (r: { requests: readonly { messages: readonly unknown[] }[] }) => JSON.stringify(r.requests[0].messages);
+      const probe = reader([]);
+      await run(probe);
+      rmSync(path.join(dir, "2026-27"), { recursive: true });
+      const quote = /# ([^\\]+)/.exec(text(probe).split("<recap>")[1])![1];
+      const twice = reader([{ ...wrong, quote }], []);
+      expect(await run(twice)).toMatchObject({ status: "published" });
+      expect(twice.requests).toHaveLength(2);
+      rmSync(path.join(dir, "2026-27"), { recursive: true });
+      await expect(run(reader([{ ...wrong, quote }]))).rejects.toThrow(/second reader refused 2 recaps of gameweek 4[^]*The results say otherwise/);
+      expect(existsSync(path.join(dir, "2026-27"))).toBe(false);
+    });
+
+    it("keeps a problem it reported even if it drops it when asked to quote another properly", async () => {
+      const fine = { ...wrong, quote: "Alpha won" };
+      const bad = { ...wrong, quote: "nobody wrote this" };
+      const review = (...replies: unknown[]) => reviewRecap({ model: reader(...replies), text: "Alpha won. Beta lost.", evidence: [] });
+      expect((await review([fine, bad], [])).problems).toEqual([fine]);
+      expect((await review([bad], [fine])).problems).toEqual([fine]);
+      await expect(review([bad], [])).rejects.toThrow(/no usable review/);
+    });
+
+    it("doesn't let a model read its own recap", async () => {
+      await expect(run(scriptedModel(fakeWriterModel().id, []))).rejects.toThrow(/both the writer and the second reader/);
+    });
+
+    it("never takes no usable answer, or a quote that isn't in the recap, as a pass", async () => {
+      await expect(run(scriptedModel("reader", [{ text: "Looks good to me." }]))).rejects.toThrow(/no usable review/);
+      await expect(run(reader([{ ...wrong, quote: "words nobody wrote" }]))).rejects.toThrow(/Not in it: "words nobody wrote"/);
+      expect(existsSync(path.join(dir, "2026-27"))).toBe(false);
+    });
   });
 
   it("writes nothing on a dry run", async () => {

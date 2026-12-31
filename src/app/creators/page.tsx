@@ -9,7 +9,7 @@ import { buildCreatorsPage } from "@/lib/creator-pages";
 import { getCreatorCalls, getManagerTeams, getSnapshot } from "@/lib/data";
 import { buildSaidDidSeason } from "@/lib/elite-records";
 import { creatorsMetadata } from "@/lib/metadata";
-import { CREATORS } from "@/lib/creators/sources";
+import { ACTIVE_CREATORS } from "@/lib/creators/sources";
 import { showName } from "@/lib/creators/shows";
 import { FEED_PATH, PATHS } from "@/lib/site";
 import { Band } from "@/components/layout/band";
@@ -75,7 +75,7 @@ export default function CreatorsPage() {
             </EmptyCard>
             <Sec id="listening" title="Who we listen to" note="The free podcasts the calls are read from.">
               <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {CREATORS.map((creator) => (
+                {ACTIVE_CREATORS.map((creator) => (
                   <li key={creator.id} className="panel px-[18px] py-3.5">
                     <span className="block font-[650]">{creator.name}</span>
                     <span className="block text-sm text-subtle">{showName(creator.feedUrl) ?? "Podcast"}</span>

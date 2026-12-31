@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { creatorCallsContentDir, CreatorCallsContentError, loadCreatorCalls } from "../src/lib/creator-calls";
-import { buildCreatorsPage, signed } from "../src/lib/creator-pages";
+import { buildCreatorsPage, levelTop, signed } from "../src/lib/creator-pages";
+import { MANAGERS } from "../src/lib/creators/managers";
+import { CREATORS } from "../src/lib/creators/sources";
 import { creatorsMetadata } from "../src/lib/metadata";
 import { buildNav, sectionOf } from "../src/lib/nav";
 import { buildSitemap } from "../src/lib/sitemap";
@@ -103,6 +105,28 @@ describe("the Creator calls page", () => {
     const { latest } = buildCreatorsPage({ ...snapshot, generatedAt: "2026-09-13T00:00:00Z" }, [gone]);
     expect(latest!.deadline.passed).toBe(true);
     expect(latest!.calls[0].captain).toEqual({ name: "Gone", path: null });
+  });
+
+  it("names every captain level at the top of an earlier gameweek", async () => {
+    const { snapshot } = await buildFixtureSnapshot(NOW);
+    const [newest, older] = loadCreatorCalls(FIXTURES);
+    const [a, b] = older.calls;
+    const split = { ...older, calls: [{ ...a, captain: { id: 12, name: "Saka" } }, { ...b, captain: { id: 4, name: "Gabriel" } }] };
+    expect(buildCreatorsPage(snapshot, [newest, split]).earlier[0].topCaptain).toBe("Gabriel, Saka (1 each of 2)");
+    const { latest } = buildCreatorsPage(snapshot, [split]);
+    expect(levelTop(latest!.captains).map((c) => c.name)).toEqual(["Gabriel", "Saka"]);
+    expect(levelTop([])).toEqual([]);
+  });
+
+  it("no longer waits for a creator we stopped listening to, and keeps their published calls and team", async () => {
+    const retired = CREATORS.filter((c) => c.retired);
+    expect(retired.map((c) => c.id)).toEqual(["joe-lepper"]);
+    const { snapshot } = await buildFixtureSnapshot(NOW);
+    const [file] = loadCreatorCalls(FIXTURES);
+    const { latest } = buildCreatorsPage(snapshot, [{ ...file, calls: [{ ...file.calls[0], creatorId: "joe-lepper" }] }]);
+    expect(latest!.calls[0].creator).toBe("Joe Lepper");
+    expect(buildCreatorsPage(snapshot, [file]).latest!.missing).not.toContain("Joe Lepper");
+    expect(MANAGERS.some((m) => m.name === "Joe Lepper")).toBe(true);
   });
 
   it("is empty with no files", async () => {

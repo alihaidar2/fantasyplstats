@@ -10,7 +10,7 @@ import { consensusOf, type PlayerCount } from "./creators/consensus";
 import { buildRecords, HORIZONS, scoreFile, type CallScore, type Horizon, type ScoreInputs, type Tally } from "./creators/score";
 import { MANAGERS } from "./creators/managers";
 import { showName } from "./creators/shows";
-import { creatorById, CREATORS } from "./creators/sources";
+import { ACTIVE_CREATORS, creatorById, CREATORS } from "./creators/sources";
 import { formatDeadline } from "./deadline";
 import { settledGameweeks, type Snapshot } from "./fpl";
 import { seasonOf } from "./recap/context";
@@ -186,8 +186,14 @@ export function creatorName(id: string): string {
   return CREATORS.find((c) => c.id === id)?.name ?? id;
 }
 
-function counts(players: readonly PlayerCount[], base: number, link: (p: { id: number; name: string }) => PagePlayer): PageCount[] {
-  return players.slice(0, CONSENSUS_LENGTH).map((p) => ({
+/** Everyone level at the top of a list that is sorted by count. */
+export function levelTop<T extends { count: number }>(players: readonly T[]): T[] {
+  return players.filter((p) => p.count === players[0].count);
+}
+
+/** The first few of a list, or its first `whole` when that is more. */
+function counts(players: readonly PlayerCount[], base: number, link: (p: { id: number; name: string }) => PagePlayer, whole = 0): PageCount[] {
+  return players.slice(0, Math.max(CONSENSUS_LENGTH, whole)).map((p) => ({
     ...link(p),
     count: p.count,
     percent: base > 0 ? Math.round((p.count / base) * 100) : 0,
@@ -352,24 +358,28 @@ export function buildCreatorsPage(
           provisionalCount: newest.calls.length - finalCount,
           bought: counts(consensus.bought, newest.calls.length, link),
           sold: counts(consensus.sold, newest.calls.length, link),
-          captains: counts(consensus.captains, consensus.captainCalls, link),
-          missing: CREATORS.filter((c) => !have.has(c.id)).map((c) => c.name),
+          captains: counts(consensus.captains, consensus.captainCalls, link, levelTop(consensus.captains).length),
+          missing: ACTIVE_CREATORS.filter((c) => !have.has(c.id)).map((c) => c.name),
         };
       })()
     : null;
 
   const earlier = rest.map((file): EarlierGameweek => {
     const consensus = consensusOf(file.calls);
-    const top = (players: readonly PlayerCount[], base: number) =>
-      players[0] && base > 0 ? `${players[0].name} (${players[0].count} of ${base})` : null;
+    const top = (players: readonly PlayerCount[], base: number) => {
+      const level = levelTop(players);
+      return level.length && base > 0 ? `${level.map((p) => p.name).join(", ")} (${level[0].count}${level.length > 1 ? " each" : ""} of ${base})` : null;
+    };
+    // Transfers are often level at one each, so only the captain is shown as a tie.
+    const first = (players: readonly PlayerCount[], base: number) => top(players.slice(0, 1), base);
     return {
       season: file.season,
       seasonLabel: formatSeason(file.season),
       gameweek: file.gameweek,
       creators: file.calls.length,
       topCaptain: top(consensus.captains, consensus.captainCalls),
-      topBought: top(consensus.bought, file.calls.length),
-      topSold: top(consensus.sold, file.calls.length),
+      topBought: first(consensus.bought, file.calls.length),
+      topSold: first(consensus.sold, file.calls.length),
     };
   });
 

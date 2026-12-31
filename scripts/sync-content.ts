@@ -1,8 +1,8 @@
-// Moves creator calls between the `data` branch and content/creator-calls/
-// (scripts/creator-calls-branch.ts).
+// Moves creator calls and recaps between the `data` branch and content/
+// (scripts/content-branch.ts).
 //
-//   npm run creators:sync                      # bring newer calls from the data branch into content/
-//   npm run creators:sync -- --publish <file>  # commit one gameweek's file to the data branch
+//   npm run content:sync                      # bring newer files from the data branch into content/
+//   npm run content:sync -- --publish <file>  # commit one gameweek's file to the data branch
 //
 // Options:
 //   --dir <dir>  a checkout of the data branch to read as it is (default: fetched from origin)
@@ -15,8 +15,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { DEFAULT_CREATOR_CALLS_DIR } from "../src/lib/creators/calls";
-import { publishCalls, pullCalls } from "./creator-calls-branch";
+import { CONTENT_KINDS, publishContent, pullContent } from "./content-branch";
 import { syncDataBranch } from "./data-branch";
 
 const { values } = parseArgs({ options: { publish: { type: "string" }, dir: { type: "string" } } });
@@ -28,14 +27,19 @@ async function main(): Promise<void> {
   try {
     if (values.publish) {
       if (values.dir) throw new Error("--publish makes its own checkout: leave --dir out.");
-      const commit = await publishCalls({ repo, dir, log: warn }, values.publish);
-      console.log(commit ? `Published ${values.publish} to the data branch (${commit}).` : "The data branch already has these calls, or newer ones.");
+      const file = path.resolve(values.publish);
+      const kind = CONTENT_KINDS.find((k) => file.startsWith(path.resolve(k.contentDir) + path.sep));
+      if (!kind) throw new Error(`${values.publish} is in neither ${CONTENT_KINDS.map((k) => k.contentDir).join(" nor ")}.`);
+      const commit = await publishContent(kind, { repo, dir, log: warn }, file);
+      console.log(commit ? `Published ${values.publish} to the data branch (${commit}).` : "The data branch already has this file, or a newer one.");
       return;
     }
     if (!values.dir) syncDataBranch({ repo, dir });
-    const { copied, skipped } = pullCalls(dir, path.resolve(DEFAULT_CREATOR_CALLS_DIR));
-    for (const line of skipped) warn(`Creator calls skipped: ${line}`);
-    console.log(copied.length ? `Newer creator calls: ${copied.join(", ")}.` : "No newer creator calls on the data branch.");
+    for (const kind of CONTENT_KINDS) {
+      const { copied, skipped } = pullContent(kind, dir, path.resolve(kind.contentDir));
+      for (const line of skipped) warn(`Skipped ${kind.folder}/${line}`);
+      console.log(copied.length ? `Newer ${kind.folder}: ${copied.join(", ")}.` : `No newer ${kind.folder} on the data branch.`);
+    }
   } finally {
     if (!values.dir) {
       try {
@@ -49,6 +53,6 @@ async function main(): Promise<void> {
 
 main().catch((error) => {
   const message = error instanceof Error ? error.message : String(error);
-  console.error(process.env.GITHUB_ACTIONS ? `::error::Creator calls sync failed: ${message}` : `Creator calls sync failed: ${message}`);
+  console.error(process.env.GITHUB_ACTIONS ? `::error::Content sync failed: ${message}` : `Content sync failed: ${message}`);
   process.exitCode = 1;
 });

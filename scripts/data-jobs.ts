@@ -291,8 +291,8 @@ export async function checkRecap({ events, now, published, openPulls, lastKickof
   if (events.every((e) => e.finished) && since > DATA_JOB_LIMITS.recapSeasonEndDays * 24 * HOUR) return fine("The season is over.", true);
   return problem(
     "no recap",
-    `Gameweek ${gameweek} is settled, its last match kicked off ${hours(since)} ago, and it has no recap: nothing on master and no open pull request.`,
-    `${runByHand("Recap", `, with gameweek ${gameweek}`)}. If it fails because the checker rejected the recap, run it again. If a branch recap/… exists with no pull request, open one from it, or delete the branch and run it again.`,
+    `Gameweek ${gameweek} is settled, its last match kicked off ${hours(since)} ago, and it has no recap: nothing on master or the data branch and no open pull request.`,
+    `${runByHand("Recap", `, with gameweek ${gameweek}`)}. If it fails because the checker or the second reader rejected the recap, run it again: a new try writes a new text.`,
   );
 }
 

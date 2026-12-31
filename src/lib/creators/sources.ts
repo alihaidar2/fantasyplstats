@@ -29,6 +29,8 @@ export interface CreatorFeed {
   titlePatterns: TitlePattern[];
   /** FPL entry id for the current season, when public. Entry ids change every season. */
   fplEntryId?: number;
+  /** No longer listened to. Calls already published keep their name and page, and the real team is still tracked. */
+  retired?: true;
 }
 
 export const FFS_FEED = "https://feeds.megaphone.fm/BLU3712102693";
@@ -66,6 +68,7 @@ export const CREATORS: readonly CreatorFeed[] = [
     feedUrl: FFS_FEED,
     titlePatterns: [{ text: "GW{gw}: FPL Expert Team Reveal", kind: "provisional" }],
     fplEntryId: 10719,
+    retired: true,
   },
   {
     id: "fpl-harry",
@@ -153,6 +156,9 @@ export const CREATORS: readonly CreatorFeed[] = [
     ],
   },
 ];
+
+/** The creators whose podcasts are read for the next gameweek. */
+export const ACTIVE_CREATORS: readonly CreatorFeed[] = CREATORS.filter((c) => !c.retired);
 
 /** The pattern an episode title matches for `gameweek`, if any ("GW1" never matches "GW15"). */
 export function matchTitle(creator: CreatorFeed, title: string, gameweek: number): TitlePattern | null {

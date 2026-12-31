@@ -155,12 +155,12 @@ jobs:
             echo "No data branch to read: the build has no graded record."
           fi
 
-      # Creator calls published since they were last copied to content/
+      # Creator calls and recaps published since they were last copied to content/
       # (docs/data-branch.md). Without them the build uses what master has.
-      - name: 🎧 Bring in the newest creator calls
+      - name: 🎧 Bring in the newest creator calls and recaps
         if: steps.plan.outputs.run == 'true' && hashFiles('.data/deadline-archive/README.md') != ''
         continue-on-error: true
-        run: npm run -s creators:sync -- --dir .data/deadline-archive
+        run: npm run -s content:sync -- --dir .data/deadline-archive
 
       - name: 🛠️ Build static site
         if: steps.plan.outputs.run == 'true'

@@ -111,7 +111,7 @@ export default function RecapArchivePage() {
     <>
       <Band
         title="Gameweek recaps"
-        lead="A short recap of every Fantasy Premier League gameweek, written by AI from verified FPL data. Every number is checked automatically, and a person reviews each recap before it is published."
+        lead="A short recap of every Fantasy Premier League gameweek, written by AI from verified FPL data. Every number is checked automatically before a recap is published."
         actions={
           latest && (
             <Link href={latest.path} prefetch={false} className="btn btn-brand">
@@ -126,7 +126,7 @@ export default function RecapArchivePage() {
             <h2 className="kicker">No recaps yet</h2>
             <p className="mt-2 text-[15.5px] leading-normal text-fg2">
               The first one will appear here once a gameweek has finished and
-              its recap has been reviewed.
+              its recap has been checked.
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link href={PATHS.fixtures} className="btn">

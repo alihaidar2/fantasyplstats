@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { publishCalls, pullCalls } from "../scripts/creator-calls-branch";
+import { CREATOR_CALLS, onDataBranch, publishContent, pullContent, RECAPS } from "../scripts/content-branch";
 import { commitToDataBranch, PUSH_ATTEMPTS } from "../scripts/data-branch";
 
 // Real git against a bare repository on disk: the data branch as two jobs share it.
@@ -181,13 +181,13 @@ describe("creator calls on the data branch", () => {
   it("publishes a gameweek beside the other jobs' files, and never an older capture", async () => {
     seedData();
     const job = writer("calls");
-    put(root, "gw18.json", calls(LATE));
-    expect(await publishCalls(job, path.join(root, "gw18.json"))).toMatch(/^[0-9a-f]+$/);
+    put(root, "2026-27/gw18.json", calls(LATE));
+    expect(await publishContent(CREATOR_CALLS, job, path.join(root, "2026-27/gw18.json"))).toMatch(/^[0-9a-f]+$/);
     expect(files()).toEqual(["README.md", "creator-calls/2026-27/gw18.json", "deadlines/2026-27/gw17.json"]);
     expect(commits()[0]).toBe("Creator calls: Gameweek 18");
     expect(git(origin, "show", "data:README.md")).toContain("`creator-calls/");
-    put(root, "gw18.json", calls(EARLY));
-    expect(await publishCalls(job, path.join(root, "gw18.json"))).toBeNull();
+    put(root, "2026-27/gw18.json", calls(EARLY));
+    expect(await publishContent(CREATOR_CALLS, job, path.join(root, "2026-27/gw18.json"))).toBeNull();
   });
 
   it("brings in only what is newer than master's copy", () => {
@@ -197,10 +197,10 @@ describe("creator calls on the data branch", () => {
     put(data, "creator-calls/2026-27/gw18.json", calls(LATE, 18, ["pras", "zophar"]));
     put(content, "2026-27/gw17.json", calls(LATE, 17));
     put(content, "2026-27/gw18.json", calls(EARLY));
-    expect(pullCalls(data, content)).toEqual({ copied: ["2026-27/gw18.json"], skipped: [] });
+    expect(pullContent(CREATOR_CALLS, data, content)).toEqual({ copied: ["2026-27/gw18.json"], skipped: [] });
     expect(readFileSync(path.join(content, "2026-27/gw18.json"), "utf8")).toContain("zophar");
-    expect(pullCalls(data, content).copied).toEqual([]);
-    expect(pullCalls(path.join(root, "nothing"), content)).toEqual({ copied: [], skipped: [] });
+    expect(pullContent(CREATOR_CALLS, data, content).copied).toEqual([]);
+    expect(pullContent(CREATOR_CALLS, path.join(root, "nothing"), content)).toEqual({ copied: [], skipped: [] });
   });
 
   it("skips a file that isn't valid or is in the wrong place, and copies the rest", () => {
@@ -209,9 +209,40 @@ describe("creator calls on the data branch", () => {
     put(data, "creator-calls/2026-27/gw16.json", "{ not json");
     put(data, "creator-calls/2026-27/gw17.json", calls(LATE, 18));
     put(data, "creator-calls/2026-27/gw18.json", calls(LATE));
-    const { copied, skipped } = pullCalls(data, content);
+    const { copied, skipped } = pullContent(CREATOR_CALLS, data, content);
     expect(copied).toEqual(["2026-27/gw18.json"]);
     expect(skipped).toHaveLength(2);
     expect(existsSync(path.join(content, "2026-27/gw17.json"))).toBe(false);
+  });
+});
+
+describe("recaps on the data branch", () => {
+  const published = readFileSync("content/recaps/2026-27/gw17.json", "utf8");
+
+  it("publishes a recap and brings it back, and not one whose checks failed", async () => {
+    seedData();
+    put(root, "2026-27/gw17.json", published);
+    const job = writer("recaps");
+    expect(await publishContent(RECAPS, job, path.join(root, "2026-27/gw17.json"))).toMatch(/^[0-9a-f]+$/);
+    expect(commits()[0]).toBe("Recap: Gameweek 17");
+    expect(onDataBranch(RECAPS, job.dir, "2026-27", 17)).toBe(true);
+    expect(onDataBranch(RECAPS, job.dir, "2026-27", 18)).toBe(false);
+    const content = path.join(root, "c");
+    expect(pullContent(RECAPS, job.dir, content)).toEqual({ copied: ["2026-27/gw17.json"], skipped: [] });
+    expect(readFileSync(path.join(content, "2026-27/gw17.json"), "utf8")).toBe(published);
+
+    const failed = JSON.parse(published);
+    failed.checks.passed = false;
+    put(root, "2026-27/gw17.json", JSON.stringify({ ...failed, generatedAt: "2027-01-01T00:00:00.000Z" }));
+    await expect(publishContent(RECAPS, job, path.join(root, "2026-27/gw17.json"))).rejects.toThrow(/checks did not pass/);
+
+    // An invalid file on the branch counts as none, and a good one replaces it.
+    put(job.dir, "recaps/2026-27/gw17.json", JSON.stringify(failed));
+    expect(onDataBranch(RECAPS, job.dir, "2026-27", 17)).toBe(false);
+    git(job.dir, "commit", "-qam", "broken");
+    git(job.dir, "push", "-q", "origin", "HEAD:data");
+    put(root, "2026-27/gw17.json", published);
+    expect(await publishContent(RECAPS, job, path.join(root, "2026-27/gw17.json"))).toMatch(/^[0-9a-f]+$/);
+    expect(onDataBranch(RECAPS, job.dir, "2026-27", 17)).toBe(true);
   });
 });

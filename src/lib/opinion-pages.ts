@@ -10,7 +10,7 @@
 
 import type { CreatorCallsFile } from "./creators/calls";
 import { tallyPlayers } from "./creators/consensus";
-import { CREATORS } from "./creators/sources";
+import { ACTIVE_CREATORS } from "./creators/sources";
 import { teamStats } from "./creators/team-stats";
 import type { ManagerTeams } from "./creators/teams";
 import { currentGameweek, formatUpdatedAt, type Availability, type DeadlineArchive, type Snapshot } from "./fpl";
@@ -261,7 +261,7 @@ function creatorSource(context: Context): OpinionSource | null {
     title: `How many of ${calls.length} creators are buying or captaining him (+), and selling him (−)`,
     about: "What FPL creators say they are doing this gameweek, from their free podcasts.",
     rule: "High: more are buying or captaining him than selling. Low: more are selling. No reading when nobody named him, which isn't a view against him: they name only their own moves.",
-    fresh: `${calls.length} of ${CREATORS.length} tracked creators so far: ${stage}. Early thoughts often change before the deadline.`,
+    fresh: `${calls.length} of ${ACTIVE_CREATORS.length} tracked creators so far: ${stage}. Early thoughts often change before the deadline.`,
     tested: "Too few of their gameweeks have been graded to judge them. That needs at least a full season.",
     links: [{ label: "Creator calls", href: PATHS.creators }],
     read: (id) => {
