@@ -3,9 +3,62 @@
   "season": "2026-27",
   "gameweek": 19,
   "deadline": "2027-01-01T18:30:00.000Z",
-  "updatedAt": "2026-12-31T09:32:38.064Z",
+  "updatedAt": "2026-12-31T19:07:01.316Z",
   "model": "claude-sonnet-5-5, claude-opus-5-5",
   "calls": [
+    {
+      "creatorId": "fpl-harry",
+      "status": "provisional",
+      "episode": {
+        "title": "TRANSFER CONFIRMED! ✅ MY FPL GW19 TEAM SELECTION 📝 91 pts FREE HIT! | Fantasy Premier League 2026/27",
+        "url": "https://traffic.megaphone.fm/COMG6670855244.mp3",
+        "published": "2026-12-31T12:21:00.000Z"
+      },
+      "transfersOut": [
+        {
+          "id": 106,
+          "name": "Thiago"
+        }
+      ],
+      "transfersIn": [
+        {
+          "id": 165,
+          "name": "João Pedro"
+        }
+      ],
+      "captain": {
+        "id": 411,
+        "name": "Haaland"
+      },
+      "viceCaptain": {
+        "id": 366,
+        "name": "Wirtz"
+      },
+      "chip": "none",
+      "notes": "",
+      "evidence": [
+        {
+          "at": "02:09",
+          "text": "I sold Eagle Tiago",
+          "speaker": "S1"
+        },
+        {
+          "at": "02:09",
+          "text": "I bought Jal Pedro",
+          "speaker": "S1"
+        },
+        {
+          "at": "10:14",
+          "text": "the moment that captain band remains on Erling Holland",
+          "speaker": "S1"
+        },
+        {
+          "at": "10:14",
+          "text": "the vice captain on Florian Vert's home to Coventry",
+          "speaker": "S1"
+        }
+      ]
+    },
     {
       "creatorId": "ltfpl-andy",
       "status": "provisional",
