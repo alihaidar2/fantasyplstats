@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 19,
   "deadline": "2027-01-01T18:30:00.000Z",
-  "updatedAt": "2026-12-31T19:07:01.316Z",
+  "updatedAt": "2027-01-01T08:58:25.012Z",
   "model": "claude-sonnet-5-5, claude-opus-5-5",
   "calls": [
     {
@@ -63,9 +63,9 @@
       "creatorId": "ltfpl-andy",
       "status": "provisional",
       "episode": {
-        "title": "Another green arrow ✅ Time to sell Palmer 🤔 My FPL Team for GW19 🔥",
-        "url": "https://traffic.megaphone.fm/COMG7054246932.mp3",
-        "published": "2026-12-31T08:43:00.000Z"
+        "title": "🚨 FINAL WEEK TO USE YOUR FPL CHIPS! 🚨 FPL GW19 Final Thoughts 🔥",
+        "url": "https://traffic.megaphone.fm/COMG9352362748.mp3",
+        "published": "2027-01-01T08:30:00.000Z"
       },
       "transfersOut": [
         {
@@ -81,23 +81,13 @@
       ],
       "captain": null,
       "viceCaptain": null,
-      "chip": "none",
+      "chip": null,
       "notes": "",
       "evidence": [
         {
-          "at": "32:33",
-          "text": "Palmer to Gibbs White.",
-          "speaker": "S4"
-        },
-        {
-          "at": "33:12",
-          "text": "The Gibbs White definitely goes in.",
-          "speaker": "S4"
-        },
-        {
-          "at": "19:50",
-          "text": "Right now, Virts is my captain.",
-          "speaker": "S4"
+          "at": "41:13",
+          "text": "So Palmer to Gibbs White is probably the most likely move or role.",
+          "speaker": "S1"
         }
       ]
     }
