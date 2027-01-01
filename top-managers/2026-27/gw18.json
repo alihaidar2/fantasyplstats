@@ -1,5 +1,5 @@
 {"version":1,"season":"2026-27","gameweek":18,"deadline":"2026-12-29T18:00:00Z","capturedAt":"2026-12-29T18:45:45.440Z","fields":["id","owned","started","captained","tripled","benched","bought","sold"],"groups":[
-{"id":"top1000","teams":1000,"missing":0,"ranked":"before","movers":902,"chips":{"wildcard":14,"freehit":98,"bboost":5,"3xc":14},"points":null,"players":[
+{"id":"top1000","teams":1000,"missing":0,"ranked":"before","movers":902,"chips":{"wildcard":14,"freehit":98,"bboost":5,"3xc":14},"points":{"teams":1000,"gross":73.1,"net":73.1},"players":[
 [411,988,988,787,6,0,0,0],
 [115,904,871,0,0,33,11,2],
 [124,787,546,0,0,241,1,7],
@@ -195,7 +195,7 @@
 [61,0,0,0,0,0,0,2],
 [512,0,0,0,0,0,0,2]
 ]},
-{"id":"proven","teams":148,"missing":0,"ranked":"past","movers":133,"chips":{"wildcard":0,"freehit":15,"bboost":3,"3xc":3},"points":null,"players":[
+{"id":"proven","teams":148,"missing":0,"ranked":"past","movers":133,"chips":{"wildcard":0,"freehit":15,"bboost":3,"3xc":3},"points":{"teams":148,"gross":76.6,"net":76.6},"players":[
 [411,142,142,125,0,0,0,0],
 [115,126,123,0,0,3,0,0],
 [124,120,96,0,0,24,0,0],
