@@ -3,7 +3,7 @@
   "season": "2026-27",
   "gameweek": 19,
   "deadline": "2027-01-01T18:30:00.000Z",
-  "updatedAt": "2027-01-01T08:58:25.012Z",
+  "updatedAt": "2027-01-01T16:09:23.789Z",
   "model": "claude-sonnet-5-5, claude-opus-5-5",
   "calls": [
     {
@@ -87,6 +87,28 @@
         {
           "at": "41:13",
           "text": "So Palmer to Gibbs White is probably the most likely move or role.",
+          "speaker": "S1"
+        }
+      ]
+    },
+    {
+      "creatorId": "fpl-focal",
+      "status": "provisional",
+      "episode": {
+        "title": "MY FPL GW19 TEAM SELECTION! 💥 CAPTAIN WIRTZ OR HAALAND? ✅",
+        "url": "https://traffic.megaphone.fm/COMG4480889167.mp3",
+        "published": "2026-12-31T13:29:00.000Z"
+      },
+      "transfersOut": [],
+      "transfersIn": [],
+      "captain": null,
+      "viceCaptain": null,
+      "chip": "none",
+      "notes": "Leaning towards rolling the transfer but still undecided.",
+      "evidence": [
+        {
+          "at": "14:19",
+          "text": "I think if the deadline was in five minutes I'd be rolling and it's not in much longer to be fair so I need to think.",
           "speaker": "S1"
         }
       ]
