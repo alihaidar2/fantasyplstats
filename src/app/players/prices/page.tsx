@@ -42,7 +42,7 @@ const PATH = PLAYERS_HUB_PATHS.prices;
 const tenths = (millions: number) => Math.round(millions * 10);
 
 export const metadata: Metadata = pageMetadata({
-  title: "FPL price changes: risers and fallers",
+  title: "FPL price changes today: risers and fallers",
   description:
     "Fantasy Premier League price rises and falls since the last deadline and across the season, with each player's transfers in and out this gameweek.",
   path: PATH,

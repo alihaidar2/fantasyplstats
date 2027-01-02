@@ -82,15 +82,16 @@ describe("page metadata", () => {
 });
 
 describe("player metadata", () => {
-  it("names the player, team and position in the title and description", () => {
+  it("starts with what people search for, and names the team and position", () => {
     const p = player(1);
     const m = playerMetadata(p);
-    for (const text of [titleText(m), m.description as string]) {
-      expect(text).toContain(p.name);
-      expect(text).toContain(p.teamName);
-      expect(text.toLowerCase()).toContain(p.position.toLowerCase());
-    }
-    expect(titleText(m)).toBe(`${p.name} (${p.teamName}, ${p.position}): FPL stats, price and form`);
+    expect(titleText(m)).toBe(`${p.name} FPL points, price and fixtures (${p.teamName})`);
+    for (const text of [p.name, p.teamName, p.position.toLowerCase()]) expect(m.description).toContain(text);
+  });
+
+  it("gives the next matches in the description when there are any", () => {
+    expect(playerMetadata(player(1), ["CRY (A)", "SUN (H)"]).description).toMatch(/Next: CRY \(A\), SUN \(H\)\.$/);
+    expect(playerMetadata(player(1)).description).not.toContain("Next:");
   });
 
   it("uses the full name, not FPL's short table name", () => {
@@ -110,7 +111,7 @@ describe("player metadata", () => {
   it("drops the placeholder for an unknown team or position", () => {
     const p = { ...player(1), teamName: "—", position: "—" };
     const m = playerMetadata(p);
-    expect(titleText(m)).toBe(`${p.name}: FPL stats, price and form`);
+    expect(titleText(m)).toBe(`${p.name} FPL points, price and fixtures`);
     expect(m.description).not.toContain("—");
   });
 

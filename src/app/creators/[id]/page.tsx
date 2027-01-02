@@ -29,7 +29,10 @@ const find = (id: string) =>
 
 export async function generateMetadata({ params }: PageProps<"/creators/[id]">): Promise<Metadata> {
   const page = find((await params).id);
-  return page ? creatorMetadata({ id: page.id, name: page.name, gameweek: page.weeks[0].gameweek }) : creatorNotFoundMetadata;
+  if (!page) return creatorNotFoundMetadata;
+  const { gameweek, call } = page.weeks[0];
+  const said = [...call.in.map((p) => `${p.name} in`), ...call.out.map((p) => `${p.name} out`), ...(call.captain ? [`${call.captain.name} captain`] : [])];
+  return creatorMetadata({ id: page.id, name: page.name, gameweek, call: said.join(", ") });
 }
 
 // One creator: where their calls come from, their record this season, and

@@ -19,12 +19,18 @@ export function seasonLabel(snapshot: Pick<Snapshot, "bootstrap" | "generatedAt"
   }
 }
 
-export const gameweeksMetadata = pageMetadata({
-  title: "FPL gameweek stats: average scores, captains and chips",
-  description:
-    "Every Fantasy Premier League gameweek this season: average and highest scores, most captained, most transferred in, top scorer and chips played.",
-  path: MATCHES_PATHS.gameweeks,
-});
+/** The list of gameweeks. `latest` is the newest one whose scores are final: one still being played has an average of a few points. */
+export function gameweeksMetadata(season: string | null, latest?: Pick<GameweekSummary, "gameweek" | "averageScore" | "highestScore">) {
+  const scores =
+    latest && latest.averageScore !== null && latest.highestScore !== null
+      ? `The average FPL score in Gameweek ${latest.gameweek} was ${latest.averageScore}, the highest ${latest.highestScore}. `
+      : "";
+  return pageMetadata({
+    title: `FPL average and highest scores by gameweek${season ? `, ${season}` : ""}`,
+    description: `${scores}See every gameweek's scores, top scorer, captain and chips.`,
+    path: MATCHES_PATHS.gameweeks,
+  });
+}
 
 /** `season` as people write it, "2026/27"; null when the snapshot can't say. */
 export const scheduleMetadata = (season: string | null) =>

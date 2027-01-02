@@ -6,6 +6,7 @@ import { Card, Message, Strip, md, type Figure } from "@/components/features/mat
 import SeasonChart from "@/components/features/matches/season-chart";
 import { formatCompact, formatNumber } from "@/components/features/players/player-format";
 import { getSnapshot } from "@/lib/data";
+import { settledGameweeks } from "@/lib/fpl";
 import { seasonOf } from "@/lib/recap/context";
 import { CHIP_LABELS } from "@/lib/recap-pages";
 import { PATHS } from "@/lib/site";
@@ -23,7 +24,16 @@ import {
 } from "@/lib/stats/matches";
 import { Band } from "@/components/layout/band";
 
-export const metadata: Metadata = gameweeksMetadata;
+export function generateMetadata(): Metadata {
+  const snapshot = getSnapshot();
+  const final = new Set(settledGameweeks(snapshot.bootstrap.events));
+  return gameweeksMetadata(
+    seasonLabel(snapshot),
+    buildGameweekSummaries(snapshot)
+      .filter((s) => final.has(s.gameweek))
+      .sort((a, b) => b.gameweek - a.gameweek)[0],
+  );
+}
 
 /** Chip columns in a fixed order; any chip FPL adds goes after these. */
 const CHIP_ORDER = ["wildcard", "freehit", "bboost", "3xc"];

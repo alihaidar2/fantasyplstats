@@ -157,19 +157,22 @@ const known = (value: string) => (value && value !== "—" ? value : null);
  */
 export const isEmptyPlayer = (minutes: number, unavailable: boolean) => minutes === 0 && unavailable;
 
-/** Metadata for /players/[code]/, built from the player's name, team, position and headline numbers. */
-export function playerMetadata(player: PlayerDetail): Metadata {
+/**
+ * Metadata for /players/[code]/. People search for "<name> fpl", so the title
+ * starts with those words; the figures and next matches are in the description,
+ * which search engines show beneath it. `next` is the opponents, "CRY (A)".
+ */
+export function playerMetadata(player: PlayerDetail, next: readonly string[] = []): Metadata {
   const team = known(player.teamName);
   const position = known(player.position);
-  const context = [team, position].filter(Boolean).join(", ");
-  const title = `${player.name}${context ? ` (${context})` : ""}: FPL stats, price and form`;
+  const title = `${player.name} FPL points, price and fixtures${team ? ` (${team})` : ""}`;
 
   const { total_points, form, selected_by_percent } = player.stats;
   const who = [team, position?.toLowerCase()].filter(Boolean).join(" ");
   const description =
     `${player.name} is a £${player.price.toFixed(1)}m ${who || "player"} in Fantasy Premier League with ` +
     `${total_points} points this season (form ${form}, owned by ${Number(selected_by_percent).toFixed(1)}% of managers). ` +
-    "Gameweek points, goals, assists, expected goals and more.";
+    (next.length ? `Next: ${next.join(", ")}.` : "Gameweek points, goals, assists, expected goals and more.");
 
   const metadata = pageMetadata({
     title,
@@ -236,10 +239,12 @@ export function creatorsMetadata(gameweeks: number): Metadata {
 }
 
 /** A creator's page, named after the newest gameweek they have a call for. */
-export function creatorMetadata(creator: { id: string; name: string; gameweek: number }): Metadata {
+export function creatorMetadata(creator: { id: string; name: string; gameweek: number; /** Their newest call in a few words, "Saka in, Palmer out". */ call?: string }): Metadata {
   return pageMetadata({
     title: `${creator.name}: FPL transfers and captain picks, Gameweek ${creator.gameweek}`,
-    description: `The transfers, captains and chips ${creator.name} said they were going with before each Fantasy Premier League deadline, taken from their free podcast, and how those calls turned out.`,
+    description: creator.call
+      ? truncateDescription(`What ${creator.name} said for Gameweek ${creator.gameweek}: ${creator.call}. From their free podcast, with how earlier calls turned out.`)
+      : `The transfers, captains and chips ${creator.name} said they were going with before each Fantasy Premier League deadline, taken from their free podcast, and how those calls turned out.`,
     path: creatorPath(creator.id),
   });
 }
