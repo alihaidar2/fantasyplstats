@@ -243,7 +243,7 @@ export function creatorMetadata(creator: { id: string; name: string; gameweek: n
   return pageMetadata({
     title: `${creator.name}: FPL transfers and captain picks, Gameweek ${creator.gameweek}`,
     description: creator.call
-      ? `What ${creator.name} said for Gameweek ${creator.gameweek}: ${creator.call}. Their transfers, captains and chips from their free podcast, and how earlier calls turned out.`
+      ? truncateDescription(`What ${creator.name} said for Gameweek ${creator.gameweek}: ${creator.call}. From their free podcast, with how earlier calls turned out.`)
       : `The transfers, captains and chips ${creator.name} said they were going with before each Fantasy Premier League deadline, taken from their free podcast, and how those calls turned out.`,
     path: creatorPath(creator.id),
   });

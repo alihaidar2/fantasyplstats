@@ -23,11 +23,11 @@ export function seasonLabel(snapshot: Pick<Snapshot, "bootstrap" | "generatedAt"
 export function gameweeksMetadata(season: string | null, latest?: Pick<GameweekSummary, "gameweek" | "averageScore" | "highestScore">) {
   const scores =
     latest && latest.averageScore !== null && latest.highestScore !== null
-      ? `The average FPL score in Gameweek ${latest.gameweek} was ${latest.averageScore} and the highest ${latest.highestScore}. `
+      ? `The average FPL score in Gameweek ${latest.gameweek} was ${latest.averageScore}, the highest ${latest.highestScore}. `
       : "";
   return pageMetadata({
     title: `FPL average and highest scores by gameweek${season ? `, ${season}` : ""}`,
-    description: `${scores}Every gameweek this season: average and highest scores, top scorer, most captained and chips played.`,
+    description: `${scores}See every gameweek's scores, top scorer, captain and chips.`,
     path: MATCHES_PATHS.gameweeks,
   });
 }
