@@ -16,7 +16,7 @@ import { seasonOf } from "@/lib/recap/context";
 import { Band } from "@/components/layout/band";
 
 export const metadata: Metadata = pageMetadata({
-  title: "How FPL points work: scoring by position",
+  title: "FPL points system: how scoring works by position",
   description:
     "FPL's scoring rules by position in one table: goals, assists, clean sheets, defensive contributions, cards and bonus, checked against the points awarded.",
   path: LIVE_PATHS.points,

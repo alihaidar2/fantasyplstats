@@ -291,6 +291,38 @@
     }
   }
 
+  /* Others at his price: one link a player, the whole cell. */
+  .sim {
+    display: grid;
+    gap: 4px 28px;
+  }
+  .sim li {
+    position: relative;
+    padding: 8px 0;
+    font-size: 15px;
+    color: var(--fg2);
+  }
+  .sim a {
+    display: block;
+    font-size: 17px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: var(--brand);
+  }
+  .sim a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+  .sim a:hover {
+    text-decoration: underline;
+  }
+  @media (width >= 48rem) {
+    .sim {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
   /* Who owns him: the tracked and proven managers over everyone, one bar above the other. */
   .own {
     display: grid;

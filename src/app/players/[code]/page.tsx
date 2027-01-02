@@ -18,6 +18,7 @@ import { getEliteStandings, getOpinions, getProvenOwnership, getSnapshot } from 
 import { buildPlayerDetail, packPlayerGameweeks, type PlayerDetail, type SetPieceKind } from "@/lib/fpl";
 import { seasonOf } from "@/lib/recap/context";
 import { PATHS, playerPath } from "@/lib/site";
+import { similarPlayers } from "@/lib/stats/similar-players";
 import { encodeAddLink, encodeCompareIds } from "@/lib/stats/tools";
 import { buildClubs } from "@/lib/stats/teams";
 import { ordinal } from "@/lib/stats/words";
@@ -52,7 +53,11 @@ function findPlayer(code: string): PlayerDetail | null {
 
 export async function generateMetadata({ params }: PageProps<"/players/[code]">): Promise<Metadata> {
   const player = findPlayer((await params).code);
-  return player ? playerMetadata(player) : playerNotFoundMetadata;
+  if (!player) return playerNotFoundMetadata;
+  const snapshot = getSnapshot();
+  const club = snapshot.bootstrap.teams.find((t) => t.code === player.teamCode);
+  const next = club ? nextFixtures(snapshot, club.id).filter((f) => f.length > 1).slice(0, 3) : [];
+  return playerMetadata(player, next.map(([, opponent, home]) => `${opponent} (${home ? "H" : "A"})`));
 }
 
 /** The set-piece chips: "Penalties 1st". */
@@ -113,6 +118,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
     ["xGI", s.expected_goal_involvements, `${formatNumber(goalsAndAssists)} ${goalsAndAssists === 1 ? "goal or assist" : "goals and assists"}`],
   ];
   const fixtures = club ? nextFixtures(snapshot, club.id) : [];
+  const similar = similarPlayers(snapshot.bootstrap.elements, player.id);
   const { availability } = player;
   // One object for the parts that keep up with FPL's news, so it is written into the page once.
   const now: PlayerNow = {
@@ -191,6 +197,27 @@ export default async function PlayerPage({ params }: PageProps<"/players/[code]"
       )}
 
       <PlayerStatGroups values={packPlayerStats(s)} />
+
+      {similar.length > 0 && (
+        <section aria-labelledby="similar">
+          <h2 id="similar" className="sec-title">
+            <span className="capitalize">{POSITION_PLURALS[player.positionId] ?? "players"}</span> near his price
+          </h2>
+          <Link href={`${PATHS.compare}?${encodeCompareIds([player.id, ...similar.slice(0, 3).map((e) => e.id)], season)}`} prefetch={false} className="more">
+            Compare them
+          </Link>
+          <ul className="panel sim">
+            {similar.map((e) => (
+              <li key={e.id}>
+                <Link href={playerPath(e)} prefetch={false}>
+                  {e.web_name}
+                </Link>{" "}
+                {formatPrice(e.now_cost / 10)}, <b>{e.total_points} pts</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
